@@ -139,6 +139,7 @@ const cycleHeroFeed = () => {
     "Agentic AI is scanning Mag7 price action...",
     "Health coach is sketching tomorrow’s workout...",
     "Trade desk mapping VWAP, options flow, and risk...",
+    "Pal is drilling into the juiciest disclosures so you see what whales and lawmakers just did.",
     "Future-self preview warming up the render engines...",
   ];
   let index = 0;

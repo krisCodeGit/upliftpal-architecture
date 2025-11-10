@@ -297,15 +297,13 @@ pre{
   padding:0 1.5rem 4rem;
 }
 .quote-rotator{
-  background:#050505;
+  background:transparent;
   color:#FFD700;
   font-style:italic;
   font-family:'Playfair Display',serif;
   text-align:center;
-  padding:2rem 1.5rem;
-  border-radius:18px;
+  padding:1.5rem 1rem;
   margin-top:3rem;
-  border:1px solid rgba(255,215,0,.3);
   max-width:780px;
   margin-left:auto;
   margin-right:auto;
@@ -489,10 +487,14 @@ textarea.form-control{ min-height:90px; }
 .sizing-table-wrapper{
   transition:max-height .3s ease;
   max-height:none;
+  overflow-x:auto;
 }
 .sizing-table-wrapper.collapsed{
   max-height:0;
   overflow:hidden;
+}
+.sizing-table-wrapper table{
+  min-width:720px;
 }
 .position-table{
   width:100%;
@@ -629,4 +631,97 @@ textarea.form-control{ min-height:90px; }
 .sizing-grid.collapsed{
   max-height:0;
   padding-bottom:0;
+}
+
+/* Responsive tweaks */
+@media (max-width: 992px){
+  .hero-canvas{
+    min-height:auto;
+    margin-top:1rem;
+    padding:3rem 1.25rem 2.5rem;
+  }
+  .hero-content{
+    padding:1.5rem .5rem;
+  }
+  .hero-tagline{
+    font-size:1.45rem;
+    white-space:normal;
+  }
+  .hero-subcopy{
+    font-size:1rem;
+  }
+  .hero-logo-shell img{
+    max-width:60vw;
+  }
+  .home-shell{
+    padding:0 1.25rem 3rem;
+  }
+  .hero-live{
+    width:100%;
+  }
+  .hero-marquee{
+    gap:.65rem;
+  }
+  .page-heading{
+    flex-direction:column;
+    align-items:flex-start;
+  }
+  .ideas-grid{
+    grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+  }
+  .sentiment-row{
+    flex-direction:column;
+    align-items:flex-start;
+  }
+  .sticky-premium{
+    position:static;
+    transform:none;
+    border-radius:28px;
+    margin-top:2rem;
+    width:100%;
+  }
+  .sticky-premium.show{
+    transform:none;
+  }
+}
+
+@media (max-width: 576px){
+  main.container{
+    padding-left:1rem;
+    padding-right:1rem;
+  }
+  .hero-logo-shell{
+    padding:1rem;
+  }
+  .hero-tagline{
+    font-size:1.2rem;
+  }
+  .hero-subcopy{
+    font-size:.95rem;
+  }
+  .hero-ticker .ticker{
+    font-size:.9rem;
+    animation-duration:26s;
+  }
+  .quote-rotator{
+    padding:1rem .25rem;
+  }
+  .metric-row{
+    flex-direction:column;
+  }
+  .metric-chip.mini{
+    width:100%;
+  }
+  .ideas-grid{
+    grid-template-columns:1fr;
+  }
+  .microcard strong{
+    font-size:1.1rem;
+  }
+  .sentiment-row{
+    gap:.4rem;
+  }
+  .sizing-table-wrapper{
+    overflow-x:auto;
+  }
 }

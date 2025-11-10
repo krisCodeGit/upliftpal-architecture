@@ -1,0 +1,7 @@
+<!-- Stripe checkout handoff screen -->
+{% extends "base.html" %}
+{% block content %}
+<h3>Premium Upgrade</h3>
+<p class="text-muted">Free 30-day trial for MVP demonstration (Stripe test mode).</p>
+<a class="btn btn-primary" href="{{ checkout_url }}">Go to Stripe Checkout</a>
+{% endblock %}

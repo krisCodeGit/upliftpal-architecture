@@ -1,0 +1,24 @@
+# UpliftPal MVP (Flask)
+
+Quick start:
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install --upgrade pip
+pip install -r requirements.txt
+cp .env.example .env
+python manage.py init-db
+flask --app app run --debug
+```
+
+## Agentic AI roadmap
+
+UpliftPal already leans on OpenAI chat completions for market intel, workouts, and nutrition coaching. The next step is to plug into the official **OpenAI Agent Builder** and **Agent SDK** once they’re generally available for self-hosted apps. Currently they (and similar google Agent builer) are only available for remote Inference through their API's running on their cloud. That upgrade will let us:
+
+- register dedicated Wealth + Health agents with plan-of-attack prompts inside Agent Builder
+- call those agents from Flask via the Agent SDK (instead of plain chat completions) for better tool use, memory, and multi-step reasoning
+- experiment with live actions (e.g., brokerage hooks, wearable data) while keeping today’s async UX in place
+
+For now, the blueprint/AI modules are structured so we can swap the underlying client without touching templates or views when we’re ready to ship the Agent SDK integration.
+
+Calling OpenAI’s Agent Builder agents still routes through OpenAI’s API, so network latency and model thinking time are basically the same as calling openAI chat today—sometimes a bit longer because the agent chain does more reasoning/tooling under the hood. The win isn’t raw speed; it’s better structure (built‑in tools, memory, reusability) so we can offload more complex workflows to OpenAI. If we need faster responses, we’d focus on caching, streaming partial results, or tuning the prompts/models—not just swapping the endpoint.

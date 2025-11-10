@@ -1,0 +1,27 @@
+<!-- Login form for existing members -->
+{% extends "base.html" %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-5">
+    <div class="card">
+      <div class="card-body">
+        <h4 class="mb-3">Log in</h4>
+        {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+        <form method="post" novalidate>
+          {{ form.csrf_token }}
+          <div class="mb-3">
+            {{ form.email.label(class="form-label") }}
+            {{ form.email(class="form-control", placeholder="you@example.com", aria_label="Email") }}
+          </div>
+          <div class="mb-3">
+            {{ form.password.label(class="form-label") }}
+            {{ form.password(class="form-control", placeholder="Your password", aria_label="Password") }}
+          </div>
+          {{ form.submit(class="btn btn-primary") }}
+        </form>
+        <hr><a href="/auth/register">Create an account</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

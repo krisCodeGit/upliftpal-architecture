@@ -1,0 +1,161 @@
+<!-- Health dashboard: macros, meals, workouts, and vision preview -->
+{% extends "base.html" %}
+{% block content %}
+{% macro metric_grid(data) -%}
+<div class="metric-row">
+  <div class="metric-chip mini">
+    <span>Calories</span>
+    <strong>{{ data.calories }} kcal</strong>
+  </div>
+  <div class="metric-chip mini">
+    <span>Protein</span>
+    <strong>{{ data.protein_g }} g</strong>
+  </div>
+  <div class="metric-chip mini">
+    <span>Carbs</span>
+    <strong>{{ data.carbs_g }} g</strong>
+  </div>
+  <div class="metric-chip mini">
+    <span>Fats</span>
+    <strong>{{ data.fats_g }} g</strong>
+  </div>
+</div>
+{%- endmacro %}
+
+<div class="page-heading">
+  <div>
+    <p class="eyebrow mb-1">Health</p>
+    <h2 class="mb-0">Daily playbook</h2>
+    <p class="text-muted small mb-0">Goal: {{ default_goal|capitalize }} · Level: {{ prefs.fitness_level or 'intermediate' }}</p>
+  </div>
+  <span class="badge-pill">Mind & muscle</span>
+</div>
+
+<div class="row g-3 mt-1">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-body">
+        <p class="eyebrow mb-1">Nutrition</p>
+        <h5 class="card-title mb-3">Macro Targets</h5>
+        <form method="post" action="/health/macros" data-role="macro-form" enctype="multipart/form-data">
+          <div class="row g-2">
+            <div class="col-sm-6">
+              <label class="form-label">Weight (lbs)</label>
+              <input name="weight" class="form-control input-visual" value="{{ default_weight }}" placeholder="e.g., 175">
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label">Goal</label>
+              <select name="goal" class="form-select input-visual">
+                <option value="recomp" {% if default_goal == 'recomp' %}selected{% endif %}>6-Pack + Bulk</option>
+                <option value="cut" {% if default_goal == 'cut' %}selected{% endif %}>Cut / 6-Pack</option>
+                <option value="bulk" {% if default_goal == 'bulk' %}selected{% endif %}>Lean Bulk</option>
+              </select>
+            </div>
+          </div>
+          <div class="mt-2">
+            <label class="form-label">Upload progress photo (abs)</label>
+            <input type="file" name="physique_photo" class="form-control input-visual" accept="image/*">
+            <small class="microcopy">Used privately to fine-tune macro guidance.</small>
+          </div>
+          <button class="btn btn-outline-primary mt-3" type="submit">Refresh macros</button>
+        </form>
+        <div id="macroResult" class="mt-3">
+          {{ metric_grid(macro_defaults) }}
+        </div>
+        <p class="microcopy mb-0 mt-2">{{ hydration }}</p>
+        <p class="microcopy mt-1" id="physiqueInsight">{{ default_insight }}</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-body">
+        <p class="eyebrow mb-1">Meal Lab</p>
+        <h5 class="card-title mb-3">Instant Analysis</h5>
+        <form method="post" action="/health/meal" data-role="meal-form" enctype="multipart/form-data">
+          <label class="form-label">Describe your meal</label>
+          <textarea name="description" class="form-control" rows="2" placeholder="Grilled salmon, jasmine rice, miso soup"></textarea>
+          <div class="mt-2">
+            <label class="form-label">Or upload a meal photo</label>
+            <input type="file" name="meal_image" class="form-control input-visual" accept="image/*">
+            <small class="microcopy">Vision macros coming soon. Image never leaves your session.</small>
+          </div>
+          <button class="btn btn-outline-success mt-3" type="submit">Analyze meal</button>
+        </form>
+        <div id="mealResult" class="mt-3">
+          <p class="microcopy mb-0">Results will appear here.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mt-1" data-coach-endpoint="{{ url_for('health.coach') }}?goal={{ goal_value }}&level={{ level_value }}">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <div>
+            <p class="eyebrow mb-1">Training</p>
+            <h5 class="card-title mb-0">Today's Workout</h5>
+          </div>
+          <button class="btn btn-outline-primary btn-sm" data-role="workout-toggle">Toggle</button>
+        </div>
+        <div class="ai-output ai-text reading-panel collapsed" data-role="coach-panel" data-type="workout">
+          <span class="microcopy">Agents crafting your sets...</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <div>
+            <p class="eyebrow mb-1">Preview</p>
+            <h5 class="card-title mb-0">Body Transformation</h5>
+          </div>
+          <button class="btn btn-outline-primary btn-sm" data-role="preview-toggle">Toggle</button>
+        </div>
+        <div class="ai-output ai-text reading-panel collapsed" data-role="coach-panel" data-type="preview">
+          <span class="microcopy">Rendering your 8-week projection...</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mt-1">
+  <div class="col-12">
+    <div class="card h-100">
+      <div class="card-body">
+        <p class="eyebrow mb-1">Visualize</p>
+        <h5 class="card-title mb-3">See your future appearance</h5>
+        <p class="microcopy">Upload a snapshot (face, body, or abs) and choose a timeline. UpliftPal will describe how your physique can evolve if you lock in the plan.</p>
+        <form method="post" action="{{ url_for('health.vision') }}" data-role="vision-form" enctype="multipart/form-data" class="row g-3 align-items-end">
+          <div class="col-sm-4">
+            <label class="form-label">Timeline</label>
+            <select name="weeks" class="form-select input-visual">
+              <option value="8">8 weeks</option>
+              <option value="12" selected>12 weeks</option>
+              <option value="16">16 weeks</option>
+              <option value="24">24 weeks</option>
+            </select>
+          </div>
+          <div class="col-sm-5">
+            <label class="form-label">Reference photo (optional)</label>
+            <input type="file" name="reference_photo" class="form-control input-visual" accept="image/*">
+            <small class="microcopy">Private upload; used for future AI renders.</small>
+          </div>
+          <div class="col-sm-3">
+            <button class="btn btn-outline-primary w-100" type="submit">Preview look</button>
+          </div>
+        </form>
+        <div id="visionResult" class="ai-output ai-text reading-panel mt-3">
+          <span class="microcopy">Bring your future self into focus in seconds.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

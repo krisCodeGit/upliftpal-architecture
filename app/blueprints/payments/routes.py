@@ -1,0 +1,37 @@
+"""Stripe checkout helpers for premium upgrades."""
+
+import stripe, os
+from flask import render_template, request, redirect, url_for, flash
+from flask_login import login_required
+from . import payments_bp
+
+@payments_bp.record_once
+def _stripe_setup(state):
+    # Configure Stripe key once when the blueprint registers
+    stripe.api_key = state.app.config.get("STRIPE_SECRET_KEY") or os.getenv("STRIPE_SECRET_KEY", "")
+
+@payments_bp.route("/checkout")
+@login_required
+def checkout():
+    price_id = os.getenv("PREMIUM_PRICE_ID", "")
+    if not price_id:
+        flash("Stripe price id not configured.", "warning")
+        return redirect(url_for("dashboard"))
+    session = stripe.checkout.Session.create(
+        mode="subscription",
+        line_items=[{"price": price_id, "quantity": 1}],
+        success_url=request.url_root.rstrip("/") + url_for("payments.success"),
+        cancel_url=request.url_root.rstrip("/") + url_for("payments.cancel"),
+    )
+    return render_template("payments/checkout.html", checkout_url=session.url)
+
+@payments_bp.route("/success")
+@login_required
+def success():
+    flash("If payment succeeded, premium will be activated shortly.", "success")
+    return render_template("payments/success.html")
+
+@payments_bp.route("/cancel")
+@login_required
+def cancel():
+    return render_template("payments/cancel.html")

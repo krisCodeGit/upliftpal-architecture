@@ -1,0 +1,16 @@
+"""Simple settings shim pulling secrets from the environment."""
+
+import os
+
+class Config:
+    SECRET_KEY = os.getenv("SECRET_KEY", "dev-secret")
+    SQLALCHEMY_DATABASE_URI = os.getenv("DATABASE_URL", "sqlite:///upliftpal.db")
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
+
+    STRIPE_PUBLIC_KEY = os.getenv("STRIPE_PUBLIC_KEY", "")
+    STRIPE_SECRET_KEY = os.getenv("STRIPE_SECRET_KEY", "")
+    STRIPE_WEBHOOK_SECRET = os.getenv("STRIPE_WEBHOOK_SECRET", "")
+    PREMIUM_PRICE_ID = os.getenv("PREMIUM_PRICE_ID", "")
+
+    OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
+    OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")

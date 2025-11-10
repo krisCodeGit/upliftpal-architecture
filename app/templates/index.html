@@ -1,0 +1,93 @@
+<!-- Hero / marketing splash for the landing experience -->
+{% extends "base.html" %}
+{% block content %}
+<section class="hero hero-canvas text-center">
+  <div class="hero-overlay"></div>
+  <div class="hero-content">
+    <div class="hero-logo-shell animate-runner">
+      <img src="{{ url_for('static', filename='img/upliftpal_logo.jpg') }}" alt="UpliftPal logo">
+    </div>
+    <p class="hero-tagline mt-3">Your AI pal for money moves and wellness wins.</p>
+    <p class="hero-subcopy">“Wall Street gut checks with on-call coaching, so you can chase plays, stay strong, and still live your life - no nerdy dashboards, no 24/7 grind.”</p>
+    {% if current_user.is_authenticated %}
+      <p class="microcopy mt-3">Signed in as {{ current_user.username }}.</p>
+      <div class="cta-row d-flex justify-content-center gap-2 mt-4">
+        <a href="/dashboard" class="btn btn-primary btn-lg px-4 pulse-cta">Go to dashboard</a>
+        <a href="/auth/logout" class="btn btn-ghost btn-lg px-4">Logout</a>
+      </div>
+    {% else %}
+      <div class="cta-row d-flex justify-content-center gap-2 mt-4">
+        <a href="/auth/register" class="btn btn-primary btn-lg px-4 pulse-cta">Start my 30-day free trial</a>
+        <a href="#pillars" class="btn btn-outline-primary btn-lg px-4 delayed-fade">See how it works ↓</a>
+      </div>
+    {% endif %}
+    <div class="hero-live mt-4" data-role="live-agent-feed">
+      <p class="eyebrow mb-1">Agent feed</p>
+      <p class="live-line">Agentic AI is spinning up...</p>
+    </div>
+    <div class="hero-ticker mt-4">
+      <div class="ticker" data-role="social-ticker">
+        <span>NVDA +2.4% pre-market — AI flows ripping</span>
+        <span>SPY 0DTE desk: 3:1 R/R setup live</span>
+        <span>TSLA IV crush -12% after earnings</span>
+        <span>Macros dialed today: 12,430 meals</span>
+      </div>
+    </div>
+    <p class="footer-note mt-4">By continuing you agree to the basic terms. Premium unlocks anytime. No pressure, just progress.</p>
+  </div>
+ </div>
+</section>
+
+<div class="home-shell">
+  <section id="pillars" class="hero-pillars row g-3">
+    <article class="col-md-6">
+      <div class="pillar-card hover-lift">
+        <div class="pillar-icon"><span>📈</span></div>
+        <p class="eyebrow mb-2">Wealth</p>
+        <h4>0DTE Alpha Engine</h4>
+        <p>Agentic AI scans momentum, VWAP, and volume to drop plays in under a second.</p>
+        <ul class="feature-list">
+          <li>Market tone + mag7 sentiment snapshot</li>
+          <li>Hedge fund & congressional buys/sells</li>
+          <li>Auto position sizing + risk</li>
+        </ul>
+        <p class="stat">+41% avg win rate (backtested)</p>
+        <a href="/wealth" class="btn btn-outline-primary w-100 mt-3">Get trade alerts</a>
+      </div>
+    </article>
+    <article class="col-md-6">
+      <div class="pillar-card hover-lift">
+        <div class="pillar-icon"><span>💪</span></div>
+        <p class="eyebrow mb-2">Health</p>
+        <h4>Future-Self Generator</h4>
+        <p>See your 90-day transformation with macros, workouts, and vision previews—no photo stored.</p>
+        <ul class="feature-list">
+          <li>Daily meal plan + macro targets</li>
+          <li>Workout plan tailored to your goal</li>
+          <li>3 goal presets: Cut, Recomp, Lean bulk</li>
+        </ul>
+        <p class="stat">10,000+ macros dialed daily</p>
+        <a href="/health" class="btn btn-outline-primary w-100 mt-3">Preview my body</a>
+      </div>
+    </article>
+  </section>
+
+  <section class="quote-rotator" data-role="quote-rotator">
+    <p class="quote-line">“Discipline is choosing between what you want now and what you want most.”</p>
+    <a href="/auth/register" class="quote-cta">Get today’s quote →</a>
+  </section>
+
+  <footer class="homepage-footer mt-5 text-center">
+    <p>Flask • OpenAI • AWS • Stripe</p>
+    <p>© 2025 UpliftPal. All rights reserved.</p>
+  </footer>
+</div>
+
+<div class="sticky-premium" data-role="sticky-premium">
+  <div>
+    <strong>Unlock real-time 0DTE AI + body previews</strong>
+    <p>$5/month after 30-day trial</p>
+  </div>
+  <a href="/auth/register" class="btn btn-primary">Upgrade now</a>
+</div>
+{% endblock %}

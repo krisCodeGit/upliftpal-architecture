@@ -1,0 +1,270 @@
+const fetchJSON = async (endpoint) => {
+  const res = await fetch(endpoint, { headers: { "X-Requested-With": "XMLHttpRequest" } });
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  return res.json();
+};
+
+const renderMacroResult = (container, data) => {
+  if (!container) return;
+  const stats = data.macros || data;
+  const entries = [
+    { label: "Calories", value: `${stats.calories} kcal` },
+    { label: "Protein", value: `${stats.protein_g} g` },
+    { label: "Carbs", value: `${stats.carbs_g} g` },
+    { label: "Fats", value: `${stats.fats_g} g` },
+  ];
+  container.innerHTML = `
+    <div class="metric-grid">
+      ${entries
+        .map(
+          (item) => `
+        <div class="metric-chip">
+          <span>${item.label}</span>
+          <strong>${item.value}</strong>
+        </div>`
+        )
+        .join("")}
+    </div>
+  `;
+};
+
+const renderMealResult = (container, text, imageUrl) => {
+  if (!container) return;
+  let html = `<pre class="ai-output small">${text}</pre>`;
+  if (imageUrl) {
+    html += `<div class="ai-image"><img src="data:image/png;base64,${imageUrl}" alt="Meal render"></div>`;
+  }
+  container.innerHTML = html;
+};
+
+const attachForms = () => {
+  const macroForm = document.querySelector('[data-role="macro-form"]');
+  const macroTarget = document.getElementById("macroResult");
+  if (macroForm) {
+    macroForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const fd = new FormData(macroForm);
+      const res = await fetch(macroForm.action, { method: "POST", body: fd });
+      if (!res.ok) {
+        renderMacroResult(macroTarget, {
+          macros: {
+            calories: 0,
+            protein_g: 0,
+            carbs_g: 0,
+            fats_g: 0,
+          },
+        });
+        return;
+      }
+      const data = await res.json();
+      renderMacroResult(macroTarget, data);
+      const insight = document.getElementById("physiqueInsight");
+      if (insight) {
+        insight.textContent = data.insight || "";
+      }
+    });
+  }
+
+  const mealForm = document.querySelector('[data-role="meal-form"]');
+  const mealTarget = document.getElementById("mealResult");
+  if (mealForm) {
+    mealForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const fd = new FormData(mealForm);
+      const res = await fetch(mealForm.action, { method: "POST", body: fd });
+      const data = res.ok ? await res.json() : { analysis: "Unable to reach AI right now." };
+      renderMealResult(mealTarget, data.analysis || "No analysis available.", data.image);
+      const existing = mealTarget.querySelector(".microcopy.note");
+      if (existing) existing.remove();
+      if (data.note) {
+        mealTarget.insertAdjacentHTML("beforeend", `<p class="microcopy mt-2 note">${data.note}</p>`);
+      }
+    });
+  }
+};
+
+const hydrateIdeasBoard = async () => {
+  const board = document.querySelector("[data-role=\"ideas-board\"]");
+  if (!board) return;
+  const endpoint = board.dataset.endpoint;
+  if (!endpoint) return;
+  try {
+    const data = await fetchJSON(endpoint);
+    const blocks = data.blocks || [];
+    if (!blocks.length) {
+      board.innerHTML = `<div class=\"idea-card\"><p>${data.raw || "[AI agents resting]"}</p></div>`;
+      return;
+    }
+    board.innerHTML = "";
+    blocks.forEach((block) => {
+      const card = document.createElement("div");
+      card.className = "idea-card";
+      card.innerHTML = `
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <strong>${block.ticker || block.title || "Ticker"}</strong>
+          <span class="badge text-bg-dark">${(block.bias || "").toUpperCase()}</span>
+        </div>
+        <p class="microcopy mb-1">Levels: ${(block.levels || []).join(" • ")}</p>
+        <p class="microcopy mb-1">Momentum: ${block.momentum || ""}</p>
+        <p class="microcopy mb-0">Risk: ${block.risk || ""}</p>
+      `;
+      board.appendChild(card);
+    });
+  } catch (error) {
+    board.innerHTML = `<div class="idea-card"><p class="microcopy">[AI delay] ${error.message}</p></div>`;
+  }
+};
+
+const setPanelText = (panel, text) => {
+  panel.innerHTML = "";
+  const lines = (text || "").split("\n");
+  lines.forEach((line, index) => {
+    const span = document.createElement("span");
+    span.textContent = line;
+    panel.appendChild(span);
+    if (index !== lines.length - 1) {
+      panel.appendChild(document.createElement("br"));
+    }
+  });
+};
+
+const cycleHeroFeed = () => {
+  const liveTile = document.querySelector("[data-role='live-agent-feed']");
+  if (!liveTile) return;
+  const line = liveTile.querySelector(".live-line");
+  if (!line) return;
+  const messages = [
+    "Agentic AI is scanning Mag7 price action...",
+    "Health coach is sketching tomorrow’s workout...",
+    "Trade desk mapping VWAP, options flow, and risk...",
+    "Future-self preview warming up the render engines...",
+  ];
+  let index = 0;
+  const swap = () => {
+    index = (index + 1) % messages.length;
+    line.textContent = messages[index];
+  };
+  setInterval(swap, 4000);
+};
+
+const rotateQuotes = () => {
+  const line = document.querySelector("[data-role='quote-rotator'] .quote-line");
+  if (!line) return;
+  const quotes = [
+    "\"Discipline is choosing between what you want now and what you want most.\"",
+    "\"The market pays you to be disciplined, not right.\"",
+    "\"Your body keeps the score. Feed it wins.\"",
+  ];
+  let index = 0;
+  setInterval(() => {
+    index = (index + 1) % quotes.length;
+    line.textContent = quotes[index];
+  }, 8000);
+};
+
+const primeTicker = () => {
+  const ticker = document.querySelector("[data-role='social-ticker']");
+  if (!ticker) return;
+  if (ticker.dataset.duplicated === "true") return;
+  ticker.innerHTML += ticker.innerHTML;
+  ticker.dataset.duplicated = "true";
+};
+
+const initStickyCTA = () => {
+  const bar = document.querySelector("[data-role='sticky-premium']");
+  if (!bar) return;
+  let lastY = window.scrollY;
+  window.addEventListener("scroll", () => {
+    const current = window.scrollY;
+    if (current < lastY && current > 200) {
+      bar.classList.add("show");
+    } else {
+      bar.classList.remove("show");
+    }
+    lastY = current;
+  });
+};
+
+const hydrateCoachPanels = async () => {
+  const section = document.querySelector("[data-coach-endpoint]");
+  if (!section) return;
+  const endpoint = section.dataset.coachEndpoint;
+  const panels = section.querySelectorAll("[data-role='coach-panel']");
+  panels.forEach((panel) => {
+    panel.classList.add("is-loading");
+  });
+  try {
+    const data = await fetchJSON(endpoint);
+    panels.forEach((panel) => {
+      const type = panel.dataset.type;
+      const content = type === "preview" ? data.preview : data.workout;
+      setPanelText(panel, content || "[Awaiting coach]");
+      panel.classList.remove("is-loading");
+    });
+  } catch (error) {
+    panels.forEach((panel) => {
+      panel.innerHTML = `<span class="microcopy">[AI delay] ${error.message}</span>`;
+      panel.classList.remove("is-loading");
+    });
+  }
+};
+
+const hydrateVision = () => {
+  const form = document.querySelector("[data-role='vision-form']");
+  const target = document.getElementById("visionResult");
+  if (!form || !target) return;
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    target.innerHTML = `<span class="microcopy">AI sketching your future look...</span>`;
+    const fd = new FormData(form);
+    try {
+      const res = await fetch(form.action, { method: "POST", body: fd });
+      const payload = await res.json();
+      let html = "";
+      if (payload.image) {
+        html += `<div class="ai-image mb-3"><img src="data:image/png;base64,${payload.image}" alt="Future self render"></div>`;
+      }
+      html += `<pre class="ai-output small">${payload.preview || "[No preview available]"} </pre>`;
+      target.innerHTML = html;
+    } catch (error) {
+      target.innerHTML = `<span class="microcopy">[AI delay] ${error.message}</span>`;
+    }
+  });
+};
+
+const bootstrapApp = () => {
+  attachForms();
+  hydrateIdeasBoard();
+  hydrateCoachPanels();
+  hydrateVision();
+  cycleHeroFeed();
+  rotateQuotes();
+  primeTicker();
+  initStickyCTA();
+  const toggle = document.querySelector("[data-role='sentiment-toggle']");
+  const stream = document.querySelector("[data-role='sentiment-stream']");
+  if (toggle && stream) {
+    toggle.addEventListener("click", () => stream.classList.toggle("collapsed"));
+  }
+  const initToggle = (btnSelector, panelSelector, collapsedText="Show", expandedText="Hide") => {
+    const btn = document.querySelector(btnSelector);
+    const panel = document.querySelector(panelSelector);
+    if (!btn || !panel) return;
+    const updateLabel = () => {
+      btn.textContent = panel.classList.contains("collapsed") ? collapsedText : "Hide";
+    };
+    btn.addEventListener("click", () => {
+      panel.classList.toggle("collapsed");
+      updateLabel();
+    });
+    updateLabel();
+  };
+  initToggle("[data-role='ideas-toggle']", "[data-role='ideas-board']");
+  initToggle("[data-role='sizing-toggle']", "[data-role='sizing-grid']");
+  initToggle("[data-role='workout-toggle']", "[data-role='coach-panel'][data-type='workout']");
+  initToggle("[data-role='preview-toggle']", "[data-role='coach-panel'][data-type='preview']");
+};
+
+document.addEventListener("DOMContentLoaded", bootstrapApp);

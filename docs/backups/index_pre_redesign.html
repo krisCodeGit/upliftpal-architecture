@@ -1,0 +1,61 @@
+<!-- Hero / marketing splash for the landing experience -->
+{% extends "base.html" %}
+{% block content %}
+<section class="hero text-center">
+  <div class="hero-logo-shell">
+    <img src="{{ url_for('static', filename='img/upliftpal_logo.jpg') }}" alt="UpliftPal logo">
+  </div>
+  <p class="hero-tagline mt-4">Meet your lowkey AI pal for money moves and wellness wins.</p>
+  <p class="hero-subcopy">UpliftPal mixes Wall Street gut checks with on-call coaching, so you can chase plays, stay strong, and still live your life—no nerdy dashboards, no 24/7 grind.</p>
+  {% if current_user.is_authenticated %}
+    <p class="microcopy mt-3">Signed in as {{ current_user.username }}.</p>
+    <div class="cta-row d-flex justify-content-center gap-2 mt-4">
+      <a href="/dashboard" class="btn btn-primary btn-lg px-4">Go to dashboard</a>
+      <a href="/auth/logout" class="btn btn-ghost btn-lg px-4">Logout</a>
+    </div>
+  {% else %}
+    <div class="cta-row d-flex justify-content-center gap-2 mt-4">
+      <a href="/auth/register" class="btn btn-primary btn-lg px-4">Get started</a>
+      <a href="/auth/login" class="btn btn-outline-primary btn-lg px-4">Log in</a>
+    </div>
+  {% endif %}
+  <div class="hero-marquee mt-4">
+    <span>Agentic AI trade desk</span>
+    <span>Future-self previews</span>
+    <span>Mindful macros</span>
+    <span>Premium when you’re ready</span>
+  </div>
+  <div class="hero-live mt-4" data-role="live-agent-feed">
+    <p class="eyebrow mb-1">Agent feed</p>
+    <p class="live-line">Agentic AI is spinning up...</p>
+  </div>
+  <p class="footer-note mt-4">By continuing you agree to the basic terms. Premium unlocks anytime. No pressure, just progress.</p>
+</section>
+
+<section class="hero-pillars row g-3 mt-4">
+  <article class="col-md-4">
+    <div class="pillar-card">
+      <p class="eyebrow mb-2">Wealth</p>
+      <h4>Desk-grade signals</h4>
+      <p>AI tracks Mag7 + macro flows, position sizing, and congressional trades so retail feels institutional.</p>
+      <span class="tag-pill">Risk-on</span>
+    </div>
+  </article>
+  <article class="col-md-4">
+    <div class="pillar-card">
+      <p class="eyebrow mb-2">Health</p>
+      <h4>Body + brain synergy</h4>
+      <p>Daily workouts, macro targets, and transformation previews keep you energized for the markets and life.</p>
+      <span class="tag-pill">Energy up</span>
+    </div>
+  </article>
+  <article class="col-md-4">
+    <div class="pillar-card">
+      <p class="eyebrow mb-2">Platform</p>
+      <h4>Minimalist future</h4>
+      <p>Stripe subscriptions, AWS scale, and a freemium runway designed to feel like a billion-dollar super-app.</p>
+      <span class="tag-pill">Built to scale</span>
+    </div>
+  </article>
+</section>
+{% endblock %}

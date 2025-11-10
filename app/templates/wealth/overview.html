@@ -1,0 +1,147 @@
+<!-- Wealth dashboard: sentiment, hedge tracker, AI ideas, sizing -->
+{% extends "base.html" %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow mb-1">Wealth</p>
+    <h2 class="mb-0">Signal board</h2>
+    <p class="text-muted small mb-0">Watchlist: {{ focus_label }}</p>
+  </div>
+  <span class="badge-pill">Premium toolbox</span>
+</div>
+
+<form method="post" class="card watchlist-panel mt-3">
+  <div class="card-body row g-3 align-items-end">
+    <div class="col-lg-6">
+      <label class="form-label small text-uppercase">Watchlist</label>
+      <input name="watchlist" class="form-control" value="{{ watchlist_value }}" placeholder="NVDA, MSFT, AAPL, SPY">
+    </div>
+    <div class="col-md-3 col-lg-2">
+      <label class="form-label small text-uppercase">Capital (USD)</label>
+      <input name="capital" type="number" step="100" class="form-control" value="{{ '%.0f'|format(capital_value) }}">
+    </div>
+    <div class="col-md-3 col-lg-2">
+      <label class="form-label small text-uppercase">Risk %</label>
+      <input name="risk_pct" type="number" step="0.25" class="form-control" value="{{ risk_pct_value }}">
+    </div>
+    <div class="col-md-12 col-lg-2">
+      <button class="btn btn-outline-primary w-100" type="submit">Update board</button>
+    </div>
+  </div>
+</form>
+
+<div class="row g-3 mt-1">
+  <div class="col-lg-7">
+    <div class="card h-100 sentiment-card">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div>
+            <p class="eyebrow mb-1">Agentic AI Market tone</p>
+            <h5 class="card-title mb-0">Sentiment Snapshot</h5>
+          </div>
+          <button class="btn btn-outline-primary btn-sm" data-role="sentiment-toggle">Toggle list</button>
+        </div>
+        <p class="mb-3">{{ sentiment.summary }}</p>
+        <div class="sentiment-stream collapsed" data-role="sentiment-stream">
+          <p class="microcopy mb-3">AI watches your list the way a desk analyst would—scoring each name as flows shift.</p>
+          {% for row in sentiment.entries %}
+          <div class="sentiment-row">
+            <span class="tag-pill">{{ row.ticker }}</span>
+            <div class="flex-grow-1">
+              <div class="d-flex align-items-center justify-content-between">
+                <strong>{{ row.bias }}</strong>
+                <span class="text-muted small">score {{ row.score }}</span>
+              </div>
+              <small class="text-muted">{{ row.note }}</small>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-body">
+        <p class="eyebrow mb-1">Hedge & Congress</p>
+        <h5 class="card-title mb-3">Tracking alpha flows</h5>
+        <p class="microcopy">Agentic AI summarizes the juiciest disclosures so you see what whales and lawmakers just did.</p>
+        <ul class="list-tidy">
+          {% for tracker in trackers %}
+          <li>
+            <div class="d-flex justify-content-between align-items-center">
+              <strong>{{ tracker.entity }}</strong>
+              <span class="text-muted small">{{ tracker.alpha }}</span>
+            </div>
+            <small class="text-muted">{{ tracker.move }}</small>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mt-1">
+  <div class="col-12">
+    <div class="card h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div>
+            <p class="eyebrow mb-1">AI flow</p>
+            <h5 class="card-title mb-0">Agentic 0DTE tradeboard</h5>
+          </div>
+          <button class="btn btn-outline-primary btn-sm" data-role="ideas-toggle">Toggle board</button>
+        </div>
+        <div class="ideas-grid collapsed" data-role="ideas-board" data-endpoint="{{ url_for('wealth.ai_ideas') }}?tickers={{ watchlist_value|urlencode }}">
+          <div class="idea-card">
+            <p class="microcopy">AI agents thinking...</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mt-1">
+  <div class="col-12">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <div>
+        <p class="eyebrow mb-1">Sizing</p>
+        <h5 class="card-title mb-0">Position Blueprint</h5>
+      </div>
+      <button class="btn btn-outline-primary btn-sm" data-role="sizing-toggle">Toggle sizing</button>
+    </div>
+  </div>
+</div>
+<div class="sizing-table-wrapper collapsed" data-role="sizing-grid">
+  <table class="table table-dark table-sm position-table mb-0">
+    <thead>
+      <tr>
+        <th>Ticker</th>
+        <th>Risk %</th>
+        <th>Size</th>
+        <th>Entry</th>
+        <th>Stop</th>
+        <th>Target</th>
+        <th>Risk $</th>
+        <th>Reward (R)</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for block in sizing_cards %}
+      <tr>
+        <td>{{ block.ticker }}</td>
+        <td>{{ block.sizing.risk_pct }}%</td>
+        <td>{{ block.sizing.position_size }} shares</td>
+        <td>{{ block.sizing.entry }}</td>
+        <td>{{ block.sizing.stop }}</td>
+        <td>{{ block.sizing.target }}</td>
+        <td>${{ "%.0f"|format(block.sizing.risk_per_trade) }}</td>
+        <td>{{ block.sizing.r_multiple }}R</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

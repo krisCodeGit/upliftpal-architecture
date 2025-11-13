@@ -14,18 +14,30 @@ def _supports_temperature(model: str) -> bool:
     return model not in {"gpt-5o-nano", "gpt-5-nano", "gpt-5-mini"}
 
 def complete(system: str, user: str, model: str | None = None, temperature: float = 0.4) -> str:
-    model = model or os.getenv("OPENAI_MODEL", "gpt-4o-mini")
-    try:
+    primary_model = model or os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+    fallback_model = os.getenv("OPENAI_FALLBACK_MODEL", "gpt-4o-mini")
+
+    def _call(model_name: str):
         client = _client()
         kwargs = {
-            "model": model,
+            "model": model_name,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         }
-        if _supports_temperature(model):
+        if _supports_temperature(model_name):
             kwargs["temperature"] = temperature
         res = client.chat.completions.create(**kwargs)
         return res.choices[0].message.content
+
+    try:
+        return _call(primary_model)
     except Exception as e:
+        message = str(e).lower()
+        invalid_model = "invalid model" in message or "model not found" in message
+        if invalid_model and primary_model != fallback_model:
+            try:
+                return _call(fallback_model)
+            except Exception as fallback_error:
+                return f"[AI error: {e}; fallback error: {fallback_error}]"
         return f"[AI error: {e}]"
 
 def generate_trade_ideas(tickers: List[str]) -> str:

@@ -24,6 +24,7 @@ body{
   color:var(--text);
   min-height:100vh;
   letter-spacing:.01em;
+  overflow-x:hidden;
 }
 
 main.container{
@@ -141,7 +142,7 @@ pre{
 }
 .hero img{
   width:320px;
-  max-width: 38vw;
+  max-width:38vw;
   height:auto;
   filter: drop-shadow(0 8px 16px rgba(0,0,0,.6));
 }
@@ -241,6 +242,10 @@ pre{
   font-size:1.05rem;
   margin-bottom:0;
   color:rgba(255,255,255,.88);
+}
+.cta-row{
+  width:100%;
+  flex-wrap:wrap;
 }
 .hero-pillars{
   margin-top:1rem;
@@ -682,6 +687,44 @@ textarea.form-control{ min-height:90px; }
   }
   .sticky-premium.show{
     transform:none;
+  }
+}
+@media (max-width: 768px){
+  .hero{
+    padding:4.5rem .75rem 3rem;
+  }
+  .hero-canvas{
+    padding:2.75rem 1rem 2.25rem;
+    border-radius:24px;
+  }
+  .hero-content{
+    padding:1rem 0.25rem;
+  }
+  .hero-logo-shell{
+    margin:0 auto;
+  }
+  .home-shell{
+    padding:0 .85rem 3rem;
+    margin-top:2.5rem;
+  }
+  .cta-row{
+    flex-direction:column;
+    align-items:stretch;
+  }
+  .cta-row .btn{
+    width:100%;
+  }
+  .hero-live,
+  .hero-ticker,
+  .hero-marquee{
+    align-self:stretch;
+    text-align:left;
+  }
+  .hero-live{
+    min-width:0;
+  }
+  .pillar-card{
+    padding:1.35rem;
   }
 }
 

@@ -1,0 +1,9 @@
+# Ignore Virtual environment for Dev from committing to Git for Production
+venv/
+# Ignore env variables like API key for Dev from committing to Git for Production
+#.env/
+logs/
+__pycache__/
+*.pyc
+*.DS_Store
+

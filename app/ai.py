@@ -13,31 +13,40 @@ def _client():
 def _supports_temperature(model: str) -> bool:
     return model not in {"gpt-5o-nano", "gpt-5-nano", "gpt-5-mini"}
 
+def _chat(messages, *, model: str | None = None, temperature: float | None = 0.4) -> str:
+    primary = model or os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+    fallback = os.getenv("OPENAI_FALLBACK_MODEL", "gpt-4o-mini")
+    tried = set()
+    last_error: Exception | None = None
+    for candidate in filter(None, [primary, fallback]):
+        if candidate in tried:
+            continue
+        tried.add(candidate)
+        try:
+            client = _client()
+            kwargs = {"model": candidate, "messages": messages}
+            if temperature is not None and _supports_temperature(candidate):
+                kwargs["temperature"] = temperature
+            res = client.chat.completions.create(**kwargs)
+            return res.choices[0].message.content
+        except Exception as err:
+            last_error = err
+            err_text = str(err).lower()
+            invalid_model = "invalid model" in err_text or "model not found" in err_text
+            transient = "502" in err_text or "gateway" in err_text or "timeout" in err_text
+            # Try the next model if we have not exhausted options yet.
+            if candidate != fallback and (invalid_model or transient):
+                continue
+            break
+    if last_error:
+        raise last_error
+    raise RuntimeError("No OpenAI model available")
+
 def complete(system: str, user: str, model: str | None = None, temperature: float = 0.4) -> str:
-    primary_model = model or os.getenv("OPENAI_MODEL", "gpt-4o-mini")
-    fallback_model = os.getenv("OPENAI_FALLBACK_MODEL", "gpt-4o-mini")
-
-    def _call(model_name: str):
-        client = _client()
-        kwargs = {
-            "model": model_name,
-            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-        }
-        if _supports_temperature(model_name):
-            kwargs["temperature"] = temperature
-        res = client.chat.completions.create(**kwargs)
-        return res.choices[0].message.content
-
+    messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
     try:
-        return _call(primary_model)
+        return _chat(messages, model=model, temperature=temperature)
     except Exception as e:
-        message = str(e).lower()
-        invalid_model = "invalid model" in message or "model not found" in message
-        if invalid_model and primary_model != fallback_model:
-            try:
-                return _call(fallback_model)
-            except Exception as fallback_error:
-                return f"[AI error: {e}; fallback error: {fallback_error}]"
         return f"[AI error: {e}]"
 
 def generate_trade_ideas(tickers: List[str]) -> str:
@@ -80,12 +89,13 @@ def analyze_meal(description: str, photo: Optional[bytes] = None, photo_mime: Op
     ]
 
     try:
-        client = _client()
-        res = client.chat.completions.create(
+        return _chat(
+            [
+                {"role": "system", "content": system},
+                {"role": "user", "content": content},
+            ],
             model=model,
-            messages=[{"role": "system", "content": system}, {"role": "user", "content": content}],
         )
-        return res.choices[0].message.content
     except Exception as e:
         return f"[AI error: {e}]"
 
@@ -106,12 +116,13 @@ def analyze_macro_photo(goal: str, weight_lbs: float, photo: Optional[bytes], ph
         {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{image_b64}"}},
     ]
     try:
-        client = _client()
-        res = client.chat.completions.create(
+        return _chat(
+            [
+                {"role": "system", "content": system},
+                {"role": "user", "content": content},
+            ],
             model=model,
-            messages=[{"role": "system", "content": system}, {"role": "user", "content": content}],
         )
-        return res.choices[0].message.content
     except Exception as e:
         print(f"[macro-photo-error] goal={goal} weight={weight_lbs} error={e}")
         return None

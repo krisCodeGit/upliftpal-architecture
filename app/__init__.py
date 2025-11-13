@@ -2,6 +2,7 @@
 
 import os
 import logging
+import logging.config
 from pathlib import Path
 from flask import Flask
 from flask_sqlalchemy import SQLAlchemy
@@ -16,29 +17,48 @@ def _configure_logging(app: Flask):
     flag = os.getenv("AI_LOGGING_ENABLED", "").lower()
     enabled = flag in {"1", "true", "yes", "on"}
     if not enabled:
+        # Ensure any previous run does not keep file handlers open.
+        logging.getLogger("upliftpal").handlers.clear()
+        logging.getLogger("upliftpal.ai").handlers.clear()
+        logging.getLogger("upliftpal.health").handlers.clear()
         return
 
     project_root = Path(app.root_path).parent
     logs_dir = project_root / "logs"
     logs_dir.mkdir(exist_ok=True)
-
     log_file = logs_dir / "app.log"
+
     mode = "a"
     if os.environ.get("UPLIFTPAL_LOG_INITIALIZED") != "1":
         mode = "w"
         os.environ["UPLIFTPAL_LOG_INITIALIZED"] = "1"
 
-    handler = logging.FileHandler(log_file, mode=mode, encoding="utf-8")
-    handler.setLevel(logging.INFO)
-    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s [%(name)s] %(message)s"))
-
-    logger = logging.getLogger("upliftpal")
-    logger.setLevel(logging.INFO)
-    logger.propagate = False
-    for existing in list(logger.handlers):
-        logger.removeHandler(existing)
-    logger.addHandler(handler)
-    logger.info("AI logging enabled. Writing to %s", log_file)
+    logging.config.dictConfig(
+        {
+            "version": 1,
+            "formatters": {
+                "default": {
+                    "format": "%(asctime)s %(levelname)s [%(name)s] %(message)s",
+                }
+            },
+            "handlers": {
+                "file": {
+                    "class": "logging.FileHandler",
+                    "filename": str(log_file),
+                    "mode": mode,
+                    "encoding": "utf-8",
+                    "formatter": "default",
+                    "level": "INFO",
+                }
+            },
+            "loggers": {
+                "upliftpal": {"handlers": ["file"], "level": "INFO", "propagate": False},
+                "upliftpal.ai": {"handlers": ["file"], "level": "INFO", "propagate": False},
+                "upliftpal.health": {"handlers": ["file"], "level": "INFO", "propagate": False},
+            },
+        }
+    )
+    logging.getLogger("upliftpal").info("AI logging enabled. Writing to %s", log_file)
 
 def create_app(test_config=None):
     load_dotenv()
@@ -50,6 +70,8 @@ def create_app(test_config=None):
     db.init_app(app)
     login_manager.init_app(app)
 
+    _configure_logging(app)
+
     from app.blueprints.auth.routes import auth_bp
     from app.blueprints.wealth.routes import wealth_bp
     from app.blueprints.health.routes import health_bp
@@ -59,8 +81,6 @@ def create_app(test_config=None):
     app.register_blueprint(wealth_bp, url_prefix="/wealth")
     app.register_blueprint(health_bp, url_prefix="/health")
     app.register_blueprint(payments_bp, url_prefix="/pay")
-
-    _configure_logging(app)
 
     @app.route("/")
     def index():

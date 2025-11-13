@@ -421,20 +421,22 @@ pre{
 }
 .form-control, .form-select{
   background:linear-gradient(180deg, rgba(19,17,18,.95), rgba(9,8,9,.98));
-  color:var(--text);
+  color:rgba(255,255,255,.92);
   border:1px solid rgba(255,255,255,.08);
   border-radius:14px;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 8px 20px -18px rgba(0,0,0,.8);
   padding:.65rem .9rem;
-}
-.form-control,
-.form-select{
-  color:rgba(255,255,255,.92);
+  caret-color:#45f6c0;
 }
 .form-control::placeholder{ color:#9a948a; opacity:.85; }
+.form-control::selection,
+.form-select::selection{
+  background:rgba(69,246,192,.25);
+}
 .form-control:focus, .form-select:focus{
   border-color:var(--accent-2);
   box-shadow:0 0 0 0.15rem rgba(124,199,255,.12), inset 0 1px 0 rgba(255,255,255,.1);
+  color:rgba(255,255,255,.98);
 }
 textarea.form-control{ min-height:90px; }
 .form-control.input-visual,

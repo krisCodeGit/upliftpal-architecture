@@ -1,5 +1,6 @@
 """Health blueprint routes leveraging Agentic AI for coaching and visualization."""
 
+import logging
 from flask import render_template, request
 from flask_login import login_required, current_user
 from . import health_bp
@@ -11,6 +12,8 @@ from app.ai import (
     transformation_preview,
     generate_body_render,
 )
+
+logger = logging.getLogger("upliftpal.health")
 
 @health_bp.route("/")
 @login_required
@@ -74,9 +77,13 @@ def _goal_level():
     return goal, level
 
 def _safe_ai(callable_obj, *args):
+    logger.info("AI call start func=%s args=%s", callable_obj.__name__, args)
     try:
-        return callable_obj(*args)
+        result = callable_obj(*args)
+        logger.info("AI call success func=%s", callable_obj.__name__)
+        return result
     except Exception as exc:
+        logger.exception("AI call failed func=%s", callable_obj.__name__)
         return f"[AI error: {exc}]"
 
 @health_bp.route("/ai/coach")

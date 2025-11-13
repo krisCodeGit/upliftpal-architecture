@@ -1,6 +1,8 @@
 """Application factory wiring together blueprints, login, and database."""
 
 import os
+import logging
+from pathlib import Path
 from flask import Flask
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager
@@ -9,6 +11,34 @@ from dotenv import load_dotenv
 db = SQLAlchemy()
 login_manager = LoginManager()
 login_manager.login_view = "auth.login"
+
+def _configure_logging(app: Flask):
+    flag = os.getenv("AI_LOGGING_ENABLED", "").lower()
+    enabled = flag in {"1", "true", "yes", "on"}
+    if not enabled:
+        return
+
+    project_root = Path(app.root_path).parent
+    logs_dir = project_root / "logs"
+    logs_dir.mkdir(exist_ok=True)
+
+    log_file = logs_dir / "app.log"
+    mode = "a"
+    if os.environ.get("UPLIFTPAL_LOG_INITIALIZED") != "1":
+        mode = "w"
+        os.environ["UPLIFTPAL_LOG_INITIALIZED"] = "1"
+
+    handler = logging.FileHandler(log_file, mode=mode, encoding="utf-8")
+    handler.setLevel(logging.INFO)
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s [%(name)s] %(message)s"))
+
+    logger = logging.getLogger("upliftpal")
+    logger.setLevel(logging.INFO)
+    logger.propagate = False
+    for existing in list(logger.handlers):
+        logger.removeHandler(existing)
+    logger.addHandler(handler)
+    logger.info("AI logging enabled. Writing to %s", log_file)
 
 def create_app(test_config=None):
     load_dotenv()
@@ -29,6 +59,8 @@ def create_app(test_config=None):
     app.register_blueprint(wealth_bp, url_prefix="/wealth")
     app.register_blueprint(health_bp, url_prefix="/health")
     app.register_blueprint(payments_bp, url_prefix="/pay")
+
+    _configure_logging(app)
 
     @app.route("/")
     def index():

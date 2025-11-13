@@ -3,8 +3,12 @@
 from __future__ import annotations
 import os
 import base64
+import logging
+import time
 from typing import List, Optional
 from openai import OpenAI
+
+logger = logging.getLogger("upliftpal.ai")
 
 def _client():
     api_key = os.getenv("OPENAI_API_KEY")
@@ -13,27 +17,46 @@ def _client():
 def _supports_temperature(model: str) -> bool:
     return model not in {"gpt-5o-nano", "gpt-5-nano", "gpt-5-mini"}
 
+def _extract_snippet(messages) -> str:
+    if not messages:
+        return ""
+    content = messages[-1].get("content", "")
+    if isinstance(content, str):
+        snippet = content
+    elif isinstance(content, list):
+        snippet = " ".join(chunk.get("text", "") for chunk in content if isinstance(chunk, dict) and chunk.get("type") == "text")
+    else:
+        snippet = str(content)
+    return snippet.replace("\n", " ").strip()[:160]
+
 def _chat(messages, *, model: str | None = None, temperature: float | None = 0.4) -> str:
     primary = model or os.getenv("OPENAI_MODEL", "gpt-4o-mini")
     fallback = os.getenv("OPENAI_FALLBACK_MODEL", "gpt-4o-mini")
     tried = set()
     last_error: Exception | None = None
+    snippet = _extract_snippet(messages)
     for candidate in filter(None, [primary, fallback]):
         if candidate in tried:
             continue
         tried.add(candidate)
+        start = time.monotonic()
+        logger.info("chat attempt model=%s snippet=\"%s\"", candidate, snippet)
         try:
             client = _client()
             kwargs = {"model": candidate, "messages": messages}
             if temperature is not None and _supports_temperature(candidate):
                 kwargs["temperature"] = temperature
             res = client.chat.completions.create(**kwargs)
+            duration = time.monotonic() - start
+            logger.info("chat success model=%s duration=%.2fs", candidate, duration)
             return res.choices[0].message.content
         except Exception as err:
+            duration = time.monotonic() - start
             last_error = err
             err_text = str(err).lower()
             invalid_model = "invalid model" in err_text or "model not found" in err_text
             transient = "502" in err_text or "gateway" in err_text or "timeout" in err_text
+            logger.warning("chat error model=%s duration=%.2fs error=%s", candidate, duration, err)
             # Try the next model if we have not exhausted options yet.
             if candidate != fallback and (invalid_model or transient):
                 continue

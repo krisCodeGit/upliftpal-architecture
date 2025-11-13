@@ -1,5 +1,7 @@
 """Health blueprint routes leveraging Agentic AI for coaching and visualization."""
 
+from concurrent.futures import ThreadPoolExecutor
+
 from flask import render_template, request
 from flask_login import login_required, current_user
 from . import health_bp
@@ -73,8 +75,19 @@ def coach():
     prefs = current_user.preferences
     goal = request.args.get("goal") or (prefs.health_goal if prefs and prefs.health_goal else "recomp")
     level = request.args.get("level") or (prefs.fitness_level if prefs and prefs.fitness_level else "intermediate")
-    workout = generate_workout(goal, level)
-    preview = transformation_preview(goal, level)
+
+    def _safe(callable_obj, *args):
+        try:
+            return callable_obj(*args)
+        except Exception as exc:
+            return f"[AI error: {exc}]"
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        workout_future = executor.submit(_safe, generate_workout, goal, level)
+        preview_future = executor.submit(_safe, transformation_preview, goal, level)
+        workout = workout_future.result()
+        preview = preview_future.result()
+
     return {"workout": workout, "preview": preview}
 
 @health_bp.route("/vision", methods=["POST"])

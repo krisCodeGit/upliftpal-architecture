@@ -7,8 +7,8 @@ from .services import macro_targets, hydration_tip, physique_insight
 from app.ai import (
     generate_workout,
     analyze_meal,
+    analyze_macro_photo,
     transformation_preview,
-    generate_meal_render,
     generate_body_render,
 )
 
@@ -43,8 +43,14 @@ def macros():
         weight = 180.0
     goal = request.form.get("goal", "recomp") or "recomp"
     photo = request.files.get("physique_photo")
+    photo_bytes = None
+    photo_mime = None
+    if photo and photo.filename:
+        photo_bytes = photo.read()
+        photo_mime = photo.mimetype
     macros = macro_targets(weight, goal)
-    insight = physique_insight(goal, bool(photo and photo.filename))
+    ai_insight = analyze_macro_photo(goal, weight, photo_bytes, photo_mime) if photo_bytes else None
+    insight = ai_insight or physique_insight(goal, bool(photo_bytes))
     return {"macros": macros, "insight": insight}
 
 @health_bp.route("/meal", methods=["POST"])
@@ -52,15 +58,14 @@ def macros():
 def meal():
     description = request.form.get("description", "1 bowl chicken burrito with rice and beans")
     meal_image = request.files.get("meal_image")
-    result = analyze_meal(description)
-    note = ""
-    preview_image = None
+    photo_bytes = None
+    photo_mime = None
     if meal_image and meal_image.filename:
-        note = "Meal photo received. Generating vision preview..."
-        preview_image = generate_meal_render(description)
-        if not preview_image:
-            note = "Meal photo received. Vision render unavailable right now."
-    return {"analysis": result, "note": note, "image": preview_image}
+        photo_bytes = meal_image.read()
+        photo_mime = meal_image.mimetype
+    result = analyze_meal(description, photo_bytes, photo_mime)
+    note = "Meal photo analyzed with vision." if photo_bytes else ""
+    return {"analysis": result, "note": note, "image": None}
 
 @health_bp.route("/ai/coach")
 @login_required

@@ -52,10 +52,57 @@ def generate_workout(goal: str, level: str) -> str:
     user = f"Create a 30–40 minute workout for goal={goal}, level={level}. Include warmup, main sets, cooldown."
     return complete(system, user)
 
-def analyze_meal(description: str) -> str:
+def analyze_meal(description: str, photo: Optional[bytes] = None, photo_mime: Optional[str] = None) -> str:
     system = "Estimate macros (protein, carbs, fats) and calories."
-    user = f"Estimate macros and calories for: {description}. Output in a small table."
-    return complete(system, user)
+    user_text = f"Estimate macros and calories for: {description}. Output in a small table."
+
+    if not photo:
+        return complete(system, user_text)
+
+    model = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+    image_b64 = base64.b64encode(photo).decode("utf-8")
+    mime = photo_mime or "image/jpeg"
+    content = [
+        {"type": "text", "text": user_text},
+        {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{image_b64}"}},
+    ]
+
+    try:
+        client = _client()
+        res = client.chat.completions.create(
+            model=model,
+            messages=[{"role": "system", "content": system}, {"role": "user", "content": content}],
+        )
+        return res.choices[0].message.content
+    except Exception as e:
+        return f"[AI error: {e}]"
+
+def analyze_macro_photo(goal: str, weight_lbs: float, photo: Optional[bytes], photo_mime: Optional[str] = None) -> Optional[str]:
+    if not photo:
+        return None
+    system = "You are a certified nutrition coach specializing in macro planning."
+    user_text = (
+        "Assess the athlete's physique from the photo to inform macro targets. "
+        f"Goal: {goal}. Current weight: {weight_lbs:.1f} lbs. "
+        "Give 2-3 short bullet cues covering body fat trends, muscle tone, and priority adjustments."
+    )
+    model = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+    image_b64 = base64.b64encode(photo).decode("utf-8")
+    mime = photo_mime or "image/jpeg"
+    content = [
+        {"type": "text", "text": user_text},
+        {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{image_b64}"}},
+    ]
+    try:
+        client = _client()
+        res = client.chat.completions.create(
+            model=model,
+            messages=[{"role": "system", "content": system}, {"role": "user", "content": content}],
+        )
+        return res.choices[0].message.content
+    except Exception as e:
+        print(f"[macro-photo-error] goal={goal} weight={weight_lbs} error={e}")
+        return None
 
 def summarize_market_sentiment(tickers: List[str]) -> str:
     focus = ", ".join(tickers)
@@ -89,13 +136,6 @@ def _generate_image(prompt: str) -> Optional[str]:
     except Exception as e:
         print(f"[image-generation-error] model={model} prompt={prompt[:60]}... error={e}")
         return None
-
-def generate_meal_render(description: str) -> Optional[str]:
-    prompt = (
-        "Editorial food photo, cinematic light, top-down: "
-        f"{description}. Emphasize macro-friendly plating with clean background."
-    )
-    return _generate_image(prompt)
 
 def generate_body_render(goal: str, level: str, weeks: int) -> Optional[str]:
     prompt = (

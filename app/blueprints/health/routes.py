@@ -15,6 +15,12 @@ from app.ai import (
 
 logger = logging.getLogger("upliftpal.health")
 
+GOAL_LABELS = {
+    "cut": "6-Pack & Lean",
+    "bulk": "6-Pack & Bulk",
+    "recomp": "Mind & Body Harmony",
+}
+
 @health_bp.route("/")
 @login_required
 def overview():
@@ -25,6 +31,7 @@ def overview():
     macro_defaults = macro_targets(default_weight, goal)
     hydration = hydration_tip(goal)
     insight = physique_insight(goal, False)
+    goal_label = GOAL_LABELS.get(goal, goal.title())
     return render_template(
         "health/overview.html",
         prefs=prefs,
@@ -35,6 +42,7 @@ def overview():
         default_insight=insight,
         goal_value=goal,
         level_value=level,
+        goal_label=goal_label,
     )
 
 @health_bp.route("/macros", methods=["POST"])

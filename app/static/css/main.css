@@ -780,7 +780,8 @@ textarea.form-control{ min-height:90px; }
     overflow-x:auto;
   }
 }
-.input-visually-hidden{
+.input-visually-hidden,
+.sr-only{
   position:absolute;
   width:1px;
   height:1px;

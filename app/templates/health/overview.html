@@ -23,11 +23,11 @@
 {%- endmacro %}
 
 <div class="page-heading">
-  <div>
-    <p class="eyebrow mb-1">Health</p>
-    <h2 class="mb-0">Daily playbook</h2>
-    <p class="text-muted small mb-0">Goal: {{ default_goal|capitalize }} · Level: {{ prefs.fitness_level or 'intermediate' }}</p>
-  </div>
+    <div>
+      <p class="eyebrow mb-1">Health</p>
+      <h2 class="mb-0">Daily playbook</h2>
+      <p class="text-muted small mb-0">Goal: {{ goal_label }} · Level: {{ prefs.fitness_level or 'intermediate' }}</p>
+    </div>
   <span class="badge-pill">Mind & muscle</span>
 </div>
 
@@ -53,7 +53,7 @@
             </div>
           </div>
           <div class="mt-3">
-            <input type="file" name="physique_photo" id="physiquePhoto" class="input-visually-hidden" accept="image/*" capture="environment">
+            <input type="file" name="physique_photo" id="physiquePhoto" class="input-visually-hidden" accept="image/*">
             <label for="physiquePhoto" class="btn btn-upload btn-pressable">Upload progress photo</label>
             <small class="microcopy d-block mt-1">Snap quick progress shots; used privately to fine-tune macro guidance.</small>
           </div>
@@ -73,13 +73,13 @@
         <p class="eyebrow mb-1">Meal Lab</p>
         <h5 class="card-title mb-3">Instant Analysis</h5>
         <form method="post" action="/health/meal" data-role="meal-form" enctype="multipart/form-data">
-          <div class="d-flex flex-wrap align-items-center gap-2">
-            <input type="file" name="meal_image" id="mealImage" class="input-visually-hidden" accept="image/*" capture="environment">
+          <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+            <input type="file" name="meal_image" id="mealImage" class="input-visually-hidden" accept="image/*">
             <label for="mealImage" class="btn btn-upload btn-pressable">Upload meal photo</label>
-            <span class="microcopy">…or describe your meal below.</span>
+            <span class="microcopy mb-0">Upload a quick snap or describe it below.</span>
           </div>
-          <label class="form-label mt-3">Describe your meal</label>
-          <textarea name="description" class="form-control" rows="2" placeholder="Grilled salmon, jasmine rice, miso soup"></textarea>
+          <label class="sr-only" for="mealDescription">Describe your meal</label>
+          <textarea name="description" id="mealDescription" class="form-control" rows="2" placeholder="Grilled salmon, jasmine rice, miso soup"></textarea>
           <button class="btn btn-outline-success mt-3" type="submit">Analyze meal</button>
         </form>
         <div id="mealResult" class="mt-3">
@@ -146,7 +146,7 @@
             </select>
           </div>
           <div class="col-sm-5">
-            <input type="file" name="reference_photo" id="referencePhoto" class="input-visually-hidden" accept="image/*" capture="environment">
+            <input type="file" name="reference_photo" id="referencePhoto" class="input-visually-hidden" accept="image/*">
             <label for="referencePhoto" class="btn btn-upload btn-pressable w-100 text-center">Upload photo (optional)</label>
             <small class="microcopy d-block mt-1">Take a fresh pic or choose one; private upload used for future AI renders.</small>
           </div>

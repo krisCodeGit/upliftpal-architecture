@@ -793,4 +793,23 @@ textarea.form-control{ min-height:90px; }
 }
 .btn-upload{
   min-width:200px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:.35rem;
+}
+.btn-pressable{
+  border:1px solid rgba(255,255,255,.25);
+  background:rgba(255,255,255,.06);
+  color:var(--text);
+  box-shadow:0 6px 18px -12px rgba(0,0,0,.8);
+  transition:background .15s ease, transform .1s ease, box-shadow .1s ease;
+}
+.btn-pressable:hover{
+  background:rgba(255,255,255,.1);
+  color:var(--text);
+}
+.btn-pressable:active{
+  transform:translateY(1px);
+  box-shadow:0 3px 12px -10px rgba(0,0,0,.9);
 }

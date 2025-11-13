@@ -53,9 +53,10 @@
             </div>
           </div>
           <div class="mt-2">
-            <label class="form-label">Upload progress photo (abs)</label>
-            <input type="file" name="physique_photo" class="form-control input-visual" accept="image/*" capture="environment">
-            <small class="microcopy">Snap quick progress shots; used privately to fine-tune macro guidance.</small>
+            <label class="form-label d-block">Upload progress photo (abs)</label>
+            <input type="file" name="physique_photo" id="physiquePhoto" class="input-visually-hidden" accept="image/*" capture="environment">
+            <label for="physiquePhoto" class="btn btn-outline-secondary btn-upload">Upload progress photo</label>
+            <small class="microcopy d-block mt-1">Snap quick progress shots; used privately to fine-tune macro guidance.</small>
           </div>
           <button class="btn btn-outline-primary mt-3" type="submit">Refresh macros</button>
         </form>
@@ -76,9 +77,10 @@
           <label class="form-label">Describe your meal</label>
           <textarea name="description" class="form-control" rows="2" placeholder="Grilled salmon, jasmine rice, miso soup"></textarea>
           <div class="mt-2">
-            <label class="form-label">Or upload a meal photo</label>
-            <input type="file" name="meal_image" class="form-control input-visual" accept="image/*" capture="environment">
-            <small class="microcopy">Snap a plate photo or choose one from your library. Image never leaves your session.</small>
+            <label class="form-label d-block">Or upload a meal photo</label>
+            <input type="file" name="meal_image" id="mealImage" class="input-visually-hidden" accept="image/*" capture="environment">
+            <label for="mealImage" class="btn btn-outline-secondary btn-upload">Upload meal photo</label>
+            <small class="microcopy d-block mt-1">Snap a plate photo or choose one from your library. Image never leaves your session.</small>
           </div>
           <button class="btn btn-outline-success mt-3" type="submit">Analyze meal</button>
         </form>
@@ -146,9 +148,10 @@
             </select>
           </div>
           <div class="col-sm-5">
-            <label class="form-label">Reference photo (optional)</label>
-            <input type="file" name="reference_photo" class="form-control input-visual" accept="image/*" capture="environment">
-            <small class="microcopy">Take a fresh pic or choose one; private upload used for future AI renders.</small>
+            <label class="form-label d-block">Reference photo (optional)</label>
+            <input type="file" name="reference_photo" id="referencePhoto" class="input-visually-hidden" accept="image/*" capture="environment">
+            <label for="referencePhoto" class="btn btn-outline-secondary w-100 btn-upload">Upload photo (optional)</label>
+            <small class="microcopy d-block mt-1">Take a fresh pic or choose one; private upload used for future AI renders.</small>
           </div>
           <div class="col-sm-3">
             <button class="btn btn-outline-primary w-100" type="submit">Preview look</button>

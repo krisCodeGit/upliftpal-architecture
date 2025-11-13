@@ -1,7 +1,8 @@
 # Ignore Virtual environment for Dev from committing to Git for Production
 venv/
+.venv/
 # Ignore env variables like API key for Dev from committing to Git for Production
-#.env/
+.env/
 logs/
 __pycache__/
 *.pyc

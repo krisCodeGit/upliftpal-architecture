@@ -91,6 +91,7 @@
 </div>
 
 <div class="row g-3 mt-1"
+     data-coach-endpoint="{{ url_for('health.coach') }}?goal={{ goal_value }}&level={{ level_value }}"
      data-coach-workout="{{ url_for('health.coach_workout') }}?goal={{ goal_value }}&level={{ level_value }}"
      data-coach-preview="{{ url_for('health.coach_preview') }}?goal={{ goal_value }}&level={{ level_value }}">
   <div class="col-lg-6">

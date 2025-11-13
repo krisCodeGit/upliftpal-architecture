@@ -189,39 +189,65 @@ const initStickyCTA = () => {
 };
 
 const hydrateCoachPanels = () => {
-  const section = document.querySelector("[data-coach-workout]");
+  const section = document.querySelector("[data-coach-workout], [data-coach-endpoint]");
   if (!section) return;
+  const workoutPanel = section.querySelector("[data-role='coach-panel'][data-type='workout']");
+  const previewPanel = section.querySelector("[data-role='coach-panel'][data-type='preview']");
   const workoutEndpoint = section.dataset.coachWorkout;
   const previewEndpoint = section.dataset.coachPreview;
-  const mapping = [
-    {
-      panel: section.querySelector("[data-role='coach-panel'][data-type='workout']"),
-      endpoint: workoutEndpoint,
-      key: "workout",
-    },
-    {
-      panel: section.querySelector("[data-role='coach-panel'][data-type='preview']"),
-      endpoint: previewEndpoint,
-      key: "preview",
-    },
-  ];
-  mapping.forEach(({ panel }) => {
-    if (panel) panel.classList.add("is-loading");
-  });
+  const combinedEndpoint = section.dataset.coachEndpoint;
+  const useSplit = Boolean(workoutEndpoint && previewEndpoint);
 
-  const loadPanel = async ({ panel, endpoint, key }) => {
+  const setLoading = (panel, state) => {
+    if (!panel) return;
+    panel.classList.toggle("is-loading", state);
+  };
+
+  const showError = (panel, error) => {
+    if (!panel) return;
+    panel.innerHTML = `<span class="microcopy">[AI delay] ${error.message}</span>`;
+  };
+
+  const updatePanel = (panel, text) => {
+    if (!panel) return;
+    setPanelText(panel, text || "[Awaiting coach]");
+  };
+
+  const loadSingle = async (panel, endpoint, key) => {
     if (!panel || !endpoint) return;
+    setLoading(panel, true);
     try {
       const data = await fetchJSON(endpoint);
-      setPanelText(panel, data[key] || "[Awaiting coach]");
+      updatePanel(panel, data[key]);
     } catch (error) {
-      panel.innerHTML = `<span class="microcopy">[AI delay] ${error.message}</span>`;
+      showError(panel, error);
     } finally {
-      panel.classList.remove("is-loading");
+      setLoading(panel, false);
     }
   };
 
-  mapping.forEach((entry) => loadPanel(entry));
+  if (useSplit) {
+    loadSingle(workoutPanel, workoutEndpoint, "workout");
+    loadSingle(previewPanel, previewEndpoint, "preview");
+    return;
+  }
+
+  if (!combinedEndpoint) return;
+  setLoading(workoutPanel, true);
+  setLoading(previewPanel, true);
+  fetchJSON(combinedEndpoint)
+    .then((data) => {
+      updatePanel(workoutPanel, data.workout);
+      updatePanel(previewPanel, data.preview);
+    })
+    .catch((error) => {
+      showError(workoutPanel, error);
+      showError(previewPanel, error);
+    })
+    .finally(() => {
+      setLoading(workoutPanel, false);
+      setLoading(previewPanel, false);
+    });
 };
 
 const hydrateVision = () => {

@@ -1,4 +1,4 @@
-# UpliftPal MVP (Flask)
+# UpliftPal MVP (Ec2, Gunicorn(Flask),Nginx)
 
 Quick start:
 ```bash

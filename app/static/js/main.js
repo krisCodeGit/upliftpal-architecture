@@ -188,28 +188,40 @@ const initStickyCTA = () => {
   });
 };
 
-const hydrateCoachPanels = async () => {
-  const section = document.querySelector("[data-coach-endpoint]");
+const hydrateCoachPanels = () => {
+  const section = document.querySelector("[data-coach-workout]");
   if (!section) return;
-  const endpoint = section.dataset.coachEndpoint;
-  const panels = section.querySelectorAll("[data-role='coach-panel']");
-  panels.forEach((panel) => {
-    panel.classList.add("is-loading");
+  const workoutEndpoint = section.dataset.coachWorkout;
+  const previewEndpoint = section.dataset.coachPreview;
+  const mapping = [
+    {
+      panel: section.querySelector("[data-role='coach-panel'][data-type='workout']"),
+      endpoint: workoutEndpoint,
+      key: "workout",
+    },
+    {
+      panel: section.querySelector("[data-role='coach-panel'][data-type='preview']"),
+      endpoint: previewEndpoint,
+      key: "preview",
+    },
+  ];
+  mapping.forEach(({ panel }) => {
+    if (panel) panel.classList.add("is-loading");
   });
-  try {
-    const data = await fetchJSON(endpoint);
-    panels.forEach((panel) => {
-      const type = panel.dataset.type;
-      const content = type === "preview" ? data.preview : data.workout;
-      setPanelText(panel, content || "[Awaiting coach]");
-      panel.classList.remove("is-loading");
-    });
-  } catch (error) {
-    panels.forEach((panel) => {
+
+  const loadPanel = async ({ panel, endpoint, key }) => {
+    if (!panel || !endpoint) return;
+    try {
+      const data = await fetchJSON(endpoint);
+      setPanelText(panel, data[key] || "[Awaiting coach]");
+    } catch (error) {
       panel.innerHTML = `<span class="microcopy">[AI delay] ${error.message}</span>`;
+    } finally {
       panel.classList.remove("is-loading");
-    });
-  }
+    }
+  };
+
+  mapping.forEach((entry) => loadPanel(entry));
 };
 
 const hydrateVision = () => {

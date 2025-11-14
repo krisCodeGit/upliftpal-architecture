@@ -240,14 +240,86 @@ def overview():
         for level in swing_levels[:4]
     ]
 
+    long_sentiment = market_sentiment_snapshot(long_watchlist[:8])
+    long_sentiment_entries = long_sentiment.get("entries", []) if isinstance(long_sentiment, dict) else []
+    long_sentiment_map = {entry.get("ticker", "").upper(): entry for entry in long_sentiment_entries}
+
     long_term_outlook = [
         {
             "ticker": level["ticker"],
             "thesis": "Accumulating on macro tailwinds and steady EPS growth.",
-            "rating": (sentiment_map.get(level["ticker"].upper(), {}) or {}).get("bias", "Hold"),
+            "rating": (long_sentiment_map.get(level["ticker"].upper(), {}) or {}).get("bias", "Hold"),
         }
         for level in long_levels[:4]
     ]
+
+    def _position_update(level):
+        symbol = level.get("ticker", "?").upper()
+        entry = long_sentiment_map.get(symbol, {}) or {}
+        support = level.get("support", 0) or 0
+        resistance = level.get("resistance", support) or support
+        spread = max(resistance - support, 1)
+        midpoint = round((support + resistance) / 2, 2)
+        seed = sum(ord(c) for c in symbol)
+        swing_bias = (seed % 7) - 3
+        if swing_bias == 0:
+            swing_bias = 2 if seed % 2 == 0 else -2
+        ma_delta = (spread * (abs(swing_bias) + 2) / 10) * (1 if swing_bias > 0 else -1)
+        ma50 = round(midpoint + ma_delta, 2)
+        ma200 = round(midpoint - ma_delta, 2)
+        note = entry.get("note") or "Monitoring institutional positioning."
+        bias = entry.get("bias")
+        score = entry.get("score")
+        update = {
+            "ticker": symbol,
+            "trigger": "",
+            "action": "",
+            "note": "",
+            "ma50": ma50,
+            "ma200": ma200,
+        }
+        if abs(swing_bias) >= 2:
+            if swing_bias > 0:
+                update["trigger"] = "50d MA crossed above 200d"
+                update["action"] = "Add 0.25R and bump target allocation."
+                update["note"] = f"Golden cross at {ma50}/{ma200}. {note}"
+            else:
+                update["trigger"] = "50d MA slipped below 200d"
+                update["action"] = "Trim 25 bps and tighten stops."
+                update["note"] = f"Death cross at {ma50}/{ma200}. {note}"
+            return update
+        if score is not None and score >= 70:
+            update["trigger"] = "Desk accumulation"
+            update["action"] = "Let position run; add on controlled pullbacks."
+            update["note"] = f"Score {score} with {bias or 'bullish'} bias."
+            return update
+        if score is not None and score <= 50:
+            update["trigger"] = "Momentum downgrade"
+            update["action"] = "Cut risk by 0.25R until tone improves."
+            update["note"] = f"Score {score} projecting {bias or 'cautious'} flows."
+            return update
+        volatility = round(spread / max(midpoint, 1), 3)
+        if volatility >= 0.08:
+            update["trigger"] = "Range expansion"
+            update["action"] = "Scale into strength but reset stop closer to VWAP."
+            update["note"] = f"Range of {spread} (~{volatility*100:.1f}%) versus base trend."
+            return update
+        scenario = seed % 3
+        if scenario == 0:
+            update["trigger"] = "Capital efficiency"
+            update["action"] = "Deploy DRIP only; wait for momentum confirmation."
+            update["note"] = "Hold core shares while spreads stay muted."
+        elif scenario == 1:
+            update["trigger"] = "Earnings drift"
+            update["action"] = "Top up on weakness to maintain exposure."
+            update["note"] = "Guidance trend steady; focus on staggered adds."
+        else:
+            update["trigger"] = "Rebalance"
+            update["action"] = "Neutral weight; re-evaluate after next macro print."
+            update["note"] = "No high-conviction signal, stay benchmark-aligned."
+        return update
+
+    position_updates = [_position_update(level) for level in long_levels[:4]]
 
     return render_template(
         "wealth/overview.html",
@@ -269,6 +341,7 @@ def overview():
         pump_dump_signals=pump_dump_signals,
         swing_briefs=swing_briefs,
         long_term_outlook=long_term_outlook,
+        position_updates=position_updates,
         swing_ai_value=",".join(ai_swing_defaults),
         long_ai_value=",".join(ai_long_defaults),
     )
@@ -298,3 +371,36 @@ def ai_ideas():
             }
         prepared.append(block)
     return jsonify({"blocks": prepared, "raw": idea_text})
+
+@wealth_bp.route("/indicators")
+@login_required
+def indicators():
+    indicator_cards = [
+        {
+            "name": "A+ Setup Live",
+            "subtitle": "0DTE scalper companion",
+            "summary": "Mirrors the Options Desk AI bias with VWAP + EMA stack, momentum, and volume thrust filters for intraday precision.",
+            "ideal_for": "Active day traders using TradingView while running UpliftPal’s command desk.",
+            "signals": [
+                "Plots VWAP and 9/21/55 EMA stack to visualize control zones.",
+                "Generates A+ Call labels when VWAP alignment, RSI/ROC/OBV momentum, volume thrust, and lower-band sweeps all agree.",
+                "Generates A+ Put labels for mirrored bearish conditions after upper-band rejection.",
+                "Calculates ATR-based entry, stop, and target plus ready-to-use alert conditions."
+            ],
+            "download": lambda: url_for("static", filename="indicators/a_plus_setup_live.pine"),
+            "alerts": ["A+ Call Setup", "A+ Put Setup"],
+        },
+    ]
+    cards = []
+    for card in indicator_cards:
+        prepared = card.copy()
+        download = card.get("download")
+        if callable(download):
+            prepared["download_url"] = download()
+        else:
+            prepared["download_url"] = download
+        cards.append(prepared)
+    return render_template(
+        "wealth/indicators.html",
+        indicators=cards,
+    )

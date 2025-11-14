@@ -1,0 +1,85 @@
+//@version=5
+indicator("A+ Setup Live (UpliftPal)", overlay=true, max_labels_count=500, max_lines_count=500)
+
+// === Inputs ===
+emaFastLen = input.int(9, "Fast EMA", minval=1)
+emaMidLen = input.int(21, "Mid EMA", minval=1)
+emaSlowLen = input.int(55, "Slow EMA", minval=1)
+rsiLen = input.int(14, "RSI Length", minval=2)
+rocLen = input.int(5, "Rate of Change Length", minval=1)
+obvLookback = input.int(21, "OBV Trend Lookback", minval=1)
+volumeLookback = input.int(34, "Volume Baseline", minval=1)
+volumeBoost = input.float(1.1, "Volume Thrust Multiplier", minval=1.0, step=0.05)
+atrLen = input.int(14, "ATR Length", minval=1)
+callStopMult = input.float(0.6, "Call Stop ATR x", step=0.1, minval=0.1)
+callTargetMult = input.float(1.4, "Call Target ATR x", step=0.1, minval=0.5)
+putStopMult = input.float(0.6, "Put Stop ATR x", step=0.1, minval=0.1)
+putTargetMult = input.float(1.4, "Put Target ATR x", step=0.1, minval=0.5)
+
+// === Core metrics ===
+emaFast = ta.ema(close, emaFastLen)
+emaMid = ta.ema(close, emaMidLen)
+emaSlow = ta.ema(close, emaSlowLen)
+sessionVwap = ta.vwap
+rsi = ta.rsi(close, rsiLen)
+roc = ta.roc(close, rocLen)
+obv = ta.obv(close, volume)
+obvTrend = ta.linreg(obv, obvLookback, 0)
+volBase = ta.sma(volume, volumeLookback)
+atr = ta.atr(atrLen)
+
+// === Regime & confirmation ===
+bullRegime = close > sessionVwap and emaFast > emaMid and emaMid > emaSlow
+bearRegime = close < sessionVwap and emaFast < emaMid and emaMid < emaSlow
+
+bullMomentum = rsi > 55 and roc > 0 and ta.change(obvTrend) > 0
+bearMomentum = rsi < 45 and roc < 0 and ta.change(obvTrend) < 0
+
+bullVolume = volume > volBase * volumeBoost
+bearVolume = volume > volBase * volumeBoost
+
+// Require price reclaiming fast EMA after testing lower Keltner band for calls, and vice-versa for puts.
+keltnerBasis = ta.ema(close, 20)
+keltnerRange = atr * 1.5
+testedLowerBand = ta.lowest(low, 3) <= keltnerBasis - keltnerRange
+testedUpperBand = ta.highest(high, 3) >= keltnerBasis + keltnerRange
+
+callSignal = bullRegime and bullMomentum and bullVolume and testedLowerBand and ta.crossover(close, emaFast)
+putSignal = bearRegime and bearMomentum and bearVolume and testedUpperBand and ta.crossunder(close, emaFast)
+
+// === Levels ===
+callEntry = close
+callStop = callEntry - atr * callStopMult
+callTarget = callEntry + atr * callTargetMult
+putEntry = close
+putStop = putEntry + atr * putStopMult
+putTarget = putEntry - atr * putTargetMult
+
+plotshape(callSignal, title="A+ Call", location=location.belowbar, color=color.new(color.lime, 0), style=shape.labelup, text="A+ Call", textcolor=color.black, size=size.tiny)
+plotshape(putSignal, title="A+ Put", location=location.abovebar, color=color.new(color.red, 0), style=shape.labeldown, text="A+ Put", textcolor=color.white, size=size.tiny)
+
+plot(sessionVwap, title="Session VWAP", color=color.new(color.yellow, 0), linewidth=2)
+plot(emaFast, title="EMA Fast", color=color.new(color.aqua, 0))
+plot(emaMid, title="EMA Mid", color=color.new(color.blue, 0))
+plot(emaSlow, title="EMA Slow", color=color.new(color.purple, 0))
+
+// === Table for latest signal context ===
+var table statusTable = table.new(position.top_right, 1, 4, bgcolor=color.new(color.black, 25))
+f_formatPrice(val) =>
+    str.tostring(val, format.mintick)
+
+if barstate.islast
+    table.cell(statusTable, 0, 0, "Regime", text_color=bullRegime ? color.lime : bearRegime ? color.red : color.gray)
+    table.cell(statusTable, 0, 1, bullRegime ? "Bull control" : bearRegime ? "Bear control" : "Neutral")
+    lastNote = "Awaiting signal"
+    if callSignal
+        lastNote := "Call @ " + f_formatPrice(callEntry) + " / stop " + f_formatPrice(callStop) + " / target " + f_formatPrice(callTarget)
+    else if putSignal
+        lastNote := "Put @ " + f_formatPrice(putEntry) + " / stop " + f_formatPrice(putStop) + " / target " + f_formatPrice(putTarget)
+    table.cell(statusTable, 0, 2, "Plan", text_color=color.new(color.white, 0))
+    table.cell(statusTable, 0, 3, lastNote, text_color=color.new(color.white, 0))
+
+// === Alerts ===
+alertcondition(callSignal, title="A+ Call Setup", message="UpliftPal A+ Call on {{ticker}} @ {{close}} | stop {{close}}-ATR*{{callStopMult}} | target {{close}}+ATR*{{callTargetMult}}")
+alertcondition(putSignal, title="A+ Put Setup", message="UpliftPal A+ Put on {{ticker}} @ {{close}} | stop {{close}}+ATR*{{putStopMult}} | target {{close}}-ATR*{{putTargetMult}}")
+

@@ -85,16 +85,19 @@ const attachForms = () => {
   }
 };
 
-const hydrateIdeasBoard = async () => {
-  const board = document.querySelector("[data-role=\"ideas-board\"]");
-  if (!board) return;
+const hydrateIdeasBoard = async (board) => {
+  if (!board || board.dataset.hydrating === "true") return;
   const endpoint = board.dataset.endpoint;
   if (!endpoint) return;
+  board.dataset.hydrating = "true";
+  if (!board.children.length) {
+    board.innerHTML = `<div class="idea-card"><p class="microcopy">Priming AI desk...</p></div>`;
+  }
   try {
     const data = await fetchJSON(endpoint);
     const blocks = data.blocks || [];
     if (!blocks.length) {
-      board.innerHTML = `<div class=\"idea-card\"><p>${data.raw || "[AI agents resting]"}</p></div>`;
+      board.innerHTML = `<div class="idea-card"><p>${data.raw || "[AI agents resting]"}</p></div>`;
       return;
     }
     board.innerHTML = "";
@@ -114,7 +117,34 @@ const hydrateIdeasBoard = async () => {
     });
   } catch (error) {
     board.innerHTML = `<div class="idea-card"><p class="microcopy">[AI delay] ${error.message}</p></div>`;
+  } finally {
+    delete board.dataset.hydrating;
   }
+};
+
+const initIdeasBoard = () => {
+  const board = document.querySelector("[data-role=\"ideas-board\"]");
+  if (!board) return;
+  let hydrated = false;
+  const hydrateOnce = () => {
+    if (hydrated) return;
+    hydrated = true;
+    hydrateIdeasBoard(board);
+  };
+  const sectionBody = board.closest(".section-body");
+  if (!sectionBody || !sectionBody.classList.contains("collapsed")) {
+    hydrateOnce();
+    return;
+  }
+  const sectionId = sectionBody.id ? `#${sectionBody.id}` : null;
+  if (!sectionId) return;
+  const toggle = document.querySelector(`[data-role='section-toggle'][data-target='${sectionId}']`);
+  if (!toggle) return;
+  toggle.addEventListener("click", () => {
+    if (!sectionBody.classList.contains("collapsed")) {
+      hydrateOnce();
+    }
+  });
 };
 
 const setPanelText = (panel, text) => {
@@ -298,7 +328,7 @@ const hydrateVision = () => {
 
 const bootstrapApp = () => {
   attachForms();
-  hydrateIdeasBoard();
+  initIdeasBoard();
   hydrateCoachPanels();
   hydrateVision();
   cycleHeroFeed();

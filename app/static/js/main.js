@@ -188,6 +188,29 @@ const initStickyCTA = () => {
   });
 };
 
+const initSectionToggles = () => {
+  const buttons = document.querySelectorAll("[data-role='section-toggle']");
+  if (!buttons.length) return;
+  buttons.forEach((btn) => {
+    const targetId = btn.dataset.target;
+    const target = document.querySelector(targetId);
+    const section = btn.closest(".section-block");
+    if (!target) return;
+    const updateLabel = () => {
+      const collapsed = target.classList.contains("collapsed");
+      btn.textContent = collapsed ? "Show" : "Hide";
+      if (section) {
+        section.classList.toggle("collapsed", collapsed);
+      }
+    };
+    btn.addEventListener("click", () => {
+      target.classList.toggle("collapsed");
+      updateLabel();
+    });
+    updateLabel();
+  });
+};
+
 const hydrateCoachPanels = () => {
   const section = document.querySelector("[data-coach-workout], [data-coach-endpoint]");
   if (!section) return;
@@ -282,6 +305,7 @@ const bootstrapApp = () => {
   rotateQuotes();
   primeTicker();
   initStickyCTA();
+  initSectionToggles();
   const toggle = document.querySelector("[data-role='sentiment-toggle']");
   const stream = document.querySelector("[data-role='sentiment-stream']");
   if (toggle && stream) {

@@ -91,6 +91,78 @@ def generate_trade_ideas(tickers: List[str]) -> str:
     user = f"{template}\nSymbols: {', '.join(tickers[:5])}"
     return complete(system, user)
 
+#Kris added this for A+ 0DTE setups and Pump/Dump tags
+def generate_zero_dte_setups(tickers: List[str]) -> str:
+    """
+    Generate A+ 0DTE setups and Pump/Dump tags for a small list of tickers.
+
+    Returns a JSON array (string) of objects:
+    {
+      "ticker": "SPY",
+      "bias": "bullish" | "bearish" | "neutral",
+      "a_plus_call": "text",
+      "a_plus_put": "text",
+      "pump_or_dump": "PUMP" | "DUMP" | "MIXED",
+      "reason": "short explanation"
+    }
+    """
+    focus = ", ".join(t.upper() for t in tickers)
+    system = (
+        "You are an expert 0DTE options scalper on a professional desk. "
+        "You MUST strictly follow the user's criteria for A+ setups and Pump vs Dump classification. "
+        "Respond ONLY with a JSON array (no code fences, no commentary). "
+        "Use straight double quotes and valid JSON."
+    )
+
+    # Condensed version of the rules Kris documented for quick reference.
+    rules = """
+A+ CALL SETUP (0DTE)
+Recommend A+ buy calls at a micro pullback when:
+- Red pullback candle volume is low.
+- No long topping wicks.
+- Price is above 9 EMA.
+- MACD is positive and MACD line just crossed above signal line on 1-min, above zero line.
+- No large 100k+ sell orders on L2 below current price.
+- Retracement is not more than 50% of the prior move (preferably around 38.2% / 0.3 fib).
+- Price action is in a clean uptrend, not choppy consolidation; current price above open of the candle.
+- Volume is favorable and mostly buy orders (green candles).
+- There is NO nearby resistance within ~$0.20 such as VWAP, daily open, 200 SMA/EMA from hourly/5m/1m, pivot levels, psychological levels (x.50 or x.00), or SPX dynamite levels (every 50 points).
+- Ideally price is also above EMA 21 and VWAP.
+
+A+ PUT SETUP mirrors the above but for downside: price below 9 EMA, MACD cross down, red volume, lack of strong support just below, etc.
+
+PUMP vs DUMP
+- DUMP if:
+  - Strong resistance overhead (VWAP, ORB high, 200 MA on 1h/5m, pivot levels).
+  - MACD line on 1-min crosses below signal line (no need to cross zero).
+  - High-volume red candle.
+  - Price breaks below 9 EMA.
+  - Large L2 sell orders appear.
+  - Retrace more than 50% downward.
+- PUMP if:
+  - Strong support nearby (VWAP, ORB low, 200 MA, pivot).
+  - MACD line on 1-min crosses above signal line.
+  - High-volume green candle.
+  - Price reclaims and holds above 9 EMA.
+  - Large L2 buy orders.
+  - Retrace more than 50% upward.
+"""
+
+    template = (
+        '[{"ticker":"SPY","bias":"bullish",'
+        '"a_plus_call":"Look for micro pullback above 9 EMA with MACD up, no nearby resistance within $0.20, low-volume red candle, and no large L2 sell walls.",'
+        '"a_plus_put":"Only if price loses 9 EMA with MACD down and heavy red volume into weak support.",'
+        '"pump_or_dump":"PUMP",'
+        '"reason":"MACD up, strong green volume, and support at VWAP keep buyers in control."}]'
+    )
+
+    user = (
+        f"Tickers: {focus}.\n"
+        f"Apply the following rules for A+ 0DTE setups and Pump/Dump classification:\n{rules}\n"
+        "Return one object per ticker, using the example JSON structure above as a guide."
+    )
+    return complete(system, user, temperature=0.2)
+
 def generate_workout(goal: str, level: str) -> str:
     system = "You are a certified trainer creating safe, efficient workouts."
     user = f"Create a 30–40 minute workout for goal={goal}, level={level}. Include warmup, main sets, cooldown."

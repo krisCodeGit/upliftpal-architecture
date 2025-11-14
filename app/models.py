@@ -25,6 +25,8 @@ class Preference(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("user.id"))
     wealth_focus = db.Column(db.String(128), default="NVDA,TSLA,MSFT,SPY,QQQ")
+    swing_watchlist = db.Column(db.String(128), default="SMCI,LLY,AVGO,XLE,XLF")
+    long_watchlist = db.Column(db.String(128), default="VTI,VOO,XLK,LLY,MSFT")
     health_goal = db.Column(db.String(128), default="recomp")
     fitness_level = db.Column(db.String(64), default="intermediate")
 

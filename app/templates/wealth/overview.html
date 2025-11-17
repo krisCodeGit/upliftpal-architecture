@@ -149,9 +149,17 @@
             </div>
             {% endfor %}
           </div>
-          <div class="mt-3 text-center">
-            <a href="{{ url_for('wealth.indicators') }}" class="btn btn-outline-primary btn-pressable">Download real-time indicators</a>
+        </div>
+      </div>
+
+      <div class="card mt-3">
+        <div class="card-body d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+          <div>
+            <p class="eyebrow mb-1">Real-time toolkit</p>
+            <h5 class="card-title mb-1">Bring the desk into TradingView</h5>
+            <p class="microcopy mb-0">Download Pine scripts that mirror the AI desks so your local charts stay in sync.</p>
           </div>
+          <a href="{{ url_for('wealth.indicators') }}" class="btn btn-outline-primary btn-pressable">Download real-time indicators</a>
         </div>
       </div>
     </div>

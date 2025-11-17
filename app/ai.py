@@ -5,7 +5,11 @@ import os
 import base64
 import logging
 import time
-from typing import List, Optional
+from io import BytesIO
+from typing import Iterable, List, Optional
+
+import httpx
+from PIL import Image
 from openai import OpenAI
 
 logger = logging.getLogger("upliftpal.ai")
@@ -241,23 +245,153 @@ def transformation_preview(goal: str, level: str, weeks: int = 8) -> str:
     )
     return complete(system, user, temperature=0.5)
 
-def _generate_image(prompt: str) -> Optional[str]:
-    model = os.getenv("OPENAI_IMAGE_MODEL", "gpt-image-1")
+def _image_payload_to_b64(payload) -> Optional[str]:
+    """Normalize OpenAI image payloads to a base64 string."""
+    if not payload:
+        return None
+    b64_data = getattr(payload, "b64_json", None)
+    if not b64_data and isinstance(payload, dict):
+        b64_data = payload.get("b64_json")
+    if b64_data:
+        return b64_data
+    image_url = getattr(payload, "url", None)
+    if not image_url and isinstance(payload, dict):
+        image_url = payload.get("url")
+    if not image_url:
+        return None
     try:
-        client = _client()
-        response = client.images.generate(
-            model=model,
-            prompt=prompt,
-            size=os.getenv("OPENAI_IMAGE_SIZE", "1024x1024"),
-        )
-        return response.data[0].b64_json
-    except Exception as e:
-        print(f"[image-generation-error] model={model} prompt={prompt[:60]}... error={e}")
+        response = httpx.get(image_url, timeout=10)
+        response.raise_for_status()
+        return base64.b64encode(response.content).decode("utf-8")
+    except Exception as err:
+        logger.warning("image download failed url=%s error=%s", image_url, err)
         return None
 
-def generate_body_render(goal: str, level: str, weeks: int) -> Optional[str]:
-    prompt = (
+def _size_to_max_dimension(size: str) -> int:
+    if not size:
+        return 1024
+    if size.lower() == "auto":
+        return 1024
+    try:
+        width_str, height_str = size.lower().split("x")
+        return max(int(width_str), int(height_str))
+    except Exception:
+        return 1024
+
+def _downscale_image(image_bytes: bytes, *, max_dim: int) -> bytes:
+    """Resize uploads to fit within max_dim while preserving aspect."""
+    if not image_bytes:
+        return image_bytes
+    try:
+        with Image.open(BytesIO(image_bytes)) as img:
+            img = img.convert("RGB")
+            if max(img.size) > max_dim:
+                img.thumbnail((max_dim, max_dim), Image.LANCZOS)
+            buffer = BytesIO()
+            img.save(buffer, format="PNG")
+            buffer.seek(0)
+            return buffer.getvalue()
+    except Exception as err:
+        logger.warning("image resize failed: %s", err)
+        return image_bytes
+
+def _downscale_b64_image(image_b64: str, *, max_dim: int) -> str:
+    if max_dim <= 0:
+        return image_b64
+    try:
+        image_bytes = base64.b64decode(image_b64)
+        resized = _downscale_image(image_bytes, max_dim=max_dim)
+        return base64.b64encode(resized).decode("utf-8")
+    except Exception as err:
+        logger.warning("b64 resize failed: %s", err)
+        return image_b64
+
+def _image_model_candidates() -> Iterable[str]:
+    primary = os.getenv("OPENAI_IMAGE_MODEL", "gpt-image-1")
+    fallback = os.getenv("OPENAI_IMAGE_FALLBACK_MODEL") or None
+    seen = set()
+    for candidate in (primary, fallback):
+        if candidate and candidate not in seen:
+            seen.add(candidate)
+            yield candidate
+
+def _model_supports_edit(model: str) -> bool:
+    return model in {"gpt-image-1"}
+
+def _normalize_image_size(model: str, desired: str | None) -> str:
+    normalized = (desired or "").lower()
+    if not normalized:
+        return "1024x1024"
+    allowed = {
+        "gpt-image-1": {"1024x1024", "1024x1536", "1536x1024", "auto"},
+        "dall-e-2": {"1024x1024", "512x512", "256x256"},
+    }
+    allowed_sizes = allowed.get(model)
+    if allowed_sizes and normalized not in allowed_sizes:
+        logger.info("image size=%s unsupported for model=%s; using 1024x1024", normalized, model)
+        return "1024x1024"
+    return normalized
+
+def _generate_image(prompt: str, reference_photo: bytes | None = None) -> Optional[str]:
+    requested_size = os.getenv("OPENAI_IMAGE_SIZE", "512x512")
+    display_dim = _size_to_max_dimension(requested_size)
+    client = _client()
+    last_error: Exception | None = None
+    last_model: str | None = None
+    for model in _image_model_candidates():
+        size = _normalize_image_size(model, requested_size)
+        server_dim = _size_to_max_dimension(size)
+        params = {"model": model, "prompt": prompt, "size": size}
+        try:
+            response = None
+            use_reference = bool(reference_photo) and _model_supports_edit(model)
+            if bool(reference_photo) and not use_reference:
+                logger.info("image model=%s lacks edit support; using prompt-only render", model)
+            if use_reference:
+                try:
+                    max_dim = server_dim
+                    resized = _downscale_image(reference_photo, max_dim=max_dim)
+                    image_buffer = BytesIO(resized)
+                    image_buffer.name = "reference.png"
+                    image_buffer.seek(0)
+                    response = client.images.edit(**params, image=image_buffer)
+                except Exception as err:
+                    logger.warning("image edit failed model=%s error=%s; falling back to prompt-only", model, err)
+                    use_reference = False
+            if not use_reference:
+                try:
+                    response = client.images.generate(**params, response_format="b64_json")
+                except Exception as err:
+                    err_text = str(err).lower()
+                    if "response_format" in err_text or "unknown parameter" in err_text:
+                        logger.info("image model=%s does not support response_format, retrying", model)
+                        response = client.images.generate(**params)
+                    else:
+                        raise
+            payload = response.data[0] if response and response.data else None
+            image_b64 = _image_payload_to_b64(payload)
+            if image_b64 and display_dim < server_dim:
+                image_b64 = _downscale_b64_image(image_b64, max_dim=display_dim)
+            return image_b64
+        except Exception as err:
+            last_error = err
+            last_model = model
+            logger.warning("image generation failed model=%s error=%s", model, err)
+            continue
+    if last_error:
+        print(f"[image-generation-error] model={last_model} prompt={prompt[:60]}... error={last_error}")
+    return None
+
+def generate_body_render(goal: str, level: str, weeks: int, reference_photo: bytes | None = None) -> Optional[str]:
+    base_prompt = (
         f"Illustrate a realistic fitness transformation after {weeks} weeks for someone targeting {goal} at a {level} level. "
         "Soft lighting, studio background, highlight muscle tone and posture improvements."
     )
-    return _generate_image(prompt)
+    if reference_photo:
+        prompt = (
+            base_prompt
+            + " Keep facial structure, hairstyle, and body proportions consistent with the supplied reference photo, simply projecting healthier tone and posture."
+        )
+    else:
+        prompt = base_prompt
+    return _generate_image(prompt, reference_photo=reference_photo)

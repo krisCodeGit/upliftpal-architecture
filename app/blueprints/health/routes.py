@@ -128,11 +128,20 @@ def vision():
     preview = transformation_preview(goal, level, weeks=weeks_value)
     photo = request.files.get("reference_photo")
     photo_bytes = None
+    photo_mime = None
     if photo and photo.filename:
         try:
             photo_bytes = photo.read()
+            photo_mime = photo.mimetype
         except Exception:
             logger.exception("failed reading uploaded reference photo")
             photo_bytes = None
-    render = generate_body_render(goal, level, weeks_value, reference_photo=photo_bytes)
-    return {"preview": preview, "image": render}
+            photo_mime = None
+    render, render_error = generate_body_render(
+        goal,
+        level,
+        weeks_value,
+        reference_photo=photo_bytes,
+        reference_mime=photo_mime,
+    )
+    return {"preview": preview, "image": render, "error": render_error}

@@ -315,6 +315,9 @@ const hydrateVision = () => {
       const res = await fetch(form.action, { method: "POST", body: fd });
       const payload = await res.json();
       let html = "";
+      if (payload.error) {
+        html += `<div class="microcopy text-warning mb-2">${payload.error}</div>`;
+      }
       if (payload.image) {
         html += `<div class="ai-image mb-3"><img src="data:image/png;base64,${payload.image}" alt="Future self render"></div>`;
       }

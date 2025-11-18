@@ -14,4 +14,7 @@ class Config:
 
     OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
     OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
-    OPENAI_IMAGE_MODEL = os.getenv("OPENAI_IMAGE_MODEL", "")
+    OPENAI_IMAGE_EDIT_MODEL = os.getenv("OPENAI_IMAGE_EDIT_MODEL", "")
+    IMAGE_EDIT_SIZE = os.getenv("IMAGE_EDIT_SIZE", "512x512")
+    IMAGE_EDIT_PROVIDER = os.getenv("IMAGE_EDIT_PROVIDER", "")
+    KEYAI_IMAGE_EDIT_MODEL = os.getenv("KEYAI_IMAGE_EDIT_MODEL", "")

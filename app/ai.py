@@ -6,13 +6,21 @@ import base64
 import logging
 import time
 from io import BytesIO
-from typing import Iterable, List, Optional
+from typing import Iterable, List, Optional, Tuple
 
 import httpx
 from PIL import Image
 from openai import OpenAI
 
 logger = logging.getLogger("upliftpal.ai")
+
+KEYAI_API_BASE = os.getenv("KEYAI_API_BASE", "https://api.kie.ai")
+KEYAI_UPLOAD_ENDPOINT = os.getenv("KEYAI_UPLOAD_ENDPOINT", "https://kieai.redpandaai.co/api/file-base64-upload")
+KEYAI_IMAGE_EDIT_MODEL = os.getenv("KEYAI_IMAGE_EDIT_MODEL", "")
+
+
+class KeyAIAuthError(RuntimeError):
+    """Raised when KeyAI rejects our credentials."""
 
 def _client():
     api_key = os.getenv("OPENAI_API_KEY")
@@ -307,13 +315,31 @@ def _downscale_b64_image(image_b64: str, *, max_dim: int) -> str:
         return image_b64
 
 def _image_model_candidates() -> Iterable[str]:
-    primary = os.getenv("OPENAI_IMAGE_MODEL", "gpt-image-1")
-    fallback = os.getenv("OPENAI_IMAGE_FALLBACK_MODEL") or None
-    seen = set()
-    for candidate in (primary, fallback):
-        if candidate and candidate not in seen:
-            seen.add(candidate)
-            yield candidate
+    model = os.getenv("OPENAI_IMAGE_EDIT_MODEL") or ""
+    if model:
+        yield model
+
+def _image_edit_provider() -> str:
+    return (os.getenv("IMAGE_EDIT_PROVIDER") or "").strip().lower()
+
+def _openai_image_configured() -> bool:
+    return bool(os.getenv("OPENAI_IMAGE_EDIT_MODEL"))
+
+def _keyai_image_configured() -> bool:
+    return bool(os.getenv("KEYAI_API_KEY") and KEYAI_IMAGE_EDIT_MODEL)
+
+def _image_provider_sequence() -> List[str]:
+    provider = _image_edit_provider()
+    if provider == "keyai":
+        return ["keyai"] if _keyai_image_configured() else []
+    if provider == "openai":
+        return ["openai"] if _openai_image_configured() else []
+    sequence: List[str] = []
+    if _keyai_image_configured():
+        sequence.append("keyai")
+    if _openai_image_configured():
+        sequence.append("openai")
+    return sequence
 
 def _model_supports_edit(model: str) -> bool:
     return model in {"gpt-image-1"}
@@ -333,12 +359,16 @@ def _normalize_image_size(model: str, desired: str | None) -> str:
     return normalized
 
 def _generate_image(prompt: str, reference_photo: bytes | None = None) -> Optional[str]:
-    requested_size = os.getenv("OPENAI_IMAGE_SIZE", "512x512")
+    requested_size = os.getenv("IMAGE_EDIT_SIZE", "512x512")
     display_dim = _size_to_max_dimension(requested_size)
+    candidates = list(_image_model_candidates())
+    if not candidates:
+        logger.info("image generation skipped; OPENAI_IMAGE_EDIT_MODEL not configured")
+        return None
     client = _client()
     last_error: Exception | None = None
     last_model: str | None = None
-    for model in _image_model_candidates():
+    for model in candidates:
         size = _normalize_image_size(model, requested_size)
         server_dim = _size_to_max_dimension(size)
         params = {"model": model, "prompt": prompt, "size": size}
@@ -382,7 +412,162 @@ def _generate_image(prompt: str, reference_photo: bytes | None = None) -> Option
         print(f"[image-generation-error] model={last_model} prompt={prompt[:60]}... error={last_error}")
     return None
 
-def generate_body_render(goal: str, level: str, weeks: int, reference_photo: bytes | None = None) -> Optional[str]:
+def _keyai_headers() -> dict[str, str]:
+    api_key = os.getenv("KEYAI_API_KEY")
+    if not api_key:
+        raise RuntimeError("KEYAI_API_KEY is not configured")
+    return {"Authorization": f"Bearer {api_key}"}
+
+def _keyai_upload_reference(photo_bytes: bytes, mime_type: str | None = None) -> Optional[str]:
+    """Upload the member-supplied image so KeyAI can reference it."""
+    try:
+        encoded = base64.b64encode(photo_bytes).decode("ascii")
+    except Exception:
+        logger.exception("failed base64 encoding for KeyAI upload")
+        return None
+    mime = mime_type or "image/jpeg"
+    payload = {
+        "base64Data": f"data:{mime};base64,{encoded}",
+        "uploadPath": "upliftpal/vision",
+        "fileName": f"upliftpal-{int(time.time())}.png",
+    }
+    try:
+        response = httpx.post(KEYAI_UPLOAD_ENDPOINT, headers=_keyai_headers(), json=payload, timeout=45)
+        response.raise_for_status()
+        body = response.json()
+    except Exception as exc:
+        logger.warning("KeyAI upload failed: %s", exc)
+        return None
+    code = body.get("code", 200)
+    success = body.get("success", True)
+    if not success or code != 200:
+        msg = body.get("msg", "KeyAI upload failed")
+        if code == 401:
+            raise KeyAIAuthError(msg)
+        logger.warning("KeyAI upload error code=%s msg=%s payload=%s", code, msg, body)
+        return None
+    data = body.get("data") or {}
+    download_url = data.get("downloadUrl")
+    if not download_url:
+        logger.warning("KeyAI upload missing downloadUrl payload=%s", body)
+    return download_url
+
+def _keyai_fetch_image(url: str) -> Optional[str]:
+    try:
+        response = httpx.get(url, timeout=60)
+        response.raise_for_status()
+        return base64.b64encode(response.content).decode("ascii")
+    except Exception as exc:
+        logger.warning("KeyAI image download failed url=%s error=%s", url, exc)
+        return None
+
+def _keyai_poll_result(task_id: str, *, attempts: int = 10, delay: float = 2.5) -> Tuple[Optional[str], Optional[str]]:
+    params = {"taskId": task_id}
+    for attempt in range(attempts):
+        try:
+            response = httpx.get(
+                f"{KEYAI_API_BASE}/api/v1/flux/kontext/record-info",
+                params=params,
+                headers=_keyai_headers(),
+                timeout=30,
+            )
+            response.raise_for_status()
+            payload = response.json()
+        except Exception as exc:
+            logger.warning("KeyAI status check failed task_id=%s attempt=%s error=%s", task_id, attempt + 1, exc)
+            time.sleep(delay)
+            continue
+        code = payload.get("code", 200)
+        if code != 200:
+            msg = payload.get("msg", "KeyAI status error")
+            if code == 401:
+                raise KeyAIAuthError(msg)
+            logger.warning("KeyAI status error task_id=%s code=%s msg=%s", task_id, code, msg)
+            time.sleep(delay)
+            continue
+        data = payload.get("data") or {}
+        status = data.get("successFlag")
+        details = data.get("response") or {}
+        image_url = details.get("resultImageUrl") or details.get("originImageUrl")
+        if status == 1 and image_url:
+            return _keyai_fetch_image(image_url), None
+        if status not in (None, 0, 2):
+            logger.warning(
+                "KeyAI task ended without image task_id=%s status=%s error=%s",
+                task_id,
+                status,
+                data.get("errorMessage"),
+            )
+            return None, data.get("errorMessage") or "KeyAI task failed"
+        time.sleep(delay)
+    logger.warning("KeyAI task timed out task_id=%s", task_id)
+    return None, "KeyAI task timed out"
+
+def _keyai_generate_flux(prompt: str, aspect_ratio: str, input_image: Optional[str]) -> Tuple[Optional[str], Optional[str]]:
+    model = KEYAI_IMAGE_EDIT_MODEL or ""
+    if not model:
+        logger.warning("KeyAI image model not configured")
+        return None, "KeyAI model not configured"
+    payload = {
+        "prompt": prompt,
+        "enableTranslation": True,
+        "aspectRatio": aspect_ratio,
+        "outputFormat": "png",
+        "promptUpsampling": False,
+        "model": model,
+    }
+    if input_image:
+        payload["inputImage"] = input_image
+    try:
+        response = httpx.post(
+            f"{KEYAI_API_BASE}/api/v1/flux/kontext/generate",
+            headers=_keyai_headers(),
+            json=payload,
+            timeout=60,
+        )
+        response.raise_for_status()
+        body = response.json()
+    except Exception as exc:
+        logger.warning("KeyAI generation call failed: %s", exc)
+        return None, f"KeyAI generation request failed: {exc}"
+    code = body.get("code", 200)
+    if code != 200:
+        msg = body.get("msg", "KeyAI generation error")
+        if code == 401:
+            raise KeyAIAuthError(msg)
+        logger.warning("KeyAI generation error code=%s msg=%s payload=%s", code, msg, body)
+        return None, msg
+    task_id = ((body or {}).get("data") or {}).get("taskId")
+    if not task_id:
+        logger.warning("KeyAI generation response missing taskId payload=%s", body)
+        return None, "KeyAI did not provide a task id"
+    return _keyai_poll_result(task_id)
+
+def _generate_keyai_body_render(
+    goal: str,
+    level: str,
+    weeks: int,
+    reference_photo: bytes | None,
+    reference_mime: str | None,
+) -> Tuple[Optional[str], Optional[str]]:
+    prompt = (
+        f"Body recomposition forecast after {weeks} weeks focused on {goal} goals at a {level} training level. "
+        "Studio lighting, toned muscles, confident posture, photoreal portrait framing."
+    )
+    input_image = None
+    if reference_photo:
+        input_image = _keyai_upload_reference(reference_photo, reference_mime)
+        if not input_image:
+            return None, "KeyAI reference upload failed"
+    return _keyai_generate_flux(prompt, aspect_ratio="3:4", input_image=input_image)
+
+def generate_body_render(
+    goal: str,
+    level: str,
+    weeks: int,
+    reference_photo: bytes | None = None,
+    reference_mime: str | None = None,
+) -> Tuple[Optional[str], Optional[str]]:
     base_prompt = (
         f"Illustrate a realistic fitness transformation after {weeks} weeks for someone targeting {goal} at a {level} level. "
         "Soft lighting, studio background, highlight muscle tone and posture improvements."
@@ -394,4 +579,47 @@ def generate_body_render(goal: str, level: str, weeks: int, reference_photo: byt
         )
     else:
         prompt = base_prompt
-    return _generate_image(prompt, reference_photo=reference_photo)
+    providers = _image_provider_sequence()
+    if not providers:
+        configured = _image_edit_provider() or "auto"
+        logger.info("No image edit providers configured (IMAGE_EDIT_PROVIDER=%s); returning text preview", configured)
+        return None, None
+    keyai_reason: Optional[str] = None
+    for provider in providers:
+        if provider == "keyai":
+            try:
+                render, keyai_error = _generate_keyai_body_render(goal, level, weeks, reference_photo, reference_mime)
+            except KeyAIAuthError as exc:
+                logger.error("KeyAI authentication failed: %s", exc)
+                return None, f"KeyAI authentication failed: {exc}"
+            except Exception as exc:
+                logger.warning("KeyAI body render failed: %s", exc)
+                render = None
+                keyai_error = str(exc)
+            if render:
+                logger.info("KeyAI body render success goal=%s level=%s weeks=%s", goal, level, weeks)
+                return render, None
+            keyai_reason = keyai_error or "KeyAI render unavailable"
+            logger.warning(
+                "KeyAI body render unavailable goal=%s level=%s weeks=%s reason=%s",
+                goal,
+                level,
+                weeks,
+                keyai_reason,
+            )
+            continue
+        if provider == "openai":
+            render = _generate_image(prompt, reference_photo=reference_photo)
+            if render:
+                if keyai_reason:
+                    return render, f"{keyai_reason}. Showing OpenAI fallback preview."
+                logger.info("OpenAI body render success goal=%s level=%s weeks=%s", goal, level, weeks)
+                return render, None
+            logger.warning(
+                "OpenAI body render unavailable goal=%s level=%s weeks=%s",
+                goal,
+                level,
+                weeks,
+            )
+    fallback_message = keyai_reason
+    return None, fallback_message

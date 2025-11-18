@@ -29,12 +29,12 @@ def _configure_logging(app: Flask):
     
     log_file = logs_dir / "app.log"
     mode = "a"
-    if not log_file.exists():
-        mode = "w"
-    
-    if os.environ.get("UPLIFTPAL_LOG_INITIALIZED") != "1":
-        mode = "w"
-        os.environ["UPLIFTPAL_LOG_INITIALIZED"] = "1"
+    #Kris added the below if to reset log file on each run in dev to avoid huge log files
+    if not log_file.exists(): mode = "w"     
+    #Kris commented out to avoid overwriting logs on each run in production
+    #if os.environ.get("UPLIFTPAL_LOG_INITIALIZED") != "1":
+    #    mode = "w"
+    #    os.environ["UPLIFTPAL_LOG_INITIALIZED"] = "1"
 
     logging.config.dictConfig(
         {

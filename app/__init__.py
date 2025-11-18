@@ -26,9 +26,12 @@ def _configure_logging(app: Flask):
     project_root = Path(app.root_path).parent
     logs_dir = project_root / "logs"
     logs_dir.mkdir(exist_ok=True)
+    
     log_file = logs_dir / "app.log"
-
     mode = "a"
+    if not log_file.exists():
+        mode = "w"
+    
     if os.environ.get("UPLIFTPAL_LOG_INITIALIZED") != "1":
         mode = "w"
         os.environ["UPLIFTPAL_LOG_INITIALIZED"] = "1"

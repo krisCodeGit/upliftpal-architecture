@@ -360,7 +360,7 @@ def _normalize_image_size(model: str, desired: str | None) -> str:
 
 def _generate_image(prompt: str, reference_photo: bytes | None = None) -> Optional[str]:
     requested_size = os.getenv("IMAGE_EDIT_SIZE", "512x512")
-    #Kris added logging for image generation
+    #Kris added temporary logging to debug image generation
     logger.info(
         "image config provider=%s model=%s size=%s",
         _image_edit_provider(),

@@ -2,7 +2,7 @@
 venv/
 .venv/
 # Ignore env variables like API key for Dev from committing to Git for Production
-#.env/
+.env/
 # Ignore dev version of db from committing to Git for Production
 instance/upliftpal.db
 logs/

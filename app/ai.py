@@ -360,6 +360,13 @@ def _normalize_image_size(model: str, desired: str | None) -> str:
 
 def _generate_image(prompt: str, reference_photo: bytes | None = None) -> Optional[str]:
     requested_size = os.getenv("IMAGE_EDIT_SIZE", "512x512")
+    #Kris added logging for image generation
+    logger.info(
+        "image config provider=%s model=%s size=%s",
+        _image_edit_provider(),
+        os.getenv("OPENAI_IMAGE_EDIT_MODEL"),
+        os.getenv("IMAGE_EDIT_SIZE"),
+    )
     display_dim = _size_to_max_dimension(requested_size)
     candidates = list(_image_model_candidates())
     if not candidates:

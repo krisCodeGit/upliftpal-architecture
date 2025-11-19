@@ -60,8 +60,14 @@ def _chat(messages, *, model: str | None = None, temperature: float | None = 0.4
                 kwargs["temperature"] = temperature
             res = client.chat.completions.create(**kwargs)
             duration = time.monotonic() - start
-            logger.info("chat success model=%s duration=%.2fs", candidate, duration)
-            return res.choices[0].message.content
+            reply = res.choices[0].message.content
+            logger.info(
+                "chat success model=%s duration=%.2fs response=\"%s\"",
+                candidate,
+                duration,
+                (reply or "").replace("\n", " ")[:200],
+            )
+            return reply
         except Exception as err:
             duration = time.monotonic() - start
             last_error = err
@@ -362,7 +368,7 @@ def _generate_image(prompt: str, reference_photo: bytes | None = None) -> Option
     requested_size = os.getenv("IMAGE_EDIT_SIZE", "512x512")
     #Kris added temporary logging to debug image generation
     logger.info(
-        "image config provider=%s model=%s size=%s",
+        "Kris temp debug _generate_image on ai.py: image config provider=%s model=%s size=%s",
         _image_edit_provider(),
         os.getenv("OPENAI_IMAGE_EDIT_MODEL"),
         os.getenv("IMAGE_EDIT_SIZE"),
@@ -587,6 +593,14 @@ def generate_body_render(
     else:
         prompt = base_prompt
     providers = _image_provider_sequence()
+    logger.info(
+        "body render request goal=%s level=%s weeks=%s providers=%s with_reference=%s",
+        goal,
+        level,
+        weeks,
+        providers,
+        bool(reference_photo),
+    )
     if not providers:
         configured = _image_edit_provider() or "auto"
         logger.info("No image edit providers configured (IMAGE_EDIT_PROVIDER=%s); returning text preview", configured)
@@ -616,6 +630,13 @@ def generate_body_render(
             )
             continue
         if provider == "openai":
+            logger.info(
+                "OpenAI body render attempt goal=%s level=%s weeks=%s reference=%s",
+                goal,
+                level,
+                weeks,
+                bool(reference_photo),
+            )
             render = _generate_image(prompt, reference_photo=reference_photo)
             if render:
                 if keyai_reason:

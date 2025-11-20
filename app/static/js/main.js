@@ -475,6 +475,9 @@ const hydrateVision = () => {
       if (payload.error) {
         html += `<div class="microcopy text-warning mb-2">${payload.error}</div>`;
       }
+      if (payload.notice) {
+        html += `<div class="microcopy mb-2">${payload.notice}</div>`;
+      }
       if (payload.image) {
         html += `<div class="ai-image mb-3"><img src="data:image/png;base64,${payload.image}" alt="Future self render"></div>`;
       }

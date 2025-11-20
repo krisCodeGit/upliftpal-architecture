@@ -151,6 +151,12 @@ def vision():
             logger.exception("failed reading uploaded reference photo")
             photo_bytes = None
             photo_mime = None
+    if not photo_bytes:
+        return {
+            "preview": preview,
+            "image": None,
+            "notice": "Add a quick, well-lit snapshot if you want Pal to render the future look (optional).",
+        }
     render, render_error = generate_body_render(
         goal,
         level,

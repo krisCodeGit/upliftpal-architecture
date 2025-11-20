@@ -38,38 +38,38 @@
             <p class="eyebrow mb-1">Nutrition</p>
             <h5 class="card-title mb-0">Macro Targets</h5>
           </div>
-          <button class="btn btn-outline-primary btn-sm" data-role="macro-toggle">Show</button>
+          <button class="btn btn-outline-primary btn-sm" data-role="macro-toggle">Hide</button>
         </div>
-        <form method="post" action="/health/macros" data-role="macro-form" enctype="multipart/form-data">
-          <div class="row g-2">
-            <div class="col-sm-6">
-              <label class="form-label">Enter your goal weight (lbs)</label>
-              <input name="weight" class="form-control input-visual" value="{{ default_weight }}" placeholder="e.g., 175">
+        <div class="macro-panel" data-role="macro-panel">
+          <form method="post" action="/health/macros" data-role="macro-form" enctype="multipart/form-data">
+            <div class="row g-2">
+              <div class="col-sm-6">
+                <label class="form-label">Enter your goal weight (lbs)</label>
+                <input name="weight" class="form-control input-visual" value="{{ default_weight }}" placeholder="e.g., 175">
+              </div>
+              <div class="col-sm-6">
+                <label class="form-label">Choose your goal</label>
+                <select name="goal" class="form-select input-visual">
+                  <option value="cut" {% if default_goal == 'cut' %}selected{% endif %}>6-Pack & Lean</option>
+                  <option value="bulk" {% if default_goal == 'bulk' %}selected{% endif %}>6-Pack & Bulk</option>
+                  <option value="recomp" {% if default_goal == 'recomp' %}selected{% endif %}>Mind & Body Harmony</option>
+                </select>
+              </div>
             </div>
-            <div class="col-sm-6">
-              <label class="form-label">Choose your goal</label>
-              <select name="goal" class="form-select input-visual">
-                <option value="cut" {% if default_goal == 'cut' %}selected{% endif %}>6-Pack & Lean</option>
-                <option value="bulk" {% if default_goal == 'bulk' %}selected{% endif %}>6-Pack & Bulk</option>
-                <option value="recomp" {% if default_goal == 'recomp' %}selected{% endif %}>Mind & Body Harmony</option>
-              </select>
+            <div class="mt-3">
+              <input type="file" name="physique_photo" id="physiquePhoto" class="input-visually-hidden" accept="image/*">
+              <label for="physiquePhoto" class="btn btn-upload btn-pressable">Upload progress photo (optional)</label>
+              <small class="microcopy d-block mt-1">Snap a quick progress shot; used privately to fine-tune macro guidance.</small>
+            </div>
+            <button class="btn btn-outline-primary mt-3" type="submit">Refresh macros</button>
+          </form>
+          <div class="mt-3" data-role="macro-upload-preview" hidden>
+            <p class="microcopy mb-2">Progress photo preview:</p>
+            <div class="ai-image ai-image--thumb">
+              <img alt="Progress photo preview" style="max-width: 220px; height: auto;" />
             </div>
           </div>
-          <div class="mt-3">
-            <input type="file" name="physique_photo" id="physiquePhoto" class="input-visually-hidden" accept="image/*">
-            <label for="physiquePhoto" class="btn btn-upload btn-pressable">Upload progress photo (optional)</label>
-            <small class="microcopy d-block mt-1">Snap a quick progress shot; used privately to fine-tune macro guidance.</small>
-          </div>
-          <button class="btn btn-outline-primary mt-3" type="submit">Refresh macros</button>
-        </form>
-        <div class="mt-3" data-role="macro-upload-preview" hidden>
-          <p class="microcopy mb-2">Progress photo preview:</p>
-          <div class="ai-image ai-image--thumb">
-            <img alt="Progress photo preview" style="max-width: 220px; height: auto;" />
-          </div>
-        </div>
-        <div class="ai-output ai-text reading-panel collapsed mt-3" data-role="macro-panel">
-          <div id="macroResult" class="mt-1">
+          <div id="macroResult" class="ai-output ai-text mt-3">
             {{ metric_grid(macro_defaults) }}
           </div>
           <p class="microcopy mb-0 mt-2">{{ hydration }} <span id="physiqueInsight">{{ default_insight }}</span></p>

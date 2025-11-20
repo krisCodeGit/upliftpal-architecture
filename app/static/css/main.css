@@ -597,6 +597,9 @@ textarea.form-control{ min-height:90px; }
   overflow:hidden;
   transition:max-height .3s ease;
 }
+.macro-panel.collapsed{
+  display:none;
+}
 .sizing-table-wrapper{
   transition:max-height .3s ease;
   max-height:none;

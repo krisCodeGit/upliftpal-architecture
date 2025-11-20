@@ -72,6 +72,9 @@ const attachForms = () => {
   if (mealForm) {
     mealForm.addEventListener("submit", async (event) => {
       event.preventDefault();
+      if (mealTarget) {
+        mealTarget.innerHTML = `<span class="microcopy">Pal AI is analyzing your meal… give it a heartbeat.</span>`;
+      }
       const fd = new FormData(mealForm);
       const res = await fetch(mealForm.action, { method: "POST", body: fd });
       const data = res.ok ? await res.json() : { analysis: "Unable to reach AI right now." };
@@ -336,7 +339,7 @@ const hydrateVision = () => {
   }
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    target.innerHTML = `<span class="microcopy">AI sketching your future look...</span>`;
+    target.innerHTML = `<span class="microcopy">Pal AI is generating a preview of your future appearance—give it a few seconds...</span>`;
     const fd = new FormData(form);
     try {
       const res = await fetch(form.action, { method: "POST", body: fd });

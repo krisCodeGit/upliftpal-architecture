@@ -4,10 +4,11 @@ import os
 import logging
 import logging.config
 from pathlib import Path
-from flask import Flask
+from flask import Flask, request
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager
 from dotenv import load_dotenv
+from werkzeug.exceptions import RequestEntityTooLarge
 
 db = SQLAlchemy()
 login_manager = LoginManager()
@@ -84,6 +85,13 @@ def create_app(test_config=None):
     app.register_blueprint(wealth_bp, url_prefix="/wealth")
     app.register_blueprint(health_bp, url_prefix="/health")
     app.register_blueprint(payments_bp, url_prefix="/pay")
+
+    @app.errorhandler(RequestEntityTooLarge)
+    def handle_large_upload(exc):
+        message = "Uploads must be 10MB or smaller. Compress or choose a lighter photo."
+        if request.path.startswith("/health"):
+            return {"error": message}, 413
+        return message, 413
 
     @app.route("/")
     def index():

@@ -47,18 +47,18 @@ const attachForms = () => {
       event.preventDefault();
       const fd = new FormData(macroForm);
       const res = await fetch(macroForm.action, { method: "POST", body: fd });
+      let data = {};
+      try {
+        data = await res.json();
+      } catch (error) {
+        data = {};
+      }
       if (!res.ok) {
-        renderMacroResult(macroTarget, {
-          macros: {
-            calories: 0,
-            protein_g: 0,
-            carbs_g: 0,
-            fats_g: 0,
-          },
-        });
+        if (macroTarget) {
+          macroTarget.innerHTML = `<span class="microcopy text-warning">${data.error || "Unable to refresh macros right now."}</span>`;
+        }
         return;
       }
-      const data = await res.json();
       renderMacroResult(macroTarget, data);
       const insight = document.getElementById("physiqueInsight");
       if (insight) {
@@ -77,7 +77,16 @@ const attachForms = () => {
       }
       const fd = new FormData(mealForm);
       const res = await fetch(mealForm.action, { method: "POST", body: fd });
-      const data = res.ok ? await res.json() : { analysis: "Unable to reach AI right now." };
+      let data = {};
+      try {
+        data = await res.json();
+      } catch (error) {
+        data = {};
+      }
+      if (!res.ok) {
+        mealTarget.innerHTML = `<span class="microcopy text-warning">${data.error || "Unable to reach AI right now."}</span>`;
+        return;
+      }
       renderMealResult(mealTarget, data.analysis || "No analysis available.", data.image);
       const existing = mealTarget.querySelector(".microcopy.note");
       if (existing) existing.remove();

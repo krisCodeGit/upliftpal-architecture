@@ -53,7 +53,7 @@
           <div class="mt-3">
             <input type="file" name="physique_photo" id="physiquePhoto" class="input-visually-hidden" accept="image/*">
             <label for="physiquePhoto" class="btn btn-upload btn-pressable">Upload progress photo (optional)</label>
-            <small class="microcopy d-block mt-1">Snap quick progress shots; used privately to fine-tune macro guidance.</small>
+            <small class="microcopy d-block mt-1">Snap quick progress shots; used privately to fine-tune macro guidance. Max 10MB.</small>
           </div>
           <button class="btn btn-outline-primary mt-3" type="submit">Refresh macros</button>
         </form>
@@ -80,7 +80,7 @@
           <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
             <input type="file" name="meal_image" id="mealImage" class="input-visually-hidden" accept="image/*">
             <label for="mealImage" class="btn btn-upload btn-pressable">Upload meal photo</label>
-            <span class="microcopy mb-0">Upload a quick snap or describe it below.</span>
+            <span class="microcopy mb-0">Upload a quick snap or describe it below (max 10MB).</span>
           </div>
           <textarea name="description" id="mealDescription" class="form-control" rows="2" placeholder="Describe your meal (e.g., grilled salmon, jasmine rice, miso soup)"></textarea>
           <button class="btn btn-outline-success mt-3" type="submit">Analyze meal</button>
@@ -157,7 +157,8 @@
           <div class="col-sm-5">
             <input type="file" name="reference_photo" id="referencePhoto" class="input-visually-hidden" accept="image/*">
             <label for="referencePhoto" class="btn btn-upload btn-pressable w-100 text-center">Upload photo (optional)</label>
-            <small class="microcopy d-block mt-1">Take a fresh pic or choose one; private upload used for future AI renders.</small>
+          <small class="microcopy d-block mt-1">Take a fresh pic or choose one; private upload used for future AI renders.</small>
+          <small class="microcopy d-block mt-1">Use clear lighting and stay under 10MB for fastest results.</small>
           </div>
           <div class="col-sm-3">
             <button class="btn btn-outline-primary w-100" type="submit">Preview look</button>

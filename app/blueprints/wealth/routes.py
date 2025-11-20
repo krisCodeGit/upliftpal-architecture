@@ -50,76 +50,27 @@ def _parse_trade_ideas(raw: str) -> list[dict]:
         cleaned.append({"title": lines[0], "bullets": lines[1:]})
     return cleaned
 
-@wealth_bp.route("/", methods=["GET", "POST"])
-@login_required
-def overview():
-    prefs = current_user.preferences
-    if request.method == "POST":
-        form_id = request.form.get("form_id", "options")
-        query_args = {}
-        if form_id == "options":
-            watchlist_input = request.form.get("watchlist", "")
-            capital_input = request.form.get("capital", "").strip()
-            risk_input = request.form.get("risk_pct", "").strip()
-            if capital_input:
-                query_args["capital"] = capital_input
-            if risk_input:
-                query_args["risk_pct"] = risk_input
-            if watchlist_input:
-                tickers_form = _normalize_watchlist(watchlist_input)
-                if tickers_form:
-                    if prefs is None:
-                        prefs = Preference(user=current_user)
-                    prefs.wealth_focus = ",".join(tickers_form)
-                    db.session.add(prefs)
-                    db.session.commit()
-                    flash("Scalper watchlist updated.", "success")
-        elif form_id == "swing":
-            if request.form.get("use_ai") == "1":
-                swing_input = request.form.get("ai_value", DEFAULT_SWING_LIST)
-            else:
-                swing_input = request.form.get("swing_watchlist", "")
-            swing_form = _normalize_watchlist(swing_input)
-            if swing_form:
-                if prefs is None:
-                    prefs = Preference(user=current_user)
-                prefs.swing_watchlist = ",".join(swing_form)
-                db.session.add(prefs)
-                db.session.commit()
-                flash("Swing watchlist saved.", "success")
-        elif form_id == "long":
-            if request.form.get("use_ai") == "1":
-                long_input = request.form.get("ai_value", DEFAULT_LONG_LIST)
-            else:
-                long_input = request.form.get("long_watchlist", "")
-            long_form = _normalize_watchlist(long_input)
-            if long_form:
-                if prefs is None:
-                    prefs = Preference(user=current_user)
-                prefs.long_watchlist = ",".join(long_form)
-                db.session.add(prefs)
-                db.session.commit()
-                flash("Long-term watchlist saved.", "success")
-        return redirect(url_for("wealth.overview", **query_args))
 
+def _watchlists_from_preferences(prefs) -> dict:
     watchlist_raw = (prefs.wealth_focus if prefs and prefs.wealth_focus else DEFAULT_WATCHLIST)
-    tickers = _normalize_watchlist(watchlist_raw)
-    if not tickers:
-        tickers = _normalize_watchlist(DEFAULT_WATCHLIST)
+    tickers = _normalize_watchlist(watchlist_raw) or _normalize_watchlist(DEFAULT_WATCHLIST)
 
     swing_raw = (prefs.swing_watchlist if prefs and prefs.swing_watchlist else DEFAULT_SWING_LIST)
-    swing_list = _normalize_watchlist(swing_raw)
-    if not swing_list:
-        swing_list = _normalize_watchlist(DEFAULT_SWING_LIST)
+    swing_list = _normalize_watchlist(swing_raw) or _normalize_watchlist(DEFAULT_SWING_LIST)
 
     long_raw = (prefs.long_watchlist if prefs and prefs.long_watchlist else DEFAULT_LONG_LIST)
-    long_list = _normalize_watchlist(long_raw)
-    if not long_list:
-        long_list = _normalize_watchlist(DEFAULT_LONG_LIST)
+    long_list = _normalize_watchlist(long_raw) or _normalize_watchlist(DEFAULT_LONG_LIST)
 
-    ai_swing_defaults = _normalize_watchlist(DEFAULT_SWING_LIST)
-    ai_long_defaults = _normalize_watchlist(DEFAULT_LONG_LIST)
+    return {
+        "options": tickers,
+        "swing": swing_list,
+        "long": long_list,
+        "swing_ai": _normalize_watchlist(DEFAULT_SWING_LIST),
+        "long_ai": _normalize_watchlist(DEFAULT_LONG_LIST),
+    }
 
+
+def _capital_and_risk_from_request():
     capital = request.args.get("capital", "").strip()
     risk_arg = request.args.get("risk_pct", "").strip()
     try:
@@ -131,24 +82,98 @@ def overview():
     except ValueError:
         risk_pct_value = 2.0
     risk_fraction = risk_pct_value / 100.0
+    return capital_value, risk_pct_value, risk_fraction
 
+
+def _options_section_context(tickers, capital_value, risk_fraction):
     sentiment = market_sentiment_snapshot(tickers[:12])
     ai_summary = summarize_market_sentiment(tickers[:12])
     if ai_summary and not ai_summary.startswith("[AI error"):
         sentiment["summary"] = ai_summary
     trackers = hedge_congress_activity()
-    options_watchlist = tickers
-    swing_watchlist = swing_list or ai_swing_defaults
-    long_watchlist = long_list or ai_long_defaults
-
-    options_levels = price_levels_for_watchlist(options_watchlist[:12])
-    swing_levels = price_levels_for_watchlist(swing_watchlist[:10])
-    long_levels = price_levels_for_watchlist(long_watchlist[:10])
+    options_levels = price_levels_for_watchlist(tickers[:12])
     for level in options_levels:
         level.setdefault("high", level.get("resistance"))
         level.setdefault("low", level.get("support"))
         span = (level.get("support", 0) + level.get("resistance", 0)) / 2
         level.setdefault("vwap", round(span, 2))
+
+    sentiment_entries = sentiment.get("entries", [])
+    sentiment_map = {entry.get("ticker", "").upper(): entry for entry in sentiment_entries}
+
+    zero_dte_blocks = []
+    zero_map = {}
+    try:
+        zero_dte_raw = generate_zero_dte_setups(tickers[:6])
+        parsed = json.loads(zero_dte_raw)
+        if isinstance(parsed, dict):
+            parsed = [parsed]
+        zero_dte_blocks = parsed or []
+    except Exception as exc:
+        print(f"[Wealth] zero_dte generation failed: {exc}")
+        zero_dte_blocks = []
+    zero_map = {(block.get("ticker") or "").upper(): block for block in zero_dte_blocks}
+
+    def _build_options_setup(level):
+        symbol = level.get("ticker", "?").upper()
+        ai_block = zero_map.get(symbol, {}) or {}
+        bias = (ai_block.get("bias") or (sentiment_map.get(symbol, {}) or {}).get("bias", "neutral"))
+        call_plan = ai_block.get("a_plus_call") or (
+            f"Above VWAP with stop {level.get('support')} and target {level.get('resistance')}"
+        )
+        put_plan = ai_block.get("a_plus_put") or (
+            f"Below VWAP risk {level.get('resistance')} / target {level.get('support')}"
+        )
+        summary = ai_block.get("summary") or (sentiment_map.get(symbol, {}) or {}).get("note", "Watching flows")
+        return {
+            "ticker": symbol,
+            "bias": bias,
+            "summary": summary,
+            "call_plan": call_plan,
+            "put_plan": put_plan,
+        }
+
+    def _pump_dump(level):
+        symbol = level.get("ticker", "?").upper()
+        ai_block = zero_map.get(symbol, {}) or {}
+        tag = ai_block.get("pump_or_dump")
+        reason = ai_block.get("reason")
+        if not tag:
+            bias = (sentiment_map.get(symbol, {}) or {}).get("bias", "neutral").lower()
+            tag = "PUMP" if "bull" in bias else "DUMP" if "bear" in bias else "MIXED"
+        if not reason:
+            reason = (sentiment_map.get(symbol, {}) or {}).get("note", "Monitoring key levels")
+        return {"ticker": symbol, "tag": tag, "reason": reason}
+
+    options_setups = [_build_options_setup(level) for level in options_levels[:6]]
+    pump_dump_signals = [_pump_dump(level) for level in options_levels[:6]]
+
+    return {
+        "sentiment": sentiment,
+        "trackers": trackers,
+        "levels": options_levels,
+        "options_setups": options_setups,
+        "pump_dump_signals": pump_dump_signals,
+        "watchlist_value": ",".join(tickers),
+    }
+
+
+def _swing_section_context(swing_list, capital_value, risk_fraction):
+    swing_levels = price_levels_for_watchlist(swing_list[:10])
+    swing_sentiment = market_sentiment_snapshot(swing_list[:8])
+    sentiment_entries = swing_sentiment.get("entries", []) if isinstance(swing_sentiment, dict) else []
+    sentiment_map = {entry.get("ticker", "").upper(): entry for entry in sentiment_entries}
+    swing_briefs = [
+        {
+            "ticker": level["ticker"],
+            "entry": level.get("support"),
+            "target": level.get("resistance"),
+            "momentum": (sentiment_map.get(level["ticker"].upper(), {}) or {}).get(
+                "note", "Focus on range trading"
+            ),
+        }
+        for level in swing_levels[:4]
+    ]
     sizing_cards = [
         {
             "ticker": level["ticker"],
@@ -161,88 +186,14 @@ def overview():
         }
         for level in swing_levels[:8]
     ]
-    sentiment_entries = sentiment.get("entries", [])
-    sentiment_map = {entry.get("ticker", "").upper(): entry for entry in sentiment_entries}
+    return {"swing_briefs": swing_briefs, "sizing_cards": sizing_cards}
 
-    # --- Kris added new: 0DTE setups + Pump/Dump via dedicated AI helper ---
-    zero_dte_raw = None
-    zero_dte_blocks = []
-    try:
-        zero_dte_raw = generate_zero_dte_setups(tickers[:6])
-        parsed = json.loads(zero_dte_raw)
-        if isinstance(parsed, dict):
-            parsed = [parsed]
-        zero_dte_blocks = parsed or []
-    except Exception as exc:
-        # If anything goes wrong, we just fall back to the old sentiment-only logic.
-        print(f"[Wealth] zero_dte generation failed: {exc}")
-        zero_dte_blocks = []
 
-    zero_map = {(b.get("ticker") or "").upper(): b for b in zero_dte_blocks}
-
-    #Kris added for A+ 0DTE setups and Pump/Dump tags
-    def _build_options_setup(level):
-        symbol = level.get("ticker", "?").upper()
-
-        ai_block = zero_map.get(symbol, {}) or {}
-        # Bias from dedicated 0DTE engine first, then sentiment, then neutral
-        bias = (
-            (ai_block.get("bias") or "") 
-            or (sentiment_map.get(symbol, {}) or {}).get("bias", "neutral")
-        )
-
-        # Prefer AI-crafted plans if available
-        call_plan = ai_block.get("a_plus_call") or \
-            f"Above VWAP with stop {level.get('support')} and target {level.get('resistance')}"
-        put_plan = ai_block.get("a_plus_put") or \
-            f"Below VWAP risk {level.get('resistance')} / target {level.get('support')}"
-
-        summary = ai_block.get("summary") or \
-            (sentiment_map.get(symbol, {}) or {}).get("note", "Watching flows")
-
-        return {
-            "ticker": symbol,
-            "bias": bias,
-            "summary": summary,
-            "call_plan": call_plan,
-            "put_plan": put_plan,
-        }
-    
-    def _pump_dump(level):
-        symbol = level.get("ticker", "?").upper()
-        ai_block = zero_map.get(symbol, {}) or {}
-        tag = ai_block.get("pump_or_dump")
-        reason = ai_block.get("reason")
-
-        if not tag:
-            # Fallback: derive from sentiment if AI didn't provide a tag
-            bias = (sentiment_map.get(symbol, {}) or {}).get("bias", "neutral").lower()
-            tag = "PUMP" if "bull" in bias else "DUMP" if "bear" in bias else "MIXED"
-        if not reason:
-            reason = (sentiment_map.get(symbol, {}) or {}).get("note", "Monitoring key levels")
-
-        return {"ticker": symbol, "tag": tag, "reason": reason}
-
-    options_setups = [_build_options_setup(level) for level in options_levels[:6]]
-    pump_dump_signals = [_pump_dump(level) for level in options_levels[:6]]
-
-    options_watchlist = options_watchlist or tickers
-    swing_watchlist = swing_list
-    long_watchlist = long_list
-
-    swing_briefs = [
-        {
-            "ticker": level["ticker"],
-            "entry": level.get("support"),
-            "target": level.get("resistance"),
-            "momentum": (sentiment_map.get(level["ticker"].upper(), {}) or {}).get("note", "Focus on range trading"),
-        }
-        for level in swing_levels[:4]
-    ]
-
-    long_sentiment = market_sentiment_snapshot(long_watchlist[:8])
-    long_sentiment_entries = long_sentiment.get("entries", []) if isinstance(long_sentiment, dict) else []
-    long_sentiment_map = {entry.get("ticker", "").upper(): entry for entry in long_sentiment_entries}
+def _long_section_context(long_list):
+    long_levels = price_levels_for_watchlist(long_list[:10])
+    long_sentiment = market_sentiment_snapshot(long_list[:8])
+    long_entries = long_sentiment.get("entries", []) if isinstance(long_sentiment, dict) else []
+    long_sentiment_map = {entry.get("ticker", "").upper(): entry for entry in long_entries}
 
     long_term_outlook = [
         {
@@ -320,31 +271,109 @@ def overview():
         return update
 
     position_updates = [_position_update(level) for level in long_levels[:4]]
+    return {"long_term_outlook": long_term_outlook, "position_updates": position_updates}
+
+@wealth_bp.route("/", methods=["GET", "POST"])
+@login_required
+def overview():
+    prefs = current_user.preferences
+    if request.method == "POST":
+        form_id = request.form.get("form_id", "options")
+        query_args = {}
+        if form_id == "options":
+            watchlist_input = request.form.get("watchlist", "")
+            capital_input = request.form.get("capital", "").strip()
+            risk_input = request.form.get("risk_pct", "").strip()
+            if capital_input:
+                query_args["capital"] = capital_input
+            if risk_input:
+                query_args["risk_pct"] = risk_input
+            if watchlist_input:
+                tickers_form = _normalize_watchlist(watchlist_input)
+                if tickers_form:
+                    if prefs is None:
+                        prefs = Preference(user=current_user)
+                    prefs.wealth_focus = ",".join(tickers_form)
+                    db.session.add(prefs)
+                    db.session.commit()
+                    flash("Scalper watchlist updated.", "success")
+        elif form_id == "swing":
+            if request.form.get("use_ai") == "1":
+                swing_input = request.form.get("ai_value", DEFAULT_SWING_LIST)
+            else:
+                swing_input = request.form.get("swing_watchlist", "")
+            swing_form = _normalize_watchlist(swing_input)
+            if swing_form:
+                if prefs is None:
+                    prefs = Preference(user=current_user)
+                prefs.swing_watchlist = ",".join(swing_form)
+                db.session.add(prefs)
+                db.session.commit()
+                flash("Swing watchlist saved.", "success")
+        elif form_id == "long":
+            if request.form.get("use_ai") == "1":
+                long_input = request.form.get("ai_value", DEFAULT_LONG_LIST)
+            else:
+                long_input = request.form.get("long_watchlist", "")
+            long_form = _normalize_watchlist(long_input)
+            if long_form:
+                if prefs is None:
+                    prefs = Preference(user=current_user)
+                prefs.long_watchlist = ",".join(long_form)
+                db.session.add(prefs)
+                db.session.commit()
+                flash("Long-term watchlist saved.", "success")
+        return redirect(url_for("wealth.overview", **query_args))
+
+    lists = _watchlists_from_preferences(prefs)
+    tickers = lists["options"]
+    swing_list = lists["swing"]
+    long_list = lists["long"]
+    ai_swing_defaults = lists["swing_ai"]
+    ai_long_defaults = lists["long_ai"]
+
+    capital_value, risk_pct_value, _ = _capital_and_risk_from_request()
+
+    options_watchlist = tickers
+    swing_watchlist = swing_list or ai_swing_defaults
+    long_watchlist = long_list or ai_long_defaults
 
     return render_template(
         "wealth/overview.html",
-        tickers=tickers,
-        sentiment=sentiment,
-        trackers=trackers,
-        levels=options_levels,
-        sizing_cards=sizing_cards,
-        focus_label=", ".join(options_watchlist[:12]),
-        watchlist_value=",".join(options_watchlist),
         capital_value=capital_value,
         risk_pct_value=risk_pct_value,
         options_watchlist=", ".join(options_watchlist[:10]),
         swing_watchlist=", ".join(swing_watchlist[:10]),
         long_watchlist=", ".join(long_watchlist[:10]),
-        swing_watchlist_value=",".join(swing_watchlist),
-        long_watchlist_value=",".join(long_watchlist),
-        options_setups=options_setups,
-        pump_dump_signals=pump_dump_signals,
-        swing_briefs=swing_briefs,
-        long_term_outlook=long_term_outlook,
-        position_updates=position_updates,
+        watchlist_value=",".join(tickers),
+        swing_watchlist_value=",".join(swing_list),
+        long_watchlist_value=",".join(long_list),
         swing_ai_value=",".join(ai_swing_defaults),
         long_ai_value=",".join(ai_long_defaults),
     )
+
+
+@wealth_bp.route("/section/<section_id>")
+@login_required
+def section_fragment(section_id):
+    prefs = current_user.preferences
+    lists = _watchlists_from_preferences(prefs)
+    capital_value, _, risk_fraction = _capital_and_risk_from_request()
+
+    if section_id == "options":
+        context = _options_section_context(lists["options"], capital_value, risk_fraction)
+        template = "wealth/partials/options_panel.html"
+    elif section_id == "swing":
+        context = _swing_section_context(lists["swing"], capital_value, risk_fraction)
+        template = "wealth/partials/swing_panel.html"
+    elif section_id == "long":
+        context = _long_section_context(lists["long"])
+        template = "wealth/partials/long_panel.html"
+    else:
+        return jsonify({"error": "Unknown section"}), 404
+
+    html = render_template(template, **context)
+    return html
 
 @wealth_bp.route("/ai/ideas")
 @login_required

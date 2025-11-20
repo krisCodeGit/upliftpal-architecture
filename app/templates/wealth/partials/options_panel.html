@@ -1,0 +1,129 @@
+<div class="row g-3 mt-1">
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div>
+            <p class="eyebrow mb-1">Market tone</p>
+            <h5 class="card-title mb-0">Desk read</h5>
+          </div>
+          <button class="btn btn-outline-primary btn-sm" data-role="sentiment-toggle">Toggle list</button>
+        </div>
+        <p class="mb-3">{{ sentiment.summary }}</p>
+        <div class="sentiment-stream collapsed" data-role="sentiment-stream">
+          {% for row in sentiment.entries %}
+          <div class="sentiment-row">
+            <span class="tag-pill">{{ row.ticker }}</span>
+            <div class="flex-grow-1">
+              <div class="d-flex align-items-center justify-content-between">
+                <strong>{{ row.bias }}</strong>
+                <span class="text-muted small">score {{ row.score }}</span>
+              </div>
+              <small class="text-muted">{{ row.note }}</small>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-body">
+        <p class="eyebrow mb-1">Hedge + Lawmakers</p>
+        <h5 class="card-title mb-3">Flow focus</h5>
+        <p class="microcopy mb-3">Agentic AI drills into the juiciest disclosures so you see what whales and lawmakers just did.</p>
+        <ul class="list-tidy">
+          {% for tracker in trackers %}
+          <li>
+            <div class="d-flex justify-content-between align-items-center">
+              <strong>{{ tracker.entity }}</strong>
+              <span class="text-muted small">{{ tracker.alpha }}</span>
+            </div>
+            <small class="text-muted">{{ tracker.move }}</small>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card mt-3">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <div>
+        <p class="eyebrow mb-1">AI setups</p>
+        <h5 class="card-title mb-0">A+ 0DTE entries</h5>
+      </div>
+      <button class="btn btn-outline-primary btn-sm" data-role="ideas-toggle">Toggle board</button>
+    </div>
+    <div class="ideas-grid collapsed" data-role="ideas-board" data-endpoint="{{ url_for('wealth.ai_ideas') }}?tickers={{ watchlist_value|urlencode }}">
+      {% for setup in options_setups %}
+      <div class="idea-card">
+        <div class="d-flex justify-content-between align-items-center">
+          <strong>{{ setup.ticker }}</strong>
+          <span class="badge {{ 'text-bg-success' if 'bull' in setup.bias|lower else 'text-bg-danger' if 'bear' in setup.bias|lower else 'text-bg-dark' }}">{{ setup.bias|title }}</span>
+        </div>
+        <p class="microcopy mb-1">{{ setup.summary }}</p>
+        <p class="microcopy mb-1"><strong>Call plan:</strong> {{ setup.call_plan }}</p>
+        <p class="microcopy mb-0"><strong>Put plan:</strong> {{ setup.put_plan }}</p>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="card mt-3">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <div>
+        <p class="eyebrow mb-1">Momentum check</p>
+        <h5 class="card-title mb-0">Pump or dump</h5>
+      </div>
+    </div>
+    <div class="pump-dump-grid">
+      {% for signal in pump_dump_signals %}
+      <div class="pump-card">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <strong>{{ signal.ticker }}</strong>
+          <span class="tag-pill {{ 'tag-green' if signal.tag == 'PUMP' else 'tag-red' if signal.tag == 'DUMP' else '' }}">{{ signal.tag }}</span>
+        </div>
+        <p class="microcopy mb-0">{{ signal.reason }}</p>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="card mt-3">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <div>
+        <p class="eyebrow mb-1">Levels</p>
+        <h5 class="card-title mb-0">Support & resistance radar</h5>
+      </div>
+    </div>
+    <div class="levels-grid">
+      {% for level in levels[:6] %}
+      <div class="level-card">
+        <strong>{{ level.ticker }}</strong>
+        <p class="microcopy mb-1">PH/PL {{ level.high }} / {{ level.low }}</p>
+        <p class="microcopy mb-1">R1 {{ level.resistance }} · S1 {{ level.support }}</p>
+        <p class="microcopy mb-0">VWAP {{ level.vwap }}</p>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="card mt-3">
+  <div class="card-body d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+    <div>
+      <p class="eyebrow mb-1">Real-time toolkit</p>
+      <h5 class="card-title mb-1">Bring the desk into TradingView</h5>
+      <p class="microcopy mb-0">Download Pine scripts that mirror the AI desks so your local charts stay in sync.</p>
+    </div>
+    <a href="{{ url_for('wealth.indicators') }}" class="btn btn-outline-primary btn-pressable">Download real-time indicators</a>
+  </div>
+</div>

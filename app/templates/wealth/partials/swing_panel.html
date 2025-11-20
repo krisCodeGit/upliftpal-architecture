@@ -1,0 +1,55 @@
+<div class="card">
+  <div class="card-body">
+    <p class="eyebrow mb-1">Swing briefs</p>
+    <div class="levels-grid">
+      {% for brief in swing_briefs %}
+      <div class="level-card">
+        <strong>{{ brief.ticker }}</strong>
+        <p class="microcopy mb-1">Entry {{ brief.entry }} · Target {{ brief.target }}</p>
+        <p class="microcopy mb-0">{{ brief.momentum }}</p>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+<div class="card mt-3">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <div>
+        <p class="eyebrow mb-1">Position blueprint</p>
+        <h5 class="card-title mb-0">Risk sizing</h5>
+      </div>
+      <button class="btn btn-outline-primary btn-sm" data-role="sizing-toggle">Toggle sizing</button>
+    </div>
+    <div class="sizing-table-wrapper collapsed" data-role="sizing-grid">
+      <table class="table table-dark table-sm position-table mb-0">
+        <thead>
+          <tr>
+            <th>Ticker</th>
+            <th>Risk %</th>
+            <th>Size</th>
+            <th>Entry</th>
+            <th>Stop</th>
+            <th>Target</th>
+            <th>Risk $</th>
+            <th>Reward (R)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for block in sizing_cards %}
+          <tr>
+            <td>{{ block.ticker }}</td>
+            <td>{{ block.sizing.risk_pct }}%</td>
+            <td>{{ block.sizing.position_size }} shares</td>
+            <td>{{ block.sizing.entry }}</td>
+            <td>{{ block.sizing.stop }}</td>
+            <td>{{ block.sizing.target }}</td>
+            <td>${{ "%.0f"|format(block.sizing.risk_per_trade) }}</td>
+            <td>{{ block.sizing.r_multiple }}R</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

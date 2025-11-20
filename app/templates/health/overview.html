@@ -53,7 +53,7 @@
           <div class="mt-3">
             <input type="file" name="physique_photo" id="physiquePhoto" class="input-visually-hidden" accept="image/*">
             <label for="physiquePhoto" class="btn btn-upload btn-pressable">Upload progress photo (optional)</label>
-            <small class="microcopy d-block mt-1">Snap quick progress shots; used privately to fine-tune macro guidance. Max 10MB.</small>
+            <small class="microcopy d-block mt-1">Snap a quick progress shot; used privately to fine-tune macro guidance.</small>
           </div>
           <button class="btn btn-outline-primary mt-3" type="submit">Refresh macros</button>
         </form>
@@ -66,8 +66,7 @@
         <div id="macroResult" class="mt-3">
           {{ metric_grid(macro_defaults) }}
         </div>
-        <p class="microcopy mb-0 mt-2">{{ hydration }}</p>
-        <p class="microcopy mt-1" id="physiqueInsight">{{ default_insight }}</p>
+        <p class="microcopy mb-0 mt-2">{{ hydration }} <span id="physiqueInsight">{{ default_insight }}</span></p>
       </div>
     </div>
   </div>
@@ -143,7 +142,7 @@
       <div class="card-body">
         <p class="eyebrow mb-1">Visualize</p>
         <h5 class="card-title mb-3">See your future appearance</h5>
-        <p class="microcopy">Upload a snapshot (face, body, or abs) and choose a timeline. UpliftPal will describe how your physique can evolve if you lock in the plan.</p>
+        <p class="microcopy">Choose a timeline and, if you want Pal to personalize the projection, add a clear, well-lit snapshot (face, body, or abs). Uploads stay private and under 10MB.</p>
         <form method="post" action="{{ url_for('health.vision') }}" data-role="vision-form" enctype="multipart/form-data" class="row g-3 align-items-end">
           <div class="col-sm-4">
             <label class="form-label">Timeline</label>
@@ -157,8 +156,7 @@
           <div class="col-sm-5">
             <input type="file" name="reference_photo" id="referencePhoto" class="input-visually-hidden" accept="image/*">
             <label for="referencePhoto" class="btn btn-upload btn-pressable w-100 text-center">Upload photo (optional)</label>
-          <small class="microcopy d-block mt-1">Take a fresh pic or choose one; private upload used for future AI renders.</small>
-          <small class="microcopy d-block mt-1">Use clear lighting and stay under 10MB for fastest results.</small>
+            <small class="microcopy d-block mt-1">Fresh, clear lighting makes the private AI render pop.</small>
           </div>
           <div class="col-sm-3">
             <button class="btn btn-outline-primary w-100" type="submit">Preview look</button>

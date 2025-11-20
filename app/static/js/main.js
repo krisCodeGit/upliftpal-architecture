@@ -135,28 +135,86 @@ const hydrateIdeasBoard = async (board) => {
 };
 
 const initIdeasBoard = () => {
-  const board = document.querySelector("[data-role=\"ideas-board\"]");
-  if (!board) return;
-  let hydrated = false;
-  const hydrateOnce = () => {
-    if (hydrated) return;
-    hydrated = true;
-    hydrateIdeasBoard(board);
-  };
-  const sectionBody = board.closest(".section-body");
-  if (!sectionBody || !sectionBody.classList.contains("collapsed")) {
-    hydrateOnce();
-    return;
-  }
-  const sectionId = sectionBody.id ? `#${sectionBody.id}` : null;
-  if (!sectionId) return;
-  const toggle = document.querySelector(`[data-role='section-toggle'][data-target='${sectionId}']`);
-  if (!toggle) return;
-  toggle.addEventListener("click", () => {
-    if (!sectionBody.classList.contains("collapsed")) {
+  const boards = document.querySelectorAll('[data-role="ideas-board"]');
+  if (!boards.length) return;
+  boards.forEach((board) => {
+    if (board.dataset.ideasInit === "true") return;
+    board.dataset.ideasInit = "true";
+    let hydrated = false;
+    const hydrateOnce = () => {
+      if (hydrated) return;
+      hydrated = true;
+      hydrateIdeasBoard(board);
+    };
+    const sectionBody = board.closest(".section-body");
+    if (!sectionBody || !sectionBody.classList.contains("collapsed")) {
       hydrateOnce();
+      return;
     }
+    const sectionId = sectionBody.id ? `#${sectionBody.id}` : null;
+    if (!sectionId) return;
+    const toggle = document.querySelector(`[data-role='section-toggle'][data-target='${sectionId}']`);
+    if (!toggle) return;
+    toggle.addEventListener("click", () => {
+      if (!sectionBody.classList.contains("collapsed")) {
+        hydrateOnce();
+      }
+    });
   });
+};
+
+const bindPanelToggle = (btn, panel, collapsedText = "Show", expandedText = "Hide") => {
+  if (!btn || !panel) return;
+  const updateLabel = () => {
+    btn.textContent = panel.classList.contains("collapsed") ? collapsedText : expandedText;
+  };
+  btn.addEventListener("click", () => {
+    panel.classList.toggle("collapsed");
+    updateLabel();
+  });
+  updateLabel();
+};
+
+const initSentimentToggle = (root = document) => {
+  const buttons = root.querySelectorAll('[data-role="sentiment-toggle"]');
+  buttons.forEach((btn) => {
+    if (btn.dataset.sentimentInit === "true") return;
+    const card = btn.closest(".card") || root;
+    const panel = card.querySelector('[data-role="sentiment-stream"]') || root.querySelector('[data-role="sentiment-stream"]');
+    if (!panel) return;
+    btn.dataset.sentimentInit = "true";
+    btn.addEventListener("click", () => panel.classList.toggle("collapsed"));
+  });
+};
+
+const initIdeasToggle = (root = document) => {
+  const buttons = root.querySelectorAll('[data-role="ideas-toggle"]');
+  buttons.forEach((btn) => {
+    if (btn.dataset.ideasToggleInit === "true") return;
+    const scope = btn.closest(".card") || root;
+    const panel = scope.querySelector('[data-role="ideas-board"]');
+    if (!panel) return;
+    btn.dataset.ideasToggleInit = "true";
+    bindPanelToggle(btn, panel);
+  });
+};
+
+const initSizingToggle = (root = document) => {
+  const buttons = root.querySelectorAll('[data-role="sizing-toggle"]');
+  buttons.forEach((btn) => {
+    if (btn.dataset.sizingToggleInit === "true") return;
+    const scope = btn.closest(".card") || root;
+    const panel = scope.querySelector('[data-role="sizing-grid"]') || root.querySelector('[data-role="sizing-grid"]');
+    if (!panel) return;
+    btn.dataset.sizingToggleInit = "true";
+    bindPanelToggle(btn, panel);
+  });
+};
+
+const initWealthControls = (root = document) => {
+  initSentimentToggle(root);
+  initIdeasToggle(root);
+  initSizingToggle(root);
 };
 
 const setPanelText = (panel, text) => {
@@ -227,6 +285,66 @@ const initStickyCTA = () => {
       bar.classList.remove("show");
     }
     lastY = current;
+  });
+};
+
+const initSectionLoaders = () => {
+  const containers = document.querySelectorAll("[data-role='section-loader']");
+  if (!containers.length) return;
+  containers.forEach((container) => {
+    if (container.dataset.loaderInit === "true") return;
+    container.dataset.loaderInit = "true";
+    const endpoint = container.dataset.endpoint;
+    if (!endpoint) return;
+    let loaded = false;
+    const loadSection = async () => {
+      if (loaded || container.dataset.loading === "true") return;
+      container.dataset.loading = "true";
+      container.innerHTML = `<p class="microcopy mb-0 text-muted">Syncing module...</p>`;
+      try {
+        const res = await fetch(endpoint, { headers: { "X-Requested-With": "XMLHttpRequest" } });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const html = await res.text();
+        container.innerHTML = html;
+        loaded = true;
+        initWealthControls(container);
+        initIdeasBoard();
+      } catch (error) {
+        container.innerHTML = `<p class="microcopy text-warning">[AI delay] ${error.message}</p>`;
+      } finally {
+        delete container.dataset.loading;
+      }
+    };
+
+    const sectionBody = container.closest(".section-body");
+    const hookToggle = () => {
+      if (!sectionBody) return;
+      const sectionId = sectionBody.id ? `#${sectionBody.id}` : null;
+      if (!sectionId) return;
+      const toggle = document.querySelector(`[data-role='section-toggle'][data-target='${sectionId}']`);
+      if (!toggle) return;
+      toggle.addEventListener("click", () => {
+        if (!sectionBody.classList.contains("collapsed")) {
+          loadSection();
+        }
+      });
+    };
+
+    if (sectionBody) {
+      hookToggle();
+      if (!sectionBody.classList.contains("collapsed")) {
+        loadSection();
+      }
+    } else {
+      loadSection();
+    }
+
+    if (container.dataset.preload === "true") {
+      const delay = parseInt(container.dataset.preloadDelay || "400", 10);
+      setTimeout(loadSection, delay);
+    }
   });
 };
 
@@ -436,28 +554,18 @@ const bootstrapApp = () => {
   primeTicker();
   initStickyCTA();
   initSectionToggles();
-  const toggle = document.querySelector("[data-role='sentiment-toggle']");
-  const stream = document.querySelector("[data-role='sentiment-stream']");
-  if (toggle && stream) {
-    toggle.addEventListener("click", () => stream.classList.toggle("collapsed"));
+  initSectionLoaders();
+  initWealthControls();
+  const workoutToggle = document.querySelector("[data-role='workout-toggle']");
+  const workoutPanel = document.querySelector("[data-role='coach-panel'][data-type='workout']");
+  if (workoutToggle && workoutPanel) {
+    bindPanelToggle(workoutToggle, workoutPanel);
   }
-  const initToggle = (btnSelector, panelSelector, collapsedText="Show", expandedText="Hide") => {
-    const btn = document.querySelector(btnSelector);
-    const panel = document.querySelector(panelSelector);
-    if (!btn || !panel) return;
-    const updateLabel = () => {
-      btn.textContent = panel.classList.contains("collapsed") ? collapsedText : "Hide";
-    };
-    btn.addEventListener("click", () => {
-      panel.classList.toggle("collapsed");
-      updateLabel();
-    });
-    updateLabel();
-  };
-  initToggle("[data-role='ideas-toggle']", "[data-role='ideas-board']");
-  initToggle("[data-role='sizing-toggle']", "[data-role='sizing-grid']");
-  initToggle("[data-role='workout-toggle']", "[data-role='coach-panel'][data-type='workout']");
-  initToggle("[data-role='preview-toggle']", "[data-role='coach-panel'][data-type='preview']");
+  const previewToggle = document.querySelector("[data-role='preview-toggle']");
+  const previewPanel = document.querySelector("[data-role='coach-panel'][data-type='preview']");
+  if (previewToggle && previewPanel) {
+    bindPanelToggle(previewToggle, previewPanel);
+  }
 };
 
 document.addEventListener("DOMContentLoaded", bootstrapApp);

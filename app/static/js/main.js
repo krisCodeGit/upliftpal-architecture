@@ -306,7 +306,34 @@ const hydrateCoachPanels = () => {
 const hydrateVision = () => {
   const form = document.querySelector("[data-role='vision-form']");
   const target = document.getElementById("visionResult");
+  const fileInput = form ? form.querySelector("#referencePhoto") : null;
+  const previewWrapper = document.querySelector("[data-role='vision-upload-preview']");
+  const previewImg = previewWrapper ? previewWrapper.querySelector("img") : null;
+  const resetPreview = () => {
+    if (!previewWrapper || !previewImg) return;
+    previewWrapper.hidden = true;
+    previewImg.removeAttribute("src");
+  };
+  const showPreview = (file) => {
+    if (!previewWrapper || !previewImg || !file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      previewImg.src = event.target.result;
+      previewWrapper.hidden = false;
+    };
+    reader.readAsDataURL(file);
+  };
   if (!form || !target) return;
+  if (fileInput) {
+    fileInput.addEventListener("change", (event) => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) {
+        resetPreview();
+        return;
+      }
+      showPreview(file);
+    });
+  }
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     target.innerHTML = `<span class="microcopy">AI sketching your future look...</span>`;

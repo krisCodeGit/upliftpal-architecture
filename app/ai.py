@@ -368,7 +368,7 @@ def _generate_image(prompt: str, reference_photo: bytes | None = None) -> Option
     requested_size = os.getenv("IMAGE_EDIT_SIZE", "512x512")
     #Kris added temporary logging to debug image generation
     logger.info(
-        "Kris temp debug _generate_image on ai.py: image config provider=%s model=%s size=%s",
+        "image config provider=%s model=%s size=%s",
         _image_edit_provider(),
         os.getenv("OPENAI_IMAGE_EDIT_MODEL"),
         os.getenv("IMAGE_EDIT_SIZE"),

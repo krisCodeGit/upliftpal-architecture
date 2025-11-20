@@ -21,6 +21,12 @@ GOAL_LABELS = {
     "recomp": "Mind & Body Harmony",
 }
 
+VISION_CUES = {
+    "cut": "tighter waistline, sharper midsection, and increased vascularity",
+    "bulk": "fuller shoulders, thicker legs, and more visible muscle density",
+    "recomp": "balanced tone, confident posture, and steady energy",
+}
+
 @health_bp.route("/")
 @login_required
 def overview():
@@ -84,6 +90,14 @@ def _goal_level():
     level = request.args.get("level") or (prefs.fitness_level if prefs and prefs.fitness_level else "intermediate")
     return goal, level
 
+def _vision_summary(goal: str, level: str, weeks: int) -> str:
+    label = GOAL_LABELS.get(goal, goal.title())
+    cues = VISION_CUES.get(goal, "better muscle tone and recovery")
+    return (
+        f"{weeks}-week {label} projection for an {level} athlete: Expect {cues}. "
+        "Stay consistent with macros, training, and recovery to match the render."
+    )
+
 def _safe_ai(callable_obj, *args):
     logger.info("AI call start func=%s args=%s", callable_obj.__name__, args)
     try:
@@ -125,7 +139,7 @@ def vision():
         weeks_value = int(weeks)
     except ValueError:
         weeks_value = 12
-    preview = transformation_preview(goal, level, weeks=weeks_value)
+    preview = _vision_summary(goal, level, weeks_value)
     photo = request.files.get("reference_photo")
     photo_bytes = None
     photo_mime = None

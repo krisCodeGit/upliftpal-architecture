@@ -33,8 +33,13 @@
   <div class="col-lg-6">
     <div class="card h-100">
       <div class="card-body">
-        <p class="eyebrow mb-1">Nutrition</p>
-        <h5 class="card-title mb-3">Macro Targets</h5>
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <div>
+            <p class="eyebrow mb-1">Nutrition</p>
+            <h5 class="card-title mb-0">Macro Targets</h5>
+          </div>
+          <button class="btn btn-outline-primary btn-sm" data-role="macro-toggle">Show</button>
+        </div>
         <form method="post" action="/health/macros" data-role="macro-form" enctype="multipart/form-data">
           <div class="row g-2">
             <div class="col-sm-6">
@@ -63,10 +68,12 @@
             <img alt="Progress photo preview" style="max-width: 220px; height: auto;" />
           </div>
         </div>
-        <div id="macroResult" class="mt-3">
-          {{ metric_grid(macro_defaults) }}
+        <div class="ai-output ai-text reading-panel collapsed mt-3" data-role="macro-panel">
+          <div id="macroResult" class="mt-1">
+            {{ metric_grid(macro_defaults) }}
+          </div>
+          <p class="microcopy mb-0 mt-2">{{ hydration }} <span id="physiqueInsight">{{ default_insight }}</span></p>
         </div>
-        <p class="microcopy mb-0 mt-2">{{ hydration }} <span id="physiqueInsight">{{ default_insight }}</span></p>
       </div>
     </div>
   </div>

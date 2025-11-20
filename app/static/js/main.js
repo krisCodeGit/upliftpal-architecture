@@ -559,6 +559,11 @@ const bootstrapApp = () => {
   initSectionToggles();
   initSectionLoaders();
   initWealthControls();
+  const macroToggle = document.querySelector("[data-role='macro-toggle']");
+  const macroPanel = document.querySelector("[data-role='macro-panel']");
+  if (macroToggle && macroPanel) {
+    bindPanelToggle(macroToggle, macroPanel);
+  }
   const workoutToggle = document.querySelector("[data-role='workout-toggle']");
   const workoutPanel = document.querySelector("[data-role='coach-panel'][data-type='workout']");
   if (workoutToggle && workoutPanel) {

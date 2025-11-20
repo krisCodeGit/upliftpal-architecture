@@ -52,11 +52,17 @@
           </div>
           <div class="mt-3">
             <input type="file" name="physique_photo" id="physiquePhoto" class="input-visually-hidden" accept="image/*">
-            <label for="physiquePhoto" class="btn btn-upload btn-pressable">Upload progress photo</label>
+            <label for="physiquePhoto" class="btn btn-upload btn-pressable">Upload progress photo (optional)</label>
             <small class="microcopy d-block mt-1">Snap quick progress shots; used privately to fine-tune macro guidance.</small>
           </div>
           <button class="btn btn-outline-primary mt-3" type="submit">Refresh macros</button>
         </form>
+        <div class="mt-3" data-role="macro-upload-preview" hidden>
+          <p class="microcopy mb-2">Progress photo preview:</p>
+          <div class="ai-image ai-image--thumb">
+            <img alt="Progress photo preview" style="max-width: 220px; height: auto;" />
+          </div>
+        </div>
         <div id="macroResult" class="mt-3">
           {{ metric_grid(macro_defaults) }}
         </div>
@@ -79,6 +85,12 @@
           <textarea name="description" id="mealDescription" class="form-control" rows="2" placeholder="Describe your meal (e.g., grilled salmon, jasmine rice, miso soup)"></textarea>
           <button class="btn btn-outline-success mt-3" type="submit">Analyze meal</button>
         </form>
+        <div class="mt-3" data-role="meal-upload-preview" hidden>
+          <p class="microcopy mb-2">Meal upload preview:</p>
+          <div class="ai-image ai-image--thumb">
+            <img alt="Meal preview" style="max-width: 220px; height: auto;" />
+          </div>
+        </div>
         <div id="mealResult" class="mt-3">
           <p class="microcopy mb-0">Results will appear here.</p>
         </div>

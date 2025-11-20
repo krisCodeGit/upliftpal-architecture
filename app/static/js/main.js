@@ -356,11 +356,69 @@ const hydrateVision = () => {
   });
 };
 
+const hydrateMealPreview = () => {
+  const form = document.querySelector("[data-role='meal-form']");
+  const input = form ? form.querySelector("#mealImage") : null;
+  const wrapper = document.querySelector("[data-role='meal-upload-preview']");
+  const img = wrapper ? wrapper.querySelector("img") : null;
+  if (!form || !input || !wrapper || !img) return;
+  const reset = () => {
+    wrapper.hidden = true;
+    img.removeAttribute("src");
+  };
+  const show = (file) => {
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      img.src = event.target.result;
+      wrapper.hidden = false;
+    };
+    reader.readAsDataURL(file);
+  };
+  input.addEventListener("change", (event) => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) {
+      reset();
+      return;
+    }
+    show(file);
+  });
+};
+
+const hydrateMacroPreview = () => {
+  const form = document.querySelector("[data-role='macro-form']");
+  const input = form ? form.querySelector("#physiquePhoto") : null;
+  const wrapper = document.querySelector("[data-role='macro-upload-preview']");
+  const img = wrapper ? wrapper.querySelector("img") : null;
+  if (!form || !input || !wrapper || !img) return;
+  const reset = () => {
+    wrapper.hidden = true;
+    img.removeAttribute("src");
+  };
+  const show = (file) => {
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      img.src = event.target.result;
+      wrapper.hidden = false;
+    };
+    reader.readAsDataURL(file);
+  };
+  input.addEventListener("change", (event) => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) {
+      reset();
+      return;
+    }
+    show(file);
+  });
+};
+
 const bootstrapApp = () => {
   attachForms();
   initIdeasBoard();
   hydrateCoachPanels();
   hydrateVision();
+  hydrateMealPreview();
+  hydrateMacroPreview();
   cycleHeroFeed();
   rotateQuotes();
   primeTicker();

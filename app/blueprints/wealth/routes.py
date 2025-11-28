@@ -361,6 +361,16 @@ def sentiment():
     tickers = lists["options"][:12]
     sentiment = market_sentiment_snapshot(tickers)
     entries = sentiment.get("entries", []) if isinstance(sentiment, dict) else []
+    tone = sentiment.get("tone", "balanced")
+    bias_counts = sentiment.get("bias_counts") or {
+        "Bullish": len([e for e in entries if e.get("bias") == "Bullish"]),
+        "Cautious": len([e for e in entries if e.get("bias") == "Cautious"]),
+        "Bearish": len([e for e in entries if e.get("bias") == "Bearish"]),
+    }
+    avg_score = sentiment.get("avg_score") or round(
+        sum((e.get("score") or 0) for e in entries) / len(entries), 1
+    ) if entries else 0
+    top_focus = [e.get("ticker") for e in sorted(entries, key=lambda e: e.get("score", 0), reverse=True)[:3]]
     lookouts = [
         f"{entry.get('ticker')}: {entry.get('note', 'Watching flows')}"
         for entry in entries[:5]
@@ -377,6 +387,10 @@ def sentiment():
         watchlist_label=", ".join(tickers),
         lookouts=lookouts,
         news_items=news_items,
+        tone=tone,
+        avg_score=avg_score,
+        bias_counts=bias_counts,
+        top_focus=", ".join(top_focus),
     )
 
 

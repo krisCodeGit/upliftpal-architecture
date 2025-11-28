@@ -389,6 +389,14 @@ pre{
 }
 .footer-note{ color:#948a80; font-size:.85rem; }
 .microcopy{ color:var(--muted); font-size:.85rem; }
+.about-copy{
+  font-size:.98rem;
+  line-height:1.6;
+  color:var(--muted);
+}
+.contact-card p{
+  color:var(--muted);
+}
 .homepage-footer{
   opacity:.8;
 }
@@ -681,6 +689,38 @@ textarea.form-control{ min-height:90px; }
   display:grid;
   grid-template-columns:repeat(4,minmax(0,1fr));
   gap:0.75rem;
+}
+.tone-pills{
+  display:flex;
+  flex-wrap:wrap;
+  gap:.5rem;
+  margin-top:.35rem;
+}
+.tone-pill{
+  display:inline-flex;
+  align-items:center;
+  gap:.35rem;
+  padding:.4rem .8rem;
+  border-radius:999px;
+  border:1px solid rgba(255,255,255,.15);
+  font-size:.85rem;
+  color:var(--text);
+  background:rgba(255,255,255,.04);
+}
+.tone-pill.tone-risk-on{
+  border-color:#43f6c7;
+  color:#43f6c7;
+  background:rgba(67,246,199,.08);
+}
+.tone-pill.tone-balanced{
+  border-color:rgba(255,255,255,.24);
+  color:var(--muted);
+  background:rgba(255,255,255,.05);
+}
+.tone-pill.tone-risk-off{
+  border-color:#f2992e;
+  color:#f7a53f;
+  background:rgba(242,153,46,.1);
 }
 .metric-chip.mini{
   padding:.5rem .75rem;

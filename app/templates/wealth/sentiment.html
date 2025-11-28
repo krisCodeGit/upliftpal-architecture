@@ -7,19 +7,29 @@
         <p class="eyebrow mb-1">Market tone</p>
         <h2 class="mb-0">Watchlist sentiment</h2>
         <p class="text-muted small mb-0">Snapshot for {{ watchlist_label or "SPY, QQQ" }} pulled from the desk.</p>
+        <div class="tone-pills mt-2">
+          <span class="tone-pill tone-{{ tone|replace(' ', '-') }}">{{ tone|replace('-', ' ')|title }}</span>
+          <span class="tone-pill">Avg score: {{ avg_score }}</span>
+          <span class="tone-pill">Bias mix: {{ bias_counts.Bullish }} B / {{ bias_counts.Cautious }} C / {{ bias_counts.Bearish }} Br</span>
+        </div>
       </div>
       <div class="d-flex align-items-center gap-2">
         <a class="btn btn-outline-primary btn-sm" href="{{ url_for('wealth.overview') }}">Back to Wealth desk</a>
       </div>
     </div>
     <div class="section-body">
-      <div class="row g-3">
+      <div class="row g-3 align-items-stretch">
         <div class="col-lg-7">
           <div class="card h-100">
             <div class="card-body">
-              <p class="microcopy mb-1">Desk summary</p>
-              <p class="lead mb-2">{{ sentiment.summary if sentiment else "Agentic AI is generating the latest tone..." }}</p>
-              <p class="microcopy mb-0 text-muted">Bias is generated from your scalper watchlist when signed in.</p>
+              <p class="eyebrow mb-1">Desk cues</p>
+              <h5 class="card-title mb-2">Overall market tone</h5>
+              <p class="lead mb-3">{{ sentiment.summary if sentiment else "Agentic AI is generating the latest tone..." }}</p>
+              <ul class="list-tidy small mb-0">
+                <li><strong>Bias mix:</strong> {{ bias_counts.Bullish }} bullish / {{ bias_counts.Cautious }} cautious / {{ bias_counts.Bearish }} bearish</li>
+                <li><strong>Top focus:</strong> {{ top_focus }}</li>
+                <li><strong>Watchlist:</strong> {{ watchlist_label or "SPY, QQQ" }}</li>
+              </ul>
             </div>
           </div>
         </div>

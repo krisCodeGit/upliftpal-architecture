@@ -64,7 +64,18 @@ def market_sentiment_snapshot(tickers: List[str]) -> Dict:
     avg = sum(item["score"] for item in entries) / len(entries)
     tone = "risk-on" if avg >= 65 else "balanced" if avg >= 55 else "risk-off"
     summary = f"Desk tone: {tone}. Watching {', '.join(item['ticker'] for item in entries)}."
-    return {"summary": summary, "entries": entries}
+    bias_counts = {
+        "Bullish": len([e for e in entries if e["bias"] == "Bullish"]),
+        "Cautious": len([e for e in entries if e["bias"] == "Cautious"]),
+        "Bearish": len([e for e in entries if e["bias"] == "Bearish"]),
+    }
+    return {
+        "summary": summary,
+        "tone": tone,
+        "avg_score": round(avg, 1),
+        "bias_counts": bias_counts,
+        "entries": entries,
+    }
 
 def hedge_congress_activity(limit: int = 4) -> List[Dict]:
     return TRACKERS[:limit]

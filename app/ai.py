@@ -589,8 +589,10 @@ def _generate_keyai_body_render(
 ) -> Tuple[Optional[str], Optional[str]]:
     prompt = (
         f"Body recomposition forecast after {weeks} weeks focused on {goal} goals at a {level} training level. "
-        "Studio lighting, toned muscles, confident posture, photoreal portrait framing. "
-        "Preserve the subject's gender presentation, face, and overall body proportions from the reference; if the reference presents as feminine, keep feminine curves and bust and avoid male chest/torso; if masculine, stay masculine. Do not change gender."
+        "Warm, flattering studio lighting with confident yet natural posture, photoreal portrait framing. "
+        "Enhance the existing physique instead of rebuilding it—keep the original body proportions, skin tone, and overall style from the reference photo. "
+        "If the reference presents as feminine, keep feminine waist-to-hip ratio, natural bust, and lean athletic arms; avoid adding bulky male torsos, exaggerated traps, or veiny bodybuilder arms. "
+        "If the reference presents as masculine, keep the masculine frame. Do not change gender."
     )
     input_image = None
     if reference_photo:
@@ -608,8 +610,9 @@ def generate_body_render(
 ) -> Tuple[Optional[str], Optional[str]]:
     base_prompt = (
         f"Illustrate a realistic fitness transformation after {weeks} weeks for someone targeting {goal} at a {level} level. "
-        "Soft lighting, studio background, highlight muscle tone and posture improvements. "
-        "Preserve the subject's gender presentation, facial structure, and body proportions; if the reference presents as feminine, keep feminine curves and bust and avoid male chest/torso; if masculine, stay masculine. Do not change gender."
+        "Soft, flattering lighting, neutral studio background, highlight posture improvements and healthier tone. "
+        "Enhance the subject's existing body type rather than replacing it—keep their clothing vibe, proportions, and skin tone. "
+        "If the reference presents as feminine, emphasise a graceful, toned look with feminine curves and bust while avoiding bulky male torsos or overly vascular arms; if masculine, keep the masculine build. Do not change gender."
     )
     if reference_photo:
         prompt = (

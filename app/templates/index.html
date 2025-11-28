@@ -18,7 +18,7 @@
     {% else %}
       <div class="cta-row d-flex justify-content-center gap-2 mt-4">
         <a href="/auth/register" class="btn btn-primary btn-lg px-4 pulse-cta">Start my 30-day free trial</a>
-        <a href="#pillars" class="btn btn-outline-primary btn-lg px-4 delayed-fade">See how it works ↓</a>
+        <a href="#how-it-works" class="btn btn-outline-primary btn-lg px-4 delayed-fade">See how it works ↓</a>
       </div>
     {% endif %}
   </div>
@@ -26,37 +26,71 @@
 </section>
 
 <div class="home-shell">
-  <section id="pillars" class="hero-pillars row g-3">
-    <article class="col-md-6">
-      <div class="pillar-card hover-lift">
-        <div class="pillar-icon"><span>📈</span></div>
-        <p class="eyebrow mb-2">Wealth</p>
-        <h4>0DTE Alpha Engine</h4>
-        <p>Agentic AI scans momentum, VWAP, and volume to drop plays in under a second.</p>
-        <ul class="feature-list">
-          <li><a class="link-light text-decoration-underline" href="{{ url_for('wealth.sentiment') }}">Market tone + watchlist sentiment</a></li>
-          <li><a class="link-light text-decoration-underline" href="{{ url_for('wealth.whale_activity') }}">Hedge fund & congressional buys/sells</a></li>
-          <li>Auto position sizing + risk</li>
-        </ul>
-        <p class="stat">+41% avg win rate (backtested)</p>
-        <a href="/wealth" class="btn btn-outline-primary w-100 mt-3">Get trade alerts</a>
+  <section id="how-it-works" class="howitworks-section">
+    <div class="howitworks-video-card">
+      <h2 class="mb-1">How UpliftPal works</h2>
+      <p class="howitworks-subtitle mb-3">Two AI copilots, one pal: Wealth + Health.</p>
+      <div class="howitworks-toggle">
+        <button class="toggle-pill active" data-mode="wealth">Wealth</button>
+        <button class="toggle-pill" data-mode="health">Health</button>
       </div>
-    </article>
-    <article class="col-md-6">
-      <div class="pillar-card hover-lift">
-        <div class="pillar-icon"><span>💪</span></div>
-        <p class="eyebrow mb-2">Health</p>
-        <h4>Future-Self Generator</h4>
-        <p>See your 90-day transformation with macros, workouts, and vision previews—no photo stored.</p>
-        <ul class="feature-list">
-          <li><a class="link-light text-decoration-underline" href="/health#macros">Daily meal plan + macro targets</a></li>
-          <li><a class="link-light text-decoration-underline" href="/health#workout">Workout plan tailored to your goal</a></li>
-          <li>3 goal presets: Cut, Recomp, Lean bulk</li>
-        </ul>
-        <p class="stat">10,000+ macros dialed daily</p>
-        <a href="/health#vision" class="btn btn-outline-primary w-100 mt-3">Preview my body</a>
+      <div class="howitworks-video-frame mt-3">
+        <video
+          id="video-wealth"
+          class="howitworks-video active"
+          src="{{ url_for('static', filename='video/video_upliftpal_wealth.mp4') }}"
+          poster="{{ url_for('static', filename='img/upliftpal_logo.jpg') }}"
+          muted
+          playsinline
+          loop
+          preload="metadata"
+        ></video>
+        <video
+          id="video-health"
+          class="howitworks-video"
+          src="{{ url_for('static', filename='video/video_upliftpal_health.mp4') }}"
+          poster="{{ url_for('static', filename='img/upliftpal_logo.jpg') }}"
+          muted
+          playsinline
+          loop
+          preload="none"
+          style="display:none"
+        ></video>
       </div>
-    </article>
+    </div>
+
+    <div class="feature-cards row g-3 mt-3">
+      <article class="col-md-6">
+        <div class="pillar-card hover-lift">
+          <div class="pillar-icon"><span>📈</span></div>
+          <p class="eyebrow mb-2">Wealth</p>
+          <h4>0DTE Alpha Engine</h4>
+          <p>Agentic AI scans momentum, VWAP, and volume to drop plays in under a second.</p>
+          <ul class="feature-list">
+            <li><a class="link-light text-decoration-underline" href="{{ url_for('wealth.sentiment') }}">Market tone + watchlist sentiment</a></li>
+            <li><a class="link-light text-decoration-underline" href="{{ url_for('wealth.whale_activity') }}">Hedge fund & congressional buys/sells</a></li>
+            <li>Auto position sizing + risk</li>
+          </ul>
+          <p class="stat">+41% avg win rate (backtested)</p>
+          <a href="/wealth" class="btn btn-outline-primary w-100 mt-3">Get trade alerts</a>
+        </div>
+      </article>
+      <article class="col-md-6">
+        <div class="pillar-card hover-lift">
+          <div class="pillar-icon"><span>💪</span></div>
+          <p class="eyebrow mb-2">Health</p>
+          <h4>Future-Self Generator</h4>
+          <p>See your 90-day transformation with macros, workouts, and vision previews—no photo stored.</p>
+          <ul class="feature-list">
+            <li><a class="link-light text-decoration-underline" href="/health#macros">Daily meal plan + macro targets</a></li>
+            <li><a class="link-light text-decoration-underline" href="/health#workout">Workout plan tailored to your goal</a></li>
+            <li>3 goal presets: Cut, Recomp, Lean bulk</li>
+          </ul>
+          <p class="stat">10,000+ macros dialed daily</p>
+          <a href="/health#vision" class="btn btn-outline-primary w-100 mt-3">Preview my body</a>
+        </div>
+      </article>
+    </div>
   </section>
 
   <section id="about" class="about-shell mt-5">

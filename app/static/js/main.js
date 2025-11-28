@@ -217,6 +217,53 @@ const initWealthControls = (root = document) => {
   initSizingToggle(root);
 };
 
+const initHowItWorksVideo = () => {
+  const section = document.getElementById("how-it-works");
+  if (!section) return;
+  const pills = section.querySelectorAll(".howitworks-toggle .toggle-pill");
+  const wealthVideo = document.getElementById("video-wealth");
+  const healthVideo = document.getElementById("video-health");
+  if (!pills.length || !wealthVideo || !healthVideo) return;
+
+  const setMode = (mode) => {
+    pills.forEach((pill) => pill.classList.toggle("active", pill.dataset.mode === mode));
+    const showWealth = mode === "wealth";
+    wealthVideo.style.display = showWealth ? "block" : "none";
+    healthVideo.style.display = showWealth ? "none" : "block";
+    wealthVideo.classList.toggle("active", showWealth);
+    healthVideo.classList.toggle("active", !showWealth);
+    if (showWealth) {
+      wealthVideo.play().catch(() => {});
+      healthVideo.pause();
+    } else {
+      healthVideo.play().catch(() => {});
+      wealthVideo.pause();
+    }
+  };
+
+  pills.forEach((pill) => {
+    pill.addEventListener("click", () => setMode(pill.dataset.mode));
+  });
+
+  setMode("wealth");
+
+  const observer = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          const activeVideo = section.querySelector(".howitworks-video.active");
+          if (activeVideo) activeVideo.play().catch(() => {});
+        } else {
+          wealthVideo.pause();
+          healthVideo.pause();
+        }
+      });
+    },
+    { threshold: 0.4 }
+  );
+  observer.observe(section);
+};
+
 const setPanelText = (panel, text) => {
   panel.innerHTML = "";
   const lines = (text || "").split("\n");
@@ -552,6 +599,7 @@ const bootstrapApp = () => {
   hydrateVision();
   hydrateMealPreview();
   hydrateMacroPreview();
+  initHowItWorksVideo();
   cycleHeroFeed();
   rotateQuotes();
   primeTicker();

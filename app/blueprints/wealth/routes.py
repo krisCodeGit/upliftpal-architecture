@@ -1,6 +1,8 @@
 """Wealth blueprint routes powered by Agentic AI for market intelligence."""
 
 import json
+import re
+from datetime import date, datetime
 from flask import render_template, request, redirect, url_for, flash, jsonify
 from flask_login import login_required, current_user
 from . import wealth_bp
@@ -10,7 +12,12 @@ from .services import (
     position_sizing_advice,
     price_levels_for_watchlist,
 )
-from app.ai import generate_trade_ideas, summarize_market_sentiment, generate_zero_dte_setups
+from app.ai import (
+    generate_trade_ideas,
+    summarize_market_sentiment,
+    generate_zero_dte_setups,
+    generate_watchlist_suggestion,
+)
 from app import db
 from app.models import Preference
 
@@ -18,6 +25,7 @@ from app.models import Preference
 DEFAULT_WATCHLIST = "NVDA,TSLA,AMZN,META,MSFT,AAPL,GOOGL,SPX,SPY,QQQ"
 DEFAULT_SWING_LIST = "SMCI,LLY,AVGO,XLE,XLF,AMD"
 DEFAULT_LONG_LIST = "VTI,VOO,XLK,LLY,MSFT"
+ALT_POOL = ["SMH", "XBI", "IWM", "TLT", "GLD", "USO", "XLK", "XLC", "XLP", "XLI", "ARKK"]
 
 def _normalize_watchlist(raw: str) -> list[str]:
     return [t.strip().upper() for t in raw.split(",") if t.strip()]
@@ -51,6 +59,77 @@ def _parse_trade_ideas(raw: str) -> list[dict]:
     return cleaned
 
 
+def _parse_ticker_list(raw: str, size: int) -> list[str]:
+    """Parse AI watchlist suggestions into clean tickers."""
+    if not raw:
+        return []
+    # Handle comma/whitespace-separated strings or simple JSON arrays.
+    if isinstance(raw, str):
+        raw = raw.replace("\n", " ").replace(";", ",")
+        # If looks like JSON array/dict, try to load.
+        if "[" in raw or "{" in raw:
+            try:
+                data = json.loads(raw)
+                if isinstance(data, list):
+                    items = data
+                elif isinstance(data, dict):
+                    items = list(data.values())
+                else:
+                    items = []
+            except Exception:
+                items = re.split(r"[,\s]+", raw)
+        else:
+            items = re.split(r"[,\s]+", raw)
+    elif isinstance(raw, list):
+        items = raw
+    else:
+        items = []
+    tickers = []
+    for item in items:
+        if not item:
+            continue
+        symbol = str(item).strip().upper()
+        symbol = re.sub(r"[^A-Z\.]", "", symbol)
+        if 1 <= len(symbol) <= 5:
+            tickers.append(symbol)
+    deduped = []
+    for t in tickers:
+        if t and t not in deduped:
+            deduped.append(t)
+        if len(deduped) >= size:
+            break
+    return deduped
+
+
+def _ai_suggestion_list(base_list: str, fallback: str, size: int = 6) -> list[str]:
+    """Create a deterministic daily shuffle so AI suggestions feel fresh."""
+    baseline = _normalize_watchlist(base_list) or _normalize_watchlist(fallback)
+    pool = list(dict.fromkeys(baseline + _normalize_watchlist(DEFAULT_WATCHLIST)))
+    if not pool:
+        return _normalize_watchlist(fallback)
+    rnd = random.Random(f"{date.today().isoformat()}-{base_list}-{size}")
+    rnd.shuffle(pool)
+    return pool[: min(size, len(pool))]
+
+
+def _ai_watchlist_suggestion(mode: str, user_list: str, fallback: str, size: int) -> list[str]:
+    """Pull live AI watchlist ideas; fallback to current list if down."""
+    base = _normalize_watchlist(user_list) or _normalize_watchlist(fallback)
+    timestamp = datetime.utcnow().strftime("%H:%M UTC")
+    try:
+        ai_raw = generate_watchlist_suggestion(mode, base)
+        if isinstance(ai_raw, str) and ai_raw.strip().startswith("[AI error"):
+            return base[:size], ai_raw.strip(), ai_raw.strip(), timestamp
+        parsed = _parse_ticker_list(ai_raw, size)
+        if parsed:
+            return parsed, None, ai_raw, timestamp
+        return base[:size], "AI returned no tickers", ai_raw, timestamp
+    except Exception as exc:
+        print(f"[Wealth] AI watchlist suggestion failed mode={mode}: {exc}")
+        return base[:size], f"AI watchlist suggestion failed: {exc}", None, timestamp
+    return base[:size], None, None, timestamp
+
+
 def _watchlists_from_preferences(prefs) -> dict:
     watchlist_raw = (prefs.wealth_focus if prefs and prefs.wealth_focus else DEFAULT_WATCHLIST)
     tickers = _normalize_watchlist(watchlist_raw) or _normalize_watchlist(DEFAULT_WATCHLIST)
@@ -61,12 +140,21 @@ def _watchlists_from_preferences(prefs) -> dict:
     long_raw = (prefs.long_watchlist if prefs and prefs.long_watchlist else DEFAULT_LONG_LIST)
     long_list = _normalize_watchlist(long_raw) or _normalize_watchlist(DEFAULT_LONG_LIST)
 
+    swing_ai, swing_ai_error, swing_ai_raw, swing_ai_time = _ai_watchlist_suggestion("swing", swing_raw, DEFAULT_SWING_LIST, size=6)
+    long_ai, long_ai_error, long_ai_raw, long_ai_time = _ai_watchlist_suggestion("long", long_raw, DEFAULT_LONG_LIST, size=5)
+
     return {
         "options": tickers,
         "swing": swing_list,
         "long": long_list,
-        "swing_ai": _normalize_watchlist(DEFAULT_SWING_LIST),
-        "long_ai": _normalize_watchlist(DEFAULT_LONG_LIST),
+        "swing_ai": swing_ai,
+        "long_ai": long_ai,
+        "swing_ai_error": swing_ai_error,
+        "long_ai_error": long_ai_error,
+        "swing_ai_raw": swing_ai_raw,
+        "long_ai_raw": long_ai_raw,
+        "swing_ai_time": swing_ai_time,
+        "long_ai_time": long_ai_time,
     }
 
 
@@ -331,6 +419,12 @@ def overview():
     long_list = lists["long"]
     ai_swing_defaults = lists["swing_ai"]
     ai_long_defaults = lists["long_ai"]
+    swing_ai_error = lists.get("swing_ai_error")
+    long_ai_error = lists.get("long_ai_error")
+    swing_ai_raw = lists.get("swing_ai_raw")
+    long_ai_raw = lists.get("long_ai_raw")
+    swing_ai_time = lists.get("swing_ai_time")
+    long_ai_time = lists.get("long_ai_time")
 
     capital_value, risk_pct_value, _ = _capital_and_risk_from_request()
 
@@ -350,6 +444,12 @@ def overview():
         long_watchlist_value=",".join(long_list),
         swing_ai_value=",".join(ai_swing_defaults),
         long_ai_value=",".join(ai_long_defaults),
+        swing_ai_error=swing_ai_error,
+        long_ai_error=long_ai_error,
+        swing_ai_raw=swing_ai_raw,
+        long_ai_raw=long_ai_raw,
+        swing_ai_time=swing_ai_time,
+        long_ai_time=long_ai_time,
     )
 
 

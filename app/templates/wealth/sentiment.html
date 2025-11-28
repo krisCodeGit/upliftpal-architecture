@@ -84,7 +84,7 @@
       </div>
 
       <div class="row g-3 mt-1">
-        <div class="col-lg-8 order-lg-2 order-2">
+        <div class="col-12">
           <div class="card h-100">
             <div class="card-body">
               <div class="d-flex justify-content-between align-items-center mb-2">
@@ -120,22 +120,6 @@
                   </tbody>
                 </table>
               </div>
-            </div>
-          </div>
-        </div>
-        <div class="col-lg-4 order-lg-1 order-1">
-          <div class="card h-100">
-            <div class="card-body">
-              <p class="eyebrow mb-1">Latest news</p>
-              <h5 class="card-title mb-2">Signals to skim</h5>
-              <ul class="list-tidy small mb-0">
-                {% for item in news_items %}
-                  <li><strong>{{ item.title }}:</strong> {{ item.detail }}</li>
-                {% endfor %}
-                {% if not news_items %}
-                  <li>Headlines will appear here when available.</li>
-                {% endif %}
-              </ul>
             </div>
           </div>
         </div>

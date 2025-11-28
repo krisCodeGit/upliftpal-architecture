@@ -64,7 +64,14 @@
             <button class="btn btn-outline-secondary flex-fill" type="submit" name="use_ai" value="1">Use AI list</button>
           </div>
         </div>
-        <small class="microcopy">AI suggested: {{ swing_ai_value }}</small>
+        <small class="microcopy">
+          {% if swing_ai_error %}
+            AI swing agent is down — using your current list. ({{ swing_ai_error }})
+          {% else %}
+            AI suggested ({{ swing_ai_time or "now" }}): {{ swing_ai_value }}{% if swing_ai_value == swing_watchlist_value %} (matches your list){% endif %}
+            {% if swing_ai_raw %}<br><span class="text-muted">AI raw: {{ swing_ai_raw }}</span>{% endif %}
+          {% endif %}
+        </small>
       </form>
       
       <div class="lazy-fragment" data-role="section-loader" data-endpoint="{{ url_for('wealth.section_fragment', section_id='swing', capital=capital_value, risk_pct=risk_pct_value) }}">
@@ -97,7 +104,14 @@
             <button class="btn btn-outline-secondary flex-fill" type="submit" name="use_ai" value="1">Use AI list</button>
           </div>
         </div>
-        <small class="microcopy">AI suggested: {{ long_ai_value }}</small>
+        <small class="microcopy">
+          {% if long_ai_error %}
+            AI long-term agent is down — using your current list. ({{ long_ai_error }})
+          {% else %}
+            AI suggested ({{ long_ai_time or "now" }}): {{ long_ai_value }}{% if long_ai_value == long_watchlist_value %} (matches your list){% endif %}
+            {% if long_ai_raw %}<br><span class="text-muted">AI raw: {{ long_ai_raw }}</span>{% endif %}
+          {% endif %}
+        </small>
       </form>
       
       <div class="lazy-fragment" data-role="section-loader" data-endpoint="{{ url_for('wealth.section_fragment', section_id='long', capital=capital_value, risk_pct=risk_pct_value) }}">

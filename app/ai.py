@@ -181,6 +181,30 @@ PUMP vs DUMP
     )
     return complete(system, user, temperature=0.2)
 
+def generate_watchlist_suggestion(mode: str, base_tickers: List[str]) -> str:
+    """Ask AI for a compact, theme-specific watchlist."""
+    mode = mode.lower()
+    focus = ", ".join(t.upper() for t in base_tickers[:8])
+    system = (
+        "You are a portfolio assistant generating a concise list of liquid US equities/ETFs. "
+        "Keep it tight, diversified, and realistic for the described time horizon. "
+        "Favor names with current momentum/liquidity; drop weaker names if better risk-adjusted options exist."
+    )
+    if mode == "swing":
+        user = (
+            f"Return 5-6 tickers (comma separated, no prose) for multi-day swing trades. "
+            f"Start from the base list but only keep high-conviction names; replace weaker names with stronger momentum/liquidity. "
+            f"Include at least one sector ETF or mega-cap. Avoid returning the exact base list unless every name is truly best-in-class. "
+            f"Base list: {focus}."
+        )
+    else:
+        user = (
+            f"Return 4-6 tickers (comma separated, no prose) for long-term core holds. "
+            f"Blend broad-market ETFs plus 1-2 mega-cap growth/healthcare names. Keep only highest conviction from the base; replace weaker names with higher quality or defensive tilt. "
+            f"Avoid returning the exact base list unless it is already optimal. Base list: {focus}."
+        )
+    return complete(system, user, temperature=0.55)
+
 def generate_workout(goal: str, level: str) -> str:
     system = "You are a certified trainer creating safe, efficient workouts."
     user = f"Create a 30–40 minute workout for goal={goal}, level={level}. Include warmup, main sets, cooldown."

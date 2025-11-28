@@ -234,11 +234,11 @@ pre{
   padding:2rem 1rem;
 }
 .hero-logo-shell{
-  padding:1.5rem;
-  border-radius:24px;
-  background:rgba(0,0,0,.4);
-  border:1px solid rgba(255,255,255,.08);
-  box-shadow:0 20px 60px -35px rgba(0,0,0,.8);
+  padding:0;
+  border-radius:0;
+  background:transparent;
+  border:none;
+  box-shadow:none;
 }
 .hero-tagline{
   font-size:1.8rem;
@@ -457,10 +457,10 @@ pre{
   box-shadow:0 12px 28px -18px rgba(0,0,0,.9);
 }
 .howitworks-video-frame{
-  border-radius:16px;
+  border-radius:14px;
   overflow:hidden;
-  background:#050505;
-  border:1px solid rgba(255,255,255,.05);
+  background:transparent;
+  border:none;
   position:relative;
 }
 .howitworks-video{
@@ -993,7 +993,7 @@ textarea.form-control{ min-height:90px; }
     padding-right:1rem;
   }
   .hero-logo-shell{
-    padding:1rem;
+    padding:0;
   }
   .hero-tagline{
     font-size:1.2rem;

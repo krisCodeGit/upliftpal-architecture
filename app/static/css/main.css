@@ -956,7 +956,8 @@ textarea.form-control{ min-height:90px; }
     border-radius:0;
     overflow:visible;
     width:100vw;
-    margin:0 calc(-1 * (100vw - 100%)/2);
+    margin-left:calc(50% - 50vw);
+    margin-right:calc(50% - 50vw);
   }
   .hero-content{
     padding:1rem 1rem;

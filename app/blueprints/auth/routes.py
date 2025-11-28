@@ -2,6 +2,7 @@
 
 from flask import render_template, request, redirect, url_for, flash
 from flask_login import login_user, logout_user, login_required
+from urllib.parse import urlparse
 from app.models import User, Preference, Subscription
 from app import db
 from . import auth_bp
@@ -26,11 +27,14 @@ def register():
 @auth_bp.route("/login", methods=["GET", "POST"])
 def login():
     form = LoginForm()
+    next_page = request.args.get("next")
     if form.validate_on_submit():
         u = User.query.filter_by(email=form.email.data).first()
         if not u or not u.check_password(form.password.data):
             return render_template("auth/login.html", form=form, error="Invalid credentials")
         login_user(u)
+        if next_page and urlparse(next_page).netloc == "":
+            return redirect(next_page)
         return redirect(url_for("dashboard"))
     return render_template("auth/login.html", form=form)
 

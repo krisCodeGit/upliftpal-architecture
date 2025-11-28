@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="wealth-shell">
+  <section class="section-block">
+    <div class="section-header">
+      <div>
+        <p class="eyebrow mb-1">Market tone</p>
+        <h2 class="mb-0">Watchlist sentiment</h2>
+        <p class="text-muted small mb-0">Snapshot for {{ watchlist_label or "SPY, QQQ" }} pulled from the desk.</p>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <a class="btn btn-outline-primary btn-sm" href="{{ url_for('wealth.overview') }}">Back to Wealth desk</a>
+      </div>
+    </div>
+    <div class="section-body">
+      <div class="row g-3">
+        <div class="col-lg-7">
+          <div class="card h-100">
+            <div class="card-body">
+              <p class="microcopy mb-1">Desk summary</p>
+              <p class="lead mb-2">{{ sentiment.summary if sentiment else "Agentic AI is generating the latest tone..." }}</p>
+              <p class="microcopy mb-0 text-muted">Bias is generated from your scalper watchlist when signed in.</p>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-5">
+          <div class="card h-100">
+            <div class="card-body">
+              <p class="eyebrow mb-1">What to watch</p>
+              <ul class="list-tidy mb-2">
+                {% for item in lookouts %}
+                  <li>{{ item }}</li>
+                {% endfor %}
+                {% if not lookouts %}
+                  <li>Watchlist updates will appear once AI sentiment loads.</li>
+                {% endif %}
+              </ul>
+              <p class="microcopy mb-0">Latest news + cues reflect the current macro tape, not financial advice.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-3 mt-1">
+        <div class="col-lg-8">
+          <div class="card h-100">
+            <div class="card-body">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <div>
+                  <p class="eyebrow mb-1">Sentiment detail</p>
+                  <h5 class="card-title mb-0">Watchlist heat</h5>
+                </div>
+              </div>
+              <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                  <thead>
+                    <tr>
+                      <th>Ticker</th>
+                      <th>Score</th>
+                      <th>Bias</th>
+                      <th>Note</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for entry in entries %}
+                      <tr>
+                        <td><strong>{{ entry.ticker }}</strong></td>
+                        <td>{{ entry.score }}</td>
+                        <td>{{ entry.bias }}</td>
+                        <td class="text-muted small">{{ entry.note }}</td>
+                      </tr>
+                    {% endfor %}
+                    {% if not entries %}
+                      <tr>
+                        <td colspan="4" class="text-muted small">AI is fetching sentiment for your list.</td>
+                      </tr>
+                    {% endif %}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-4">
+          <div class="card h-100">
+            <div class="card-body">
+              <p class="eyebrow mb-1">Latest news</p>
+              <h5 class="card-title mb-2">Signals to skim</h5>
+              <ul class="list-tidy small mb-0">
+                {% for item in news_items %}
+                  <li><strong>{{ item.title }}:</strong> {{ item.detail }}</li>
+                {% endfor %}
+                {% if not news_items %}
+                  <li>Headlines will appear here when available.</li>
+                {% endif %}
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

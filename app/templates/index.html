@@ -21,19 +21,6 @@
         <a href="#pillars" class="btn btn-outline-primary btn-lg px-4 delayed-fade">See how it works ↓</a>
       </div>
     {% endif %}
-    <div class="hero-live mt-4" data-role="live-agent-feed">
-      <p class="eyebrow mb-1">Agent feed</p>
-      <p class="live-line">Agentic AI is spinning up...</p>
-    </div>
-    <div class="hero-ticker mt-4">
-      <div class="ticker" data-role="social-ticker">
-        <span>NVDA +2.4% pre-market — AI flows ripping</span>
-        <span>SPY 0DTE desk: 3:1 R/R setup live</span>
-        <span>TSLA IV crush -12% after earnings</span>
-        <span>Macros dialed today: 12,430 meals</span>
-      </div>
-    </div>
-    <p class="footer-note mt-4">By continuing you agree to the basic terms. Premium unlocks anytime. No pressure, just progress.</p>
   </div>
  </div>
 </section>
@@ -47,8 +34,8 @@
         <h4>0DTE Alpha Engine</h4>
         <p>Agentic AI scans momentum, VWAP, and volume to drop plays in under a second.</p>
         <ul class="feature-list">
-          <li>Market tone + mag7 sentiment snapshot</li>
-          <li>Hedge fund & congressional buys/sells</li>
+          <li><a class="link-light text-decoration-underline" href="{{ url_for('wealth.sentiment') }}">Market tone + watchlist sentiment</a></li>
+          <li><a class="link-light text-decoration-underline" href="{{ url_for('wealth.whale_activity') }}">Hedge fund & congressional buys/sells</a></li>
           <li>Auto position sizing + risk</li>
         </ul>
         <p class="stat">+41% avg win rate (backtested)</p>
@@ -62,31 +49,25 @@
         <h4>Future-Self Generator</h4>
         <p>See your 90-day transformation with macros, workouts, and vision previews—no photo stored.</p>
         <ul class="feature-list">
-          <li>Daily meal plan + macro targets</li>
-          <li>Workout plan tailored to your goal</li>
+          <li><a class="link-light text-decoration-underline" href="/health#macros">Daily meal plan + macro targets</a></li>
+          <li><a class="link-light text-decoration-underline" href="/health#workout">Workout plan tailored to your goal</a></li>
           <li>3 goal presets: Cut, Recomp, Lean bulk</li>
         </ul>
         <p class="stat">10,000+ macros dialed daily</p>
-        <a href="/health" class="btn btn-outline-primary w-100 mt-3">Preview my body</a>
+        <a href="/health#vision" class="btn btn-outline-primary w-100 mt-3">Preview my body</a>
       </div>
     </article>
-  </section>
-
-  <section class="quote-rotator" data-role="quote-rotator">
-    <p class="quote-line">“Discipline is choosing between what you want now and what you want most.”</p>
-    <a href="/auth/register" class="quote-cta">Get today’s quote →</a>
   </section>
 
   <section id="about" class="about-shell mt-5">
     <div class="row g-4">
       <div class="col-lg-7">
         <p class="eyebrow mb-1">About</p>
-        <h3 class="mb-3">About UpliftPal</h3>
-        <p>UpliftPal is built on a simple idea. Wealth, Mind, and Body go hand in hand. When they are balanced, they create the harmony that unlocks long-term success. Our mission is to bring these pillars together in one place with the speed, simplicity, and intelligence that today’s world expects.</p>
-        <h5 class="mt-4">Our Founder</h5>
-        <p>UpliftPal was created by Kris Rajesh, whose background blends two worlds rarely brought together: Wall Street and high-performance fitness.</p>
-        <p>Kris spent several years in Investment Banking Technology across the full front to back landscape. He served as an Executive Director at JPMorgan and later moved to Credit Suisse and UBS, where he led production management across multiple front-to-back businesses. His work earned industry recognition, including an Innovation award for contributions to digital banking technology.</p>
-        <p>Outside the financial world, Kris is an avid fitness enthusiast. He was a finalist at Fitness America and continues to train with daily HIIT workouts.</p>
+        <h4 class="mb-3">About UpliftPal</h4>
+        <p>We built UpliftPal on one belief: when your wealth, mind, and body move together, you get compounding momentum. The product is engineered to deliver that edge fast—with AI that feels like a teammate, not another dashboard.</p>
+        <h6 class="mt-4">Our Founder</h6>
+        <p>Kris Rajesh spent years shipping trading tech at JPMorgan, Credit Suisse, and UBS. He pairs that execution mindset with a lifelong obsession for high-performance fitness (Fitness America finalist, daily HIIT diehard).</p>
+        <p>That dual track—Wall Street precision and athlete discipline—is what shapes UpliftPal’s billion-dollar feel: decisive calls, clean design, and a calm plan to win.</p>
         <p class="text-muted">⸻</p>
       </div>
       <div class="col-lg-5">

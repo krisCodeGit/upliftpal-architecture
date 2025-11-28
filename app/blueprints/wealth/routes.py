@@ -353,6 +353,40 @@ def overview():
     )
 
 
+@wealth_bp.route("/sentiment")
+@login_required
+def sentiment():
+    prefs = current_user.preferences
+    lists = _watchlists_from_preferences(prefs)
+    tickers = lists["options"][:12]
+    sentiment = market_sentiment_snapshot(tickers)
+    entries = sentiment.get("entries", []) if isinstance(sentiment, dict) else []
+    lookouts = [
+        f"{entry.get('ticker')}: {entry.get('note', 'Watching flows')}"
+        for entry in entries[:5]
+    ]
+    news_items = [
+        {"title": "AI flows still leading risk-on tone", "detail": "NVDA, MSFT, and SMCI pacing tech breadth while rates ease intraday."},
+        {"title": "Macro watch", "detail": "Traders eye CPI print and Fed speakers for confirmation of soft-landing glide path."},
+        {"title": "Desk callouts", "detail": "0DTE crowd skewing call-heavy into open; watch for VWAP retests before chasing."},
+    ]
+    return render_template(
+        "wealth/sentiment.html",
+        sentiment=sentiment,
+        entries=entries,
+        watchlist_label=", ".join(tickers),
+        lookouts=lookouts,
+        news_items=news_items,
+    )
+
+
+@wealth_bp.route("/whales")
+@login_required
+def whale_activity():
+    trackers = hedge_congress_activity(limit=8)
+    return render_template("wealth/whales.html", trackers=trackers)
+
+
 @wealth_bp.route("/section/<section_id>")
 @login_required
 def section_fragment(section_id):

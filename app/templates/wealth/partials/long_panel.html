@@ -1,0 +1,43 @@
+<div class="card">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-start mb-2">
+      <div>
+        <p class="eyebrow mb-1">Long-term allocations</p>
+        <h5 class="card-title mb-1">Portfolio alignment cues</h5>
+        <p class="microcopy text-muted mb-0">Quick read on positioning, sectors, and refresh points.</p>
+      </div>
+    </div>
+
+    <div class="row g-3">
+      <div class="col-lg-6">
+        <div class="reading-panel p-3">
+          <p class="microcopy text-muted mb-1">Outlook</p>
+          <ul class="list-tidy small mb-0">
+            {% for item in long_term_outlook %}
+              <li><strong>{{ item.ticker }}</strong>: {{ item.thesis }} <small class="text-muted">({{ item.rating }})</small></li>
+            {% endfor %}
+            {% if not long_term_outlook %}
+              <li class="text-muted">AI will refresh your long-term outlook shortly.</li>
+            {% endif %}
+          </ul>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="reading-panel p-3">
+          <p class="microcopy text-muted mb-1">Position updates</p>
+          <ul class="list-tidy small mb-0">
+            {% for item in position_updates %}
+              <li>
+                <strong>{{ item.ticker }}</strong>: {{ item.action }}
+                <small class="text-muted d-block">{{ item.note }}</small>
+              </li>
+            {% endfor %}
+            {% if not position_updates %}
+              <li class="text-muted">No updates yet—stay balanced until signals refresh.</li>
+            {% endif %}
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

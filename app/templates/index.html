@@ -28,11 +28,9 @@
 <div class="home-shell">
   <section id="how-it-works" class="howitworks-section">
     <div class="howitworks-video-card">
-      <h2 class="mb-1">How UpliftPal works</h2>
       <p class="howitworks-subtitle mb-3">Two AI copilots, one pal: Wealth + Health.</p>
-      <div class="howitworks-toggle">
-        <button class="toggle-pill active" data-mode="wealth">Wealth</button>
-        <button class="toggle-pill" data-mode="health">Health</button>
+      <div class="howitworks-audio">
+        <button class="audio-pill" type="button" data-role="howitworks-audio">Sound off</button>
       </div>
       <div class="howitworks-video-frame mt-3">
         <video
@@ -42,7 +40,6 @@
           poster="{{ url_for('static', filename='img/upliftpal_logo.jpg') }}"
           muted
           playsinline
-          loop
           preload="metadata"
         ></video>
         <video
@@ -52,7 +49,6 @@
           poster="{{ url_for('static', filename='img/upliftpal_logo.jpg') }}"
           muted
           playsinline
-          loop
           preload="none"
           style="display:none"
         ></video>

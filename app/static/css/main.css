@@ -441,6 +441,26 @@ pre{
   justify-content:center;
   gap:0.5rem;
 }
+.howitworks-audio{
+  display:flex;
+  justify-content:flex-end;
+  margin-top:.35rem;
+}
+.audio-pill{
+  border-radius:999px;
+  padding:.35rem .9rem;
+  border:1px solid rgba(255,255,255,.2);
+  color:var(--muted);
+  background:rgba(255,255,255,.05);
+  font-weight:600;
+  letter-spacing:.04em;
+  transition:all .2s ease;
+}
+.audio-pill.active{
+  border-color:#f7a53f;
+  color:#f7a53f;
+  box-shadow:0 10px 24px -18px rgba(0,0,0,.9);
+}
 .toggle-pill{
   border-radius:999px;
   padding:.45rem 1.2rem;

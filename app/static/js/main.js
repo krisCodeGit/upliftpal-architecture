@@ -220,36 +220,57 @@ const initWealthControls = (root = document) => {
 const initHowItWorksVideo = () => {
   const section = document.getElementById("how-it-works");
   if (!section) return;
-  const pills = section.querySelectorAll(".howitworks-toggle .toggle-pill");
-  const wealthVideo = document.getElementById("video-wealth");
-  const healthVideo = document.getElementById("video-health");
-  if (!pills.length || !wealthVideo || !healthVideo) return;
+  const videos = Array.from(section.querySelectorAll(".howitworks-video"));
+  const audioToggle = section.querySelector("[data-role='howitworks-audio']");
+  if (!videos.length) return;
 
-  const setMode = (mode) => {
-    pills.forEach((pill) => pill.classList.toggle("active", pill.dataset.mode === mode));
-    const showWealth = mode === "wealth";
-    wealthVideo.style.display = showWealth ? "block" : "none";
-    healthVideo.style.display = showWealth ? "none" : "block";
-    wealthVideo.classList.toggle("active", showWealth);
-    healthVideo.classList.toggle("active", !showWealth);
-    const toPlay = showWealth ? wealthVideo : healthVideo;
-    const toPause = showWealth ? healthVideo : wealthVideo;
-    toPause.pause();
-    // Start loading if not loaded to avoid blank frames.
-    if (toPlay.preload === "none") {
-      toPlay.preload = "metadata";
-    }
-    const playPromise = toPlay.play();
-    if (playPromise && typeof playPromise.catch === "function") {
-      playPromise.catch(() => {});
-    }
+  let currentIndex = 0;
+  const showVideo = (index) => {
+    currentIndex = index % videos.length;
+    videos.forEach((vid, idx) => {
+      const isActive = idx === currentIndex;
+      vid.style.display = isActive ? "block" : "none";
+      vid.classList.toggle("active", isActive);
+      if (isActive) {
+        if (vid.preload === "none") vid.preload = "metadata";
+        const playPromise = vid.play();
+        if (playPromise && typeof playPromise.catch === "function") playPromise.catch(() => {});
+      } else {
+        vid.pause();
+      }
+    });
   };
 
-  pills.forEach((pill) => {
-    pill.addEventListener("click", () => setMode(pill.dataset.mode));
+  videos.forEach((vid, idx) => {
+    vid.addEventListener("ended", () => {
+      showVideo((idx + 1) % videos.length);
+    });
   });
 
-  setMode("wealth");
+  showVideo(0);
+
+  if (audioToggle) {
+    const updateAudioLabel = () => {
+      const muted = videos.every((v) => v.muted);
+      audioToggle.textContent = muted ? "Sound off" : "Sound on";
+      audioToggle.classList.toggle("active", !muted);
+    };
+    audioToggle.addEventListener("click", () => {
+      const willUnmute = videos.every((v) => v.muted);
+      videos.forEach((v) => {
+        v.muted = !willUnmute;
+      });
+      if (willUnmute) {
+        const activeVideo = section.querySelector(".howitworks-video.active");
+        if (activeVideo) {
+          const playPromise = activeVideo.play();
+          if (playPromise && typeof playPromise.catch === "function") playPromise.catch(() => {});
+        }
+      }
+      updateAudioLabel();
+    });
+    updateAudioLabel();
+  }
 
   const observer = new IntersectionObserver(
     (entries) => {
@@ -258,8 +279,7 @@ const initHowItWorksVideo = () => {
           const activeVideo = section.querySelector(".howitworks-video.active");
           if (activeVideo) activeVideo.play().catch(() => {});
         } else {
-          wealthVideo.pause();
-          healthVideo.pause();
+          videos.forEach((v) => v.pause());
         }
       });
     },

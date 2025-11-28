@@ -189,7 +189,7 @@ pre{
   flex-direction:column;
   align-items:stretch;
   justify-content:center;
-  padding:6rem 1rem 4rem;
+  padding:3.5rem 0 3rem;
   width:100%;
   background:
     radial-gradient(circle at 15% 20%, rgba(255,165,0,.22), transparent 60%),
@@ -218,8 +218,8 @@ pre{
     radial-gradient(circle at 80% 30%, rgba(255,215,0,.12), transparent 60%),
     linear-gradient(145deg, rgba(6,6,6,.98), rgba(15,14,18,.92));
   border-radius:0;
-  margin-top:2rem;
-  padding:4rem 1.5rem 3rem;
+  margin-top:0;
+  padding:2.5rem 0 2.5rem;
 }
 .hero-overlay{
   position:absolute;

@@ -589,7 +589,8 @@ def _generate_keyai_body_render(
 ) -> Tuple[Optional[str], Optional[str]]:
     prompt = (
         f"Body recomposition forecast after {weeks} weeks focused on {goal} goals at a {level} training level. "
-        "Studio lighting, toned muscles, confident posture, photoreal portrait framing."
+        "Studio lighting, toned muscles, confident posture, photoreal portrait framing. "
+        "Preserve the subject's gender, face, and overall body proportions from the reference; do not masculinize a feminine reference or change gender."
     )
     input_image = None
     if reference_photo:
@@ -607,12 +608,13 @@ def generate_body_render(
 ) -> Tuple[Optional[str], Optional[str]]:
     base_prompt = (
         f"Illustrate a realistic fitness transformation after {weeks} weeks for someone targeting {goal} at a {level} level. "
-        "Soft lighting, studio background, highlight muscle tone and posture improvements."
+        "Soft lighting, studio background, highlight muscle tone and posture improvements. "
+        "Preserve the subject's gender presentation, facial structure, and body proportions; do not change gender or masculinize a feminine reference."
     )
     if reference_photo:
         prompt = (
             base_prompt
-            + " Keep facial structure, hairstyle, and body proportions consistent with the supplied reference photo, simply projecting healthier tone and posture."
+            + " Keep facial structure, hairstyle, and body proportions consistent with the supplied reference photo, simply projecting healthier tone and posture without altering gender."
         )
     else:
         prompt = base_prompt

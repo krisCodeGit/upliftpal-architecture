@@ -441,26 +441,6 @@ pre{
   justify-content:center;
   gap:0.5rem;
 }
-.howitworks-audio{
-  display:flex;
-  justify-content:flex-end;
-  margin-top:.35rem;
-}
-.audio-pill{
-  border-radius:999px;
-  padding:.35rem .9rem;
-  border:1px solid rgba(255,255,255,.2);
-  color:var(--muted);
-  background:rgba(255,255,255,.05);
-  font-weight:600;
-  letter-spacing:.04em;
-  transition:all .2s ease;
-}
-.audio-pill.active{
-  border-color:#f7a53f;
-  color:#f7a53f;
-  box-shadow:0 10px 24px -18px rgba(0,0,0,.9);
-}
 .toggle-pill{
   border-radius:999px;
   padding:.45rem 1.2rem;
@@ -481,12 +461,32 @@ pre{
   overflow:hidden;
   background:#050505;
   border:1px solid rgba(255,255,255,.05);
+  position:relative;
 }
 .howitworks-video{
   display:block;
   width:100%;
   height:auto;
   aspect-ratio:9/16;
+}
+.howitworks-overlay{
+  position:absolute;
+  inset:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:linear-gradient(180deg, rgba(0,0,0,.35), rgba(0,0,0,.55));
+  color:#f7a53f;
+  font-weight:700;
+  letter-spacing:.05em;
+  text-transform:uppercase;
+  opacity:0;
+  pointer-events:none;
+  transition:opacity .2s ease;
+}
+.howitworks-overlay.show{
+  opacity:1;
+  pointer-events:auto;
 }
 .feature-cards{
   margin-top:1.25rem;

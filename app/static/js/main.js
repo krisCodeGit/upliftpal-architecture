@@ -221,7 +221,7 @@ const initHowItWorksVideo = () => {
   const section = document.getElementById("how-it-works");
   if (!section) return;
   const videos = Array.from(section.querySelectorAll(".howitworks-video"));
-  const audioToggle = section.querySelector("[data-role='howitworks-audio']");
+  const overlay = section.querySelector("[data-role='howitworks-overlay']");
   if (!videos.length) return;
 
   let currentIndex = 0;
@@ -248,28 +248,18 @@ const initHowItWorksVideo = () => {
   });
 
   showVideo(0);
-
-  if (audioToggle) {
-    const updateAudioLabel = () => {
-      const muted = videos.every((v) => v.muted);
-      audioToggle.textContent = muted ? "Sound off" : "Sound on";
-      audioToggle.classList.toggle("active", !muted);
-    };
-    audioToggle.addEventListener("click", () => {
-      const willUnmute = videos.every((v) => v.muted);
-      videos.forEach((v) => {
-        v.muted = !willUnmute;
-      });
-      if (willUnmute) {
-        const activeVideo = section.querySelector(".howitworks-video.active");
-        if (activeVideo) {
-          const playPromise = activeVideo.play();
-          if (playPromise && typeof playPromise.catch === "function") playPromise.catch(() => {});
-        }
+  if (overlay) {
+    overlay.classList.add("show");
+    overlay.addEventListener("click", () => {
+      videos.forEach((v) => (v.muted = false));
+      const activeVideo = section.querySelector(".howitworks-video.active");
+      if (activeVideo) {
+        const playPromise = activeVideo.play();
+        if (playPromise && typeof playPromise.catch === "function") playPromise.catch(() => {});
       }
-      updateAudioLabel();
+      overlay.classList.remove("show");
+      overlay.style.pointerEvents = "none";
     });
-    updateAudioLabel();
   }
 
   const observer = new IntersectionObserver(

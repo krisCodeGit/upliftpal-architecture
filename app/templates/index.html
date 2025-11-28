@@ -28,9 +28,6 @@
 <div class="home-shell">
   <section id="how-it-works" class="howitworks-section">
     <div class="howitworks-video-card">
-      <div class="howitworks-audio">
-        <button class="audio-pill" type="button" data-role="howitworks-audio">Sound off</button>
-      </div>
       <div class="howitworks-video-frame mt-3">
         <video
           id="video-wealth"
@@ -51,6 +48,7 @@
           preload="none"
           style="display:none"
         ></video>
+        <div class="howitworks-overlay" data-role="howitworks-overlay">Tap to unmute</div>
       </div>
     </div>
 
@@ -123,6 +121,10 @@
     <strong>Unlock real-time 0DTE AI + body previews</strong>
     <p>$5/month after 30-day trial</p>
   </div>
-  <a href="/auth/register" class="btn btn-primary">Upgrade now</a>
+  {% if current_user.is_authenticated %}
+    <a href="{{ url_for('payments.checkout') }}" class="btn btn-primary">Upgrade now</a>
+  {% else %}
+    <a href="{{ url_for('auth.login', next=url_for('payments.checkout')) }}" class="btn btn-primary">Upgrade now</a>
+  {% endif %}
 </div>
 {% endblock %}

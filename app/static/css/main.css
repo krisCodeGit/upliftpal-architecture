@@ -426,11 +426,11 @@ pre{
   padding:0 1rem;
 }
 .howitworks-video-card{
-  background:linear-gradient(145deg, rgba(30,27,29,.95) 0%, rgba(22,20,21,.98) 100%);
-  border:1px solid rgba(255,255,255,.08);
-  border-radius:18px;
-  box-shadow:0 18px 45px -26px var(--shadow);
-  padding:1.5rem;
+  background:transparent;
+  border:none;
+  border-radius:0;
+  box-shadow:none;
+  padding:0;
 }
 .howitworks-subtitle{
   color:var(--muted);
@@ -457,7 +457,7 @@ pre{
   box-shadow:0 12px 28px -18px rgba(0,0,0,.9);
 }
 .howitworks-video-frame{
-  border-radius:14px;
+  border-radius:12px;
   overflow:hidden;
   background:transparent;
   border:none;

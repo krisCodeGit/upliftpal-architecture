@@ -420,6 +420,10 @@ pre{
 }
 .howitworks-section{
   margin-top:3rem;
+  max-width:1040px;
+  margin-left:auto;
+  margin-right:auto;
+  padding:0 1rem;
 }
 .howitworks-video-card{
   background:linear-gradient(145deg, rgba(30,27,29,.95) 0%, rgba(22,20,21,.98) 100%);

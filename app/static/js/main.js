@@ -232,12 +232,16 @@ const initHowItWorksVideo = () => {
     healthVideo.style.display = showWealth ? "none" : "block";
     wealthVideo.classList.toggle("active", showWealth);
     healthVideo.classList.toggle("active", !showWealth);
-    if (showWealth) {
-      wealthVideo.play().catch(() => {});
-      healthVideo.pause();
-    } else {
-      healthVideo.play().catch(() => {});
-      wealthVideo.pause();
+    const toPlay = showWealth ? wealthVideo : healthVideo;
+    const toPause = showWealth ? healthVideo : wealthVideo;
+    toPause.pause();
+    // Start loading if not loaded to avoid blank frames.
+    if (toPlay.preload === "none") {
+      toPlay.preload = "metadata";
+    }
+    const playPromise = toPlay.play();
+    if (playPromise && typeof playPromise.catch === "function") {
+      playPromise.catch(() => {});
     }
   };
 

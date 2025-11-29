@@ -128,7 +128,9 @@
     {% else %}
       {% set default_link = url_for('auth.login', next=url_for('payments.checkout')) %}
     {% endif %}
-    <a href="{{ default_link }}" class="btn btn-primary">Pay-as-you-go ($5)</a>
+    <div class="d-flex justify-content-center">
+      <a href="{{ default_link }}" class="btn btn-primary">Pay-as-you-go ($5)</a>
+    </div>
     {% if current_user.is_authenticated %}
       {% set default_link = url_for('payments.checkout') %}
     {% else %}

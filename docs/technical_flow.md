@@ -5,6 +5,8 @@ This is a high-level walkthrough of what runs when someone hits `http://localhos
 Environment configurations are in .env file under upliftpal_mvp. Each of those environment variables in .env are loaded into the Flask environment by app/config.py. And app/Config.py is invoked at first by app/_init_.py as the flask instance starts up.
 In production ubuntu/Ec2 server, the gunicorn(wsgi.py is part of it) is auto started on reboot by /etc/systemd/system/upliftpal.service. That has the reference to the .env file to load environment variables. To reload it manually (without reboot) use  sudo systemctl daemon-reload followed by sudo systemctl restart upliftpal
 
+For AI api calls on the Wealth page, specifically AI suggested values for Swing trades or Long Positions, its cached if anyone makes a call to it. If another user needs the same data within 30 mins, its fed from our cache rahter than a fresh API call. This keeps the system fast and save our API call costs. If the cache is older than 30 mins and a user calls this data, it pulls a fresh API call. For 0DTE Option trades we cant do that as it needs to be real-time always.
+
 1. **Request hits Flask app factory setup**
    - Entrypoint: `manage.py` / `flask --app manage.py run`.
    - `create_app()` in `app/__init__.py` loads env vars, builds the Flask instance, sets up SQLAlchemy + LoginManager, then registers the `auth`, `wealth`, `health`, and `payments` blueprints.

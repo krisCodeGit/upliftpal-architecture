@@ -17,7 +17,7 @@
       </div>
     {% else %}
       <div class="cta-row d-flex justify-content-center gap-2 mt-4">
-        <a href="{{ url_for('auth.register', next=url_for('payments.checkout')) }}" class="btn btn-primary btn-lg px-4 pulse-cta">Start my 30-day free trial</a>
+        <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-lg px-4 pulse-cta">Start my 30-day free trial</a>
         <a href="#how-it-works" class="btn btn-outline-primary btn-lg px-4 delayed-fade">See how it works ↓</a>
       </div>
     {% endif %}

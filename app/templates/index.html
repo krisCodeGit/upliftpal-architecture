@@ -91,13 +91,13 @@
       <div class="col-lg-7">
         <p class="eyebrow mb-1">About</p>
         <h4 class="mb-3">About UpliftPal</h4>
-        <p class="about-copy">We built UpliftPal on one belief. When your wealth and your health move together, you move faster. Your Pal shows you the future you and gives you a clear plan to get there. Whether it is your portfolio or your physique, you get a straight line from today to your next level.</p>
-        <p class="about-copy mb-1"><strong>Top 2 ways users engage with Pal today:</strong></p>
-        <p class="about-copy mb-1">• Snap a selfie. Your AI Pal returns a future version of you in four to eight weeks, plus the plan to make it real.</p>
-        <p class="about-copy mb-3">• Share your portfolio or snap a chart. Multiple AI agents, supervised by your Pal, work in parallel to understand your goals, scan the market end to end, and respond in under a second with a tailored strategy. The focus is on high-impact 0DTE options trades, with coverage of stock and ETF swing trades and long-term allocations.</p>
+        <p class="about-copy">UpliftPal is built on a core idea: aligning your wealth and health drives faster progress. Your AI Pal previews your future self and gives you a straightforward plan to achieve it—whether dialing in your portfolio or your physique, it’s a clear path from now to next-level.</p>
+        <p class="about-copy mb-1"><strong>Top 2 user engagements:</strong></p>
+        <p class="about-copy mb-1">• Snap a selfie: AI Pal delivers a 4–12 week future version of you, plus the support to make it real.</p>
+        <p class="about-copy mb-3">• Share your portfolio or snap a chart: Multiple AI agents, led by your Pal, assess goals, scan the market end-to-end, and fire back a tailored strategy in under a second. Emphasis on high-impact 0DTE options, with coverage for stock/ETF swings and long-term allocations.</p>
         <h6 class="mt-4">Our Founder</h6>
-        <p class="about-copy">Kris Rajesh spent years shipping trading technology at JPMorgan, Credit Suisse, and UBS. Along the way he built an AI Pal for himself, juggling the nonstop demands of Wall Street with evening HIIT workouts. Time was the asset he valued most, and the Pal helped him hit his targets without wasting any of it.</p>
-        <p class="about-copy">That blend of precision from finance and discipline from fitness is what shapes UpliftPal’s feel today. Decisive. Clean. Focused. Built to help you move faster in the direction that matters.</p>
+        <p class="about-copy">Kris Rajesh shipped trading tech at JPMorgan, Credit Suisse, and UBS. He built his own AI Pal to balance Wall Street intensity with HIIT training, treating time as the ultimate asset.</p>
+        <p class="about-copy">That fusion of finance precision and fitness discipline makes UpliftPal decisive, clean, and focused—engineered to help you move faster on what matters.</p>
         <p class="text-muted">⸻</p>
       </div>
       <div class="col-lg-5">
@@ -129,7 +129,7 @@
       {% set default_link = url_for('auth.login', next=url_for('payments.checkout')) %}
     {% endif %}
     <div class="d-flex justify-content-center">
-      <a href="{{ default_link }}" class="btn btn-primary">Pay-as-you-go ($5)</a>
+      <a href="{{ default_link }}" class="btn btn-primary">Upgrade now</a>
     </div>
     {% if current_user.is_authenticated %}
       {% set default_link = url_for('payments.checkout') %}

@@ -86,6 +86,13 @@ def create_app(test_config=None):
     app.register_blueprint(health_bp, url_prefix="/health")
     app.register_blueprint(payments_bp, url_prefix="/pay")
 
+    @app.context_processor
+    def inject_pricing():
+        return {
+            "recurring_price_id": app.config.get("RECURRING_PRICE_ID", ""),
+            "premium_default_price_id": app.config.get("PREMIUM_PRICE_ID", ""),
+        }
+
     @app.errorhandler(RequestEntityTooLarge)
     def handle_large_upload(exc):
         message = "Uploads must be 10MB or smaller. Compress or choose a lighter photo."

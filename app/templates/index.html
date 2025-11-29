@@ -17,7 +17,7 @@
       </div>
     {% else %}
       <div class="cta-row d-flex justify-content-center gap-2 mt-4">
-        <a href="/auth/register" class="btn btn-primary btn-lg px-4 pulse-cta">Start my 30-day free trial</a>
+        <a href="{{ url_for('auth.register', next=url_for('payments.checkout')) }}" class="btn btn-primary btn-lg px-4 pulse-cta">Start my 30-day free trial</a>
         <a href="#how-it-works" class="btn btn-outline-primary btn-lg px-4 delayed-fade">See how it works ↓</a>
       </div>
     {% endif %}
@@ -122,7 +122,15 @@
 <div class="sticky-premium" data-role="sticky-premium">
   <div>
     <strong>Unlock real-time 0DTE AI + body previews</strong>
-    <p>$5/month after 30-day trial</p>
+    <p>$5 covers the next month of access—no auto-renew, just come back and top up when you’re ready. Switch to recurring during checkout only if you want hands-off billing.</p>
+    {% if recurring_price_id %}
+      {% if current_user.is_authenticated %}
+        {% set monthly_link = url_for('payments.checkout', price_id=recurring_price_id) %}
+      {% else %}
+        {% set monthly_link = url_for('auth.login', next=url_for('payments.checkout', price_id=recurring_price_id)) %}
+      {% endif %}
+      <p class="microcopy mb-2">Want auto-renew instead? <a href="{{ monthly_link }}">Prefer automatic monthly billing?</a></p>
+    {% endif %}
   </div>
   {% if current_user.is_authenticated %}
     <a href="{{ url_for('payments.checkout') }}" class="btn btn-primary">Upgrade now</a>

@@ -1,33 +1,89 @@
-"""Auth routes for sign-up, sign-in, and logout."""
+"""Auth routes for sign-up, sign-in, password reset, and logout."""
 
-from flask import render_template, request, redirect, url_for, flash
-from flask_login import login_user, logout_user, login_required
+import secrets
+import smtplib
+import string
+from typing import Optional
+from email.message import EmailMessage
+from flask import render_template, request, redirect, url_for, flash, current_app
+from flask_login import login_user, logout_user, login_required, current_user
 from urllib.parse import urlparse
 from app.models import User, Preference, Subscription
 from app import db
 from . import auth_bp
-from .forms import RegisterForm, LoginForm
+from .forms import RegisterForm, LoginForm, ForgotPasswordForm, ChangePasswordForm
+
+def _safe_next(value: Optional[str]) -> Optional[str]:
+    if value and urlparse(value).netloc == "":
+        return value
+    return None
+
+def _generate_temp_password(length: int = 10) -> str:
+    alphabet = string.ascii_letters + string.digits
+    return "".join(secrets.choice(alphabet) for _ in range(length))
+
+def _send_temp_password_email(recipient: str, temp_password: str) -> bool:
+    cfg = current_app.config
+    host = cfg.get("SMTP_HOST")
+    sender = cfg.get("PASSWORD_RESET_SENDER")
+    if not host or not sender:
+        current_app.logger.warning("SMTP not configured; cannot send password reset email to %s", recipient)
+        return False
+    port = cfg.get("SMTP_PORT", 587)
+    username = cfg.get("SMTP_USERNAME")
+    password = cfg.get("SMTP_PASSWORD")
+    msg = EmailMessage()
+    msg["Subject"] = "Your temporary UpliftPal password"
+    msg["From"] = sender
+    msg["To"] = recipient
+    msg.set_content(
+        "Hi,\n\n"
+        "We received a password reset request for your UpliftPal account.\n"
+        f"Your temporary password is: {temp_password}\n\n"
+        "Log in with this password, then update it from your account settings.\n"
+        "If you did not request this reset, please contact support.\n\n"
+        "- Team UpliftPal"
+    )
+    try:
+        with smtplib.SMTP(host, port, timeout=30) as smtp:
+            if cfg.get("SMTP_USE_TLS", True):
+                smtp.starttls()
+            if username and password:
+                smtp.login(username, password)
+            smtp.send_message(msg)
+        return True
+    except Exception:
+        current_app.logger.exception("Password reset email failed for %s", recipient)
+        return False
 
 @auth_bp.route("/register", methods=["GET", "POST"])
 def register():
     form = RegisterForm()
+    next_page = _safe_next(request.args.get("next")) or _safe_next(request.form.get("next"))
     if form.validate_on_submit():
-        if User.query.filter((User.email == form.email.data) | (User.username == form.username.data)).first():
-            flash("User already exists.", "warning")
-            return render_template("auth/register.html", form=form)
+        existing = User.query.filter((User.email == form.email.data) | (User.username == form.username.data)).first()
+        if existing:
+            flash("Looks like you already have an account. Please log in to continue.", "warning")
+            login_url = url_for("auth.login")
+            if next_page:
+                login_url = url_for("auth.login", next=next_page)
+            return redirect(login_url)
         u = User(username=form.username.data, email=form.email.data)
         u.set_password(form.password.data)
         db.session.add(u); db.session.commit()
         db.session.add_all([Preference(user_id=u.id), Subscription(user_id=u.id, is_premium=False)])
         db.session.commit()
         flash("Account created. Please log in.", "success")
-        return redirect(url_for("auth.login"))
-    return render_template("auth/register.html", form=form)
+        login_url = url_for("auth.login")
+        if next_page:
+            login_url = url_for("auth.login", next=next_page)
+        return redirect(login_url)
+    return render_template("auth/register.html", form=form, next_page=next_page)
 
 @auth_bp.route("/login", methods=["GET", "POST"])
 def login():
     form = LoginForm()
-    next_page = request.args.get("next")
+    next_page = _safe_next(request.args.get("next"))
     if form.validate_on_submit():
         u = User.query.filter_by(email=form.email.data).first()
         if not u or not u.check_password(form.password.data):
@@ -36,7 +92,40 @@ def login():
         if next_page and urlparse(next_page).netloc == "":
             return redirect(next_page)
         return redirect(url_for("dashboard"))
-    return render_template("auth/login.html", form=form)
+    return render_template("auth/login.html", form=form, next_page=next_page)
+
+@auth_bp.route("/forgot", methods=["GET", "POST"])
+def forgot_password():
+    form = ForgotPasswordForm()
+    if form.validate_on_submit():
+        user = User.query.filter_by(email=form.email.data).first()
+        if not user:
+            flash("If that email exists, a temporary password is on the way.", "info")
+            return redirect(url_for("auth.login"))
+        temp_password = _generate_temp_password()
+        user.set_password(temp_password)
+        email_sent = _send_temp_password_email(user.email, temp_password)
+        if email_sent:
+            db.session.commit()
+            flash("Check your inbox for a temporary password.", "success")
+            return redirect(url_for("auth.login"))
+        db.session.rollback()
+        flash("We could not send the reset email right now. Please contact support.", "danger")
+    return render_template("auth/forgot_password.html", form=form)
+
+@auth_bp.route("/change-password", methods=["GET", "POST"])
+@login_required
+def change_password():
+    form = ChangePasswordForm()
+    if form.validate_on_submit():
+        if not current_user.check_password(form.current_password.data):
+            flash("Current password is incorrect.", "danger")
+            return render_template("auth/change_password.html", form=form)
+        current_user.set_password(form.new_password.data)
+        db.session.commit()
+        flash("Password updated. Use the new password next time you log in.", "success")
+        return redirect(url_for("dashboard"))
+    return render_template("auth/change_password.html", form=form)
 
 @auth_bp.route("/logout")
 @login_required

@@ -17,9 +17,13 @@
             {{ form.password.label(class="form-label") }}
             {{ form.password(class="form-control", placeholder="Your password", aria_label="Password") }}
           </div>
-          {{ form.submit(class="btn btn-primary") }}
+          {{ form.submit(class="btn btn-primary w-100") }}
         </form>
-        <hr><a href="/auth/register">Create an account</a>
+        <div class="d-flex justify-content-between align-items-center mt-3">
+          <a href="{{ url_for('auth.forgot_password') }}" class="small">Forgot password?</a>
+          {% set register_link = next_page and url_for('auth.register', next=next_page) or url_for('auth.register') %}
+          <a href="{{ register_link }}" class="small">Create an account</a>
+        </div>
       </div>
     </div>
   </div>

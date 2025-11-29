@@ -6,6 +6,8 @@ import re
 import threading
 import time
 from datetime import date, datetime
+from zoneinfo import ZoneInfo
+from typing import Optional
 from flask import render_template, request, redirect, url_for, flash, jsonify
 from flask_login import login_required, current_user
 from . import wealth_bp
@@ -32,6 +34,13 @@ ALT_POOL = ["SMH", "XBI", "IWM", "TLT", "GLD", "USO", "XLK", "XLC", "XLP", "XLI"
 AI_WATCHLIST_TTL_SECONDS = 1800  # cache AI suggestions for 30 minutes
 _AI_WATCHLIST_CACHE: dict[str, dict] = {}
 _AI_WATCHLIST_REFRESHING: set[str] = set()
+ET_ZONE = ZoneInfo("America/New_York")
+
+
+def _format_et_timestamp(dt: Optional[datetime] = None) -> str:
+    when = dt or datetime.now(ET_ZONE)
+    value = when.strftime("%I:%M %p ET")
+    return value.lstrip("0")
 
 def _normalize_watchlist(raw: str) -> list[str]:
     return [t.strip().upper() for t in raw.split(",") if t.strip()]
@@ -121,7 +130,7 @@ def _ai_suggestion_list(base_list: str, fallback: str, size: int = 6) -> list[st
 def _ai_watchlist_suggestion(mode: str, user_list: str, fallback: str, size: int) -> list[str]:
     """Pull live AI watchlist ideas; fallback to current list if down."""
     base = _normalize_watchlist(user_list) or _normalize_watchlist(fallback)
-    timestamp = datetime.utcnow().strftime("%H:%M UTC")
+    timestamp = _format_et_timestamp()
     try:
         ai_raw = generate_watchlist_suggestion(mode, base)
         if isinstance(ai_raw, str) and ai_raw.strip().startswith("[AI error"):
@@ -170,7 +179,7 @@ def _cached_ai_watchlist(mode: str, user_list: str, fallback: str, size: int):
         fallback_list[:size],
         "AI suggestion warming up. Try again shortly.",
         None,
-        datetime.utcnow().strftime("%H:%M UTC"),
+        _format_et_timestamp(),
     )
 
 

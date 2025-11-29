@@ -2,6 +2,9 @@
 
 This is a high-level walkthrough of what runs when someone hits `http://localhost:5000` in the current Flask MVP.
 
+Environment configurations are in .env file under upliftpal_mvp. Each of those environment variables in .env are loaded into the Flask environment by app/config.py. And app/Config.py is invoked at first by app/_init_.py as the flask instance starts up.
+In production ubuntu/Ec2 server, the gunicorn(wsgi.py is part of it) is auto started on reboot by /etc/systemd/system/upliftpal.service. That has the reference to the .env file to load environment variables. To reload it manually (without reboot) use  sudo systemctl daemon-reload followed by sudo systemctl restart upliftpal
+
 1. **Request hits Flask app factory setup**
    - Entrypoint: `manage.py` / `flask --app manage.py run`.
    - `create_app()` in `app/__init__.py` loads env vars, builds the Flask instance, sets up SQLAlchemy + LoginManager, then registers the `auth`, `wealth`, `health`, and `payments` blueprints.

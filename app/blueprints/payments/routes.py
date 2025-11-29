@@ -36,7 +36,7 @@ def checkout():
         current_app.logger.error("Stripe checkout session failed mode=%s price=%s error=%s", mode, price_id, exc)
         flash("Stripe checkout failed to start. Please try again shortly.", "danger")
         return redirect(url_for("dashboard"))
-    return render_template("payments/checkout.html", checkout_url=session.url)
+    return redirect(session.url, code=303)
 
 @payments_bp.route("/success")
 @login_required

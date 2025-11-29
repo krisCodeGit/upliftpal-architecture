@@ -128,23 +128,21 @@
     {% else %}
       {% set default_link = url_for('auth.login', next=url_for('payments.checkout')) %}
     {% endif %}
+    <a href="{{ default_link }}" class="btn btn-primary">Pay-as-you-go ($5)</a>
+    {% if current_user.is_authenticated %}
+      {% set default_link = url_for('payments.checkout') %}
+    {% else %}
+      {% set default_link = url_for('auth.login', next=url_for('payments.checkout')) %}
+    {% endif %}
     {% if recurring_price_id %}
       {% if current_user.is_authenticated %}
         {% set monthly_link = url_for('payments.checkout', price_id=recurring_price_id) %}
       {% else %}
         {% set monthly_link = url_for('auth.login', next=url_for('payments.checkout', price_id=recurring_price_id)) %}
       {% endif %}
-    {% else %}
-      {% set monthly_link = None %}
-    {% endif %}
-    <div class="d-flex flex-wrap gap-2">
-      <a href="{{ default_link }}" class="btn btn-primary">Pay-as-you-go ($5)</a>
-      {% if monthly_link %}
-        <a href="{{ monthly_link }}" class="btn btn-outline-primary">Automatic monthly billing</a>
-      {% endif %}
-    </div>
-    {% if monthly_link %}
-      <p class="microcopy mt-2 mb-0">Default is manual billing. Choose automatic monthly if you want hands-off renewals.</p>
+      <p class="microcopy mt-2 mb-0">
+        Want hands-off renewals? <a href="{{ monthly_link }}">Click here for automatic monthly billing.</a>
+      </p>
     {% endif %}
   </div>
 </div>

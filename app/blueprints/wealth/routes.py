@@ -1,7 +1,10 @@
 """Wealth blueprint routes powered by Agentic AI for market intelligence."""
 
 import json
+import random
 import re
+import threading
+import time
 from datetime import date, datetime
 from flask import render_template, request, redirect, url_for, flash, jsonify
 from flask_login import login_required, current_user
@@ -26,6 +29,9 @@ DEFAULT_WATCHLIST = "NVDA,TSLA,AMZN,META,MSFT,AAPL,GOOGL,SPX,SPY,QQQ"
 DEFAULT_SWING_LIST = "SMCI,LLY,AVGO,XLE,XLF,AMD"
 DEFAULT_LONG_LIST = "VTI,VOO,XLK,LLY,MSFT"
 ALT_POOL = ["SMH", "XBI", "IWM", "TLT", "GLD", "USO", "XLK", "XLC", "XLP", "XLI", "ARKK"]
+AI_WATCHLIST_TTL_SECONDS = 1800  # cache AI suggestions for 30 minutes
+_AI_WATCHLIST_CACHE: dict[str, dict] = {}
+_AI_WATCHLIST_REFRESHING: set[str] = set()
 
 def _normalize_watchlist(raw: str) -> list[str]:
     return [t.strip().upper() for t in raw.split(",") if t.strip()]
@@ -130,6 +136,44 @@ def _ai_watchlist_suggestion(mode: str, user_list: str, fallback: str, size: int
     return base[:size], None, None, timestamp
 
 
+def _schedule_ai_watchlist_refresh(mode: str, user_list: str, fallback: str, size: int) -> None:
+    """Run the expensive AI watchlist call off-thread so page load stays fast."""
+
+    def _task():
+        try:
+            tickers, error, raw, timestamp = _ai_watchlist_suggestion(mode, user_list, fallback, size)
+            _AI_WATCHLIST_CACHE[mode] = {
+                "tickers": tickers,
+                "error": error,
+                "raw": raw,
+                "time": timestamp,
+                "timestamp": time.time(),
+            }
+        finally:
+            _AI_WATCHLIST_REFRESHING.discard(mode)
+
+    threading.Thread(target=_task, daemon=True).start()
+
+
+def _cached_ai_watchlist(mode: str, user_list: str, fallback: str, size: int):
+    """Return cached AI watchlist data, triggering a refresh if stale."""
+    cache = _AI_WATCHLIST_CACHE.get(mode)
+    now = time.time()
+    stale = cache is None or (now - cache.get("timestamp", 0)) > AI_WATCHLIST_TTL_SECONDS
+    if stale and mode not in _AI_WATCHLIST_REFRESHING:
+        _AI_WATCHLIST_REFRESHING.add(mode)
+        _schedule_ai_watchlist_refresh(mode, user_list, fallback, size)
+    if cache:
+        return cache["tickers"], cache.get("error"), cache.get("raw"), cache.get("time")
+    fallback_list = _normalize_watchlist(user_list) or _normalize_watchlist(fallback)
+    return (
+        fallback_list[:size],
+        "AI suggestion warming up. Try again shortly.",
+        None,
+        datetime.utcnow().strftime("%H:%M UTC"),
+    )
+
+
 def _watchlists_from_preferences(prefs) -> dict:
     watchlist_raw = (prefs.wealth_focus if prefs and prefs.wealth_focus else DEFAULT_WATCHLIST)
     tickers = _normalize_watchlist(watchlist_raw) or _normalize_watchlist(DEFAULT_WATCHLIST)
@@ -140,8 +184,8 @@ def _watchlists_from_preferences(prefs) -> dict:
     long_raw = (prefs.long_watchlist if prefs and prefs.long_watchlist else DEFAULT_LONG_LIST)
     long_list = _normalize_watchlist(long_raw) or _normalize_watchlist(DEFAULT_LONG_LIST)
 
-    swing_ai, swing_ai_error, swing_ai_raw, swing_ai_time = _ai_watchlist_suggestion("swing", swing_raw, DEFAULT_SWING_LIST, size=6)
-    long_ai, long_ai_error, long_ai_raw, long_ai_time = _ai_watchlist_suggestion("long", long_raw, DEFAULT_LONG_LIST, size=5)
+    swing_ai, swing_ai_error, swing_ai_raw, swing_ai_time = _cached_ai_watchlist("swing", swing_raw, DEFAULT_SWING_LIST, size=6)
+    long_ai, long_ai_error, long_ai_raw, long_ai_time = _cached_ai_watchlist("long", long_raw, DEFAULT_LONG_LIST, size=5)
 
     return {
         "options": tickers,

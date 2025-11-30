@@ -64,12 +64,15 @@
             <button class="btn btn-outline-secondary flex-fill" type="submit" name="use_ai" value="1">Use AI list</button>
           </div>
         </div>
-        <small class="microcopy">
+        <small class="microcopy d-flex flex-wrap align-items-center gap-2">
+          <span data-role="ai-suggested" data-mode="swing">
           {% if swing_ai_error %}
             AI swing agent is down — using your current list. ({{ swing_ai_error }})
           {% else %}
             AI suggested ({{ swing_ai_time or "now" }}): {{ swing_ai_value }}{% if swing_ai_value == swing_watchlist_value %} (matches your list){% endif %}
           {% endif %}
+          </span>
+          <button type="button" class="btn btn-link btn-sm text-muted p-0" data-role="ai-refresh" data-mode="swing">Refresh AI</button>
         </small>
       </form>
       
@@ -103,12 +106,15 @@
             <button class="btn btn-outline-secondary flex-fill" type="submit" name="use_ai" value="1">Use AI list</button>
           </div>
         </div>
-        <small class="microcopy">
+        <small class="microcopy d-flex flex-wrap align-items-center gap-2">
+          <span data-role="ai-suggested" data-mode="long">
           {% if long_ai_error %}
             AI long-term agent is down — using your current list. ({{ long_ai_error }})
           {% else %}
             AI suggested ({{ long_ai_time or "now" }}): {{ long_ai_value }}{% if long_ai_value == long_watchlist_value %} (matches your list){% endif %}
           {% endif %}
+          </span>
+          <button type="button" class="btn btn-link btn-sm text-muted p-0" data-role="ai-refresh" data-mode="long">Refresh AI</button>
         </small>
       </form>
       

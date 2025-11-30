@@ -210,6 +210,37 @@ def _watchlists_from_preferences(prefs) -> dict:
         "long_ai_time": long_ai_time,
     }
 
+@wealth_bp.route("/watchlist/refresh/<mode>", methods=["POST"])
+@login_required
+def refresh_watchlist(mode):
+    mode = (mode or "").lower()
+    prefs = current_user.preferences
+    if mode == "swing":
+        user_raw = prefs.swing_watchlist if prefs and prefs.swing_watchlist else DEFAULT_SWING_LIST
+        fallback = DEFAULT_SWING_LIST
+        size = 6
+    elif mode == "long":
+        user_raw = prefs.long_watchlist if prefs and prefs.long_watchlist else DEFAULT_LONG_LIST
+        fallback = DEFAULT_LONG_LIST
+        size = 5
+    else:
+        return jsonify({"error": "Unknown watchlist"}), 404
+    tickers, error, raw_text, timestamp = _ai_watchlist_suggestion(mode, user_raw, fallback, size=size)
+    _AI_WATCHLIST_CACHE[mode] = {
+        "tickers": tickers,
+        "error": error,
+        "raw": raw_text,
+        "time": timestamp,
+        "timestamp": time.time(),
+    }
+    return jsonify(
+        {
+            "tickers": ", ".join(tickers),
+            "time": timestamp,
+            "error": error,
+        }
+    )
+
 
 def _capital_and_risk_from_request():
     capital = request.args.get("capital", "").strip()

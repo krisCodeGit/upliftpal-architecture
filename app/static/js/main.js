@@ -215,6 +215,7 @@ const initWealthControls = (root = document) => {
   initSentimentToggle(root);
   initIdeasToggle(root);
   initSizingToggle(root);
+  initWatchlistRefresh(root);
 };
 
 const initHowItWorksVideo = () => {
@@ -406,6 +407,50 @@ const initSectionLoaders = () => {
       const delay = parseInt(container.dataset.preloadDelay || "400", 10);
       setTimeout(loadSection, delay);
     }
+  });
+};
+
+const initWatchlistRefresh = (root = document) => {
+  const buttons = root.querySelectorAll("[data-role='ai-refresh']");
+  if (!buttons.length) return;
+  buttons.forEach((btn) => {
+    if (btn.dataset.refreshInit === "true") return;
+    btn.dataset.refreshInit = "true";
+    btn.addEventListener("click", async () => {
+      const mode = btn.dataset.mode;
+      const span = root.querySelector(`[data-role='ai-suggested'][data-mode='${mode}']`);
+      const form = btn.closest("form");
+      const hiddenInput = form ? form.querySelector("input[name='ai_value']") : null;
+      const originalLabel = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "Refreshing…";
+      if (span) span.textContent = "Refreshing AI suggestion…";
+      try {
+        const res = await fetch(`/wealth/watchlist/refresh/${mode}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "AI refresh failed");
+        }
+        if (span) {
+          const suffix = data.error ? ` (${data.error})` : "";
+          span.textContent = `AI suggested (${data.time || "now"}): ${data.tickers}${suffix}`;
+        }
+        if (hiddenInput) {
+          hiddenInput.value = (data.tickers || "").replace(/\s+/g, "");
+        }
+      } catch (error) {
+        if (span) {
+          span.textContent = `[Refresh error] ${error.message}`;
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = originalLabel;
+      }
+    });
   });
 };
 

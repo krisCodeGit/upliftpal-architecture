@@ -60,12 +60,12 @@
           <h4>0DTE Alpha Engine</h4>
           <p>Agentic AI scans momentum, VWAP, and volume to drop plays in under a second.</p>
           <ul class="feature-list">
-            <li><a class="link-light text-decoration-underline" href="{{ url_for('wealth.sentiment') }}">Market tone + watchlist sentiment</a></li>
-            <li><a class="link-light text-decoration-underline" href="{{ url_for('wealth.whale_activity') }}">Hedge fund & congressional buys/sells</a></li>
+            <li>Market tone + watchlist sentiment</li>
+            <li>Hedge fund & congressional buys/sells</li>
             <li>Auto position sizing + risk</li>
           </ul>
           <p class="stat">+41% avg win rate (backtested)</p>
-          <a href="/wealth" class="btn btn-outline-primary w-100 mt-3">Get trade alerts</a>
+          <a href="{{ url_for('auth.login', next=url_for('dashboard')) }}" class="btn btn-outline-primary w-100 mt-3">Get trade alerts</a>
         </div>
       </article>
       <article class="col-md-6">
@@ -75,12 +75,12 @@
           <h4>Future-Self Generator</h4>
           <p>See your 90-day transformation with macros, workouts, and vision previews—no photo stored.</p>
           <ul class="feature-list">
-            <li><a class="link-light text-decoration-underline" href="/health#macros">Daily meal plan + macro targets</a></li>
-            <li><a class="link-light text-decoration-underline" href="/health#workout">Workout plan tailored to your goal</a></li>
+            <li>Daily meal plan + macro targets</li>
+            <li>Workout plan tailored to your goal</li>
             <li>3 goal presets: Cut, Recomp, Lean bulk</li>
           </ul>
           <p class="stat">10,000+ macros dialed daily</p>
-          <a href="/health#vision" class="btn btn-outline-primary w-100 mt-3">Preview my body</a>
+          <a href="{{ url_for('auth.login', next=url_for('dashboard')) }}" class="btn btn-outline-primary w-100 mt-3">Preview my body</a>
         </div>
       </article>
     </div>

@@ -217,6 +217,8 @@ const initWealthControls = (root = document) => {
   initSizingToggle(root);
   initWatchlistRefresh(root);
   initWatchlistForms(root);
+  initMomentumToggle(root);
+  initLevelsToggle(root);
 };
 
 const initHowItWorksVideo = () => {
@@ -482,6 +484,20 @@ const initWatchlistForms = (root = document) => {
       }
     });
   });
+};
+
+const initMomentumToggle = (root = document) => {
+  const button = root.querySelector("[data-role='momentum-toggle']");
+  const panel = root.querySelector("[data-role='momentum-panel']");
+  if (!button || !panel) return;
+  bindPanelToggle(button, panel);
+};
+
+const initLevelsToggle = (root = document) => {
+  const button = root.querySelector("[data-role='levels-toggle']");
+  const panel = root.querySelector("[data-role='levels-panel']");
+  if (!button || !panel) return;
+  bindPanelToggle(button, panel);
 };
 
 const initSectionToggles = () => {

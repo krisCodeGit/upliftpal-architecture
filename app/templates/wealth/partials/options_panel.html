@@ -81,8 +81,9 @@
         <p class="eyebrow mb-1">Momentum check</p>
         <h5 class="card-title mb-0">Pump or dump</h5>
       </div>
+      <button class="btn btn-outline-primary btn-sm" data-role="momentum-toggle">Show</button>
     </div>
-    <div class="pump-dump-grid">
+    <div class="pump-dump-grid collapsed" data-role="momentum-panel">
       {% for signal in pump_dump_signals %}
       <div class="pump-card">
         <div class="d-flex justify-content-between align-items-center mb-1">
@@ -103,8 +104,9 @@
         <p class="eyebrow mb-1">Levels</p>
         <h5 class="card-title mb-0">Support & resistance radar</h5>
       </div>
+      <button class="btn btn-outline-primary btn-sm" data-role="levels-toggle">Show</button>
     </div>
-    <div class="levels-grid">
+    <div class="levels-grid collapsed" data-role="levels-panel">
       {% for level in levels[:6] %}
       <div class="level-card">
         <strong>{{ level.ticker }}</strong>

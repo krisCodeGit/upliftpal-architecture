@@ -487,17 +487,27 @@ const initWatchlistForms = (root = document) => {
 };
 
 const initMomentumToggle = (root = document) => {
-  const button = root.querySelector("[data-role='momentum-toggle']");
-  const panel = root.querySelector("[data-role='momentum-panel']");
-  if (!button || !panel) return;
-  bindPanelToggle(button, panel);
+  const buttons = root.querySelectorAll("[data-role='momentum-toggle']");
+  buttons.forEach((btn) => {
+    if (btn.dataset.momentumToggleInit === "true") return;
+    const scope = btn.closest(".card") || root;
+    const panel = scope.querySelector("[data-role='momentum-panel']");
+    if (!panel) return;
+    btn.dataset.momentumToggleInit = "true";
+    bindPanelToggle(btn, panel);
+  });
 };
 
 const initLevelsToggle = (root = document) => {
-  const button = root.querySelector("[data-role='levels-toggle']");
-  const panel = root.querySelector("[data-role='levels-panel']");
-  if (!button || !panel) return;
-  bindPanelToggle(button, panel);
+  const buttons = root.querySelectorAll("[data-role='levels-toggle']");
+  buttons.forEach((btn) => {
+    if (btn.dataset.levelsToggleInit === "true") return;
+    const scope = btn.closest(".card") || root;
+    const panel = scope.querySelector("[data-role='levels-panel']");
+    if (!panel) return;
+    btn.dataset.levelsToggleInit = "true";
+    bindPanelToggle(btn, panel);
+  });
 };
 
 const initSectionToggles = () => {

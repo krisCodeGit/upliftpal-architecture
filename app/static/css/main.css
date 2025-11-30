@@ -696,6 +696,11 @@ textarea.form-control{ min-height:90px; }
   padding:0;
   border-radius:50%;
 }
+.btn-icon.is-listening{
+  background:rgba(247,165,63,.15);
+  border-color:rgba(247,165,63,.4);
+  color:var(--accent);
+}
 .ideas-grid{
   display:grid;
   grid-template-columns:repeat(auto-fit,minmax(260px,1fr));

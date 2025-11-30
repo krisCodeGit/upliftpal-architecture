@@ -4,9 +4,9 @@ import os
 import logging
 import logging.config
 from pathlib import Path
-from flask import Flask, request
+from flask import Flask, request, jsonify
 from flask_sqlalchemy import SQLAlchemy
-from flask_login import LoginManager
+from flask_login import LoginManager, login_required
 from dotenv import load_dotenv
 from werkzeug.exceptions import RequestEntityTooLarge
 
@@ -109,8 +109,31 @@ def create_app(test_config=None):
     def dashboard():
         from flask_login import current_user
         from flask import render_template, redirect, url_for
+        from app.ai import daily_wealth_brief, daily_health_brief
         if not current_user.is_authenticated:
             return redirect(url_for("auth.login"))
-        return render_template("dashboard.html", user=current_user)
+        wealth_brief = daily_wealth_brief()
+        health_brief = daily_health_brief()
+        return render_template("dashboard.html", user=current_user, wealth_brief=wealth_brief, health_brief=health_brief)
+
+    @app.route("/chat", methods=["POST"])
+    @login_required
+    def pal_chat():
+        from app.ai import complete
+        from flask_login import current_user
+        payload = request.get_json(silent=True) or {}
+        message = (payload.get("message") or "").strip()
+        if not message:
+            return jsonify({"error": "Please enter a message."}), 400
+        system = (
+            "You are UpliftPal, an energetic AI co-pilot for wealth and health. "
+            "Answer in warm, plain English. Blend investing and fitness expertise, and remind users to do their own research for trades."
+        )
+        combined = f"Member: {current_user.username or current_user.email}\nQuestion: {message}"
+        try:
+            reply = complete(system, combined, temperature=0.5)
+        except Exception as exc:
+            return jsonify({"error": f"AI delay: {exc}"}), 500
+        return jsonify({"reply": reply})
 
     return app

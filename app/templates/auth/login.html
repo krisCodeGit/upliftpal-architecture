@@ -19,8 +19,9 @@
           </div>
           {{ form.submit(class="btn btn-primary w-100") }}
         </form>
-        <div class="d-flex justify-content-between align-items-center mt-3">
+        <div class="d-flex justify-content-between align-items-center mt-3 flex-wrap gap-2">
           <a href="{{ url_for('auth.forgot_password') }}" class="small">Forgot password?</a>
+          <a href="{{ url_for('auth.change_password') }}" class="small">Change password</a>
           {% set register_link = next_page and url_for('auth.register', next=next_page) or url_for('auth.register') %}
           <a href="{{ register_link }}" class="small">Create an account</a>
         </div>

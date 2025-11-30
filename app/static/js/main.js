@@ -606,6 +606,65 @@ const hydrateMacroPreview = () => {
   });
 };
 
+const initPalChat = () => {
+  const form = document.querySelector("[data-role='pal-chat-form']");
+  const output = document.querySelector("[data-role='pal-chat-output']");
+  if (!form || !output) return;
+  const textarea = form.querySelector("textarea");
+  const voiceBtn = form.querySelector("[data-role='pal-chat-voice']");
+  const renderReply = (html) => {
+    output.innerHTML = `<div class="ai-output small">${html}</div>`;
+  };
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const message = (textarea.value || "").trim();
+    if (!message) {
+      renderReply("Type a quick note first.");
+      return;
+    }
+    renderReply("Pal is typing...");
+    try {
+      const res = await fetch("/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        renderReply(data.error || "Pal is offline right now.");
+        return;
+      }
+      renderReply(data.reply || "[No reply]");
+    } catch (error) {
+      renderReply(`[Network issue] ${error.message}`);
+    }
+  });
+  if (voiceBtn) {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      voiceBtn.disabled = true;
+      voiceBtn.textContent = "Voice unavailable";
+    } else {
+      voiceBtn.addEventListener("click", () => {
+        const recognizer = new SpeechRecognition();
+        recognizer.lang = "en-US";
+        recognizer.start();
+        voiceBtn.textContent = "Listening...";
+        recognizer.onresult = (event) => {
+          const transcript = event.results[0][0].transcript;
+          textarea.value = transcript;
+        };
+        recognizer.onerror = () => {
+          voiceBtn.textContent = "Speak to Pal";
+        };
+        recognizer.onend = () => {
+          voiceBtn.textContent = "Speak to Pal";
+        };
+      });
+    }
+  }
+};
+
 const bootstrapApp = () => {
   attachForms();
   initIdeasBoard();
@@ -621,6 +680,7 @@ const bootstrapApp = () => {
   initSectionToggles();
   initSectionLoaders();
   initWealthControls();
+  initPalChat();
   const macroToggle = document.querySelector("[data-role='macro-toggle']");
   const macroPanel = document.querySelector("[data-role='macro-panel']");
   if (macroToggle && macroPanel) {

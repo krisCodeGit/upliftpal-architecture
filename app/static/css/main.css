@@ -663,6 +663,20 @@ textarea.form-control{ min-height:90px; }
   border:1px solid rgba(255,255,255,.08);
   box-shadow:0 12px 30px -18px rgba(0,0,0,.9);
 }
+
+.pal-chat-avatar{
+  width:48px;
+  height:48px;
+  border-radius:16px;
+  overflow:hidden;
+  border:1px solid rgba(255,255,255,.15);
+  background:rgba(255,255,255,.05);
+}
+.pal-chat-avatar img{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+}
 .ideas-grid{
   display:grid;
   grid-template-columns:repeat(auto-fit,minmax(260px,1fr));

@@ -51,7 +51,7 @@
       <button class="btn btn-outline-primary btn-sm" data-role="section-toggle" data-target="#swingBody">Show</button>
     </div>
     <div class="section-body collapsed" id="swingBody">
-      <form method="post" class="card watchlist-panel" data-role="watchlist-form" data-watchlist-mode="long">
+      <form method="post" class="card watchlist-panel" data-role="watchlist-form" data-watchlist-mode="swing">
         <input type="hidden" name="form_id" value="swing">
         <input type="hidden" name="ai_value" value="{{ swing_ai_value }}">
         <div class="card-body row g-3 align-items-end">
@@ -93,7 +93,7 @@
       <button class="btn btn-outline-primary btn-sm" data-role="section-toggle" data-target="#longBody">Show</button>
     </div>
     <div class="section-body collapsed" id="longBody">
-      <form method="post" class="card watchlist-panel">
+      <form method="post" class="card watchlist-panel" data-role="watchlist-form" data-watchlist-mode="long">
         <input type="hidden" name="form_id" value="long">
         <input type="hidden" name="ai_value" value="{{ long_ai_value }}">
         <div class="card-body row g-3 align-items-end">

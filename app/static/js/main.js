@@ -659,15 +659,19 @@ const initPalChat = () => {
         recognizer.lang = "en-US";
         recognizer.start();
         voiceBtn.textContent = "Listening...";
+        textarea.placeholder = "Pal is listening...";
         recognizer.onresult = (event) => {
           const transcript = event.results[0][0].transcript;
           textarea.value = transcript;
+          textarea.placeholder = "Tap Send to ask Pal…";
         };
         recognizer.onerror = () => {
           voiceBtn.textContent = "Speak to Pal";
+          textarea.placeholder = "Type or speak your question...";
         };
         recognizer.onend = () => {
           voiceBtn.textContent = "Speak to Pal";
+          textarea.placeholder = "Type or speak your question...";
         };
       });
     }

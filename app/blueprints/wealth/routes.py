@@ -470,7 +470,8 @@ def overview():
                     db.session.commit()
                     flash("Scalper watchlist updated.", "success")
         elif form_id == "swing":
-            if request.form.get("use_ai") == "1":
+            mode = request.form.get("update_mode", "custom")
+            if mode == "ai":
                 swing_input = request.form.get("ai_value", DEFAULT_SWING_LIST)
             else:
                 swing_input = request.form.get("swing_watchlist", "")
@@ -483,7 +484,8 @@ def overview():
                 db.session.commit()
                 flash("Swing watchlist saved.", "success")
         elif form_id == "long":
-            if request.form.get("use_ai") == "1":
+            mode = request.form.get("update_mode", "custom")
+            if mode == "ai":
                 long_input = request.form.get("ai_value", DEFAULT_LONG_LIST)
             else:
                 long_input = request.form.get("long_watchlist", "")

@@ -216,6 +216,7 @@ const initWealthControls = (root = document) => {
   initIdeasToggle(root);
   initSizingToggle(root);
   initWatchlistRefresh(root);
+  initWatchlistForms(root);
 };
 
 const initHowItWorksVideo = () => {
@@ -450,6 +451,23 @@ const initWatchlistRefresh = (root = document) => {
         btn.disabled = false;
         btn.textContent = originalLabel;
       }
+    });
+  });
+};
+
+const initWatchlistForms = (root = document) => {
+  const forms = root.querySelectorAll("[data-role='watchlist-form']");
+  if (!forms.length) return;
+  forms.forEach((form) => {
+    if (form.dataset.watchInit === "true") return;
+    form.dataset.watchInit = "true";
+    form.addEventListener("submit", (event) => {
+      const modeInput = form.querySelector("input[name='update_mode']");
+      if (!modeInput) return;
+      const modeLabel = form.dataset.watchlistMode === "long" ? "long-term watchlist" : "swing watchlist";
+      const message = `Use the latest AI recommendation to replace your ${modeLabel}? Select Cancel to save what you typed above.`;
+      const useAI = window.confirm(message);
+      modeInput.value = useAI ? "ai" : "custom";
     });
   });
 };

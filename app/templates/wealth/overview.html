@@ -12,7 +12,7 @@
       <button class="btn btn-outline-primary btn-sm" data-role="section-toggle" data-target="#optionsBody">Show</button>
     </div>
     <div class="section-body collapsed" id="optionsBody">
-      <form method="post" class="card watchlist-panel">
+      <form method="post" class="card watchlist-panel" data-role="watchlist-form" data-watchlist-mode="swing">
         <input type="hidden" name="form_id" value="options">
         <div class="card-body row g-3 align-items-end">
           <div class="col-lg-6">
@@ -51,7 +51,7 @@
       <button class="btn btn-outline-primary btn-sm" data-role="section-toggle" data-target="#swingBody">Show</button>
     </div>
     <div class="section-body collapsed" id="swingBody">
-      <form method="post" class="card watchlist-panel">
+      <form method="post" class="card watchlist-panel" data-role="watchlist-form" data-watchlist-mode="long">
         <input type="hidden" name="form_id" value="swing">
         <input type="hidden" name="ai_value" value="{{ swing_ai_value }}">
         <div class="card-body row g-3 align-items-end">
@@ -60,8 +60,8 @@
             <input name="swing_watchlist" class="form-control" value="{{ swing_watchlist_value }}" placeholder="SMCI,LLY,AVGO">
           </div>
           <div class="col-lg-4 d-flex gap-2">
-            <button class="btn btn-outline-primary flex-fill" type="submit">Save list</button>
-            <button class="btn btn-outline-secondary flex-fill" type="submit" name="use_ai" value="1">Use AI list</button>
+            <input type="hidden" name="update_mode" value="custom">
+            <button class="btn btn-outline-primary flex-fill" type="submit">Update your swing watchlist</button>
           </div>
         </div>
         <small class="microcopy d-flex flex-wrap align-items-center gap-2">
@@ -102,8 +102,8 @@
             <input name="long_watchlist" class="form-control" value="{{ long_watchlist_value }}" placeholder="VTI,VOO,MSFT">
           </div>
           <div class="col-lg-4 d-flex gap-2">
-            <button class="btn btn-outline-primary flex-fill" type="submit">Save list</button>
-            <button class="btn btn-outline-secondary flex-fill" type="submit" name="use_ai" value="1">Use AI list</button>
+            <input type="hidden" name="update_mode" value="custom">
+            <button class="btn btn-outline-primary flex-fill" type="submit">Update your long watchlist</button>
           </div>
         </div>
         <small class="microcopy d-flex flex-wrap align-items-center gap-2">

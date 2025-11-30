@@ -5,13 +5,14 @@
   <div class="col-md-6 col-lg-5">
     <div class="card">
       <div class="card-body">
-        <h4 class="mb-3">Create account</h4>
+        <h4 class="mb-2">Create account</h4>
+        <p class="microcopy mb-3">Sign up in three quick steps: first name, email, password. No extra forms or payments. UpliftPal protects your privacy.</p>
         <form method="post" novalidate>
           {{ form.csrf_token }}
           <input type="hidden" name="next" value="{{ next_page or request.args.get('next') or request.form.get('next') or '' }}">
           <div class="mb-3">
             {{ form.username.label(class="form-label") }}
-            {{ form.username(class="form-control", placeholder="Choose a username", aria_label="Username") }}
+            {{ form.username(class="form-control", placeholder="Enter your first name", aria_label="First name") }}
           </div>
           <div class="mb-3">
             {{ form.email.label(class="form-label") }}

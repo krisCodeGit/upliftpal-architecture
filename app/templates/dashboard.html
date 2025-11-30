@@ -19,7 +19,7 @@
           </div>
           <span class="microcopy text-muted">{{ current_time.strftime('%A, %b %d').replace(' 0', ' ') if current_time else '' }}</span>
         </div>
-        <p class="card-text flex-grow-1">{{ wealth_brief }}</p>
+        <p class="card-text flex-grow-1" data-role="wealth-brief">Priming Pal’s market pulse…</p>
         <a class="btn btn-outline-primary mt-3 align-self-start" href="/wealth">Open Wealth Command</a>
       </div>
     </div>
@@ -29,7 +29,7 @@
       <div class="card-body d-flex flex-column">
         <p class="eyebrow mb-1">Health · Mind & body</p>
         <h4 class="mb-2">Momentum check-in</h4>
-        <p class="card-text flex-grow-1">{{ health_brief }}</p>
+        <p class="card-text flex-grow-1" data-role="health-brief">Loading your momentum cue…</p>
         <a class="btn btn-outline-success mt-3 align-self-start" href="/health">Open Health Playbook</a>
       </div>
     </div>

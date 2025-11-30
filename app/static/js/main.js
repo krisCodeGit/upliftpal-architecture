@@ -767,6 +767,28 @@ const initPalChat = () => {
   }
 };
 
+const hydrateDashboardCards = () => {
+  const wealthEl = document.querySelector("[data-role='wealth-brief']");
+  const healthEl = document.querySelector("[data-role='health-brief']");
+  if (!wealthEl && !healthEl) return;
+  fetch("/dashboard/cards", {
+    headers: { "X-Requested-With": "XMLHttpRequest" },
+    credentials: "same-origin",
+  })
+    .then(async (res) => {
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "AI delay");
+      }
+      if (wealthEl) wealthEl.textContent = data.wealth_brief || "[No market pulse available]";
+      if (healthEl) healthEl.textContent = data.health_brief || "[No health cue available]";
+    })
+    .catch((error) => {
+      if (wealthEl) wealthEl.textContent = `[Dashboard delay] ${error.message}`;
+      if (healthEl) healthEl.textContent = `[Dashboard delay] ${error.message}`;
+    });
+};
+
 const bootstrapApp = () => {
   attachForms();
   initIdeasBoard();
@@ -774,6 +796,7 @@ const bootstrapApp = () => {
   hydrateVision();
   hydrateMealPreview();
   hydrateMacroPreview();
+  hydrateDashboardCards();
   initHowItWorksVideo();
   cycleHeroFeed();
   rotateQuotes();

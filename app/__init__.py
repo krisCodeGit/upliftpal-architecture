@@ -112,17 +112,25 @@ def create_app(test_config=None):
     def dashboard():
         from flask_login import current_user
         from flask import render_template, redirect, url_for
-        from app.ai import daily_wealth_brief, daily_health_brief
         if not current_user.is_authenticated:
             return redirect(url_for("auth.login"))
-        wealth_brief = daily_wealth_brief()
-        health_brief = daily_health_brief()
         return render_template(
             "dashboard.html",
             user=current_user,
-            wealth_brief=wealth_brief,
-            health_brief=health_brief,
             current_time=datetime.now(ET_ZONE),
+        )
+
+    @app.route("/dashboard/cards")
+    @login_required
+    def dashboard_cards():
+        from app.ai import daily_wealth_brief, daily_health_brief
+        wealth_brief = daily_wealth_brief()
+        health_brief = daily_health_brief()
+        return jsonify(
+            {
+                "wealth_brief": wealth_brief,
+                "health_brief": health_brief,
+            }
         )
 
     @app.route("/chat", methods=["POST"])

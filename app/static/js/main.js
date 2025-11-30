@@ -470,19 +470,14 @@ const initWatchlistForms = (root = document) => {
       if (!modeInput) return;
       const isLong = form.dataset.watchlistMode === "long";
       const modeLabel = isLong ? "long-term watchlist" : "swing watchlist";
-      const message = `Replace your ${modeLabel} with Pal’s latest picks?\n\nPress OK to use Pal’s AI list.\nPress Cancel to keep the text you entered above.`;
+      const message = `Replace your ${modeLabel} with Pal’s latest picks?\n\nPress OK to use Pal’s AI list.\nPress Cancel to save any changes you made above.`;
       const useAI = window.confirm(message);
-      if (useAI) {
-        modeInput.value = "ai";
-        return;
-      }
-      modeInput.value = "custom";
-      if (manualInput) {
+      modeInput.value = useAI ? "ai" : "custom";
+      if (!useAI && manualInput) {
         const current = (manualInput.value || "").trim().toUpperCase();
         const initial = manualInput.dataset.initialValue || "";
         if (!current || current === initial) {
           event.preventDefault();
-          alert(`No changes detected. Edit your ${modeLabel} or choose Pal’s picks.`);
         }
       }
     });

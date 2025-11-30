@@ -627,14 +627,23 @@ const initPalChat = () => {
       const res = await fetch("/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
         body: JSON.stringify({ message }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        renderReply(data.error || "Pal is offline right now.");
+      const contentType = res.headers.get("content-type") || "";
+      let data = {};
+      if (contentType.includes("application/json")) {
+        data = await res.json();
+      }
+      if (res.redirected || res.status === 401) {
+        renderReply("Session expired. Please log back in.");
         return;
       }
-      renderReply(data.reply || "[No reply]");
+      if (!res.ok) {
+        renderReply((data && data.error) || "Pal is offline right now.");
+        return;
+      }
+      renderReply((data && data.reply) || "[No reply]");
     } catch (error) {
       renderReply(`[Network issue] ${error.message}`);
     }

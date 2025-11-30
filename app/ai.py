@@ -284,7 +284,7 @@ def transformation_preview(goal: str, level: str, weeks: int = 8) -> str:
     return complete(system, user, temperature=0.5)
 
 _BRIEF_CACHE: dict[str, tuple[float, str]] = {}
-_BRIEF_TTL = 600  # 10 minutes
+_BRIEF_TTL = 1800  # 30 minutes
 
 def _cached_brief(key: str, generator) -> str:
     now = time.time()

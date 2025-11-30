@@ -615,6 +615,16 @@ const initPalChat = () => {
   const renderReply = (html) => {
     output.innerHTML = `<div class="ai-output small">${html}</div>`;
   };
+  const renderStatus = (text) => {
+    output.innerHTML = `
+      <div class="pal-chat-spinner">
+        <div class="spinner-border spinner-border-sm" role="status"></div>
+        <span>${text}</span>
+      </div>`;
+  };
+  const renderIdle = () => {
+    output.innerHTML = `<p class="microcopy mb-0">Your conversation with Pal will appear here.</p>`;
+  };
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const message = (textarea.value || "").trim();
@@ -622,7 +632,7 @@ const initPalChat = () => {
       renderReply("Type a quick note first.");
       return;
     }
-    renderReply("Pal is typing...");
+    renderStatus("Pal is typing…");
     try {
       const res = await fetch("/chat", {
         method: "POST",
@@ -660,18 +670,22 @@ const initPalChat = () => {
         recognizer.start();
         voiceBtn.textContent = "Listening...";
         textarea.placeholder = "Pal is listening...";
+        renderStatus("Listening… speak your question.");
         recognizer.onresult = (event) => {
           const transcript = event.results[0][0].transcript;
           textarea.value = transcript;
           textarea.placeholder = "Tap Send to ask Pal…";
+          renderStatus("Transcribing… tap Send to ask Pal.");
         };
         recognizer.onerror = () => {
           voiceBtn.textContent = "Speak to Pal";
           textarea.placeholder = "Type or speak your question...";
+          if (!textarea.value.trim()) renderIdle();
         };
         recognizer.onend = () => {
           voiceBtn.textContent = "Speak to Pal";
           textarea.placeholder = "Type or speak your question...";
+          if (!textarea.value.trim()) renderIdle();
         };
       });
     }

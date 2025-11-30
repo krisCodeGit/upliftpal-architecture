@@ -283,35 +283,51 @@ def transformation_preview(goal: str, level: str, weeks: int = 8) -> str:
     )
     return complete(system, user, temperature=0.5)
 
+_BRIEF_CACHE: dict[str, tuple[float, str]] = {}
+_BRIEF_TTL = 600  # 10 minutes
+
+def _cached_brief(key: str, generator) -> str:
+    now = time.time()
+    cached = _BRIEF_CACHE.get(key)
+    if cached and (now - cached[0]) < _BRIEF_TTL:
+        return cached[1]
+    result = generator()
+    _BRIEF_CACHE[key] = (now, result)
+    return result
+
 def daily_wealth_brief() -> str:
     """Simple-market digest for the dashboard."""
-    system = (
-        "You are a financial editor writing a friendly two-sentence update for everyday readers. "
-        "Keep it plain language, highlight what the S&P 500 and Nasdaq are doing, and mention one concrete driver."
-    )
-    user = (
-        "Give today's quick market pulse. Explain if the S&P 500 and Nasdaq are up or down and why. "
-        "Use an upbeat, conversational tone and stay under 2 sentences."
-    )
-    try:
-        return complete(system, user, temperature=0.4)
-    except Exception as exc:
-        return f"[AI delay] {exc}"
+    def _generate():
+        system = (
+            "You are a financial editor writing a friendly two-sentence update for everyday readers. "
+            "Keep it plain language, highlight what the S&P 500 and Nasdaq are doing, and mention one concrete driver."
+        )
+        user = (
+            "Give today's quick market pulse. Explain if the S&P 500 and Nasdaq are up or down and why. "
+            "Use an upbeat, conversational tone and stay under 2 sentences."
+        )
+        try:
+            return complete(system, user, temperature=0.4)
+        except Exception as exc:
+            return f"[AI delay] {exc}"
+    return _cached_brief("wealth_brief", _generate)
 
 def daily_health_brief() -> str:
     """Quick mind-body spark for the dashboard."""
-    system = (
-        "You are a high-performance coach mixing fitness, recovery, and mindset tips. "
-        "Write 2 short, energetic sentences that cover mind/body/6-pack motivation."
-    )
-    user = (
-        "Share a motivating update that blends strength training, recovery, and mental discipline. "
-        "Keep it practical and actionable, as if texting a friend before a workout."
-    )
-    try:
-        return complete(system, user, temperature=0.6)
-    except Exception as exc:
-        return f"[AI delay] {exc}"
+    def _generate():
+        system = (
+            "You are a high-performance coach mixing fitness, recovery, and mindset tips. "
+            "Write 2 short, energetic sentences that cover mind/body/6-pack motivation."
+        )
+        user = (
+            "Share a motivating update that blends strength training, recovery, and mental discipline. "
+            "Keep it practical and actionable, as if texting a friend before a workout."
+        )
+        try:
+            return complete(system, user, temperature=0.6)
+        except Exception as exc:
+            return f"[AI delay] {exc}"
+    return _cached_brief("health_brief", _generate)
 
 def _image_payload_to_b64(payload) -> Optional[str]:
     """Normalize OpenAI image payloads to a base64 string."""

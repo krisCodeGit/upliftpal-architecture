@@ -4,6 +4,8 @@ import os
 import logging
 import logging.config
 from pathlib import Path
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from flask import Flask, request, jsonify
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager, login_required
@@ -13,6 +15,7 @@ from werkzeug.exceptions import RequestEntityTooLarge
 db = SQLAlchemy()
 login_manager = LoginManager()
 login_manager.login_view = "auth.login"
+ET_ZONE = ZoneInfo("America/New_York")
 
 def _configure_logging(app: Flask):
     flag = os.getenv("AI_LOGGING_ENABLED", "").lower()
@@ -114,7 +117,13 @@ def create_app(test_config=None):
             return redirect(url_for("auth.login"))
         wealth_brief = daily_wealth_brief()
         health_brief = daily_health_brief()
-        return render_template("dashboard.html", user=current_user, wealth_brief=wealth_brief, health_brief=health_brief)
+        return render_template(
+            "dashboard.html",
+            user=current_user,
+            wealth_brief=wealth_brief,
+            health_brief=health_brief,
+            current_time=datetime.now(ET_ZONE),
+        )
 
     @app.route("/chat", methods=["POST"])
     @login_required

@@ -737,31 +737,47 @@ const initPalChat = () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
       voiceBtn.disabled = true;
-      voiceBtn.textContent = "Voice unavailable";
+      voiceBtn.innerHTML = "🎤";
     } else {
+      let recognizer = null;
+      let listening = false;
+      const setIdleState = () => {
+        voiceBtn.classList.remove("is-listening");
+        if (!textarea.value.trim()) {
+          textarea.placeholder = "Ask about today’s market tone, your training plan, or anything on your mind…";
+          renderIdle();
+        } else {
+          textarea.placeholder = "Tap Send to ask Pal…";
+        }
+      };
       voiceBtn.addEventListener("click", () => {
-        const recognizer = new SpeechRecognition();
+        if (listening && recognizer) {
+          recognizer.stop();
+          return;
+        }
+        recognizer = new SpeechRecognition();
         recognizer.lang = "en-US";
-        recognizer.start();
-        voiceBtn.textContent = "Listening...";
+        listening = true;
+        voiceBtn.classList.add("is-listening");
+        voiceBtn.dataset.originalLabel = voiceBtn.innerHTML;
+        voiceBtn.innerHTML = "⏹️";
         textarea.placeholder = "Pal is listening...";
         renderStatus("Listening… speak your question.");
+        recognizer.start();
         recognizer.onresult = (event) => {
           const transcript = event.results[0][0].transcript;
           textarea.value = transcript;
           textarea.placeholder = "Tap Send to ask Pal…";
           renderStatus("Transcribing… tap Send to ask Pal.");
         };
-        recognizer.onerror = () => {
-          voiceBtn.textContent = "Speak to Pal";
-          textarea.placeholder = "Type or speak your question...";
-          if (!textarea.value.trim()) renderIdle();
+        const reset = () => {
+          listening = false;
+          voiceBtn.innerHTML = voiceBtn.dataset.originalLabel || "🎤";
+          voiceBtn.classList.remove("is-listening");
+          setIdleState();
         };
-        recognizer.onend = () => {
-          voiceBtn.textContent = "Speak to Pal";
-          textarea.placeholder = "Type or speak your question...";
-          if (!textarea.value.trim()) renderIdle();
-        };
+        recognizer.onerror = reset;
+        recognizer.onend = reset;
       });
     }
   }

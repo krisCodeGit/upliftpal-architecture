@@ -461,13 +461,30 @@ const initWatchlistForms = (root = document) => {
   forms.forEach((form) => {
     if (form.dataset.watchInit === "true") return;
     form.dataset.watchInit = "true";
+    const manualInput = form.querySelector("input[name$='watchlist']");
+    if (manualInput) {
+      manualInput.dataset.initialValue = (manualInput.value || "").trim().toUpperCase();
+    }
     form.addEventListener("submit", (event) => {
       const modeInput = form.querySelector("input[name='update_mode']");
       if (!modeInput) return;
-      const modeLabel = form.dataset.watchlistMode === "long" ? "long-term watchlist" : "swing watchlist";
-      const message = `Use the latest AI recommendation to replace your ${modeLabel}? Select Cancel to save what you typed above.`;
+      const isLong = form.dataset.watchlistMode === "long";
+      const modeLabel = isLong ? "long-term watchlist" : "swing watchlist";
+      const message = `Replace your ${modeLabel} with Pal’s latest picks?\n\nPress OK to use Pal’s AI list.\nPress Cancel to keep the text you entered above.`;
       const useAI = window.confirm(message);
-      modeInput.value = useAI ? "ai" : "custom";
+      if (useAI) {
+        modeInput.value = "ai";
+        return;
+      }
+      modeInput.value = "custom";
+      if (manualInput) {
+        const current = (manualInput.value || "").trim().toUpperCase();
+        const initial = manualInput.dataset.initialValue || "";
+        if (!current || current === initial) {
+          event.preventDefault();
+          alert(`No changes detected. Edit your ${modeLabel} or choose Pal’s picks.`);
+        }
+      }
     });
   });
 };

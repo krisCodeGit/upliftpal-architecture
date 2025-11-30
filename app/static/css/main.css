@@ -687,6 +687,15 @@ textarea.form-control{ min-height:90px; }
   width:1rem;
   height:1rem;
 }
+.btn-icon{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:44px;
+  height:44px;
+  padding:0;
+  border-radius:50%;
+}
 .ideas-grid{
   display:grid;
   grid-template-columns:repeat(auto-fit,minmax(260px,1fr));

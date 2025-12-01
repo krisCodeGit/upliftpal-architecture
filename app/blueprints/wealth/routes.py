@@ -463,12 +463,14 @@ def overview():
             if watchlist_input:
                 tickers_form = _normalize_watchlist(watchlist_input)
                 if tickers_form:
-                    if prefs is None:
-                        prefs = Preference(user=current_user)
-                    prefs.wealth_focus = ",".join(tickers_form)
-                    db.session.add(prefs)
-                    db.session.commit()
-                    flash("Scalper watchlist updated.", "success")
+                    existing = prefs.wealth_focus.split(",") if prefs and prefs.wealth_focus else []
+                    if tickers_form != existing:
+                        if prefs is None:
+                            prefs = Preference(user=current_user)
+                        prefs.wealth_focus = ",".join(tickers_form)
+                        db.session.add(prefs)
+                        db.session.commit()
+                        flash("Scalper watchlist updated.", "success")
         elif form_id == "swing":
             mode = request.form.get("update_mode", "custom")
             if mode == "ai":

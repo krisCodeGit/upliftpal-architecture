@@ -124,6 +124,14 @@ a{ color:var(--accent-2); }
   line-height:1.3;
 }
 
+.pal-inline-avatar{
+  border-radius:12px;
+  background:rgba(0,0,0,.45);
+  padding:.25rem;
+  border:1px solid rgba(255,255,255,.08);
+  box-shadow:0 4px 16px -12px var(--shadow);
+}
+
 .badge-pill{
   border-radius:999px;
   padding:.35rem .9rem;

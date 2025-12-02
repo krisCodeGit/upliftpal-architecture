@@ -6,7 +6,12 @@
   "Hey NAME, grab a quick pic of dinner so Pal can remix it toward your goal without killing flavor.",
   "Yo NAME, log one meal photo today and Pal will keep macros + recovery cues dialed in.",
   "Hi NAME, snap a workout or macro shot so Pal can tighten the plan while you live life.",
-  "Hey NAME, take a 3-second snap before the first bite—Pal balances taste and fat-loss for you."
+  "Hey NAME, take a 3-second snap before the first bite—Pal balances taste and fat-loss for you.",
+  "Hi NAME, quick 📸 + 10 seconds of notes keeps Pal steering macros while you chase plays.",
+  "Yo NAME, snap-before-you-snack 🔥 so Pal can tell if it fuels the goal or needs a swap.",
+  "Hi NAME, pause for 3 breaths 🧘 then capture the meal—mindful snaps keep Pal aligned with you.",
+  "Hey NAME, drop a beach-level chill pic 🏝️ of lunch so Pal knows when to add calm carbs vs. hustle fuel.",
+  "Hi NAME, bedtime macro snap + a note on sleep 🛌 keeps Pal syncing recovery with the next day's plan."
 ] %}
 {% set health_message = (health_prompts | random).replace('NAME', current_user.username or 'friend') %}
 {% macro metric_grid(data) -%}

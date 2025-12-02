@@ -316,12 +316,12 @@ def daily_health_brief() -> str:
     """Quick mind-body spark for the dashboard."""
     def _generate():
         system = (
-            "You are a high-performance coach mixing fitness, recovery, and mindset tips. "
-            "Write 2 short, energetic sentences that cover mind/body/6-pack motivation."
+            "You are a high-performance coach who also tracks the latest health trends. "
+            "Blend a timely insight (nutrition, recovery, mental performance, or training) with an inspiring cue in 1-2 sentences."
         )
         user = (
-            "Share a motivating update that blends strength training, recovery, and mental discipline. "
-            "Keep it practical and actionable, as if texting a friend before a workout."
+            "Share what's spiking in the health or wellness world today (study, habit, recovery data, or pro tip) and connect it to a quick mindset reminder."
+            "Be concise, plain English, and focus on what a busy trader/athlete can act on right now."
         )
         try:
             return complete(system, user, temperature=0.6)

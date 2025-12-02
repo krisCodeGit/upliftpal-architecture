@@ -1,8 +1,6 @@
 <!-- Personal hub highlighting wealth/health briefs and chat -->
 {% extends "base.html" %}
 {% block content %}
-{% set health_waves = ["Hey", "Hi", "Yo"] %}
-{% set health_attrs = ["unstoppable", "dialed in", "locked in", "on fire"] %}
 <div class="row g-3">
   <div class="col-lg-6">
     <div class="card h-100">
@@ -24,15 +22,7 @@
       <div class="card-body d-flex flex-column">
         <p class="eyebrow mb-1">Health · Mind & body</p>
         <h4 class="mb-2">Momentum check-in</h4>
-        {% set health_copy = health_brief or "Loading your momentum cue…" %}
-        {% set copy_lower = health_copy.strip().lower() %}
-        {% set skip_personal = copy_lower.startswith("hey") or copy_lower.startswith("hi") or copy_lower.startswith("yo") %}
-        <p class="card-text flex-grow-1" data-role="health-brief">
-          {% if not skip_personal %}
-            {{ (health_waves | random) }} {{ user.username }}, you're {{ (health_attrs | random) }} today!<br>
-          {% endif %}
-          {{ health_copy }}
-        </p>
+        <p class="card-text flex-grow-1" data-role="health-brief">{{ health_brief or "Loading your momentum cue…" }}</p>
         <a class="btn btn-outline-success mt-3 align-self-start" href="/health">Open Health Playbook</a>
       </div>
     </div>

@@ -4,7 +4,7 @@ import os
 import logging
 import logging.config
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from flask import Flask, request, jsonify
 from flask_sqlalchemy import SQLAlchemy
@@ -102,6 +102,16 @@ def create_app(test_config=None):
         if request.path.startswith("/health"):
             return {"error": message}, 413
         return message, 413
+
+    @app.after_request
+    def add_static_cache_headers(response):
+        static_prefix = (app.static_url_path or "/static").rstrip("/")
+        if request.path.startswith(static_prefix):
+            max_age = int(app.config.get("STATIC_CACHE_TIMEOUT", 604800))
+            response.cache_control.public = True
+            response.cache_control.max_age = max_age
+            response.expires = datetime.utcnow() + timedelta(seconds=max_age)
+        return response
 
     @app.route("/")
     def index():

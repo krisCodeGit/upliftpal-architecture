@@ -228,7 +228,22 @@ const initHowItWorksVideo = () => {
   const overlay = section.querySelector("[data-role='howitworks-overlay']");
   if (!videos.length) return;
 
+  const loadVideoSource = (video) => {
+    if (!video) return;
+    if (video.dataset.srcLoaded === "true") return;
+    if (video.dataset.src) {
+      video.src = video.dataset.src;
+      video.dataset.srcLoaded = "true";
+      video.preload = video.dataset.preloadHint || "auto";
+      if (typeof video.load === "function") {
+        video.load();
+      }
+    }
+  };
+
   let currentIndex = 0;
+  let started = false;
+
   const showVideo = (index) => {
     currentIndex = index % videos.length;
     videos.forEach((vid, idx) => {
@@ -236,7 +251,7 @@ const initHowItWorksVideo = () => {
       vid.style.display = isActive ? "block" : "none";
       vid.classList.toggle("active", isActive);
       if (isActive) {
-        if (vid.preload === "none") vid.preload = "metadata";
+        loadVideoSource(vid);
         const playPromise = vid.play();
         if (playPromise && typeof playPromise.catch === "function") playPromise.catch(() => {});
       } else {
@@ -245,19 +260,32 @@ const initHowItWorksVideo = () => {
     });
   };
 
+  const startPlayback = () => {
+    if (started) return;
+    started = true;
+    showVideo(currentIndex);
+    videos
+      .slice(1)
+      .forEach((vid, index) => setTimeout(() => loadVideoSource(vid), (index + 1) * 400));
+  };
+
+  loadVideoSource(videos[0]);
+
   videos.forEach((vid, idx) => {
     vid.addEventListener("ended", () => {
+      if (!started) return;
       showVideo((idx + 1) % videos.length);
     });
   });
 
-  showVideo(0);
   if (overlay) {
     overlay.classList.add("show");
     overlay.addEventListener("click", () => {
+      startPlayback();
       videos.forEach((v) => (v.muted = false));
       const activeVideo = section.querySelector(".howitworks-video.active");
       if (activeVideo) {
+        loadVideoSource(activeVideo);
         const playPromise = activeVideo.play();
         if (playPromise && typeof playPromise.catch === "function") playPromise.catch(() => {});
       }
@@ -266,20 +294,28 @@ const initHowItWorksVideo = () => {
     });
   }
 
-  const observer = new IntersectionObserver(
-    (entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          const activeVideo = section.querySelector(".howitworks-video.active");
-          if (activeVideo) activeVideo.play().catch(() => {});
-        } else {
-          videos.forEach((v) => v.pause());
-        }
-      });
-    },
-    { threshold: 0.4 }
-  );
-  observer.observe(section);
+  const handleVisibility = (entry) => {
+    if (entry.isIntersecting) {
+      startPlayback();
+      const activeVideo = section.querySelector(".howitworks-video.active");
+      if (activeVideo) {
+        loadVideoSource(activeVideo);
+        activeVideo.play().catch(() => {});
+      }
+    } else if (started) {
+      videos.forEach((v) => v.pause());
+    }
+  };
+
+  if ("IntersectionObserver" in window) {
+    const observer = new IntersectionObserver(
+      (entries) => entries.forEach(handleVisibility),
+      { threshold: 0.35 }
+    );
+    observer.observe(section);
+  } else {
+    startPlayback();
+  }
 };
 
 const setPanelText = (panel, text) => {

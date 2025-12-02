@@ -88,13 +88,8 @@
   <div class="col-lg-6">
     <div class="card h-100">
       <div class="card-body">
-        <div class="d-flex align-items-center justify-content-between">
-          <div>
-            <p class="eyebrow mb-1">Meal Lab</p>
-            <h5 class="card-title mb-1">Instant Analysis</h5>
-          </div>
-          <img src="{{ url_for('static', filename='img/upliftpal_logo_icon.jpg') }}" alt="Pal icon" class="pal-inline-avatar" width="36" height="36" loading="lazy" decoding="async">
-        </div>
+        <p class="eyebrow mb-1">Meal Lab</p>
+        <h5 class="card-title mb-3">Instant Analysis</h5>
         <form method="post" action="/health/meal" data-role="meal-form" enctype="multipart/form-data">
           <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
             <input type="file" name="meal_image" id="mealImage" class="input-visually-hidden" accept="image/*">
@@ -160,13 +155,8 @@
   <div class="col-12">
     <div class="card h-100" id="vision">
       <div class="card-body">
-        <div class="d-flex align-items-center justify-content-between">
-          <div>
-            <p class="eyebrow mb-1">Visualize</p>
-            <h5 class="card-title mb-1">See your future appearance</h5>
-          </div>
-          <img src="{{ url_for('static', filename='img/upliftpal_logo_icon.jpg') }}" alt="Pal icon" class="pal-inline-avatar" width="36" height="36" loading="lazy" decoding="async">
-        </div>
+        <p class="eyebrow mb-1">Visualize</p>
+        <h5 class="card-title mb-3">See your future appearance</h5>
         <p class="microcopy">Choose a timeline and, if you want Pal to personalize the projection, add a clear, well-lit snapshot (face, body, or abs).</p>
         <form method="post" action="{{ url_for('health.vision') }}" data-role="vision-form" enctype="multipart/form-data" class="row g-3 align-items-end">
           <div class="col-sm-4">

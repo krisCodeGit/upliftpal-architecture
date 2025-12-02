@@ -1,6 +1,14 @@
 <!-- Health dashboard: macros, meals, workouts, and vision preview -->
 {% extends "base.html" %}
 {% block content %}
+{% set health_prompts = [
+  "Hi NAME, snap your meal before you dig in—Pal will tell you if it hits your goal (and still tastes 10/10).",
+  "Hey NAME, grab a quick pic of dinner so Pal can remix it toward your goal without killing flavor.",
+  "Yo NAME, log one meal photo today and Pal will keep macros + recovery cues dialed in.",
+  "Hi NAME, upload your workout or macro shot so Pal can tighten the plan while you live life.",
+  "Hey NAME, take a 3-second snap before the first bite—Pal balances taste and fat-loss for you."
+] %}
+{% set health_message = (health_prompts | random).replace('NAME', current_user.username or 'friend') %}
 {% macro metric_grid(data) -%}
 <div class="metric-row">
   <div class="metric-chip mini">
@@ -28,6 +36,7 @@
       <h2 class="mb-0">Daily playbook</h2>
     </div>
 </div>
+<p class="pal-hand-note">{{ health_message }}</p>
 
 <div class="row g-3 mt-1">
   <div class="col-lg-6">

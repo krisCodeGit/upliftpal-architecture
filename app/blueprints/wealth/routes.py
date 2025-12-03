@@ -23,6 +23,7 @@ from app.ai import (
     generate_zero_dte_setups,
     generate_watchlist_suggestion,
     market_tone_and_setups,
+    market_levels_snapshot,
 )
 from app import db
 from app.models import Preference
@@ -260,6 +261,7 @@ def _capital_and_risk_from_request():
 
 def _options_section_context(tickers, swing_list, long_list, capital_value, risk_fraction):
     tone_payload = market_tone_and_setups(tickers[:12], swing_list[:8], long_list[:8], capital_value, risk_fraction)
+    live_levels = market_levels_snapshot(tickers[:12])
     entries_source = None
 
     def _sentiment_from_entries(entries, summary):
@@ -333,33 +335,16 @@ def _options_section_context(tickers, swing_list, long_list, capital_value, risk
 
     trackers = hedge_congress_activity()
     options_levels = []
-    if tone_payload:
-        for block in tone_payload.get("levels", []):
-            if not isinstance(block, dict):
-                continue
-            ticker = (block.get("ticker") or "").upper()
-            if not ticker:
-                continue
-            try:
-                ph = float(block.get("ph"))
-                pl = float(block.get("pl"))
-                r1 = float(block.get("r1"))
-                s1 = float(block.get("s1"))
-                vwap = float(block.get("vwap"))
-            except (TypeError, ValueError):
-                ph = block.get("ph")
-                pl = block.get("pl")
-                r1 = block.get("r1")
-                s1 = block.get("s1")
-                vwap = block.get("vwap")
+    if live_levels:
+        for block in live_levels:
             options_levels.append(
                 {
-                    "ticker": ticker,
-                    "high": ph,
-                    "low": pl,
-                    "support": s1,
-                    "resistance": r1,
-                    "vwap": vwap,
+                    "ticker": block.get("ticker"),
+                    "high": block.get("ph"),
+                    "low": block.get("pl"),
+                    "support": block.get("s1"),
+                    "resistance": block.get("r1"),
+                    "vwap": block.get("vwap"),
                 }
             )
     if not options_levels and not tone_payload:

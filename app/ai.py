@@ -446,6 +446,9 @@ _MARKET_TONE_TTL = 900  # 15 minutes
 _OPTIONS_DESK_CACHE: dict[str, tuple[float, dict]] = {}
 _OPTIONS_DESK_TTL = 900
 _OPTIONS_DESK_LAST_GOOD: dict[str, dict] = {}
+_LEVELS_CACHE: dict[str, tuple[float, list]] = {}
+_LEVELS_LAST_GOOD: dict[str, list] = {}
+_LEVELS_TTL = 600
 
 def _tone_cache_key(tickers: List[str]) -> str:
     cleaned: list[str] = []
@@ -657,6 +660,83 @@ def market_tone_and_setups(
     if fallback_payload:
         logger.info("using last good wealth payload key=%s", key)
         return fallback_payload
+    return None
+
+def _levels_cache_key(tickers: List[str]) -> str:
+    return ",".join(_focus_list(tickers, limit=8, default=["SPY", "QQQ"]))
+
+def _perplexity_levels_grid(tickers: List[str], model: str) -> list[dict]:
+    focus = _focus_list(tickers, limit=8, default=["SPY", "QQQ"])
+    as_of = datetime.now(ET_ZONE).strftime("%A, %B %d, %Y at %I:%M %p ET").lstrip("0")
+    schema = '[{"ticker":"NVDA","price":181.5,"ph":186.0,"pl":174.2,"r1":192.0,"s1":170.0,"vwap":182.3}]'
+    user = (
+        f"Tickers: {', '.join(focus)}. Today is {as_of}. Provide JSON exactly matching {schema}. "
+        "Confirm each ticker's current U.S. trading price from sources published within the past 24 hours. "
+        "Only include a ticker if you can confidently verify its spot price. "
+        "Each field must be a number rounded to one decimal place. "
+        "ph/pl = intraday or most recent swing high/low; r1/s1 = nearest resistance/support; "
+        "vwap = today's VWAP. Ensure ph, pl, r1, s1, and vwap are all within ±15% of the verified spot price."
+    )
+    messages = [
+        {
+            "role": "system",
+            "content": "You are a real-time technical desk assistant. Use current market data only.",
+        },
+        {"role": "user", "content": user},
+    ]
+    raw = _perplexity_chat(messages, model=model, temperature=0.2)
+    try:
+        data = json.loads(_clean_json_text(raw))
+    except Exception as exc:
+        raise ValueError(f"Perplexity levels grid invalid JSON: {exc}") from exc
+    if not isinstance(data, list):
+        raise ValueError("Perplexity levels grid must return a JSON array")
+    cleaned = []
+    for block in data:
+        if not isinstance(block, dict):
+            continue
+        ticker = (block.get("ticker") or "").upper()
+        if not ticker:
+            continue
+        try:
+            cleaned.append(
+                {
+                    "ticker": ticker,
+                    "price": round(float(block.get("price")), 2),
+                    "ph": round(float(block.get("ph")), 2),
+                    "pl": round(float(block.get("pl")), 2),
+                    "r1": round(float(block.get("r1")), 2),
+                    "s1": round(float(block.get("s1")), 2),
+                    "vwap": round(float(block.get("vwap")), 2),
+                }
+            )
+        except (TypeError, ValueError):
+            continue
+    return cleaned
+
+def market_levels_snapshot(tickers: List[str]) -> Optional[list]:
+    model = (os.getenv("FIN_NEWS_SCRAPER_AI_MODEL") or "").strip()
+    if not model:
+        return None
+    key = _levels_cache_key(tickers)
+    now = time.time()
+    cached = _LEVELS_CACHE.get(key)
+    if cached and (now - cached[0]) < _LEVELS_TTL:
+        return cached[1]
+    payload: Optional[list] = None
+    try:
+        payload = _perplexity_levels_grid(tickers, model)
+    except Exception as exc:
+        logger.warning("perplexity levels grid failed: %s", exc)
+        payload = None
+    if payload:
+        _LEVELS_CACHE[key] = (now, payload)
+        _LEVELS_LAST_GOOD[key] = payload
+        return payload
+    backup = _LEVELS_LAST_GOOD.get(key)
+    if backup:
+        logger.info("using last good levels payload key=%s", key)
+        return backup
     return None
 
 def transformation_preview(goal: str, level: str, weeks: int = 8) -> str:

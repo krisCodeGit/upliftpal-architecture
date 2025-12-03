@@ -23,6 +23,14 @@ KEYAI_IMAGE_EDIT_MODEL = os.getenv("KEYAI_IMAGE_EDIT_MODEL", "")
 PERPLEXITY_API_URL = os.getenv("PERPLEXITY_API_URL", "https://api.perplexity.ai/chat/completions")
 ET_ZONE = ZoneInfo("America/New_York")
 
+def _wealth_feed_provider() -> str:
+    return (os.getenv("WEALTH_PAGE_FEED_PROVIDER") or "").strip().lower()
+
+def _sonar_configured_for_wealth() -> bool:
+    if _wealth_feed_provider() != "sonar":
+        return False
+    return bool(os.getenv("FIN_NEWS_SCRAPER_AI_MODEL", "").strip())
+
 
 class KeyAIAuthError(RuntimeError):
     """Raised when KeyAI rejects our credentials."""
@@ -319,9 +327,9 @@ def _watchlist_cache_key(mode: str, base_tickers: List[str]) -> str:
     return f"{mode}:{normalized}"
 
 def _perplexity_watchlist(mode: str, base_tickers: List[str]) -> Optional[str]:
-    model = (os.getenv("FIN_NEWS_SCRAPER_AI_MODEL") or "").strip()
-    if not model:
+    if not _sonar_configured_for_wealth():
         return None
+    model = os.getenv("FIN_NEWS_SCRAPER_AI_MODEL").strip()
     focus = ", ".join(_focus_list(base_tickers, limit=8, default=["SPY", "QQQ"]))
     if mode == "swing":
         ask = (
@@ -627,9 +635,9 @@ def market_tone_and_setups(
     risk_fraction: float | None = None,
 ) -> Optional[dict]:
     """Fetch combined market tape + swing/long intel from Perplexity (cached)."""
-    model = (os.getenv("FIN_NEWS_SCRAPER_AI_MODEL") or "").strip()
-    if not model:
+    if not _sonar_configured_for_wealth():
         return None
+    model = os.getenv("FIN_NEWS_SCRAPER_AI_MODEL").strip()
     swing = swing or []
     long_list = long_list or []
     capital_value = capital or 25000.0
@@ -715,9 +723,9 @@ def _perplexity_levels_grid(tickers: List[str], model: str) -> list[dict]:
     return cleaned
 
 def market_levels_snapshot(tickers: List[str]) -> Optional[list]:
-    model = (os.getenv("FIN_NEWS_SCRAPER_AI_MODEL") or "").strip()
-    if not model:
+    if not _sonar_configured_for_wealth():
         return None
+    model = os.getenv("FIN_NEWS_SCRAPER_AI_MODEL").strip()
     key = _levels_cache_key(tickers)
     now = time.time()
     cached = _LEVELS_CACHE.get(key)

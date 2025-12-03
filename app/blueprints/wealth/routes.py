@@ -41,6 +41,9 @@ ET_ZONE = ZoneInfo("America/New_York")
 
 
 def _sonar_enabled() -> bool:
+    provider = (os.getenv("WEALTH_PAGE_FEED_PROVIDER") or "").strip().lower()
+    if provider != "sonar":
+        return False
     return bool(os.getenv("FIN_NEWS_SCRAPER_AI_MODEL", "").strip())
 
 

@@ -8,11 +8,11 @@
         <div class="dashboard-card-head">
           <div>
             <p class="eyebrow mb-1">Wealth · Market pulse</p>
-            <h4 class="mb-1">Today on Wall Street</h4>
+            <h4 class="dashboard-card-title mb-1">Today on Wall Street</h4>
             <span class="microcopy text-muted d-block">{{ current_time.strftime('%A, %b %d').replace(' 0', ' ') if current_time else '' }}</span>
           </div>
           <a class="btn btn-outline-primary btn-pill-mini btn-pulse-mini" href="/wealth">
-            <span class="btn-action">open</span> <span class="btn-destination">Wealth →</span>
+            <span class="btn-action">open</span> <span class="btn-destination">Wealth</span>
           </a>
         </div>
         <p class="card-text flex-grow-1 mb-0" data-role="wealth-brief">{{ wealth_brief or "Priming Pal’s market pulse…" }}</p>
@@ -25,10 +25,10 @@
         <div class="dashboard-card-head">
           <div>
             <p class="eyebrow mb-1">Health · Mind & body</p>
-            <h4 class="mb-1">Momentum check-in</h4>
+            <h4 class="dashboard-card-title mb-1">Momentum check-in</h4>
           </div>
           <a class="btn btn-outline-success btn-pill-mini btn-pulse-mini" href="/health">
-            <span class="btn-action">open</span> <span class="btn-destination">Health →</span>
+            <span class="btn-action">open</span> <span class="btn-destination">Health</span>
           </a>
         </div>
         <p class="card-text flex-grow-1 mb-0" data-role="health-brief">{{ health_brief or "Loading your momentum cue…" }}</p>

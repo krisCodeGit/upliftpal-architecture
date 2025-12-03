@@ -83,6 +83,10 @@ def _perplexity_chat(messages: list[dict], *, model: str | None = None, temperat
     return _perplexity_extract_text(body)
 
 def _perplexity_market_context() -> str:
+    configured_model = (os.getenv("FIN_NEWS_SCRAPER_AI_MODEL") or "").strip()
+    if not configured_model:
+        logger.info("perplexity market context skipped; FIN_NEWS_SCRAPER_AI_MODEL not set")
+        return ""
     as_of = datetime.now(ET_ZONE)
     system_prompt = (
         "You are a real-time U.S. equities desk analyst. "
@@ -98,7 +102,7 @@ def _perplexity_market_context() -> str:
         {"role": "system", "content": system_prompt},
         {"role": "user", "content": user_prompt},
     ]
-    return _perplexity_chat(messages)
+    return _perplexity_chat(messages, model=configured_model)
 
 def _rewrite_market_brief(raw_note: str) -> str:
     cleaned = (raw_note or "").strip()

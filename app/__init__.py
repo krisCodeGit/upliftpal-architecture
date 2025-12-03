@@ -151,7 +151,7 @@ def create_app(test_config=None):
     @app.route("/chat", methods=["POST"])
     @login_required
     def pal_chat():
-        from app.ai import complete
+        from app.ai import chat_reply
         from flask_login import current_user
         payload = request.get_json(silent=True) or {}
         message = (payload.get("message") or "").strip()
@@ -163,8 +163,7 @@ def create_app(test_config=None):
         )
         combined = f"Member: {current_user.username or current_user.email}\nQuestion: {message}"
         try:
-            chat_model = os.getenv("CHAT_AI_MODEL", "").strip() or None
-            reply = complete(system, combined, model=chat_model, temperature=0.5)
+            reply = chat_reply(system, combined, temperature=0.5)
         except Exception as exc:
             return jsonify({"error": f"AI delay: {exc}"}), 500
         return jsonify({"reply": reply})

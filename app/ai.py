@@ -51,14 +51,14 @@ def _perplexity_extract_text(payload: dict) -> str:
         content = str(content)
     return content.strip()
 
-def _perplexity_chat(messages: list[dict], *, model: str | None = None) -> str:
+def _perplexity_chat(messages: list[dict], *, model: str | None = None, temperature: float = 0.2) -> str:
     if not messages:
         return ""
     selected_model = (model or os.getenv("FIN_NEWS_SCRAPER_AI_MODEL", "sonar")).strip() or "sonar"
     common_payload = {
         "model": selected_model,
         "messages": messages,
-        "temperature": 0.2,
+        "temperature": max(0.0, min(1.0, temperature)),
         "return_citations": True,
         "top_p": 0.9,
         "max_tokens": 400,
@@ -197,6 +197,21 @@ def complete(system: str, user: str, model: str | None = None, temperature: floa
         return _chat(messages, model=model, temperature=temperature)
     except Exception as e:
         return f"[AI error: {e}]"
+
+def chat_reply(system: str, user: str, temperature: float = 0.5) -> str:
+    provider = (os.getenv("CHAT_MODEL_PROVIDER") or "").strip().lower()
+    chat_model = (os.getenv("CHAT_AI_MODEL") or "").strip()
+    if provider == "perplexity":
+        messages = [
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ]
+        try:
+            return _perplexity_chat(messages, model=chat_model or None, temperature=temperature)
+        except Exception as exc:
+            logger.warning("perplexity chat provider failed: %s", exc)
+            return f"[AI error: {exc}]"
+    return complete(system, user, model=chat_model or None, temperature=temperature)
 
 def generate_trade_ideas(tickers: List[str]) -> str:
     system = (

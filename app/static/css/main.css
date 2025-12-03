@@ -191,6 +191,9 @@ a{ color:var(--accent-2); }
   background:linear-gradient(180deg, rgba(255,255,255,.08), rgba(0,0,0,.05));
 }
 .btn-pill-mini{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
   padding:.15rem .6rem;
   font-size:.75rem;
   border-radius:999px;
@@ -224,6 +227,24 @@ a{ color:var(--accent-2); }
   text-transform:none;
   font-weight:600;
   font-size:1.05em;
+}
+.dashboard-cta-row{
+  display:flex;
+  align-items:center;
+  gap:.5rem;
+  flex-wrap:nowrap;
+}
+.dashboard-cta-row .microcopy{
+  margin:0;
+}
+@media (max-width:520px){
+  .dashboard-cta-row{
+    flex-wrap:wrap;
+  }
+  .dashboard-cta-row .btn-pill-mini{
+    width:100%;
+    justify-content:center;
+  }
 }
 
 pre{

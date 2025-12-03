@@ -1198,3 +1198,12 @@ textarea.form-control{ min-height:90px; }
   transform:translateY(2px);
   box-shadow:0 4px 14px -10px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.15);
 }
+.dashboard-card-head{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:1rem;
+}
+.dashboard-card-head .microcopy{
+  margin-top:.1rem;
+}

@@ -1,5 +1,6 @@
 """Wealth blueprint routes powered by Agentic AI for market intelligence."""
 
+import os
 import json
 import random
 import re
@@ -37,6 +38,10 @@ AI_WATCHLIST_TTL_SECONDS = 1800  # cache AI suggestions for 30 minutes
 _AI_WATCHLIST_CACHE: dict[str, dict] = {}
 _AI_WATCHLIST_REFRESHING: set[str] = set()
 ET_ZONE = ZoneInfo("America/New_York")
+
+
+def _sonar_enabled() -> bool:
+    return bool(os.getenv("FIN_NEWS_SCRAPER_AI_MODEL", "").strip())
 
 
 def _format_et_timestamp(dt: Optional[datetime] = None) -> str:
@@ -317,7 +322,7 @@ def _options_section_context(tickers, swing_list, long_list, capital_value, risk
         entries_source = tone_payload.get("entries") or tone_payload.get("tape") or []
         sentiment = _sentiment_from_entries(entries_source, tone_payload.get("summary"))
         zero_dte_blocks = [block for block in tone_payload.get("setups", []) if isinstance(block, dict)]
-    else:
+    elif not _sonar_enabled():
         sentiment = market_sentiment_snapshot(tickers[:12])
         ai_summary = summarize_market_sentiment(tickers[:12])
         if ai_summary and not ai_summary.startswith("[AI error"):
@@ -332,6 +337,15 @@ def _options_section_context(tickers, swing_list, long_list, capital_value, risk
         except Exception as exc:
             print(f"[Wealth] zero_dte generation failed: {exc}")
             zero_dte_blocks = []
+    else:
+        sentiment = {
+            "summary": "AI tape read warming up. Refresh shortly.",
+            "entries": [],
+            "bias_counts": {"Bullish": 0, "Cautious": 0, "Bearish": 0},
+            "avg_score": 0,
+            "tone": "balanced",
+        }
+        zero_dte_blocks = []
 
     trackers = hedge_congress_activity()
     options_levels = []
@@ -347,7 +361,7 @@ def _options_section_context(tickers, swing_list, long_list, capital_value, risk
                     "vwap": block.get("vwap"),
                 }
             )
-    if not options_levels and not tone_payload:
+    if not options_levels and not tone_payload and not _sonar_enabled():
         options_levels = price_levels_for_watchlist(tickers[:12])
         for level in options_levels:
             level.setdefault("high", level.get("resistance"))
@@ -458,6 +472,8 @@ def _swing_section_context(options_list, swing_list, long_list, capital_value, r
             )
         if briefs or sizing_cards:
             return {"swing_briefs": briefs, "sizing_cards": sizing_cards}
+    elif _sonar_enabled():
+        return {"swing_briefs": [], "sizing_cards": []}
 
     swing_levels = price_levels_for_watchlist(swing_list[:10])
     swing_sentiment = market_sentiment_snapshot(swing_list[:8])
@@ -526,6 +542,8 @@ def _long_section_context(options_list, swing_list, long_list, capital_value, ri
             )
         if outlook or updates:
             return {"long_term_outlook": outlook, "position_updates": updates}
+    elif _sonar_enabled():
+        return {"long_term_outlook": [], "position_updates": []}
 
     long_levels = price_levels_for_watchlist(long_list[:10])
     long_sentiment = market_sentiment_snapshot(long_list[:8])

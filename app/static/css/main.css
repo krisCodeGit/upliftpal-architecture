@@ -1207,15 +1207,6 @@ textarea.form-control{ min-height:90px; }
   display:flex;
   align-items:flex-start;
   justify-content:space-between;
-  gap:1rem;
-}
-.dashboard-card-head .microcopy{
-  margin-top:.1rem;
-}
-.dashboard-card-head{
-  display:flex;
-  align-items:flex-start;
-  justify-content:space-between;
   gap:.75rem;
   flex-wrap:wrap;
 }

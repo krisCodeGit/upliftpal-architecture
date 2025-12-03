@@ -114,7 +114,7 @@ def _rewrite_market_brief(raw_note: str) -> str:
     )
     user_prompt = (
         "Rewrite the market update below so it is beginner-friendly, two sentences max, "
-        "explains what moved S&P/Nasdaq today, and ends with a specific opportunity or risk takeaway (no generic nods to 'everyday traders'). \n\n"
+        "explains what moved S&P/Nasdaq today, and ends with a specific opportunity or risk takeaway that names the sectors or tickers involved—avoid generic phrases like 'tech stocks' or 'everyday traders'. \n\n"
         f"Source update:\n{cleaned}"
     )
     rewritten = complete(system_prompt, user_prompt, temperature=0.35)

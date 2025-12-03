@@ -311,29 +311,76 @@ PUMP vs DUMP
     )
     return complete(system, user, temperature=0.2)
 
+_WATCHLIST_CACHE: dict[str, tuple[float, str]] = {}
+_WATCHLIST_TTL = 900
+
+def _watchlist_cache_key(mode: str, base_tickers: List[str]) -> str:
+    normalized = ",".join(_focus_list(base_tickers, limit=8, default=["SPY", "QQQ"]))
+    return f"{mode}:{normalized}"
+
+def _perplexity_watchlist(mode: str, base_tickers: List[str]) -> Optional[str]:
+    model = (os.getenv("FIN_NEWS_SCRAPER_AI_MODEL") or "").strip()
+    if not model:
+        return None
+    focus = ", ".join(_focus_list(base_tickers, limit=8, default=["SPY", "QQQ"]))
+    if mode == "swing":
+        ask = (
+            "Return 5-6 comma-separated tickers for multi-day swing trades using verified price/volume data from today. "
+            "Favor liquid names with strong relative strength, at least one sector ETF, and avoid duplicating the base list exactly."
+        )
+    else:
+        ask = (
+            "Return 4-6 comma-separated tickers for long-term core holdings. "
+            "Blend broad-market ETFs plus 1-2 mega-cap growth/healthcare names. "
+            "Replace weaker names with higher quality or defensive plays."
+        )
+    messages = [
+        {
+            "role": "system",
+            "content": (
+                "You are UpliftPal's live market scout, using up-to-the-minute data to refresh watchlists."
+                " Keep the list realistic and grounded in today's flows."
+            ),
+        },
+        {"role": "user", "content": f"Base list: {focus}. {ask} Only output tickers separated by commas."},
+    ]
+    raw = _perplexity_chat(messages, model=model, temperature=0.2)
+    if "," not in raw and " " in raw:
+        raw = raw.replace(" ", ",")
+    return ",".join([token.strip().upper() for token in raw.split(",") if token.strip()])
+
 def generate_watchlist_suggestion(mode: str, base_tickers: List[str]) -> str:
     """Ask AI for a compact, theme-specific watchlist."""
     mode = mode.lower()
-    focus = ", ".join(t.upper() for t in base_tickers[:8])
-    system = (
-        "You are a portfolio assistant generating a concise list of liquid US equities/ETFs. "
-        "Keep it tight, diversified, and realistic for the described time horizon. "
-        "Favor names with current momentum/liquidity; drop weaker names if better risk-adjusted options exist."
-    )
-    if mode == "swing":
-        user = (
-            f"Return 5-6 tickers (comma separated, no prose) for multi-day swing trades. "
-            f"Start from the base list but only keep high-conviction names; replace weaker names with stronger momentum/liquidity. "
-            f"Include at least one sector ETF or mega-cap. Avoid returning the exact base list unless every name is truly best-in-class. "
-            f"Base list: {focus}."
+    key = _watchlist_cache_key(mode, base_tickers)
+    now = time.time()
+    cached = _WATCHLIST_CACHE.get(key)
+    if cached and (now - cached[0]) < _WATCHLIST_TTL:
+        return cached[1]
+    suggestion = _perplexity_watchlist(mode, base_tickers)
+    if not suggestion:
+        focus = ", ".join(t.upper() for t in base_tickers[:8])
+        system = (
+            "You are a portfolio assistant generating a concise list of liquid US equities/ETFs. "
+            "Keep it tight, diversified, and realistic for the described time horizon. "
+            "Favor names with current momentum/liquidity; drop weaker names if better risk-adjusted options exist."
         )
-    else:
-        user = (
-            f"Return 4-6 tickers (comma separated, no prose) for long-term core holds. "
-            f"Blend broad-market ETFs plus 1-2 mega-cap growth/healthcare names. Keep only highest conviction from the base; replace weaker names with higher quality or defensive tilt. "
-            f"Avoid returning the exact base list unless it is already optimal. Base list: {focus}."
-        )
-    return complete(system, user, temperature=0.55)
+        if mode == "swing":
+            user = (
+                f"Return 5-6 tickers (comma separated, no prose) for multi-day swing trades. "
+                f"Start from the base list but only keep high-conviction names; replace weaker names with stronger momentum/liquidity. "
+                f"Include at least one sector ETF or mega-cap. Avoid returning the exact base list unless every name is truly best-in-class. "
+                f"Base list: {focus}."
+            )
+        else:
+            user = (
+                f"Return 4-6 tickers (comma separated, no prose) for long-term core holds. "
+                f"Blend broad-market ETFs plus 1-2 mega-cap growth/healthcare names. Keep only highest conviction from the base; replace weaker names with higher quality or defensive tilt. "
+                f"Avoid returning the exact base list unless it is already optimal. Base list: {focus}."
+            )
+        suggestion = complete(system, user, temperature=0.55)
+    _WATCHLIST_CACHE[key] = (now, suggestion)
+    return suggestion
 
 def generate_workout(goal: str, level: str) -> str:
     system = "You are a certified trainer creating safe, efficient workouts."
@@ -398,6 +445,7 @@ _MARKET_TONE_CACHE: dict[str, tuple[float, str]] = {}
 _MARKET_TONE_TTL = 900  # 15 minutes
 _OPTIONS_DESK_CACHE: dict[str, tuple[float, dict]] = {}
 _OPTIONS_DESK_TTL = 900
+_OPTIONS_DESK_LAST_GOOD: dict[str, dict] = {}
 
 def _tone_cache_key(tickers: List[str]) -> str:
     cleaned: list[str] = []
@@ -584,6 +632,7 @@ def market_tone_and_setups(
     cached = _OPTIONS_DESK_CACHE.get(key)
     if cached and (now - cached[0]) < _OPTIONS_DESK_TTL:
         return cached[1]
+    payload: Optional[dict] = None
     try:
         payload = _perplexity_wealth_payload(
             options,
@@ -595,9 +644,16 @@ def market_tone_and_setups(
         )
     except Exception as exc:
         logger.warning("perplexity wealth payload failed: %s", exc)
-        return None
-    _OPTIONS_DESK_CACHE[key] = (now, payload)
-    return payload
+        payload = None
+    if payload:
+        _OPTIONS_DESK_CACHE[key] = (now, payload)
+        _OPTIONS_DESK_LAST_GOOD[key] = payload
+        return payload
+    fallback_payload = _OPTIONS_DESK_LAST_GOOD.get(key)
+    if fallback_payload:
+        logger.info("using last good wealth payload key=%s", key)
+        return fallback_payload
+    return None
 
 def transformation_preview(goal: str, level: str, weeks: int = 8) -> str:
     system = "You are a transformation coach. Speak with encouragement and clarity."

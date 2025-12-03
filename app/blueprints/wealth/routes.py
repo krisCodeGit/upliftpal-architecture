@@ -362,13 +362,15 @@ def _options_section_context(tickers, swing_list, long_list, capital_value, risk
                     "vwap": vwap,
                 }
             )
-    if not options_levels:
+    if not options_levels and not tone_payload:
         options_levels = price_levels_for_watchlist(tickers[:12])
         for level in options_levels:
             level.setdefault("high", level.get("resistance"))
             level.setdefault("low", level.get("support"))
             span = (level.get("support", 0) + level.get("resistance", 0)) / 2
             level.setdefault("vwap", round(span, 2))
+    elif not options_levels:
+        options_levels = []
 
     sentiment_entries = sentiment.get("entries", [])
     sentiment_map = {entry.get("ticker", "").upper(): entry for entry in sentiment_entries}

@@ -92,7 +92,7 @@ def _perplexity_market_context() -> str:
     user_prompt = (
         f"Today is {as_of.strftime('%A, %B %d, %Y at %I:%M %p ET').lstrip('0')}. "
         "In 3 tight sentences, explain what U.S. equities are doing right now, why (earnings, macro data, sector/AI leadership, etc.), "
-        "and what it means for retail traders. Cite only sources published today."
+        "and why it matters for retail traders, aspiring investors, or anyone curious about the market. Cite only sources published today."
     )
     messages = [
         {"role": "system", "content": system_prompt},

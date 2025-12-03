@@ -537,6 +537,7 @@ def _perplexity_wealth_payload(
     long_focus = _focus_list(long_list, limit=6, default=["VTI", "VOO"])
     capital_value = max(capital, 1000.0)
     risk_pct_value = max(risk_pct, 0.25)
+    as_of = datetime.now(ET_ZONE).strftime("%A, %B %d, %Y at %I:%M %p ET").lstrip("0")
     schema = (
         '{"summary":"Sentence one. Sentence two.",'
         '"tape":[{"ticker":"SPY","bias":"bullish","score":74,"note":"Flows favor semis as yields slip."}],'
@@ -554,13 +555,16 @@ def _perplexity_wealth_payload(
         f"Options focus: {', '.join(options_focus)}. Swing focus: {', '.join(swing_focus)}. "
         f"Long allocation list: {', '.join(long_focus)}. "
         f"Swing account capital ≈ ${capital_value:,.0f} with {risk_pct_value:.2f}% risk per trade. "
+        f"Today is {as_of}. Use only sources published within the past 24 hours. "
         "Respond ONLY with compact JSON exactly matching this schema: "
         f"{schema} "
         "All prices/levels must be realistic for today’s U.S. market session (use current quotes, not historical). "
+        "If you cannot confidently confirm a ticker's current price, omit it from the levels/setups. "
         "summary = exactly two sentences (<70 words) weaving in catalysts and tickers, no bracketed citations. "
         "tape = up to six tickers with bias (bullish/bearish/neutral), 0-100 score, and a <=20 word catalyst note. "
         "setups = up to six A+ scalper ideas referencing provided tickers; include precise call/put entries highlighting micro structure and pump_or_dump classification with a one-line reason. "
         "levels = up to eight tickers with realistic PH/PL (previous high/low), R1/S1 (nearby resistance/support), and VWAP for today—return floats rounded to one decimal. "
+        "PH/PL/R1/S1/VWAP must be within ±15% of the confirmed spot price; if you can't meet that rule, skip the ticker. "
         "swing_briefs = up to six names with realistic entry/target plus a short momentum sentence. "
         "swing_sizing = for the same names, compute risk_pct, position_size, entry, stop, target, risk_per_trade, and reward multiple using the provided capital and risk pct. "
         "long_outlook = up to four holdings with thesis + rating (Overweight/Neutral/Trim). "

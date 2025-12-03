@@ -5,8 +5,10 @@ import os
 import base64
 import logging
 import time
+from datetime import datetime
 from io import BytesIO
 from typing import Iterable, List, Optional, Tuple
+from zoneinfo import ZoneInfo
 
 import httpx
 from PIL import Image
@@ -17,10 +19,116 @@ logger = logging.getLogger("upliftpal.ai")
 KEYAI_API_BASE = os.getenv("KEYAI_API_BASE", "https://api.kie.ai")
 KEYAI_UPLOAD_ENDPOINT = os.getenv("KEYAI_UPLOAD_ENDPOINT", "https://kieai.redpandaai.co/api/file-base64-upload")
 KEYAI_IMAGE_EDIT_MODEL = os.getenv("KEYAI_IMAGE_EDIT_MODEL", "")
+PERPLEXITY_API_URL = os.getenv("PERPLEXITY_API_URL", "https://api.perplexity.ai/chat/completions")
+ET_ZONE = ZoneInfo("America/New_York")
 
 
 class KeyAIAuthError(RuntimeError):
     """Raised when KeyAI rejects our credentials."""
+
+def _perplexity_headers() -> dict[str, str]:
+    api_key = os.getenv("PERPLEXITY_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError("PERPLEXITY_API_KEY is not configured")
+    return {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+    }
+
+def _perplexity_extract_text(payload: dict) -> str:
+    choices = payload.get("choices") or []
+    if not choices:
+        return ""
+    message = choices[0].get("message") or {}
+    content = message.get("content", "")
+    if isinstance(content, list):
+        chunks = []
+        for part in content:
+            if isinstance(part, dict) and part.get("type") == "text":
+                chunks.append(part.get("text", ""))
+        content = " ".join(chunks)
+    if not isinstance(content, str):
+        content = str(content)
+    return content.strip()
+
+def _perplexity_chat(messages: list[dict], *, model: str | None = None) -> str:
+    if not messages:
+        return ""
+    selected_model = (model or os.getenv("FIN_NEWS_SCRAPER_AI_MODEL", "sonar")).strip() or "sonar"
+    common_payload = {
+        "model": selected_model,
+        "messages": messages,
+        "temperature": 0.2,
+        "return_citations": True,
+        "top_p": 0.9,
+        "max_tokens": 400,
+    }
+    first_payload = {**common_payload, "search_recency_filter": "day"}
+
+    def _dispatch(payload: dict) -> dict:
+        logger.info("perplexity request model=%s", payload.get("model"))
+        response = httpx.post(PERPLEXITY_API_URL, headers=_perplexity_headers(), json=payload, timeout=45)
+        response.raise_for_status()
+        return response.json()
+
+    try:
+        body = _dispatch(first_payload)
+    except httpx.HTTPStatusError as exc:
+        status = exc.response.status_code if exc.response else "n/a"
+        logger.warning("perplexity rejected advanced params status=%s", status)
+        if status in {400, 422}:
+            body = _dispatch(common_payload)
+        else:
+            raise
+    return _perplexity_extract_text(body)
+
+def _perplexity_market_context() -> str:
+    as_of = datetime.now(ET_ZONE)
+    system_prompt = (
+        "You are a real-time U.S. equities desk analyst. "
+        "Blend live headlines, macro data, and leadership flows across the S&P 500 and Nasdaq." 
+        " Prioritize today’s developments with credible attributions."
+    )
+    user_prompt = (
+        f"Today is {as_of.strftime('%A, %B %d, %Y at %I:%M %p ET').lstrip('0')}. "
+        "In 3 tight sentences, explain what U.S. equities are doing right now, why (earnings, macro data, sector/AI leadership, etc.), "
+        "and what it means for retail traders. Cite only sources published today."
+    )
+    messages = [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": user_prompt},
+    ]
+    return _perplexity_chat(messages)
+
+def _rewrite_market_brief(raw_note: str) -> str:
+    cleaned = (raw_note or "").strip()
+    if not cleaned:
+        return cleaned
+    system_prompt = (
+        "You are the editorial voice of UpliftPal, translating desk-level intel into friendly English. "
+        "Keep it confident, hype but responsible, and limit to two sentences max."
+    )
+    user_prompt = (
+        "Rewrite the market update below so it is beginner-friendly, two sentences max, "
+        "explains what moved S&P/Nasdaq today, and why it matters for everyday traders. \n\n"
+        f"Source update:\n{cleaned}"
+    )
+    rewritten = complete(system_prompt, user_prompt, temperature=0.35)
+    return (rewritten or "").strip()
+
+def _fallback_market_brief() -> str:
+    system = (
+        "You are a financial storyteller trained to detect market patterns even without live price feeds. "
+        "In 2 sentences, give a fresh, high-value micro-insight about today’s U.S. equity market direction (S&P 500 and Nasdaq) and describe what’s driving it using common catalysts like earnings, economic data, sector rotation, or AI-tech leadership. "
+        "No jargon, keep it accessible for beginners."
+    )
+    user = (
+        "Give today’s quick market pulse in under 2 sentences with a specific driver and what it means for a regular person."
+    )
+    try:
+        return complete(system, user, temperature=0.4)
+    except Exception as exc:
+        return f"[AI delay] {exc}"
 
 def _client():
     api_key = os.getenv("OPENAI_API_KEY")
@@ -298,18 +406,19 @@ def _cached_brief(key: str, generator) -> str:
 def daily_wealth_brief() -> str:
     """Simple-market digest for the dashboard."""
     def _generate():
-        system = (
-            "You are a financial storyteller trained to detect market patterns even without live price feeds. "
-            "In 2 sentences, give a fresh, high-value micro-insight about today’s U.S. equity market direction (S&P 500 and Nasdaq) and describe what’s driving it using common catalysts like earnings, economic data, sector rotation, or AI-tech leadership. "
-            "No jargon, keep it accessible for beginners."
-        )
-        user = (
-            "Give today’s quick market pulse in under 2 sentences with a specific driver and what it means for a regular person."
-        )
+        sonar_note = ""
         try:
-            return complete(system, user, temperature=0.4)
+            sonar_note = _perplexity_market_context()
         except Exception as exc:
-            return f"[AI delay] {exc}"
+            logger.warning("perplexity market context failed: %s", exc)
+        if sonar_note:
+            try:
+                styled = _rewrite_market_brief(sonar_note)
+                return styled or sonar_note
+            except Exception as exc:
+                logger.warning("market brief rewrite failed: %s", exc)
+                return sonar_note
+        return _fallback_market_brief()
     return _cached_brief("wealth_brief", _generate)
 
 def daily_health_brief() -> str:

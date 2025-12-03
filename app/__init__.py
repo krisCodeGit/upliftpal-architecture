@@ -163,7 +163,8 @@ def create_app(test_config=None):
         )
         combined = f"Member: {current_user.username or current_user.email}\nQuestion: {message}"
         try:
-            reply = complete(system, combined, temperature=0.5)
+            chat_model = os.getenv("CHAT_AI_MODEL", "").strip() or None
+            reply = complete(system, combined, model=chat_model, temperature=0.5)
         except Exception as exc:
             return jsonify({"error": f"AI delay: {exc}"}), 500
         return jsonify({"reply": reply})

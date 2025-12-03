@@ -12,7 +12,7 @@
           </div>
           <div class="text-end">
             <span class="microcopy text-muted d-block">{{ current_time.strftime('%A, %b %d').replace(' 0', ' ') if current_time else '' }}</span>
-            <a class="btn btn-outline-primary btn-pill-mini mt-1" href="/wealth">Wealth desk</a>
+            <a class="btn btn-outline-primary btn-pill-mini mt-1" href="/wealth">Go to Wealth →</a>
           </div>
         </div>
         <p class="card-text flex-grow-1 mb-0" data-role="wealth-brief">{{ wealth_brief or "Priming Pal’s market pulse…" }}</p>
@@ -27,7 +27,7 @@
             <p class="eyebrow mb-1">Health · Mind & body</p>
             <h4 class="mb-1">Momentum check-in</h4>
           </div>
-          <a class="btn btn-outline-success btn-pill-mini" href="/health">Health lab</a>
+          <a class="btn btn-outline-success btn-pill-mini" href="/health">Go to Health →</a>
         </div>
         <p class="card-text flex-grow-1 mb-0" data-role="health-brief">{{ health_brief or "Loading your momentum cue…" }}</p>
       </div>

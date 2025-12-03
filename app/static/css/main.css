@@ -37,7 +37,8 @@ h1,h2,h3,h4,h5,h6{
   letter-spacing:.02em;
 }
 h4{
-  font-size:clamp(1.2rem, 3.4vw, 1.45rem);
+  font-size:clamp(1.1rem, 3vw, 1.3rem);
+  line-height:1.2;
 }
 
 .text-muted,
@@ -1206,4 +1207,20 @@ textarea.form-control{ min-height:90px; }
 }
 .dashboard-card-head .microcopy{
   margin-top:.1rem;
+}
+.dashboard-card-head{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:.75rem;
+  flex-wrap:wrap;
+}
+.dashboard-card-head > div{
+  flex:1 1 220px;
+}
+.dashboard-card-head .microcopy{
+  margin-top:.2rem;
+}
+.dashboard-card-head .btn-pill-mini{
+  flex-shrink:0;
 }

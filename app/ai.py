@@ -95,8 +95,10 @@ def _perplexity_market_context() -> str:
     )
     user_prompt = (
         f"Today is {as_of.strftime('%A, %B %d, %Y at %I:%M %p ET').lstrip('0')}. "
-        "In 3 tight sentences, explain what U.S. equities are doing right now, why (earnings, macro data, sector/AI leadership, etc.), "
-        "and why it matters for retail traders, aspiring investors, or anyone curious about the market. Cite only sources published today."
+        "Write EXACTLY two sentences (<70 words total) with no bracketed citations: "
+        "Sentence 1 = describe S&P 500 / Nasdaq direction plus the catalysts or tickers driving it today. "
+        "Sentence 2 = give a specific opportunity or risk takeaway that names the sectors or stocks to watch. "
+        "Sources must be from today, but weave them into the prose instead of using [1]/[2]."
     )
     messages = [
         {"role": "system", "content": system_prompt},

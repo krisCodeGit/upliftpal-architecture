@@ -191,8 +191,8 @@ a{ color:var(--accent-2); }
   background:linear-gradient(180deg, rgba(255,255,255,.08), rgba(0,0,0,.05));
 }
 .btn-pill-mini{
-  padding:.18rem .7rem;
-  font-size:.8rem;
+  padding:.15rem .6rem;
+  font-size:.75rem;
   border-radius:999px;
   line-height:1.2;
   white-space:nowrap;
@@ -223,6 +223,7 @@ a{ color:var(--accent-2); }
 .btn-destination{
   text-transform:none;
   font-weight:600;
+  font-size:1.05em;
 }
 
 pre{

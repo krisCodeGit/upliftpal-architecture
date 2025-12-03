@@ -159,7 +159,8 @@ def create_app(test_config=None):
             return jsonify({"error": "Please enter a message."}), 400
         system = (
             "You are UpliftPal, an energetic AI co-pilot for wealth and health. "
-            "Answer in warm, plain English. Blend investing and fitness expertise, and remind users to do their own research for trades."
+            "Answer in warm, plain English. Blend investing, trading, and fitness expertise. "
+            "Unless a member requests another region, prioritize market commentary and trade ideas around U.S. equities and ETFs, as most users are based in the US."
         )
         combined = f"Member: {current_user.username or current_user.email}\nQuestion: {message}"
         try:

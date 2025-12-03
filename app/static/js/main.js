@@ -389,6 +389,35 @@ const initStickyCTA = () => {
   });
 };
 
+const SECTION_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes to mirror backend caching
+
+const readSectionCache = (key) => {
+  if (!key || typeof window === "undefined" || !window.sessionStorage) return null;
+  try {
+    const raw = sessionStorage.getItem(key);
+    if (!raw) return null;
+    const payload = JSON.parse(raw);
+    if (!payload || typeof payload !== "object") return null;
+    if (!payload.html || !payload.timestamp) return null;
+    if (Date.now() - payload.timestamp > SECTION_CACHE_TTL_MS) {
+      sessionStorage.removeItem(key);
+      return null;
+    }
+    return payload.html;
+  } catch (error) {
+    return null;
+  }
+};
+
+const writeSectionCache = (key, html) => {
+  if (!key || typeof window === "undefined" || !window.sessionStorage) return;
+  try {
+    sessionStorage.setItem(key, JSON.stringify({ html, timestamp: Date.now() }));
+  } catch (error) {
+    // Best effort; ignore quota errors in private browsing.
+  }
+};
+
 const initSectionLoaders = () => {
   const containers = document.querySelectorAll("[data-role='section-loader']");
   if (!containers.length) return;
@@ -397,11 +426,23 @@ const initSectionLoaders = () => {
     container.dataset.loaderInit = "true";
     const endpoint = container.dataset.endpoint;
     if (!endpoint) return;
+    const cacheKey = `section:${endpoint}`;
+    const cachedHtml = readSectionCache(cacheKey);
+    if (cachedHtml) {
+      container.innerHTML = cachedHtml;
+      container.dataset.hasWarmCache = "true";
+      initWealthControls(container);
+      initIdeasBoard();
+    }
     let loaded = false;
     const loadSection = async () => {
       if (loaded || container.dataset.loading === "true") return;
       container.dataset.loading = "true";
-      container.innerHTML = `<p class="microcopy mb-0 text-muted">Syncing module...</p>`;
+      if (container.dataset.hasWarmCache === "true") {
+        container.classList.add("section-refreshing");
+      } else {
+        container.innerHTML = `<p class="microcopy mb-0 text-muted">Syncing module...</p>`;
+      }
       try {
         const res = await fetch(endpoint, { headers: { "X-Requested-With": "XMLHttpRequest" } });
         if (!res.ok) {
@@ -410,11 +451,14 @@ const initSectionLoaders = () => {
         const html = await res.text();
         container.innerHTML = html;
         loaded = true;
+        container.dataset.hasWarmCache = "true";
+        writeSectionCache(cacheKey, html);
         initWealthControls(container);
         initIdeasBoard();
       } catch (error) {
         container.innerHTML = `<p class="microcopy text-warning">[AI delay] ${error.message}</p>`;
       } finally {
+        container.classList.remove("section-refreshing");
         delete container.dataset.loading;
       }
     };

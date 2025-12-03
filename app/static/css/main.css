@@ -36,6 +36,9 @@ h1,h2,h3,h4,h5,h6{
   color:var(--text);
   letter-spacing:.02em;
 }
+h4{
+  font-size:clamp(1.2rem, 3.4vw, 1.45rem);
+}
 
 .text-muted,
 .card .text-muted{
@@ -188,10 +191,11 @@ a{ color:var(--accent-2); }
   background:linear-gradient(180deg, rgba(255,255,255,.08), rgba(0,0,0,.05));
 }
 .btn-pill-mini{
-  padding:.2rem .8rem;
-  font-size:.85rem;
+  padding:.18rem .7rem;
+  font-size:.8rem;
   border-radius:999px;
   line-height:1.2;
+  white-space:nowrap;
 }
 .btn-pulse-mini{
   position:relative;

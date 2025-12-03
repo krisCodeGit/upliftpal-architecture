@@ -494,11 +494,13 @@ def _perplexity_wealth_payload(
         '"tape":[{"ticker":"SPY","bias":"bullish","score":74,"note":"Flows favor semis as yields slip."}],'
         '"setups":[{"ticker":"SPY","bias":"bullish","a_plus_call":"Call entry details.","a_plus_put":"Put entry details.",'
         '"pump_or_dump":"PUMP","reason":"Why control favors bulls or bears."}],'
+        '"levels":[{"ticker":"SPY","ph":522.0,"pl":514.0,"r1":526.0,"s1":512.0,"vwap":518.5}],'
         '"swing_briefs":[{"ticker":"NVDA","entry":482.5,"target":510.0,"momentum":"Earnings gap holding above VWAP."}],'
         '"swing_sizing":[{"ticker":"NVDA","risk_pct":2.0,"position_size":25,"entry":482.5,"stop":476.0,"target":508.0,'
         '"risk_per_trade":500,"r_multiple":2.5}],'
         '"long_outlook":[{"ticker":"AAPL","thesis":"Accumulating on services growth and AI tailwinds.","rating":"Overweight"}],'
-        '"long_updates":[{"ticker":"AAPL","action":"Add 0.25R on dips toward 190.","note":"Holding above 50d MA with steady inflows."}]}'
+        '"long_updates":[{"ticker":"AAPL","action":"Add 0.25R on dips toward 190.","note":"Holding above 50d MA with steady inflows.",'
+        '"ma50":190.5,"ma200":182.3}]}'
     )
     user = (
         f"Options focus: {', '.join(options_focus)}. Swing focus: {', '.join(swing_focus)}. "
@@ -510,10 +512,12 @@ def _perplexity_wealth_payload(
         "summary = exactly two sentences (<70 words) weaving in catalysts and tickers, no bracketed citations. "
         "tape = up to six tickers with bias (bullish/bearish/neutral), 0-100 score, and a <=20 word catalyst note. "
         "setups = up to six A+ scalper ideas referencing provided tickers; include precise call/put entries highlighting micro structure and pump_or_dump classification with a one-line reason. "
+        "levels = up to eight tickers with realistic PH/PL (previous high/low), R1/S1 (nearby resistance/support), and VWAP for today—return floats rounded to one decimal. "
         "swing_briefs = up to six names with realistic entry/target plus a short momentum sentence. "
         "swing_sizing = for the same names, compute risk_pct, position_size, entry, stop, target, risk_per_trade, and reward multiple using the provided capital and risk pct. "
         "long_outlook = up to four holdings with thesis + rating (Overweight/Neutral/Trim). "
-        "long_updates = up to four specific actions (add/trim/hold) with a one-line rationale referencing moving averages, macro catalysts, or flows."
+        "long_updates = up to four specific actions (add/trim/hold) with a one-line rationale referencing moving averages, macro catalysts, or flows. "
+        "Each long_update must include ma50 and ma200 (floats, daily moving averages) for the ticker."
     )
     messages = [
         {
@@ -536,6 +540,7 @@ def _perplexity_wealth_payload(
         "summary": (data.get("summary") or "").strip(),
         "entries": data.get("tape") or data.get("entries") or [],
         "setups": data.get("setups") or [],
+        "levels": data.get("levels") or data.get("level_grid") or [],
         "swing_briefs": data.get("swing_briefs") or data.get("swing") or [],
         "swing_sizing": data.get("swing_sizing") or data.get("sizing") or [],
         "long_outlook": data.get("long_outlook") or data.get("long") or [],

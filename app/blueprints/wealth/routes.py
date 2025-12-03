@@ -332,12 +332,43 @@ def _options_section_context(tickers, swing_list, long_list, capital_value, risk
             zero_dte_blocks = []
 
     trackers = hedge_congress_activity()
-    options_levels = price_levels_for_watchlist(tickers[:12])
-    for level in options_levels:
-        level.setdefault("high", level.get("resistance"))
-        level.setdefault("low", level.get("support"))
-        span = (level.get("support", 0) + level.get("resistance", 0)) / 2
-        level.setdefault("vwap", round(span, 2))
+    options_levels = []
+    if tone_payload:
+        for block in tone_payload.get("levels", []):
+            if not isinstance(block, dict):
+                continue
+            ticker = (block.get("ticker") or "").upper()
+            if not ticker:
+                continue
+            try:
+                ph = float(block.get("ph"))
+                pl = float(block.get("pl"))
+                r1 = float(block.get("r1"))
+                s1 = float(block.get("s1"))
+                vwap = float(block.get("vwap"))
+            except (TypeError, ValueError):
+                ph = block.get("ph")
+                pl = block.get("pl")
+                r1 = block.get("r1")
+                s1 = block.get("s1")
+                vwap = block.get("vwap")
+            options_levels.append(
+                {
+                    "ticker": ticker,
+                    "high": ph,
+                    "low": pl,
+                    "support": s1,
+                    "resistance": r1,
+                    "vwap": vwap,
+                }
+            )
+    if not options_levels:
+        options_levels = price_levels_for_watchlist(tickers[:12])
+        for level in options_levels:
+            level.setdefault("high", level.get("resistance"))
+            level.setdefault("low", level.get("support"))
+            span = (level.get("support", 0) + level.get("resistance", 0)) / 2
+            level.setdefault("vwap", round(span, 2))
 
     sentiment_entries = sentiment.get("entries", [])
     sentiment_map = {entry.get("ticker", "").upper(): entry for entry in sentiment_entries}
@@ -489,11 +520,21 @@ def _long_section_context(options_list, swing_list, long_list, capital_value, ri
         for block in tone_payload.get("long_updates", []):
             if not isinstance(block, dict):
                 continue
+            ma50_val = block.get("ma50")
+            ma200_val = block.get("ma200")
+            note_text = block.get("note") or block.get("reason") or "Awaiting next catalyst."
+            if ma50_val is not None and ma200_val is not None:
+                try:
+                    ma50_val = round(float(ma50_val), 2)
+                    ma200_val = round(float(ma200_val), 2)
+                    note_text = f"{note_text} (MA50 {ma50_val} / MA200 {ma200_val})"
+                except (TypeError, ValueError):
+                    pass
             updates.append(
                 {
                     "ticker": (block.get("ticker") or "?").upper(),
                     "action": block.get("action") or "Hold positioning.",
-                    "note": block.get("note") or block.get("reason") or "Awaiting next catalyst.",
+                    "note": note_text,
                 }
             )
         if outlook or updates:

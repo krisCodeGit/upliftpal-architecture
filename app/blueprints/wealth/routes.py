@@ -260,6 +260,7 @@ def _capital_and_risk_from_request():
 
 def _options_section_context(tickers, swing_list, long_list, capital_value, risk_fraction):
     tone_payload = market_tone_and_setups(tickers[:12], swing_list[:8], long_list[:8], capital_value, risk_fraction)
+    entries_source = None
 
     def _sentiment_from_entries(entries, summary):
         normalized = []
@@ -302,8 +303,17 @@ def _options_section_context(tickers, swing_list, long_list, capital_value, risk
             "tone": tone,
         }
 
+    def _normalize_bias(value: str) -> str:
+        raw = (value or "").lower()
+        if "bull" in raw or "pump" in raw:
+            return "Bullish"
+        if "bear" in raw or "dump" in raw:
+            return "Bearish"
+        return "Cautious"
+
     if tone_payload:
-        sentiment = _sentiment_from_entries(tone_payload.get("entries") or tone_payload.get("tape") or [], tone_payload.get("summary"))
+        entries_source = tone_payload.get("entries") or tone_payload.get("tape") or []
+        sentiment = _sentiment_from_entries(entries_source, tone_payload.get("summary"))
         zero_dte_blocks = [block for block in tone_payload.get("setups", []) if isinstance(block, dict)]
     else:
         sentiment = market_sentiment_snapshot(tickers[:12])
@@ -333,6 +343,22 @@ def _options_section_context(tickers, swing_list, long_list, capital_value, risk
     sentiment_map = {entry.get("ticker", "").upper(): entry for entry in sentiment_entries}
 
     zero_map = {(block.get("ticker") or "").upper(): block for block in zero_dte_blocks if isinstance(block, dict)}
+
+    if tone_payload and entries_source and zero_map:
+        harmonized = []
+        for entry in entries_source:
+            if not isinstance(entry, dict):
+                continue
+            ticker = (entry.get("ticker") or "").upper()
+            if not ticker:
+                continue
+            setup = zero_map.get(ticker)
+            if setup and setup.get("bias"):
+                entry["bias"] = _normalize_bias(setup.get("bias"))
+            harmonized.append(entry)
+        sentiment = _sentiment_from_entries(harmonized, tone_payload.get("summary"))
+        sentiment_entries = sentiment.get("entries", [])
+        sentiment_map = {entry.get("ticker", "").upper(): entry for entry in sentiment_entries}
 
     def _build_options_setup(level):
         symbol = level.get("ticker", "?").upper()

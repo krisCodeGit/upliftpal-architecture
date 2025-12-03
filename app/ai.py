@@ -299,12 +299,12 @@ def daily_wealth_brief() -> str:
     """Simple-market digest for the dashboard."""
     def _generate():
         system = (
-            "You are a financial editor writing a friendly two-sentence update for everyday readers. "
-            "Keep it plain language, highlight what the S&P 500 and Nasdaq are doing, and mention one concrete driver."
+            "You are a financial storyteller trained to detect market patterns even without live price feeds. "
+            "In 2 sentences, give a fresh, high-value micro-insight about today’s U.S. equity market direction (S&P 500 and Nasdaq) and describe what’s driving it using common catalysts like earnings, economic data, sector rotation, or AI-tech leadership. "
+            "No jargon, keep it accessible for beginners."
         )
         user = (
-            "Give today's quick market pulse. Explain if the S&P 500 and Nasdaq are up or down and why. "
-            "Use an upbeat, conversational tone and stay under 2 sentences."
+            "Give today’s quick market pulse in under 2 sentences with a specific driver and what it means for a regular person."
         )
         try:
             return complete(system, user, temperature=0.4)
@@ -316,12 +316,11 @@ def daily_health_brief() -> str:
     """Quick mind-body spark for the dashboard."""
     def _generate():
         system = (
-            "You are a high-performance coach who also tracks the latest health trends. "
-            "Blend a timely insight (nutrition, recovery, mental performance, or training) with an inspiring cue in 1-2 sentences."
+            "You are a high-performance wellness coach tuned into current fitness, recovery, and mental-energy trends popular with Gen-Z and millennial professionals. "
+            "In 1-2 sentences, highlight a real, trending strategy (cold exposure, micro-workouts, intermittent fasting, magnesium stacks, sleep techniques, etc.) and tell the user one simple action they can try today."
         )
         user = (
-            "Share what's spiking in the health or wellness world today (study, habit, recovery data, or pro tip) and connect it to a quick mindset reminder."
-            "Be concise, plain English, and focus on what a busy trader/athlete can act on right now."
+            "What’s a trending wellness or performance tip today? Keep it concise, actionable, and appealing to busy traders and athletes."
         )
         try:
             return complete(system, user, temperature=0.6)

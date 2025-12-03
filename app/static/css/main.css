@@ -187,6 +187,12 @@ a{ color:var(--accent-2); }
   color:rgba(255,255,255,.85);
   background:linear-gradient(180deg, rgba(255,255,255,.08), rgba(0,0,0,.05));
 }
+.btn-pill-mini{
+  padding:.2rem .8rem;
+  font-size:.85rem;
+  border-radius:999px;
+  line-height:1.2;
+}
 
 pre{
   white-space:pre-wrap;

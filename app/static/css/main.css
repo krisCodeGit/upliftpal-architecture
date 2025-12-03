@@ -199,12 +199,12 @@ a{ color:var(--accent-2); }
 }
 .btn-pulse-mini{
   position:relative;
-  overflow:hidden;
+  overflow:visible;
 }
 .btn-pulse-mini::after{
   content:"";
   position:absolute;
-  inset:-30%;
+  inset:-15%;
   border-radius:999px;
   border:1px solid rgba(255,255,255,.22);
   animation:pulseMini 2.5s infinite;
@@ -218,6 +218,7 @@ a{ color:var(--accent-2); }
   text-transform:lowercase;
   font-weight:500;
   opacity:.85;
+  font-size:.78em;
 }
 .btn-destination{
   text-transform:none;

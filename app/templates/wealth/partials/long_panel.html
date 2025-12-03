@@ -7,6 +7,9 @@
         <p class="microcopy text-muted mb-0">Quick read on positioning, sectors, and refresh points.</p>
       </div>
     </div>
+    {% if long_notice %}
+    <p class="microcopy text-warning mb-3">* {{ long_notice }}</p>
+    {% endif %}
 
     <div class="row g-3">
       <div class="col-lg-6">

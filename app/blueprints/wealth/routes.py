@@ -267,7 +267,11 @@ def _capital_and_risk_from_request():
 def _options_section_context(tickers, swing_list, long_list, capital_value, risk_fraction):
     tone_payload = market_tone_and_setups(tickers[:12], swing_list[:8], long_list[:8], capital_value, risk_fraction)
     live_levels = market_levels_snapshot(tickers[:12])
+    sonar_enabled = _sonar_enabled()
     entries_source = None
+    sentiment_notice = None
+    setup_notice = None
+    levels_notice = None
 
     def _sentiment_from_entries(entries, summary):
         normalized = []
@@ -322,7 +326,7 @@ def _options_section_context(tickers, swing_list, long_list, capital_value, risk
         entries_source = tone_payload.get("entries") or tone_payload.get("tape") or []
         sentiment = _sentiment_from_entries(entries_source, tone_payload.get("summary"))
         zero_dte_blocks = [block for block in tone_payload.get("setups", []) if isinstance(block, dict)]
-    elif not _sonar_enabled():
+    elif not sonar_enabled:
         sentiment = market_sentiment_snapshot(tickers[:12])
         ai_summary = summarize_market_sentiment(tickers[:12])
         if ai_summary and not ai_summary.startswith("[AI error"):
@@ -338,6 +342,7 @@ def _options_section_context(tickers, swing_list, long_list, capital_value, risk
             print(f"[Wealth] zero_dte generation failed: {exc}")
             zero_dte_blocks = []
     else:
+        sentiment_notice = "Live tape feed unavailable — showing backup tone."
         sentiment = {
             "summary": "AI tape read warming up. Refresh shortly.",
             "entries": [],
@@ -346,6 +351,7 @@ def _options_section_context(tickers, swing_list, long_list, capital_value, risk
             "tone": "balanced",
         }
         zero_dte_blocks = []
+        setup_notice = "A+ setups will refresh once the live feed returns."
 
     trackers = hedge_congress_activity()
     options_levels = []
@@ -361,7 +367,15 @@ def _options_section_context(tickers, swing_list, long_list, capital_value, risk
                     "vwap": block.get("vwap"),
                 }
             )
-    if not options_levels and not tone_payload and not _sonar_enabled():
+    if not options_levels and tone_payload is None and sonar_enabled:
+        levels_notice = "Support/resistance grid is showing backup data until live levels refresh."
+        options_levels = price_levels_for_watchlist(tickers[:12])
+        for level in options_levels:
+            level.setdefault("high", level.get("resistance"))
+            level.setdefault("low", level.get("support"))
+            span = (level.get("support", 0) + level.get("resistance", 0)) / 2
+            level.setdefault("vwap", round(span, 2))
+    elif not options_levels and not sonar_enabled:
         options_levels = price_levels_for_watchlist(tickers[:12])
         for level in options_levels:
             level.setdefault("high", level.get("resistance"))
@@ -428,9 +442,12 @@ def _options_section_context(tickers, swing_list, long_list, capital_value, risk
 
     return {
         "sentiment": sentiment,
+        "sentiment_notice": sentiment_notice,
         "trackers": trackers,
         "levels": options_levels,
+        "levels_notice": levels_notice,
         "options_setups": options_setups,
+        "options_notice": setup_notice,
         "pump_dump_signals": pump_dump_signals,
         "watchlist_value": ",".join(tickers),
     }
@@ -438,6 +455,8 @@ def _options_section_context(tickers, swing_list, long_list, capital_value, risk
 
 def _swing_section_context(options_list, swing_list, long_list, capital_value, risk_fraction):
     tone_payload = market_tone_and_setups(options_list[:12], swing_list[:10], long_list[:8], capital_value, risk_fraction)
+    sonar_enabled = _sonar_enabled()
+    swing_notice = None
     if tone_payload:
         briefs = []
         for block in tone_payload.get("swing_briefs", []):
@@ -471,9 +490,9 @@ def _swing_section_context(options_list, swing_list, long_list, capital_value, r
                 }
             )
         if briefs or sizing_cards:
-            return {"swing_briefs": briefs, "sizing_cards": sizing_cards}
-    elif _sonar_enabled():
-        return {"swing_briefs": [], "sizing_cards": []}
+            return {"swing_briefs": briefs, "sizing_cards": sizing_cards, "swing_notice": swing_notice}
+    elif sonar_enabled:
+        swing_notice = "Swing briefs will refresh when live data returns."
 
     swing_levels = price_levels_for_watchlist(swing_list[:10])
     swing_sentiment = market_sentiment_snapshot(swing_list[:8])
@@ -502,11 +521,13 @@ def _swing_section_context(options_list, swing_list, long_list, capital_value, r
         }
         for level in swing_levels[:8]
     ]
-    return {"swing_briefs": swing_briefs, "sizing_cards": sizing_cards}
+    return {"swing_briefs": swing_briefs, "sizing_cards": sizing_cards, "swing_notice": swing_notice}
 
 
 def _long_section_context(options_list, swing_list, long_list, capital_value, risk_fraction):
     tone_payload = market_tone_and_setups(options_list[:12], swing_list[:8], long_list[:10], capital_value, risk_fraction)
+    sonar_enabled = _sonar_enabled()
+    long_notice = None
     if tone_payload:
         outlook = []
         for block in tone_payload.get("long_outlook", []):
@@ -541,9 +562,9 @@ def _long_section_context(options_list, swing_list, long_list, capital_value, ri
                 }
             )
         if outlook or updates:
-            return {"long_term_outlook": outlook, "position_updates": updates}
-    elif _sonar_enabled():
-        return {"long_term_outlook": [], "position_updates": []}
+            return {"long_term_outlook": outlook, "position_updates": updates, "long_notice": long_notice}
+    elif sonar_enabled:
+        long_notice = "Long-term cues are using backup data until the live feed updates."
 
     long_levels = price_levels_for_watchlist(long_list[:10])
     long_sentiment = market_sentiment_snapshot(long_list[:8])
@@ -626,7 +647,7 @@ def _long_section_context(options_list, swing_list, long_list, capital_value, ri
         return update
 
     position_updates = [_position_update(level) for level in long_levels[:4]]
-    return {"long_term_outlook": long_term_outlook, "position_updates": position_updates}
+    return {"long_term_outlook": long_term_outlook, "position_updates": position_updates, "long_notice": long_notice}
 
 @wealth_bp.route("/", methods=["GET", "POST"])
 @login_required

@@ -1,6 +1,9 @@
 <div class="card">
   <div class="card-body">
     <p class="eyebrow mb-1">Swing briefs</p>
+    {% if swing_notice %}
+    <p class="microcopy text-warning mb-2">* {{ swing_notice }}</p>
+    {% endif %}
     <div class="levels-grid">
       {% for brief in swing_briefs %}
       <div class="level-card">

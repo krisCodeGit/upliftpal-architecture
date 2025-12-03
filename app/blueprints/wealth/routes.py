@@ -22,6 +22,7 @@ from app.ai import (
     summarize_market_sentiment,
     generate_zero_dte_setups,
     generate_watchlist_suggestion,
+    market_tone_and_setups,
 )
 from app import db
 from app.models import Preference
@@ -257,11 +258,69 @@ def _capital_and_risk_from_request():
     return capital_value, risk_pct_value, risk_fraction
 
 
-def _options_section_context(tickers, capital_value, risk_fraction):
-    sentiment = market_sentiment_snapshot(tickers[:12])
-    ai_summary = summarize_market_sentiment(tickers[:12])
-    if ai_summary and not ai_summary.startswith("[AI error"):
-        sentiment["summary"] = ai_summary
+def _options_section_context(tickers, swing_list, long_list, capital_value, risk_fraction):
+    tone_payload = market_tone_and_setups(tickers[:12], swing_list[:8], long_list[:8], capital_value, risk_fraction)
+
+    def _sentiment_from_entries(entries, summary):
+        normalized = []
+        bias_counts = {"Bullish": 0, "Cautious": 0, "Bearish": 0}
+        total_score = 0.0
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            ticker = (entry.get("ticker") or "").upper()
+            if not ticker:
+                continue
+            bias_raw = (entry.get("bias") or "neutral").lower()
+            if "bull" in bias_raw:
+                bias_label = "Bullish"
+            elif "bear" in bias_raw:
+                bias_label = "Bearish"
+            else:
+                bias_label = "Cautious"
+            bias_counts[bias_label] += 1
+            try:
+                score_value = float(entry.get("score", 60))
+            except (TypeError, ValueError):
+                score_value = 60.0
+            total_score += score_value
+            normalized.append(
+                {
+                    "ticker": ticker,
+                    "bias": bias_label,
+                    "score": round(score_value, 1),
+                    "note": entry.get("note") or entry.get("summary") or "Watching flows",
+                }
+            )
+        avg = total_score / len(normalized) if normalized else 60.0
+        tone = "risk-on" if avg >= 65 else "balanced" if avg >= 55 else "risk-off"
+        return {
+            "summary": summary or "Watching S&P and Nasdaq leadership.",
+            "entries": normalized,
+            "bias_counts": bias_counts,
+            "avg_score": round(avg, 1),
+            "tone": tone,
+        }
+
+    if tone_payload:
+        sentiment = _sentiment_from_entries(tone_payload.get("entries") or tone_payload.get("tape") or [], tone_payload.get("summary"))
+        zero_dte_blocks = [block for block in tone_payload.get("setups", []) if isinstance(block, dict)]
+    else:
+        sentiment = market_sentiment_snapshot(tickers[:12])
+        ai_summary = summarize_market_sentiment(tickers[:12])
+        if ai_summary and not ai_summary.startswith("[AI error"):
+            sentiment["summary"] = ai_summary
+        zero_dte_blocks = []
+        try:
+            zero_dte_raw = generate_zero_dte_setups(tickers[:6])
+            parsed = json.loads(zero_dte_raw)
+            if isinstance(parsed, dict):
+                parsed = [parsed]
+            zero_dte_blocks = parsed or []
+        except Exception as exc:
+            print(f"[Wealth] zero_dte generation failed: {exc}")
+            zero_dte_blocks = []
+
     trackers = hedge_congress_activity()
     options_levels = price_levels_for_watchlist(tickers[:12])
     for level in options_levels:
@@ -273,18 +332,7 @@ def _options_section_context(tickers, capital_value, risk_fraction):
     sentiment_entries = sentiment.get("entries", [])
     sentiment_map = {entry.get("ticker", "").upper(): entry for entry in sentiment_entries}
 
-    zero_dte_blocks = []
-    zero_map = {}
-    try:
-        zero_dte_raw = generate_zero_dte_setups(tickers[:6])
-        parsed = json.loads(zero_dte_raw)
-        if isinstance(parsed, dict):
-            parsed = [parsed]
-        zero_dte_blocks = parsed or []
-    except Exception as exc:
-        print(f"[Wealth] zero_dte generation failed: {exc}")
-        zero_dte_blocks = []
-    zero_map = {(block.get("ticker") or "").upper(): block for block in zero_dte_blocks}
+    zero_map = {(block.get("ticker") or "").upper(): block for block in zero_dte_blocks if isinstance(block, dict)}
 
     def _build_options_setup(level):
         symbol = level.get("ticker", "?").upper()
@@ -330,7 +378,43 @@ def _options_section_context(tickers, capital_value, risk_fraction):
     }
 
 
-def _swing_section_context(swing_list, capital_value, risk_fraction):
+def _swing_section_context(options_list, swing_list, long_list, capital_value, risk_fraction):
+    tone_payload = market_tone_and_setups(options_list[:12], swing_list[:10], long_list[:8], capital_value, risk_fraction)
+    if tone_payload:
+        briefs = []
+        for block in tone_payload.get("swing_briefs", []):
+            if not isinstance(block, dict):
+                continue
+            briefs.append(
+                {
+                    "ticker": (block.get("ticker") or "?").upper(),
+                    "entry": block.get("entry"),
+                    "target": block.get("target"),
+                    "momentum": block.get("momentum") or block.get("note") or "Watching price action",
+                }
+            )
+        sizing_cards = []
+        for block in tone_payload.get("swing_sizing", []):
+            if not isinstance(block, dict):
+                continue
+            ticker = (block.get("ticker") or "?").upper()
+            sizing_cards.append(
+                {
+                    "ticker": ticker,
+                    "sizing": {
+                        "risk_pct": round(float(block.get("risk_pct", (risk_fraction or 0.02) * 100)), 2),
+                        "position_size": int(block.get("position_size", 0)),
+                        "entry": block.get("entry"),
+                        "stop": block.get("stop"),
+                        "target": block.get("target"),
+                        "risk_per_trade": float(block.get("risk_per_trade", 0)),
+                        "r_multiple": round(float(block.get("r_multiple", 0)), 2),
+                    },
+                }
+            )
+        if briefs or sizing_cards:
+            return {"swing_briefs": briefs, "sizing_cards": sizing_cards}
+
     swing_levels = price_levels_for_watchlist(swing_list[:10])
     swing_sentiment = market_sentiment_snapshot(swing_list[:8])
     sentiment_entries = swing_sentiment.get("entries", []) if isinstance(swing_sentiment, dict) else []
@@ -361,7 +445,34 @@ def _swing_section_context(swing_list, capital_value, risk_fraction):
     return {"swing_briefs": swing_briefs, "sizing_cards": sizing_cards}
 
 
-def _long_section_context(long_list):
+def _long_section_context(options_list, swing_list, long_list, capital_value, risk_fraction):
+    tone_payload = market_tone_and_setups(options_list[:12], swing_list[:8], long_list[:10], capital_value, risk_fraction)
+    if tone_payload:
+        outlook = []
+        for block in tone_payload.get("long_outlook", []):
+            if not isinstance(block, dict):
+                continue
+            outlook.append(
+                {
+                    "ticker": (block.get("ticker") or "?").upper(),
+                    "thesis": block.get("thesis") or block.get("note") or "Monitoring trend.",
+                    "rating": block.get("rating") or "Hold",
+                }
+            )
+        updates = []
+        for block in tone_payload.get("long_updates", []):
+            if not isinstance(block, dict):
+                continue
+            updates.append(
+                {
+                    "ticker": (block.get("ticker") or "?").upper(),
+                    "action": block.get("action") or "Hold positioning.",
+                    "note": block.get("note") or block.get("reason") or "Awaiting next catalyst.",
+                }
+            )
+        if outlook or updates:
+            return {"long_term_outlook": outlook, "position_updates": updates}
+
     long_levels = price_levels_for_watchlist(long_list[:10])
     long_sentiment = market_sentiment_snapshot(long_list[:8])
     long_entries = long_sentiment.get("entries", []) if isinstance(long_sentiment, dict) else []
@@ -548,14 +659,18 @@ def section_fragment(section_id):
     lists = _watchlists_from_preferences(prefs)
     capital_value, _, risk_fraction = _capital_and_risk_from_request()
 
+    options_list = lists["options"]
+    swing_list = lists["swing"]
+    long_list = lists["long"]
+
     if section_id == "options":
-        context = _options_section_context(lists["options"], capital_value, risk_fraction)
+        context = _options_section_context(options_list, swing_list, long_list, capital_value, risk_fraction)
         template = "wealth/partials/options_panel.html"
     elif section_id == "swing":
-        context = _swing_section_context(lists["swing"], capital_value, risk_fraction)
+        context = _swing_section_context(options_list, swing_list, long_list, capital_value, risk_fraction)
         template = "wealth/partials/swing_panel.html"
     elif section_id == "long":
-        context = _long_section_context(lists["long"])
+        context = _long_section_context(options_list, swing_list, long_list, capital_value, risk_fraction)
         template = "wealth/partials/long_panel.html"
     else:
         return jsonify({"error": "Unknown section"}), 404

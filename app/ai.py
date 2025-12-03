@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 import os
+import json
 import base64
 import logging
 import time
@@ -393,16 +394,205 @@ def analyze_macro_photo(goal: str, weight_lbs: float, photo: Optional[bytes], ph
         print(f"[macro-photo-error] goal={goal} weight={weight_lbs} error={e}")
         return None
 
-def summarize_market_sentiment(tickers: List[str]) -> str:
+_MARKET_TONE_CACHE: dict[str, tuple[float, str]] = {}
+_MARKET_TONE_TTL = 900  # 15 minutes
+_OPTIONS_DESK_CACHE: dict[str, tuple[float, dict]] = {}
+_OPTIONS_DESK_TTL = 900
+
+def _tone_cache_key(tickers: List[str]) -> str:
+    cleaned: list[str] = []
+    for symbol in tickers[:12]:
+        token = (symbol or "").strip().upper()
+        if token and token not in cleaned:
+            cleaned.append(token)
+    if not cleaned:
+        cleaned = ["SPY", "QQQ"]
+    return ",".join(cleaned)
+
+def _perplexity_market_tone(tickers: List[str]) -> str:
+    configured_model = (os.getenv("FIN_NEWS_SCRAPER_AI_MODEL") or "").strip()
+    if not configured_model:
+        return ""
+    focus = ", ".join(tickers[:8]) or "SPX, QQQ"
+    system = (
+        "You are an intraday U.S. equities strategist. "
+        "Blend real-time flows, news, and macro catalysts into a tight desk read."
+    )
+    user = (
+        f"Watchlist: {focus}. Write EXACTLY two sentences under 70 words total with no bracketed citations. "
+        "Sentence 1 = describe S&P 500 / Nasdaq direction and the catalysts or tickers driving it right now. "
+        "Sentence 2 = spell out one opportunity or risk, calling out the tickers or sectors to watch."
+    )
+    messages = [
+        {"role": "system", "content": system},
+        {"role": "user", "content": user},
+    ]
+    return _perplexity_chat(messages, model=configured_model, temperature=0.25)
+
+def _openai_market_tone(tickers: List[str]) -> str:
     focus = ", ".join(tickers)
     system = (
         "You are an equity desk strategist writing a quick tape read. "
-        "Write 2-3 short sentences, each separated by a newline. "
-        "Line 1 = overall tone. Line 2 = key catalysts. Line 3 (optional) = watchouts. "
-        "Plain language, no long paragraphs."
+        "Write 2 tight sentences separated by a newline. "
+        "Line 1 = overall tone + catalysts. Line 2 = actionable takeaway for active investors."
     )
     user = f"Symbols: {focus}. Deliver the tape read."
     return complete(system, user, temperature=0.2)
+
+def summarize_market_sentiment(tickers: List[str]) -> str:
+    key = _tone_cache_key(tickers)
+    now = time.time()
+    cached = _MARKET_TONE_CACHE.get(key)
+    if cached and (now - cached[0]) < _MARKET_TONE_TTL:
+        return cached[1]
+    summary = ""
+    try:
+        summary = _perplexity_market_tone(tickers)
+    except Exception as exc:
+        logger.warning("perplexity tone summary failed: %s", exc)
+        summary = ""
+    if not summary:
+        summary = _openai_market_tone(tickers)
+    _MARKET_TONE_CACHE[key] = (now, summary)
+    return summary
+
+def _clean_json_text(raw: str) -> str:
+    if not raw:
+        return ""
+    text = raw.strip()
+    if text.startswith("```"):
+        text = text.strip("`")
+        if text.lower().startswith("json"):
+            text = text[4:]
+        text = text.strip()
+    return text
+
+def _focus_list(items: List[str], *, limit: int, default: list[str]) -> list[str]:
+    cleaned: list[str] = []
+    for symbol in items[:limit]:
+        token = (symbol or "").strip().upper()
+        if token and token not in cleaned:
+            cleaned.append(token)
+    return cleaned or default[:limit]
+
+def _perplexity_wealth_payload(
+    options: List[str],
+    swing: List[str],
+    long_list: List[str],
+    *,
+    capital: float,
+    risk_pct: float,
+    model: str,
+) -> dict:
+    options_focus = _focus_list(options, limit=8, default=["SPY", "QQQ"])
+    swing_focus = _focus_list(swing, limit=6, default=options_focus)
+    long_focus = _focus_list(long_list, limit=6, default=["VTI", "VOO"])
+    capital_value = max(capital, 1000.0)
+    risk_pct_value = max(risk_pct, 0.25)
+    schema = (
+        '{"summary":"Sentence one. Sentence two.",'
+        '"tape":[{"ticker":"SPY","bias":"bullish","score":74,"note":"Flows favor semis as yields slip."}],'
+        '"setups":[{"ticker":"SPY","bias":"bullish","a_plus_call":"Call entry details.","a_plus_put":"Put entry details.",'
+        '"pump_or_dump":"PUMP","reason":"Why control favors bulls or bears."}],'
+        '"swing_briefs":[{"ticker":"NVDA","entry":482.5,"target":510.0,"momentum":"Earnings gap holding above VWAP."}],'
+        '"swing_sizing":[{"ticker":"NVDA","risk_pct":2.0,"position_size":25,"entry":482.5,"stop":476.0,"target":508.0,'
+        '"risk_per_trade":500,"r_multiple":2.5}],'
+        '"long_outlook":[{"ticker":"AAPL","thesis":"Accumulating on services growth and AI tailwinds.","rating":"Overweight"}],'
+        '"long_updates":[{"ticker":"AAPL","action":"Add 0.25R on dips toward 190.","note":"Holding above 50d MA with steady inflows."}]}'
+    )
+    user = (
+        f"Options focus: {', '.join(options_focus)}. Swing focus: {', '.join(swing_focus)}. "
+        f"Long allocation list: {', '.join(long_focus)}. "
+        f"Swing account capital ≈ ${capital_value:,.0f} with {risk_pct_value:.2f}% risk per trade. "
+        "Respond ONLY with compact JSON exactly matching this schema: "
+        f"{schema} "
+        "All prices/levels must be realistic for today’s U.S. market session (use current quotes, not historical). "
+        "summary = exactly two sentences (<70 words) weaving in catalysts and tickers, no bracketed citations. "
+        "tape = up to six tickers with bias (bullish/bearish/neutral), 0-100 score, and a <=20 word catalyst note. "
+        "setups = up to six A+ scalper ideas referencing provided tickers; include precise call/put entries highlighting micro structure and pump_or_dump classification with a one-line reason. "
+        "swing_briefs = up to six names with realistic entry/target plus a short momentum sentence. "
+        "swing_sizing = for the same names, compute risk_pct, position_size, entry, stop, target, risk_per_trade, and reward multiple using the provided capital and risk pct. "
+        "long_outlook = up to four holdings with thesis + rating (Overweight/Neutral/Trim). "
+        "long_updates = up to four specific actions (add/trim/hold) with a one-line rationale referencing moving averages, macro catalysts, or flows."
+    )
+    messages = [
+        {
+            "role": "system",
+            "content": (
+                "You are UpliftPal's intraday market desk AI. Blend verified real-time headlines, flows, and macro data."
+                " Always ground remarks in current U.S. equity action and provide precise, actionable guidance."
+            ),
+        },
+        {"role": "user", "content": user},
+    ]
+    raw = _perplexity_chat(messages, model=model, temperature=0.25)
+    try:
+        data = json.loads(_clean_json_text(raw))
+    except Exception as exc:
+        raise ValueError(f"Perplexity wealth payload not valid JSON: {exc}") from exc
+    if not isinstance(data, dict):
+        raise ValueError("Perplexity wealth payload must be a JSON object")
+    return {
+        "summary": (data.get("summary") or "").strip(),
+        "entries": data.get("tape") or data.get("entries") or [],
+        "setups": data.get("setups") or [],
+        "swing_briefs": data.get("swing_briefs") or data.get("swing") or [],
+        "swing_sizing": data.get("swing_sizing") or data.get("sizing") or [],
+        "long_outlook": data.get("long_outlook") or data.get("long") or [],
+        "long_updates": data.get("long_updates") or data.get("position_updates") or [],
+        "raw": raw,
+    }
+
+def _wealth_cache_key(
+    options: List[str],
+    swing: List[str],
+    long_list: List[str],
+    capital: float,
+    risk_pct: float,
+) -> str:
+    parts = [
+        "opt:" + ",".join(_focus_list(options, limit=8, default=["SPY", "QQQ"])),
+        "s:" + ",".join(_focus_list(swing, limit=6, default=["SPY", "QQQ"])),
+        "l:" + ",".join(_focus_list(long_list, limit=6, default=["VTI", "VOO"])),
+        f"cap:{round(capital or 0, 2)}",
+        f"risk:{round(risk_pct or 0, 3)}",
+    ]
+    return "|".join(parts)
+
+def market_tone_and_setups(
+    options: List[str],
+    swing: List[str] | None = None,
+    long_list: List[str] | None = None,
+    capital: float | None = None,
+    risk_fraction: float | None = None,
+) -> Optional[dict]:
+    """Fetch combined market tape + swing/long intel from Perplexity (cached)."""
+    model = (os.getenv("FIN_NEWS_SCRAPER_AI_MODEL") or "").strip()
+    if not model:
+        return None
+    swing = swing or []
+    long_list = long_list or []
+    capital_value = capital or 25000.0
+    risk_pct_value = (risk_fraction or 0.02) * 100.0
+    key = _wealth_cache_key(options, swing, long_list, capital_value, risk_pct_value)
+    now = time.time()
+    cached = _OPTIONS_DESK_CACHE.get(key)
+    if cached and (now - cached[0]) < _OPTIONS_DESK_TTL:
+        return cached[1]
+    try:
+        payload = _perplexity_wealth_payload(
+            options,
+            swing,
+            long_list,
+            capital=capital_value,
+            risk_pct=risk_pct_value,
+            model=model,
+        )
+    except Exception as exc:
+        logger.warning("perplexity wealth payload failed: %s", exc)
+        return None
+    _OPTIONS_DESK_CACHE[key] = (now, payload)
+    return payload
 
 def transformation_preview(goal: str, level: str, weeks: int = 8) -> str:
     system = "You are a transformation coach. Speak with encouragement and clarity."

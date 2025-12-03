@@ -431,12 +431,7 @@ def daily_wealth_brief() -> str:
         except Exception as exc:
             logger.warning("perplexity market context failed: %s", exc)
         if sonar_note:
-            try:
-                styled = _rewrite_market_brief(sonar_note)
-                return styled or sonar_note
-            except Exception as exc:
-                logger.warning("market brief rewrite failed: %s", exc)
-                return sonar_note
+            return sonar_note
         return _fallback_market_brief()
     return _cached_brief("wealth_brief", _generate)
 

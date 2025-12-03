@@ -199,8 +199,8 @@ a{ color:var(--accent-2); }
   display:inline-flex;
   align-items:center;
   justify-content:center;
-  padding:.2rem .8rem;
-  font-size:.85rem;
+  padding:.18rem .7rem;
+  font-size:.8rem;
   border-radius:999px;
   line-height:1.2;
   white-space:nowrap;

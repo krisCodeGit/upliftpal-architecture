@@ -7,8 +7,8 @@
       <div class="card-body d-flex flex-column gap-2">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
           <div>
-            <p class="eyebrow mb-0">Wealth · Market pulse</p>
-            <span class="microcopy text-muted">{{ current_time.strftime('%A, %b %d').replace(' 0', ' ') if current_time else '' }}</span>
+            <p class="eyebrow mb-0">Market pulse</p>
+            <span class="microcopy text-muted">{{ current_time.strftime('%a, %b %d').replace(' 0', ' ') if current_time else '' }}</span>
           </div>
           <a class="btn btn-outline-primary btn-pill-mini btn-pulse-mini" href="/wealth">
             <span class="btn-action">open</span> <span class="btn-destination">Wealth →</span>
@@ -22,7 +22,7 @@
     <div class="card h-100">
       <div class="card-body d-flex flex-column gap-2">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <p class="eyebrow mb-0">Health · Mind & body</p>
+          <p class="eyebrow mb-0">Mind & body</p>
           <a class="btn btn-outline-success btn-pill-mini btn-pulse-mini" href="/health">
             <span class="btn-action">open</span> <span class="btn-destination">Health →</span>
           </a>

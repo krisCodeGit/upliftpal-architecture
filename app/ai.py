@@ -755,38 +755,30 @@ def transformation_preview(goal: str, level: str, weeks: int = 8) -> str:
     )
     return complete(system, user, temperature=0.5)
 
-_BRIEF_CACHE: dict[str, tuple[float, float, str]] = {}
+_BRIEF_CACHE: dict[str, tuple[float, str]] = {}
 _BRIEF_TTL = 1800  # 30 minutes
-_BRIEF_FALLBACK_TTL = 120  # retry fallback notes often so Perplexity can recover quickly
 
 def cached_brief_snapshot(key: str) -> Optional[str]:
     cached = _BRIEF_CACHE.get(key)
     if not cached:
         return None
-    return cached[2]
+    cached_at, value = cached
+    if (time.time() - cached_at) >= _BRIEF_TTL:
+        _BRIEF_CACHE.pop(key, None)
+        return None
+    return value
 
 def _cached_brief(key: str, generator) -> str:
-    now = time.time()
-    cached = _BRIEF_CACHE.get(key)
-    if cached:
-        cached_at, ttl, value = cached
-        if ttl > 0 and (now - cached_at) < ttl:
-            return value
+    snapshot = cached_brief_snapshot(key)
+    if snapshot is not None:
+        return snapshot
     result = generator()
-    ttl = _BRIEF_TTL
+    cacheable = True
     value = result
     if isinstance(result, tuple):
-        value = result[0]
-        ttl_override = result[1] if len(result) > 1 else None
-        if ttl_override is None:
-            ttl = 0
-        else:
-            try:
-                ttl = max(0.0, float(ttl_override))
-            except (TypeError, ValueError):
-                ttl = _BRIEF_TTL
-    if ttl > 0:
-        _BRIEF_CACHE[key] = (now, ttl, value)
+        value, cacheable = result
+    if cacheable:
+        _BRIEF_CACHE[key] = (time.time(), value)
     return value
 
 def daily_wealth_brief() -> str:
@@ -798,9 +790,9 @@ def daily_wealth_brief() -> str:
         except Exception as exc:
             logger.warning("perplexity market context failed: %s", exc)
         if sonar_note:
-            return sonar_note, _BRIEF_TTL
-        # Cache OpenAI fallback briefly so we retry Sonar soon without blocking every refresh.
-        return _fallback_market_brief(), _BRIEF_FALLBACK_TTL
+            return sonar_note, True
+        # Do not cache the fallback so each dashboard load retries Perplexity until it recovers.
+        return _fallback_market_brief(), False
     return _cached_brief("wealth_brief", _generate)
 
 def daily_health_brief() -> str:

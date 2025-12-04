@@ -117,7 +117,9 @@ def create_app(test_config=None):
 
     _dashboard_prefetch_state = {"running": False}
 
-    def _kick_dashboard_prefetch():
+    def _kick_dashboard_prefetch(*, include_wealth: bool = False, include_health: bool = False):
+        if not include_wealth and not include_health:
+            return
         if _dashboard_prefetch_state["running"]:
             return
         _dashboard_prefetch_state["running"] = True
@@ -126,14 +128,16 @@ def create_app(test_config=None):
             from app.ai import daily_wealth_brief, daily_health_brief
             try:
                 with app.app_context():
-                    try:
-                        daily_wealth_brief()
-                    except Exception as exc:
-                        app.logger.warning("dashboard wealth prefetch failed: %s", exc)
-                    try:
-                        daily_health_brief()
-                    except Exception as exc:
-                        app.logger.warning("dashboard health prefetch failed: %s", exc)
+                    if include_wealth:
+                        try:
+                            daily_wealth_brief()
+                        except Exception as exc:
+                            app.logger.warning("dashboard wealth prefetch failed: %s", exc)
+                    if include_health:
+                        try:
+                            daily_health_brief()
+                        except Exception as exc:
+                            app.logger.warning("dashboard health prefetch failed: %s", exc)
             finally:
                 _dashboard_prefetch_state["running"] = False
 
@@ -152,9 +156,12 @@ def create_app(test_config=None):
         if not current_user.is_authenticated:
             return redirect(url_for("auth.login"))
         wealth_snapshot = cached_daily_wealth_brief()
+        if wealth_snapshot is None:
+            from app.ai import daily_wealth_brief
+            wealth_snapshot = daily_wealth_brief()
         health_snapshot = cached_daily_health_brief()
-        if wealth_snapshot is None or health_snapshot is None:
-            _kick_dashboard_prefetch()
+        if health_snapshot is None:
+            _kick_dashboard_prefetch(include_health=True)
         return render_template(
             "dashboard.html",
             user=current_user,

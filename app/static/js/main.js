@@ -788,23 +788,34 @@ const hydrateMacroPreview = () => {
 };
 
 const PAL_CHAT_HISTORY_PREFIX = "palChatHistory";
+const palChatMemory = new Map();
 
 const readPalChatHistory = (key) => {
-  if (!key || typeof window === "undefined" || !window.sessionStorage) return [];
+  if (!key) return [];
+  const memoryTurns = palChatMemory.get(key) || [];
+  if (typeof window === "undefined" || !window.sessionStorage) {
+    return memoryTurns;
+  }
   try {
     const raw = window.sessionStorage.getItem(key);
-    if (!raw) return [];
+    if (!raw) return memoryTurns;
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    if (Array.isArray(parsed)) {
+      palChatMemory.set(key, parsed);
+      return parsed;
+    }
+    return memoryTurns;
   } catch (error) {
     window.sessionStorage.removeItem(key);
-    return [];
+    return memoryTurns;
   }
 };
 
 const writePalChatHistory = (key, turns, limit) => {
-  if (!key || typeof window === "undefined" || !window.sessionStorage || limit <= 0) return;
+  if (!key || limit <= 0) return;
   const trimmed = (Array.isArray(turns) ? turns : []).slice(-limit);
+  palChatMemory.set(key, trimmed);
+  if (typeof window === "undefined" || !window.sessionStorage) return;
   try {
     window.sessionStorage.setItem(key, JSON.stringify(trimmed));
   } catch (error) {
@@ -813,7 +824,9 @@ const writePalChatHistory = (key, turns, limit) => {
 };
 
 const clearPalChatHistory = (key) => {
-  if (!key || typeof window === "undefined" || !window.sessionStorage) return;
+  if (!key) return;
+  palChatMemory.delete(key);
+  if (typeof window === "undefined" || !window.sessionStorage) return;
   window.sessionStorage.removeItem(key);
 };
 
@@ -827,7 +840,7 @@ const initPalChat = () => {
   const userKey = form.dataset.userKey || "guest";
   const historyKey = `${PAL_CHAT_HISTORY_PREFIX}:${userKey}`;
   const basePrompt =
-    "What’s on your mind? Instant movers in financial markets, investment ideas, stocks, trades, fitness, nutrition, how to use the app…";
+    "Need instant market tone, a trade or investment idea, a fresh workout cue, how to use this app, or anything else on your mind? Ask away…";
   const renderReply = (html) => {
     output.innerHTML = `<div class="ai-output small">${html}</div>`;
   };

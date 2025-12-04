@@ -787,34 +787,34 @@ const hydrateMacroPreview = () => {
   });
 };
 
-const PAL_CHAT_SESSION_KEY = "palChatSessionId";
+const PAL_CHAT_HISTORY_PREFIX = "palChatHistory";
 
-const createPalChatSessionId = () => {
-  if (typeof window === "undefined") return null;
-  if (window.crypto && typeof window.crypto.randomUUID === "function") {
-    return window.crypto.randomUUID().replace(/-/g, "");
+const readPalChatHistory = (key) => {
+  if (!key || typeof window === "undefined" || !window.sessionStorage) return [];
+  try {
+    const raw = window.sessionStorage.getItem(key);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (error) {
+    window.sessionStorage.removeItem(key);
+    return [];
   }
-  if (window.crypto && typeof window.crypto.getRandomValues === "function") {
-    const buffer = new Uint8Array(8);
-    window.crypto.getRandomValues(buffer);
-    return Array.from(buffer, (b) => b.toString(16).padStart(2, "0")).join("");
-  }
-  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
 };
 
-const ensurePalChatSessionId = () => {
-  if (typeof window === "undefined" || !window.sessionStorage) return null;
-  let existing = window.sessionStorage.getItem(PAL_CHAT_SESSION_KEY);
-  if (existing) return existing;
-  const fresh = createPalChatSessionId();
-  if (!fresh) return null;
-  window.sessionStorage.setItem(PAL_CHAT_SESSION_KEY, fresh);
-  return fresh;
+const writePalChatHistory = (key, turns, limit) => {
+  if (!key || typeof window === "undefined" || !window.sessionStorage || limit <= 0) return;
+  const trimmed = (Array.isArray(turns) ? turns : []).slice(-limit);
+  try {
+    window.sessionStorage.setItem(key, JSON.stringify(trimmed));
+  } catch (error) {
+    window.sessionStorage.removeItem(key);
+  }
 };
 
-const clearPalChatSessionId = () => {
-  if (typeof window === "undefined" || !window.sessionStorage) return;
-  window.sessionStorage.removeItem(PAL_CHAT_SESSION_KEY);
+const clearPalChatHistory = (key) => {
+  if (!key || typeof window === "undefined" || !window.sessionStorage) return;
+  window.sessionStorage.removeItem(key);
 };
 
 const initPalChat = () => {
@@ -823,6 +823,11 @@ const initPalChat = () => {
   if (!form || !output) return;
   const textarea = form.querySelector("textarea");
   const voiceBtn = form.querySelector("[data-role='pal-chat-voice']");
+  const contextLimit = parseInt(form.dataset.contextLimit || "0", 10);
+  const userKey = form.dataset.userKey || "guest";
+  const historyKey = `${PAL_CHAT_HISTORY_PREFIX}:${userKey}`;
+  const basePrompt =
+    "Ask anything… stocks, instant movers, investment ideas, trades, your fitness, how to use the app, or whatever’s on your mind.";
   const renderReply = (html) => {
     output.innerHTML = `<div class="ai-output small">${html}</div>`;
   };
@@ -836,6 +841,16 @@ const initPalChat = () => {
   const renderIdle = () => {
     output.innerHTML = `<p class="microcopy mb-0">Your conversation with Pal will appear here.</p>`;
   };
+  const historyCleanup = () => {
+    if (contextLimit > 0) {
+      clearPalChatHistory(historyKey);
+    }
+  };
+  if (typeof window !== "undefined" && contextLimit > 0) {
+    window.addEventListener("beforeunload", historyCleanup);
+    window.addEventListener("pagehide", historyCleanup);
+  }
+
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const message = (textarea.value || "").trim();
@@ -845,9 +860,9 @@ const initPalChat = () => {
     }
     renderStatus("Pal is typing…");
     const payload = { message };
-    const contextId = ensurePalChatSessionId();
-    if (contextId) {
-      payload.context_id = contextId;
+    const historyTurns = contextLimit > 0 ? readPalChatHistory(historyKey) : [];
+    if (contextLimit > 0 && historyTurns.length) {
+      payload.history = historyTurns.slice(-contextLimit);
     }
     try {
       const res = await fetch("/chat", {
@@ -869,7 +884,12 @@ const initPalChat = () => {
         renderReply((data && data.error) || "Pal is offline right now.");
         return;
       }
-      renderReply((data && data.reply) || "[No reply]");
+      const replyText = (data && data.reply) || "[No reply]";
+      renderReply(replyText);
+      if (contextLimit > 0) {
+        const updatedHistory = [...historyTurns, { user: message, assistant: replyText }];
+        writePalChatHistory(historyKey, updatedHistory, contextLimit);
+      }
     } catch (error) {
       renderReply(`[Network issue] ${error.message}`);
     }
@@ -882,13 +902,13 @@ const initPalChat = () => {
     } else {
       let recognizer = null;
       let listening = false;
-      const setIdleState = () => {
-        voiceBtn.classList.remove("is-listening");
-        if (!textarea.value.trim()) {
-          textarea.placeholder = "Ask about today’s market tone, your training plan, or anything on your mind…";
-          renderIdle();
-        } else {
-          textarea.placeholder = "Tap Send to ask Pal…";
+        const setIdleState = () => {
+          voiceBtn.classList.remove("is-listening");
+          if (!textarea.value.trim()) {
+            textarea.placeholder = basePrompt;
+            renderIdle();
+          } else {
+            textarea.placeholder = "Tap Send to ask Pal…";
         }
       };
       voiceBtn.addEventListener("click", () => {
@@ -923,11 +943,6 @@ const initPalChat = () => {
     }
   }
 };
-
-if (typeof window !== "undefined") {
-  window.addEventListener("beforeunload", clearPalChatSessionId);
-  window.addEventListener("pagehide", clearPalChatSessionId);
-}
 
 const hydrateDashboardCards = () => {
   const wealthEl = document.querySelector("[data-role='wealth-brief']");

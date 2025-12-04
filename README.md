@@ -13,7 +13,7 @@ flask --app app run --debug
 
 ### Dashboard chat context
 
-Set `CHAT_CONTEXT_MESSAGES` in `.env` to control how many back-and-forth turns (default `0`, i.e., off) the dashboard chat keeps per member session. Any positive number turns on lightweight memory; keep it at `0` (or leave it undefined) to minimize token usage. The browser stores a temporary chat token in `sessionStorage` and wipes it on `visibilitychange`/`beforeunload`, so history only lives while the dashboard tab stays open.
+Set `CHAT_CONTEXT_MESSAGES` in `.env` to control how many back-and-forth turns (default `0`, i.e., off) the dashboard chat keeps per member session. Any positive number turns on lightweight memory; keep it at `0` (or leave it undefined) to minimize token usage. The browser stores a temporary chat history in `sessionStorage` (cleared on `pagehide`/`beforeunload`) and sends the last N turns with each `/chat` request so every worker sees the same context without extra database writes.
 
 ### Customer support playbooks
 

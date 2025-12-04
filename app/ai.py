@@ -213,20 +213,25 @@ def complete(system: str, user: str, model: str | None = None, temperature: floa
     except Exception as e:
         return f"[AI error: {e}]"
 
-def chat_reply(system: str, user: str, temperature: float = 0.5) -> str:
+
+def chat_messages(messages: list[dict], temperature: float = 0.5) -> str:
     provider = (os.getenv("CHAT_MODEL_PROVIDER") or "").strip().lower()
     chat_model = (os.getenv("CHAT_AI_MODEL") or "").strip()
     if provider == "perplexity":
-        messages = [
-            {"role": "system", "content": system},
-            {"role": "user", "content": user},
-        ]
         try:
             return _perplexity_chat(messages, model=chat_model or None, temperature=temperature)
         except Exception as exc:
             logger.warning("perplexity chat provider failed: %s", exc)
             return f"[AI error: {exc}]"
-    return complete(system, user, model=chat_model or None, temperature=temperature)
+    return _chat(messages, model=chat_model or None, temperature=temperature)
+
+
+def chat_reply(system: str, user: str, temperature: float = 0.5) -> str:
+    messages = [
+        {"role": "system", "content": system},
+        {"role": "user", "content": user},
+    ]
+    return chat_messages(messages, temperature=temperature)
 
 def generate_trade_ideas(tickers: List[str]) -> str:
     system = (

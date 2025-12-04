@@ -787,6 +787,36 @@ const hydrateMacroPreview = () => {
   });
 };
 
+const PAL_CHAT_SESSION_KEY = "palChatSessionId";
+
+const createPalChatSessionId = () => {
+  if (typeof window === "undefined") return null;
+  if (window.crypto && typeof window.crypto.randomUUID === "function") {
+    return window.crypto.randomUUID().replace(/-/g, "");
+  }
+  if (window.crypto && typeof window.crypto.getRandomValues === "function") {
+    const buffer = new Uint8Array(8);
+    window.crypto.getRandomValues(buffer);
+    return Array.from(buffer, (b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+};
+
+const ensurePalChatSessionId = () => {
+  if (typeof window === "undefined" || !window.sessionStorage) return null;
+  let existing = window.sessionStorage.getItem(PAL_CHAT_SESSION_KEY);
+  if (existing) return existing;
+  const fresh = createPalChatSessionId();
+  if (!fresh) return null;
+  window.sessionStorage.setItem(PAL_CHAT_SESSION_KEY, fresh);
+  return fresh;
+};
+
+const clearPalChatSessionId = () => {
+  if (typeof window === "undefined" || !window.sessionStorage) return;
+  window.sessionStorage.removeItem(PAL_CHAT_SESSION_KEY);
+};
+
 const initPalChat = () => {
   const form = document.querySelector("[data-role='pal-chat-form']");
   const output = document.querySelector("[data-role='pal-chat-output']");
@@ -814,12 +844,17 @@ const initPalChat = () => {
       return;
     }
     renderStatus("Pal is typing…");
+    const payload = { message };
+    const contextId = ensurePalChatSessionId();
+    if (contextId) {
+      payload.context_id = contextId;
+    }
     try {
       const res = await fetch("/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
-        body: JSON.stringify({ message }),
+        body: JSON.stringify(payload),
       });
       const contentType = res.headers.get("content-type") || "";
       let data = {};
@@ -888,6 +923,18 @@ const initPalChat = () => {
     }
   }
 };
+
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") {
+      clearPalChatSessionId();
+    }
+  });
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("beforeunload", clearPalChatSessionId);
+}
 
 const hydrateDashboardCards = () => {
   const wealthEl = document.querySelector("[data-role='wealth-brief']");

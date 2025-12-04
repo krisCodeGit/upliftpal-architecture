@@ -39,13 +39,18 @@
       <div class="pal-chat-avatar">
         <img src="{{ url_for('static', filename='img/upliftpal_logo_icon.jpg') }}" alt="UpliftPal logo" width="48" height="48" loading="lazy" decoding="async">
       </div>
-      <div>
-        <p class="eyebrow mb-1">UpliftPal</p>
-        <h5 class="mb-0">Hi {{ user.username }}, how can I help?</h5>
+      <div class="flex-grow-1">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+          <div>
+            <p class="eyebrow mb-1">UpliftPal</p>
+            <h5 class="mb-0">Hi {{ user.username }}, how can I help?</h5>
+          </div>
+          <a class="btn btn-link btn-sm p-0" href="{{ url_for('pal_onboarding_faq') }}">New user FAQ →</a>
+        </div>
       </div>
     </div>
     <form data-role="pal-chat-form" class="mb-3">
-      <textarea class="form-control" rows="3" placeholder="Ask about today’s market tone, your training plan, or anything on your mind…" required></textarea>
+      <textarea class="form-control" rows="3" placeholder="Ask about today’s market tone, investments to consider, stock or trade specifics, your fitness plan, how to use this app, or anything on your mind…" required></textarea>
       <div class="d-flex flex-wrap gap-2 mt-2 align-items-center">
         <button class="btn btn-primary" type="submit">Send</button>
         <button class="btn btn-outline-secondary btn-icon" type="button" data-role="pal-chat-voice" aria-label="Speak to Pal">

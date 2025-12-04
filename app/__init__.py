@@ -14,6 +14,8 @@ from flask_login import LoginManager, login_required
 from dotenv import load_dotenv
 from werkzeug.exceptions import RequestEntityTooLarge
 
+from app.chat_context import append_turn, get_turns
+
 db = SQLAlchemy()
 login_manager = LoginManager()
 login_manager.login_view = "auth.login"
@@ -170,6 +172,13 @@ def create_app(test_config=None):
             current_time=datetime.now(ET_ZONE),
         )
 
+    @app.route("/faq/pal-onboarding")
+    @login_required
+    def pal_onboarding_faq():
+        from flask import render_template
+
+        return render_template("faq_pal_onboarding.html")
+
     @app.route("/dashboard/cards")
     @login_required
     def dashboard_cards():
@@ -201,7 +210,7 @@ def create_app(test_config=None):
     @app.route("/chat", methods=["POST"])
     @login_required
     def pal_chat():
-        from app.ai import chat_reply
+        from app.ai import chat_messages
         from flask_login import current_user
         payload = request.get_json(silent=True) or {}
         message = (payload.get("message") or "").strip()
@@ -213,10 +222,26 @@ def create_app(test_config=None):
             "Unless a member requests another region, prioritize market commentary and trade ideas around U.S. equities and ETFs, as most users are based in the US."
         )
         combined = f"Member: {current_user.username or current_user.email}\nQuestion: {message}"
+        context_limit = int(app.config.get("CHAT_CONTEXT_MESSAGES", 0) or 0)
+        context_key = None
+        history_messages: list[dict[str, str]] = []
+        context_token = (payload.get("context_id") or "").strip()
+        if context_limit > 0 and context_token:
+            context_key = f"{current_user.get_id()}:{context_token}"
+            for turn in get_turns(context_key):
+                user_text = (turn.get("user") or "").strip()
+                if user_text:
+                    history_messages.append({"role": "user", "content": user_text})
+                assistant_text = (turn.get("assistant") or "").strip()
+                if assistant_text:
+                    history_messages.append({"role": "assistant", "content": assistant_text})
+        messages = [{"role": "system", "content": system}, *history_messages, {"role": "user", "content": combined}]
         try:
-            reply = chat_reply(system, combined, temperature=0.5)
+            reply = chat_messages(messages, temperature=0.5)
         except Exception as exc:
             return jsonify({"error": f"AI delay: {exc}"}), 500
+        if context_key and context_limit > 0:
+            append_turn(context_key, combined, reply, limit=context_limit)
         return jsonify({"reply": reply})
 
     return app

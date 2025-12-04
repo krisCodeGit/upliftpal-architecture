@@ -27,6 +27,8 @@ class Config:
     IMAGE_EDIT_PROVIDER = os.getenv("IMAGE_EDIT_PROVIDER", "")
     KEYAI_IMAGE_EDIT_MODEL = os.getenv("KEYAI_IMAGE_EDIT_MODEL", "")
 
+    CHAT_CONTEXT_MESSAGES = int((os.getenv("CHAT_CONTEXT_MESSAGES") or "0").strip() or "0")
+
     MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_BYTES", "10485760"))
     MAX_CONTENT_LENGTH = MAX_UPLOAD_BYTES
     STATIC_CACHE_TIMEOUT = int(os.getenv("STATIC_CACHE_TIMEOUT", "604800"))

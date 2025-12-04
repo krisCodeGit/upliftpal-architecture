@@ -11,6 +11,14 @@ python manage.py init-db
 flask --app app run --debug
 ```
 
+### Dashboard chat context
+
+Set `CHAT_CONTEXT_MESSAGES` in `.env` to control how many back-and-forth turns (default `0`, i.e., off) the dashboard chat keeps per member session. Any positive number turns on lightweight memory; keep it at `0` (or leave it undefined) to minimize token usage. The browser stores a temporary chat token in `sessionStorage` and wipes it on `visibilitychange`/`beforeunload`, so history only lives while the dashboard tab stays open.
+
+### Customer support playbooks
+
+Reference onboarding copy for Pal lives in `docs/customer_support/pal_onboarding_playbook.md`. Update that doc whenever we tweak the 3-step experience so the dashboard FAQ + system prompts stay in sync.
+
 ## Agentic AI roadmap
 
 UpliftPal already leans on OpenAI chat completions for market intel, workouts, and nutrition coaching. The next step is to plug into the official **OpenAI Agent Builder** and **Agent SDK** once they’re generally available for self-hosted apps. Currently they (and similar google Agent builer) are only available for remote Inference through their API's running on their cloud. That upgrade will let us:

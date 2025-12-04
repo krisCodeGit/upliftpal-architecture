@@ -123,13 +123,16 @@ def create_app(test_config=None):
     def dashboard():
         from flask_login import current_user
         from flask import render_template, redirect, url_for
+        from app.ai import cached_daily_wealth_brief, cached_daily_health_brief
         if not current_user.is_authenticated:
             return redirect(url_for("auth.login"))
+        wealth_snapshot = cached_daily_wealth_brief()
+        health_snapshot = cached_daily_health_brief()
         return render_template(
             "dashboard.html",
             user=current_user,
-            wealth_brief=None,
-            health_brief=None,
+            wealth_brief=wealth_snapshot,
+            health_brief=health_snapshot,
             current_time=datetime.now(ET_ZONE),
         )
 

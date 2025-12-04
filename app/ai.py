@@ -755,21 +755,39 @@ def transformation_preview(goal: str, level: str, weeks: int = 8) -> str:
     )
     return complete(system, user, temperature=0.5)
 
-_BRIEF_CACHE: dict[str, tuple[float, str]] = {}
+_BRIEF_CACHE: dict[str, tuple[float, float, str]] = {}
 _BRIEF_TTL = 1800  # 30 minutes
+_BRIEF_FALLBACK_TTL = 120  # retry fallback notes often so Perplexity can recover quickly
+
+def cached_brief_snapshot(key: str) -> Optional[str]:
+    cached = _BRIEF_CACHE.get(key)
+    if not cached:
+        return None
+    return cached[2]
 
 def _cached_brief(key: str, generator) -> str:
     now = time.time()
     cached = _BRIEF_CACHE.get(key)
-    if cached and (now - cached[0]) < _BRIEF_TTL:
-        return cached[1]
+    if cached:
+        cached_at, ttl, value = cached
+        if ttl > 0 and (now - cached_at) < ttl:
+            return value
     result = generator()
-    cacheable = True
+    ttl = _BRIEF_TTL
+    value = result
     if isinstance(result, tuple):
-        result, cacheable = result
-    if cacheable:
-        _BRIEF_CACHE[key] = (now, result)
-    return result
+        value = result[0]
+        ttl_override = result[1] if len(result) > 1 else None
+        if ttl_override is None:
+            ttl = 0
+        else:
+            try:
+                ttl = max(0.0, float(ttl_override))
+            except (TypeError, ValueError):
+                ttl = _BRIEF_TTL
+    if ttl > 0:
+        _BRIEF_CACHE[key] = (now, ttl, value)
+    return value
 
 def daily_wealth_brief() -> str:
     """Simple-market digest for the dashboard."""
@@ -780,9 +798,9 @@ def daily_wealth_brief() -> str:
         except Exception as exc:
             logger.warning("perplexity market context failed: %s", exc)
         if sonar_note:
-            return sonar_note, True
-        # Do not cache the fallback so the dashboard keeps retrying Perplexity on every refresh.
-        return _fallback_market_brief(), False
+            return sonar_note, _BRIEF_TTL
+        # Cache OpenAI fallback briefly so we retry Sonar soon without blocking every refresh.
+        return _fallback_market_brief(), _BRIEF_FALLBACK_TTL
     return _cached_brief("wealth_brief", _generate)
 
 def daily_health_brief() -> str:
@@ -801,6 +819,12 @@ def daily_health_brief() -> str:
         except Exception as exc:
             return f"[AI delay] {exc}"
     return _cached_brief("health_brief", _generate)
+
+def cached_daily_wealth_brief() -> Optional[str]:
+    return cached_brief_snapshot("wealth_brief")
+
+def cached_daily_health_brief() -> Optional[str]:
+    return cached_brief_snapshot("health_brief")
 
 def _image_payload_to_b64(payload) -> Optional[str]:
     """Normalize OpenAI image payloads to a base64 string."""

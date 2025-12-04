@@ -787,60 +787,14 @@ const hydrateMacroPreview = () => {
   });
 };
 
-const PAL_CHAT_HISTORY_PREFIX = "palChatHistory";
-const palChatMemory = new Map();
-
-const readPalChatHistory = (key) => {
-  if (!key) return [];
-  const memoryTurns = palChatMemory.get(key) || [];
-  if (typeof window === "undefined" || !window.sessionStorage) {
-    return memoryTurns;
-  }
-  try {
-    const raw = window.sessionStorage.getItem(key);
-    if (!raw) return memoryTurns;
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      palChatMemory.set(key, parsed);
-      return parsed;
-    }
-    return memoryTurns;
-  } catch (error) {
-    window.sessionStorage.removeItem(key);
-    return memoryTurns;
-  }
-};
-
-const writePalChatHistory = (key, turns, limit) => {
-  if (!key || limit <= 0) return;
-  const trimmed = (Array.isArray(turns) ? turns : []).slice(-limit);
-  palChatMemory.set(key, trimmed);
-  if (typeof window === "undefined" || !window.sessionStorage) return;
-  try {
-    window.sessionStorage.setItem(key, JSON.stringify(trimmed));
-  } catch (error) {
-    window.sessionStorage.removeItem(key);
-  }
-};
-
-const clearPalChatHistory = (key) => {
-  if (!key) return;
-  palChatMemory.delete(key);
-  if (typeof window === "undefined" || !window.sessionStorage) return;
-  window.sessionStorage.removeItem(key);
-};
-
 const initPalChat = () => {
   const form = document.querySelector("[data-role='pal-chat-form']");
   const output = document.querySelector("[data-role='pal-chat-output']");
   if (!form || !output) return;
   const textarea = form.querySelector("textarea");
   const voiceBtn = form.querySelector("[data-role='pal-chat-voice']");
-  const contextLimit = parseInt(form.dataset.contextLimit || "0", 10);
-  const userKey = form.dataset.userKey || "guest";
-  const historyKey = `${PAL_CHAT_HISTORY_PREFIX}:${userKey}`;
   const basePrompt =
-    "Need instant market tone, a trade or investment idea, a fresh workout cue, how to use this app, or anything else on your mind? Ask away…";
+    "Need instant market tone, a trade or investment idea, a fresh workout cue, how to use the UpliftPal app, or anything else on your mind? Ask away…";
   const renderReply = (html) => {
     output.innerHTML = `<div class="ai-output small">${html}</div>`;
   };
@@ -854,16 +808,6 @@ const initPalChat = () => {
   const renderIdle = () => {
     output.innerHTML = `<p class="microcopy mb-0">Your conversation with Pal will appear here.</p>`;
   };
-  const historyCleanup = () => {
-    if (contextLimit > 0) {
-      clearPalChatHistory(historyKey);
-    }
-  };
-  if (typeof window !== "undefined" && contextLimit > 0) {
-    window.addEventListener("beforeunload", historyCleanup);
-    window.addEventListener("pagehide", historyCleanup);
-  }
-
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const message = (textarea.value || "").trim();
@@ -873,10 +817,6 @@ const initPalChat = () => {
     }
     renderStatus("Pal is typing…");
     const payload = { message };
-    const historyTurns = contextLimit > 0 ? readPalChatHistory(historyKey) : [];
-    if (contextLimit > 0 && historyTurns.length) {
-      payload.history = historyTurns.slice(-contextLimit);
-    }
     try {
       const res = await fetch("/chat", {
         method: "POST",
@@ -897,12 +837,7 @@ const initPalChat = () => {
         renderReply((data && data.error) || "Pal is offline right now.");
         return;
       }
-      const replyText = (data && data.reply) || "[No reply]";
-      renderReply(replyText);
-      if (contextLimit > 0) {
-        const updatedHistory = [...historyTurns, { user: message, assistant: replyText }];
-        writePalChatHistory(historyKey, updatedHistory, contextLimit);
-      }
+      renderReply((data && data.reply) || "[No reply]");
     } catch (error) {
       renderReply(`[Network issue] ${error.message}`);
     }

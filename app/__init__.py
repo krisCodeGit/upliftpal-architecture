@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, session
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager, login_required
 from dotenv import load_dotenv
@@ -169,7 +169,6 @@ def create_app(test_config=None):
             wealth_brief=wealth_snapshot,
             health_brief=health_snapshot,
             current_time=datetime.now(ET_ZONE),
-            chat_context_limit=int(app.config.get("CHAT_CONTEXT_MESSAGES", 0) or 0),
         )
 
     @app.route("/faq/pal-onboarding")
@@ -217,33 +216,38 @@ def create_app(test_config=None):
         if not message:
             return jsonify({"error": "Please enter a message."}), 400
         system = (
-            "You are UpliftPal, an energetic AI co-pilot for wealth (top expert in financial markets, Wall Street) and health (mind + body). "
+            "You are UpliftPal, an energetic AI co-pilot inside the UpliftPal app. Members split their time between the Wealth page (market tone, long-term portfolios, swing trades, 0DTE setups) and the Health page (mind/body visualization, macros, workouts, check-ins). "
             "Answer in warm, New Yorker-style plain English. Keep replies action-biased with concrete levels, rituals, or next steps—fitness cues should feel upbeat, fun, and encouraging. Blend investing, trading, market-structure, and fitness expertise. "
-            "Unless a member requests another region, prioritize market commentary and trade ideas around U.S. equities and ETFs, as most users are based in the US."
+            "Unless a member requests another region, prioritize market commentary and trade ideas around U.S. equities and ETFs, as most users are based in the US. When asked how to use the app, reference the 3-step rhythm: visualize the goal, review the plan (macros/workouts or the chosen Wealth lane), and use Pal for real-time support."
         )
         combined = f"Member: {current_user.username or current_user.email}\nQuestion: {message}"
         context_limit = int(app.config.get("CHAT_CONTEXT_MESSAGES", 0) or 0)
         history_messages: list[dict[str, str]] = []
-        if context_limit > 0:
-            history_payload = payload.get("history") or []
-            if isinstance(history_payload, list):
-                trimmed = history_payload[-context_limit:]
-                identity = current_user.username or current_user.email
-                for turn in trimmed:
-                    if not isinstance(turn, dict):
-                        continue
-                    user_text = str(turn.get("user") or "").strip()
-                    if user_text:
-                        combined_history = f"Member: {identity}\nQuestion: {user_text}"
-                        history_messages.append({"role": "user", "content": combined_history})
-                    assistant_text = str(turn.get("assistant") or "").strip()
-                    if assistant_text:
-                        history_messages.append({"role": "assistant", "content": assistant_text})
+        history_state = session.get("pal_chat_history", [])
+        if context_limit > 0 and isinstance(history_state, list):
+            trimmed = history_state[-context_limit:]
+            identity = current_user.username or current_user.email
+            for turn in trimmed:
+                if not isinstance(turn, dict):
+                    continue
+                user_text = str(turn.get("user") or "").strip()
+                if user_text:
+                    combined_history = f"Member: {identity}\nQuestion: {user_text}"
+                    history_messages.append({"role": "user", "content": combined_history})
+                assistant_text = str(turn.get("assistant") or "").strip()
+                if assistant_text:
+                    history_messages.append({"role": "assistant", "content": assistant_text})
         messages = [{"role": "system", "content": system}, *history_messages, {"role": "user", "content": combined}]
         try:
             reply = chat_messages(messages, temperature=0.5)
         except Exception as exc:
             return jsonify({"error": f"AI delay: {exc}"}), 500
+        if context_limit > 0:
+            updated_history = list(history_state or [])
+            updated_history.append({"user": message, "assistant": reply})
+            session["pal_chat_history"] = updated_history[-context_limit:]
+        else:
+            session.pop("pal_chat_history", None)
         return jsonify({"reply": reply})
 
     return app

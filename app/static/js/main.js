@@ -827,7 +827,7 @@ const initPalChat = () => {
   const userKey = form.dataset.userKey || "guest";
   const historyKey = `${PAL_CHAT_HISTORY_PREFIX}:${userKey}`;
   const basePrompt =
-    "Ask anything… stocks, instant movers, investment ideas, trades, your fitness, how to use the app, or whatever’s on your mind.";
+    "What’s on your mind? Instant movers in financial markets, investment ideas, stocks, trades, fitness, nutrition, how to use the app…";
   const renderReply = (html) => {
     output.innerHTML = `<div class="ai-output small">${html}</div>`;
   };

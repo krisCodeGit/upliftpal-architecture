@@ -924,16 +924,9 @@ const initPalChat = () => {
   }
 };
 
-if (typeof document !== "undefined") {
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") {
-      clearPalChatSessionId();
-    }
-  });
-}
-
 if (typeof window !== "undefined") {
   window.addEventListener("beforeunload", clearPalChatSessionId);
+  window.addEventListener("pagehide", clearPalChatSessionId);
 }
 
 const hydrateDashboardCards = () => {

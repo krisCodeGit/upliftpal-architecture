@@ -3,6 +3,7 @@
 import os
 import logging
 import logging.config
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -122,16 +123,13 @@ def create_app(test_config=None):
     def dashboard():
         from flask_login import current_user
         from flask import render_template, redirect, url_for
-        from app.ai import daily_wealth_brief, daily_health_brief
         if not current_user.is_authenticated:
             return redirect(url_for("auth.login"))
-        wealth_brief = daily_wealth_brief()
-        health_brief = daily_health_brief()
         return render_template(
             "dashboard.html",
             user=current_user,
-            wealth_brief=wealth_brief,
-            health_brief=health_brief,
+            wealth_brief=None,
+            health_brief=None,
             current_time=datetime.now(ET_ZONE),
         )
 
@@ -139,14 +137,29 @@ def create_app(test_config=None):
     @login_required
     def dashboard_cards():
         from app.ai import daily_wealth_brief, daily_health_brief
-        wealth_brief = daily_wealth_brief()
-        health_brief = daily_health_brief()
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            wealth_future = executor.submit(daily_wealth_brief)
+            health_future = executor.submit(daily_health_brief)
+            wealth_brief = wealth_future.result()
+            health_brief = health_future.result()
         return jsonify(
             {
                 "wealth_brief": wealth_brief,
                 "health_brief": health_brief,
             }
         )
+
+    @app.route("/dashboard/cards/wealth")
+    @login_required
+    def dashboard_card_wealth():
+        from app.ai import daily_wealth_brief
+        return jsonify({"wealth_brief": daily_wealth_brief()})
+
+    @app.route("/dashboard/cards/health")
+    @login_required
+    def dashboard_card_health():
+        from app.ai import daily_health_brief
+        return jsonify({"health_brief": daily_health_brief()})
 
     @app.route("/chat", methods=["POST"])
     @login_required

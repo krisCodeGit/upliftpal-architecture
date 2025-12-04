@@ -893,22 +893,27 @@ const hydrateDashboardCards = () => {
   const wealthEl = document.querySelector("[data-role='wealth-brief']");
   const healthEl = document.querySelector("[data-role='health-brief']");
   if (!wealthEl && !healthEl) return;
-  fetch("/dashboard/cards", {
-    headers: { "X-Requested-With": "XMLHttpRequest" },
-    credentials: "same-origin",
-  })
-    .then(async (res) => {
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "AI delay");
-      }
-      if (wealthEl) wealthEl.textContent = data.wealth_brief || "[No market pulse available]";
-      if (healthEl) healthEl.textContent = data.health_brief || "[No health cue available]";
+
+  const hydrateSingle = (endpoint, target, field, fallback) => {
+    if (!target) return;
+    fetch(endpoint, {
+      headers: { "X-Requested-With": "XMLHttpRequest" },
+      credentials: "same-origin",
     })
-    .catch((error) => {
-      if (wealthEl) wealthEl.textContent = `[Dashboard delay] ${error.message}`;
-      if (healthEl) healthEl.textContent = `[Dashboard delay] ${error.message}`;
-    });
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "AI delay");
+        }
+        target.textContent = data[field] || fallback;
+      })
+      .catch((error) => {
+        target.textContent = `[Dashboard delay] ${error.message}`;
+      });
+  };
+
+  hydrateSingle("/dashboard/cards/wealth", wealthEl, "wealth_brief", "[No market pulse available]");
+  hydrateSingle("/dashboard/cards/health", healthEl, "health_brief", "[No health cue available]");
 };
 
 const bootstrapApp = () => {

@@ -3,6 +3,7 @@
 import os
 import logging
 import logging.config
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from datetime import datetime, timedelta
@@ -114,6 +115,30 @@ def create_app(test_config=None):
             response.expires = datetime.utcnow() + timedelta(seconds=max_age)
         return response
 
+    _dashboard_prefetch_state = {"running": False}
+
+    def _kick_dashboard_prefetch():
+        if _dashboard_prefetch_state["running"]:
+            return
+        _dashboard_prefetch_state["running"] = True
+
+        def _task():
+            from app.ai import daily_wealth_brief, daily_health_brief
+            try:
+                with app.app_context():
+                    try:
+                        daily_wealth_brief()
+                    except Exception as exc:
+                        app.logger.warning("dashboard wealth prefetch failed: %s", exc)
+                    try:
+                        daily_health_brief()
+                    except Exception as exc:
+                        app.logger.warning("dashboard health prefetch failed: %s", exc)
+            finally:
+                _dashboard_prefetch_state["running"] = False
+
+        threading.Thread(target=_task, daemon=True).start()
+
     @app.route("/")
     def index():
         from flask import render_template
@@ -128,6 +153,8 @@ def create_app(test_config=None):
             return redirect(url_for("auth.login"))
         wealth_snapshot = cached_daily_wealth_brief()
         health_snapshot = cached_daily_health_brief()
+        if wealth_snapshot is None or health_snapshot is None:
+            _kick_dashboard_prefetch()
         return render_template(
             "dashboard.html",
             user=current_user,

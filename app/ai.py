@@ -764,7 +764,11 @@ def _cached_brief(key: str, generator) -> str:
     if cached and (now - cached[0]) < _BRIEF_TTL:
         return cached[1]
     result = generator()
-    _BRIEF_CACHE[key] = (now, result)
+    cacheable = True
+    if isinstance(result, tuple):
+        result, cacheable = result
+    if cacheable:
+        _BRIEF_CACHE[key] = (now, result)
     return result
 
 def daily_wealth_brief() -> str:
@@ -776,8 +780,9 @@ def daily_wealth_brief() -> str:
         except Exception as exc:
             logger.warning("perplexity market context failed: %s", exc)
         if sonar_note:
-            return sonar_note
-        return _fallback_market_brief()
+            return sonar_note, True
+        # Do not cache the fallback so the dashboard keeps retrying Perplexity on every refresh.
+        return _fallback_market_brief(), False
     return _cached_brief("wealth_brief", _generate)
 
 def daily_health_brief() -> str:

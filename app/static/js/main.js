@@ -791,6 +791,12 @@ const initPalChat = () => {
   const form = document.querySelector("[data-role='pal-chat-form']");
   const output = document.querySelector("[data-role='pal-chat-output']");
   if (!form || !output) return;
+  form.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      form.requestSubmit();
+    }
+  });
   const textarea = form.querySelector("textarea");
   const voiceBtn = form.querySelector("[data-role='pal-chat-voice']");
   const basePrompt =

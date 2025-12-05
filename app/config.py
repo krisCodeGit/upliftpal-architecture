@@ -15,6 +15,8 @@ class Config:
 
     RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
     PASSWORD_RESET_SENDER = os.getenv("PASSWORD_RESET_SENDER", "")
+    SUPPORT_EMAIL = os.getenv("SUPPORT", "")
+    EMAIL_VERIFY_EXPIRATION_MINUTES = int(os.getenv("EMAIL_VERIFY_EXPIRATION_MINUTES", "10"))
 
     OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
     OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")

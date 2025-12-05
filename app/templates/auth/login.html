@@ -25,6 +25,9 @@
           {% set register_link = next_page and url_for('auth.register', next=next_page) or url_for('auth.register') %}
           <a href="{{ register_link }}" class="small">Create an account</a>
         </div>
+        <p class="microcopy mt-3 mb-0">
+          Verification email missing? <a href="{{ url_for('auth.verify_email_code') }}">Enter your code manually.</a>
+        </p>
       </div>
     </div>
   </div>

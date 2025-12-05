@@ -27,3 +27,8 @@ class ChangePasswordForm(FlaskForm):
         validators=[DataRequired(), EqualTo("new_password", message="Passwords must match.")],
     )
     submit = SubmitField("Update password")
+
+class VerifyEmailCodeForm(FlaskForm):
+    email = StringField("Email", validators=[DataRequired(), Email()])
+    code = StringField("Verification code", validators=[DataRequired(), Length(min=6, max=6)])
+    submit = SubmitField("Verify email")

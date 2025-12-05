@@ -1,17 +1,32 @@
-"""Auth routes for sign-up, sign-in, password reset, and logout."""
+"""Auth routes for sign-up, sign-in, verification, password reset, and logout."""
 
 import secrets
 import string
+from datetime import datetime, timedelta
 from typing import Optional
 from urllib.parse import urlparse
 
 import httpx
 from flask import render_template, request, redirect, url_for, flash, current_app
 from flask_login import login_user, logout_user, login_required, current_user
-from app.models import User, Preference, Subscription
+from werkzeug.security import check_password_hash as verify_hash, generate_password_hash
+
+from app.models import (
+    User,
+    Preference,
+    Subscription,
+    EmailVerificationChallenge,
+    EmailVerificationStatus,
+)
 from app import db
 from . import auth_bp
-from .forms import RegisterForm, LoginForm, ForgotPasswordForm, ChangePasswordForm
+from .forms import (
+    RegisterForm,
+    LoginForm,
+    ForgotPasswordForm,
+    ChangePasswordForm,
+    VerifyEmailCodeForm,
+)
 
 def _safe_next(value: Optional[str]) -> Optional[str]:
     if value and urlparse(value).netloc == "":
@@ -21,6 +36,101 @@ def _safe_next(value: Optional[str]) -> Optional[str]:
 def _generate_temp_password(length: int = 10) -> str:
     alphabet = string.ascii_letters + string.digits
     return "".join(secrets.choice(alphabet) for _ in range(length))
+
+def _generate_numeric_code(length: int = 6) -> str:
+    digits = string.digits
+    return "".join(secrets.choice(digits) for _ in range(length))
+
+def _verification_expiration_minutes() -> int:
+    try:
+        return int(current_app.config.get("EMAIL_VERIFY_EXPIRATION_MINUTES", 10))
+    except (ValueError, TypeError):
+        return 10
+
+def _clear_pending_verifications(user_id: int):
+    EmailVerificationChallenge.query.filter(
+        EmailVerificationChallenge.user_id == user_id,
+        EmailVerificationChallenge.consumed_at.is_(None),
+    ).delete(synchronize_session=False)
+
+def _mark_user_verified(user: User):
+    now = datetime.utcnow()
+    status = user.verification_status
+    if status:
+        status.verified_at = now
+    else:
+        db.session.add(EmailVerificationStatus(user_id=user.id, verified_at=now))
+
+def _complete_email_verification(challenge: EmailVerificationChallenge):
+    challenge.consumed_at = datetime.utcnow()
+    _mark_user_verified(challenge.user)
+    _clear_pending_verifications(challenge.user_id)
+    db.session.commit()
+
+def _send_email_verification(user: User) -> bool:
+    cfg = current_app.config
+    api_key = cfg.get("RESEND_API_KEY")
+    sender = cfg.get("SUPPORT_EMAIL") or cfg.get("PASSWORD_RESET_SENDER")
+    if not api_key or not sender:
+        current_app.logger.warning("Resend not configured; cannot send verification email to %s", user.email)
+        return False
+    expires_in = _verification_expiration_minutes()
+    _clear_pending_verifications(user.id)
+    code = _generate_numeric_code()
+    challenge = EmailVerificationChallenge(
+        user_id=user.id,
+        token=secrets.token_urlsafe(32),
+        code_hash=generate_password_hash(code, method="pbkdf2:sha256"),
+        expires_at=datetime.utcnow() + timedelta(minutes=expires_in),
+    )
+    db.session.add(challenge)
+    db.session.commit()
+    verify_url = url_for("auth.verify_email", token=challenge.token, _external=True)
+    first_name = (user.username or "").split()[0] if user.username else ""
+    html_body = render_template(
+        "email/email_verify_account.html",
+        first_name=first_name,
+        email=user.email,
+        verify_url=verify_url,
+        code=code,
+        expires_in_minutes=expires_in,
+        support_from=sender,
+    )
+    text_body = (
+        f"Hi {first_name or 'there'},\n\n"
+        "Confirm your UpliftPal email by opening this link:\n"
+        f"{verify_url}\n\n"
+        f"If the button in your email does not work, enter this code: {code}\n"
+        f"This code expires in {expires_in} minutes.\n\n"
+        "If you did not request this message, you can ignore it.\n"
+        "- Team UpliftPal"
+    )
+    payload = {
+        "from": sender,
+        "to": [user.email],
+        "subject": "Confirm your UpliftPal email",
+        "html": html_body,
+        "text": text_body,
+    }
+    headers = {"Authorization": f"Bearer {api_key}"}
+    try:
+        response = httpx.post("https://api.resend.com/emails", json=payload, headers=headers, timeout=15.0)
+    except httpx.HTTPError:
+        current_app.logger.exception("Verification email failed for %s", user.email)
+        db.session.delete(challenge)
+        db.session.commit()
+        return False
+    if response.status_code >= 400:
+        current_app.logger.error(
+            "Resend returned %s for verification email to %s: %s",
+            response.status_code,
+            user.email,
+            response.text,
+        )
+        db.session.delete(challenge)
+        db.session.commit()
+        return False
+    return True
 
 def _send_temp_password_email(recipient: str, temp_password: str) -> bool:
     cfg = current_app.config
@@ -64,19 +174,26 @@ def register():
     form = RegisterForm()
     next_page = _safe_next(request.args.get("next")) or _safe_next(request.form.get("next"))
     if form.validate_on_submit():
-        existing = User.query.filter((User.email == form.email.data) | (User.username == form.username.data)).first()
+        email_value = form.email.data.strip().lower()
+        username_value = form.username.data.strip()
+        existing = User.query.filter((User.email == email_value) | (User.username == username_value)).first()
         if existing:
             flash("Looks like you already have an account. Please log in to continue.", "warning")
             login_url = url_for("auth.login")
             if next_page:
                 login_url = url_for("auth.login", next=next_page)
             return redirect(login_url)
-        u = User(username=form.username.data, email=form.email.data)
+        u = User(username=username_value, email=email_value)
         u.set_password(form.password.data)
-        db.session.add(u); db.session.commit()
+        db.session.add(u)
+        db.session.flush()
         db.session.add_all([Preference(user_id=u.id), Subscription(user_id=u.id, is_premium=False)])
         db.session.commit()
-        flash("Account created. Please log in.", "success")
+        verification_sent = _send_email_verification(u)
+        if verification_sent:
+            flash("Account created. Check your inbox to verify your email.", "success")
+        else:
+            flash("Account created, but we could not send the verification email. Contact support if this continues.", "warning")
         login_url = url_for("auth.login")
         if next_page:
             login_url = url_for("auth.login", next=next_page)
@@ -88,9 +205,19 @@ def login():
     form = LoginForm()
     next_page = _safe_next(request.args.get("next"))
     if form.validate_on_submit():
-        u = User.query.filter_by(email=form.email.data).first()
+        email_value = form.email.data.strip().lower()
+        u = User.query.filter_by(email=email_value).first()
         if not u or not u.check_password(form.password.data):
             return render_template("auth/login.html", form=form, error="Invalid credentials")
+        if not u.email_verified:
+            _send_email_verification(u)
+            flash("Please verify your email first. We just sent you a new verification link.", "warning")
+            return render_template(
+                "auth/login.html",
+                form=form,
+                error="Your email is not verified yet. Check your inbox for the link.",
+                next_page=next_page,
+            )
         login_user(u)
         if next_page and urlparse(next_page).netloc == "":
             return redirect(next_page)
@@ -101,7 +228,8 @@ def login():
 def forgot_password():
     form = ForgotPasswordForm()
     if form.validate_on_submit():
-        user = User.query.filter_by(email=form.email.data).first()
+        email_value = form.email.data.strip().lower()
+        user = User.query.filter_by(email=email_value).first()
         if not user:
             flash("If that email exists, a temporary password is on the way.", "info")
             return redirect(url_for("auth.login"))
@@ -115,6 +243,61 @@ def forgot_password():
         db.session.rollback()
         flash("We could not send the reset email right now. Please contact support.", "danger")
     return render_template("auth/forgot_password.html", form=form)
+
+@auth_bp.route("/verify-email")
+def verify_email():
+    token = request.args.get("token", "").strip()
+    if not token:
+        flash("Verification link is missing.", "danger")
+        return redirect(url_for("auth.login"))
+    challenge = EmailVerificationChallenge.query.filter_by(token=token).first()
+    if not challenge:
+        flash("That verification link is invalid. Please request a new one.", "danger")
+        return redirect(url_for("auth.login"))
+    if challenge.consumed_at:
+        flash("Your email is already verified. Please log in.", "info")
+        return redirect(url_for("auth.login"))
+    if challenge.expires_at < datetime.utcnow():
+        flash("That verification link expired. We just sent a new email.", "warning")
+        _send_email_verification(challenge.user)
+        return redirect(url_for("auth.login"))
+    _complete_email_verification(challenge)
+    flash("Your email has been verified. Welcome to UpliftPal!", "success")
+    return redirect(url_for("auth.login"))
+
+@auth_bp.route("/verify-email/code", methods=["GET", "POST"])
+def verify_email_code():
+    form = VerifyEmailCodeForm()
+    if form.validate_on_submit():
+        email_value = form.email.data.strip().lower()
+        code_value = form.code.data.strip()
+        user = User.query.filter_by(email=email_value).first()
+        if not user:
+            flash("If that account exists, we just sent a new verification email.", "info")
+            return redirect(url_for("auth.verify_email_code"))
+        if user.email_verified:
+            flash("That email is already verified. Please sign in.", "info")
+            return redirect(url_for("auth.login"))
+        challenge = (
+            EmailVerificationChallenge.query.filter(
+                EmailVerificationChallenge.user_id == user.id,
+                EmailVerificationChallenge.consumed_at.is_(None),
+            )
+            .order_by(EmailVerificationChallenge.created_at.desc())
+            .first()
+        )
+        now = datetime.utcnow()
+        if not challenge or challenge.expires_at < now:
+            flash("That code expired. We sent a new verification email to you.", "warning")
+            _send_email_verification(user)
+            return redirect(url_for("auth.verify_email_code"))
+        if not verify_hash(challenge.code_hash, code_value):
+            flash("That code is incorrect. Double-check it or request another email.", "danger")
+            return redirect(url_for("auth.verify_email_code"))
+        _complete_email_verification(challenge)
+        flash("Your email is verified. You can log in now.", "success")
+        return redirect(url_for("auth.login"))
+    return render_template("auth/verify_email_code.html", form=form)
 
 @auth_bp.route("/change-password", methods=["GET", "POST"])
 @login_required

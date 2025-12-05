@@ -788,13 +788,26 @@ def _cached_brief(key: str, generator) -> str:
 
 def daily_wealth_brief() -> str:
     """Simple-market digest for the dashboard."""
+    def _looks_like_refusal(note: str) -> bool:
+        if not note:
+            return True
+        lowered = note.lower()
+        refusal_markers = [
+            "i don't have access",
+            "training data has a cutoff",
+            "cannot browse the internet",
+            "provide me with",
+            "if you share those details",
+        ]
+        return any(marker in lowered for marker in refusal_markers)
+
     def _generate():
         sonar_note = ""
         try:
             sonar_note = _perplexity_market_context()
         except Exception as exc:
             logger.warning("perplexity market context failed: %s", exc)
-        if sonar_note:
+        if sonar_note and not _looks_like_refusal(sonar_note):
             return sonar_note, True
         # Do not cache the fallback so each dashboard load retries Perplexity until it recovers.
         return _fallback_market_brief(), False

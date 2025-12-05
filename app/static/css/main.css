@@ -788,14 +788,14 @@ textarea.form-control{ min-height:90px; }
   width:48px;
   height:48px;
   border-radius:50%;
-  background:linear-gradient(180deg, rgba(255,255,255,.18), rgba(0,0,0,.25));
-  border:1px solid rgba(255,255,255,.35);
+  background:linear-gradient(180deg, rgba(255,255,255,.15), rgba(0,0,0,.28));
+  border:1px solid rgba(255,255,255,.2);
   box-shadow:0 8px 16px rgba(0,0,0,.45);
   position:relative;
-  color:#2fffba;
+  color:#33f7c0;
 }
 .btn-icon.btn-primary svg{
-  filter:drop-shadow(0 2px 4px rgba(0,0,0,.35));
+  filter:drop-shadow(0 2px 4px rgba(0,0,0,.45));
 }
 .btn-icon.btn-primary::after{
   content:"Chat";

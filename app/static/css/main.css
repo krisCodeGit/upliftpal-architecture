@@ -793,6 +793,8 @@ textarea.form-control{ min-height:90px; }
   box-shadow:0 10px 18px rgba(0,0,0,.5);
   position:relative;
   color:#fff;
+  -webkit-appearance:none;
+  appearance:none;
 }
 .btn-icon.btn-chat::before{
   content:"";

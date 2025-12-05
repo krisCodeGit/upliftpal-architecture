@@ -792,12 +792,14 @@ const initPalChat = () => {
   const output = document.querySelector("[data-role='pal-chat-output']");
   if (!form || !output) return;
   const textarea = form.querySelector("textarea");
-  form.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && !event.shiftKey && event.target === textarea) {
-      event.preventDefault();
-      form.requestSubmit();
-    }
-  });
+  if (textarea) {
+    textarea.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        form.requestSubmit();
+      }
+    });
+  }
   const voiceBtn = form.querySelector("[data-role='pal-chat-voice']");
   const basePrompt =
     "Type or tap the mic—instant market tone, trade ideas, fitness cues, app tips, whatever’s on your mind.";

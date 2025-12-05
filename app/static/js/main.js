@@ -794,7 +794,7 @@ const initPalChat = () => {
   const textarea = form.querySelector("textarea");
   const voiceBtn = form.querySelector("[data-role='pal-chat-voice']");
   const basePrompt =
-    "Need instant market tone, a trade or investment idea, a fresh workout cue, how to use the UpliftPal app, or anything else on your mind? Ask away…";
+    "Type or tap the mic—instant market tone, trade ideas, fitness cues, app tips, whatever’s on your mind.";
   const renderReply = (html) => {
     output.innerHTML = `<div class="ai-output small">${html}</div>`;
   };

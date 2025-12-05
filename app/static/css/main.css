@@ -768,9 +768,10 @@ textarea.form-control{ min-height:90px; }
 .pal-chat-head{
   padding-bottom:0;
 }
-.pal-chat-head h5{
-  font-size:.82rem;
+.pal-chat-title{
+  font-size:clamp(.76rem, 2.2vw, .88rem);
   margin-bottom:0;
+  font-weight:600;
 }
 .pal-chat-form textarea{
   font-size:.95rem;

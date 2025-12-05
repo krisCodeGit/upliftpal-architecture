@@ -756,28 +756,59 @@ textarea.form-control{ min-height:90px; }
   height:48px;
   border-radius:16px;
   overflow:hidden;
-  border:1px solid rgba(66,255,179,.6);
-  background:rgba(66,255,179,.12);
-  box-shadow:0 0 14px rgba(66,255,179,.8), 0 0 28px rgba(66,255,179,.45);
+  border:1px solid rgba(255,255,255,.25);
+  background:rgba(8,12,18,.75);
+  box-shadow:0 0 14px rgba(110,255,210,.9), 0 0 32px rgba(160,255,230,.5);
 }
 .pal-chat-avatar img{
   width:100%;
   height:100%;
   object-fit:cover;
 }
-.pal-chat-head .eyebrow{
-  font-size:.66rem;
-  letter-spacing:.16em;
+.pal-chat-head{
+  padding-bottom:.15rem;
 }
 .pal-chat-head h5{
-  font-size:1.05rem;
-  margin-bottom:.1rem;
-}
-.pal-chat-head .btn-link{
-  font-size:.85rem;
+  font-size:1.02rem;
+  margin-bottom:.05rem;
 }
 .pal-chat-form textarea{
   font-size:.95rem;
+}
+.btn-icon{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:44px;
+  height:44px;
+  padding:0;
+  border-radius:50%;
+}
+.btn-icon.btn-primary{
+  width:48px;
+  height:48px;
+  border-radius:50%;
+  background:linear-gradient(145deg,#ffb347,#ff6f3c);
+  border:none;
+  box-shadow:0 10px 20px rgba(255,140,0,.35);
+  position:relative;
+}
+.btn-icon.btn-primary svg{
+  filter:drop-shadow(0 2px 4px rgba(0,0,0,.35));
+}
+.btn-icon.btn-primary::after{
+  content:"Chat";
+  position:absolute;
+  bottom:-1.3rem;
+  left:50%;
+  transform:translateX(-50%);
+  font-size:.62rem;
+  text-transform:uppercase;
+  letter-spacing:.08em;
+  color:rgba(255,255,255,.6);
+}
+.btn-icon.btn-primary:active{
+  transform:scale(.95);
 }
 .pal-chat-spinner{
   display:flex;

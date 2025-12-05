@@ -793,9 +793,12 @@ const initPalChat = () => {
   if (!form || !output) return;
   const textarea = form.querySelector("textarea");
   if (textarea) {
+    try {
+      textarea.enterKeyHint = "send";
+    } catch (err) {}
     textarea.addEventListener("keydown", (event) => {
-      const key = event.key || event.code;
-      if (!event.shiftKey && (key === "Enter" || key === "Return")) {
+      const key = event.key || event.code || "";
+      if (!event.shiftKey && (key.toLowerCase() === "enter" || key.toLowerCase() === "return")) {
         event.preventDefault();
         form.requestSubmit();
       }

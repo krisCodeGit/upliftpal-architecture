@@ -1,13 +1,13 @@
 """Auth routes for sign-up, sign-in, password reset, and logout."""
 
 import secrets
-import smtplib
 import string
 from typing import Optional
-from email.message import EmailMessage
+from urllib.parse import urlparse
+
+import httpx
 from flask import render_template, request, redirect, url_for, flash, current_app
 from flask_login import login_user, logout_user, login_required, current_user
-from urllib.parse import urlparse
 from app.models import User, Preference, Subscription
 from app import db
 from . import auth_bp
@@ -24,19 +24,12 @@ def _generate_temp_password(length: int = 10) -> str:
 
 def _send_temp_password_email(recipient: str, temp_password: str) -> bool:
     cfg = current_app.config
-    host = cfg.get("SMTP_HOST")
+    api_key = cfg.get("RESEND_API_KEY")
     sender = cfg.get("PASSWORD_RESET_SENDER")
-    if not host or not sender:
-        current_app.logger.warning("SMTP not configured; cannot send password reset email to %s", recipient)
+    if not api_key or not sender:
+        current_app.logger.warning("Resend not configured; cannot send password reset email to %s", recipient)
         return False
-    port = cfg.get("SMTP_PORT", 587)
-    username = cfg.get("SMTP_USERNAME")
-    password = cfg.get("SMTP_PASSWORD")
-    msg = EmailMessage()
-    msg["Subject"] = "Your temporary UpliftPal password"
-    msg["From"] = sender
-    msg["To"] = recipient
-    msg.set_content(
+    message = (
         "Hi,\n\n"
         "We received a password reset request for your UpliftPal account.\n"
         f"Your temporary password is: {temp_password}\n\n"
@@ -44,17 +37,27 @@ def _send_temp_password_email(recipient: str, temp_password: str) -> bool:
         "If you did not request this reset, please contact support.\n\n"
         "- Team UpliftPal"
     )
+    payload = {
+        "from": sender,
+        "to": [recipient],
+        "subject": "Your temporary UpliftPal password",
+        "text": message,
+    }
+    headers = {"Authorization": f"Bearer {api_key}"}
     try:
-        with smtplib.SMTP(host, port, timeout=30) as smtp:
-            if cfg.get("SMTP_USE_TLS", True):
-                smtp.starttls()
-            if username and password:
-                smtp.login(username, password)
-            smtp.send_message(msg)
-        return True
-    except Exception:
+        response = httpx.post("https://api.resend.com/emails", json=payload, headers=headers, timeout=15.0)
+    except httpx.HTTPError:
         current_app.logger.exception("Password reset email failed for %s", recipient)
         return False
+    if response.status_code >= 400:
+        current_app.logger.error(
+            "Resend returned %s for password reset email to %s: %s",
+            response.status_code,
+            recipient,
+            response.text,
+        )
+        return False
+    return True
 
 @auth_bp.route("/register", methods=["GET", "POST"])
 def register():

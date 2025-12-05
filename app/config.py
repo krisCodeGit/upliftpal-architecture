@@ -13,12 +13,8 @@ class Config:
     PREMIUM_PRICE_ID = os.getenv("PREMIUM_PRICE_ID", "")
     RECURRING_PRICE_ID = os.getenv("RECURRING_PRICE_ID", "")
 
-    SMTP_HOST = os.getenv("SMTP_HOST", "")
-    SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
-    SMTP_USERNAME = os.getenv("SMTP_USERNAME", "")
-    SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
-    SMTP_USE_TLS = os.getenv("SMTP_USE_TLS", "1").lower() in {"1", "true", "yes", "on"}
-    PASSWORD_RESET_SENDER = os.getenv("PASSWORD_RESET_SENDER", os.getenv("SMTP_USERNAME", ""))
+    RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
+    PASSWORD_RESET_SENDER = os.getenv("PASSWORD_RESET_SENDER", "")
 
     OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
     OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")

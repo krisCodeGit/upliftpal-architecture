@@ -764,6 +764,20 @@ textarea.form-control{ min-height:90px; }
   height:100%;
   object-fit:cover;
 }
+.pal-chat-head .eyebrow{
+  font-size:.72rem;
+  letter-spacing:.18em;
+}
+.pal-chat-head h5{
+  font-size:1.15rem;
+  margin-bottom:.15rem;
+}
+.pal-chat-head .btn-link{
+  font-size:.85rem;
+}
+.pal-chat-form textarea{
+  font-size:.95rem;
+}
 .pal-chat-spinner{
   display:flex;
   align-items:center;

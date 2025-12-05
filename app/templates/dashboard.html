@@ -40,11 +40,11 @@
           <img src="{{ url_for('static', filename='img/upliftpal_logo_icon.jpg') }}" alt="UpliftPal logo" width="48" height="48" loading="lazy" decoding="async">
         </div>
         <div class="flex-grow-1">
+          <p class="visually-hidden">Pal live chat</p>
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <p class="visually-hidden">Pal live chat</p>
+            <h5 class="mb-0">Hi {{ user.username }}, how can I help?</h5>
             <a class="btn btn-link btn-sm p-0" href="{{ url_for('pal_onboarding_faq') }}">FAQ →</a>
           </div>
-          <h5 class="mb-0">Hi {{ user.username }}, how can I help?</h5>
         </div>
       </div>
     <form data-role="pal-chat-form" class="mb-3">

@@ -400,17 +400,20 @@ pre{
 }
 .pillar-card h4{
   margin-bottom:.5rem;
-  font-size:1.25rem;
+  font-size:clamp(1.15rem, 3.5vw, 1.35rem);
 }
 .pillar-card p{
   color:rgba(255,255,255,.9);
+  font-size:clamp(.94rem, 3.1vw, 1rem);
+  line-height:1.55;
 }
 .feature-list{
   list-style:none;
   padding-left:0;
   margin:.5rem 0 .5rem;
-  color:rgba(255,255,255,.75);
-  font-size:.95rem;
+  color:rgba(255,255,255,.8);
+  font-size:clamp(.9rem, 3vw, .98rem);
+  line-height:1.5;
 }
 .feature-list li{
   margin-bottom:.25rem;
@@ -422,6 +425,9 @@ pre{
 .stat{
   color:#FFA500;
   font-weight:600;
+  font-size:clamp(.95rem, 3vw, 1.05rem);
+  margin-top:.75rem;
+  display:inline-block;
 }
 .hover-lift{
   transition:transform .3s ease, box-shadow .3s ease;
@@ -1161,6 +1167,10 @@ textarea.form-control{ min-height:90px; }
   }
   .pillar-card{
     padding:1.35rem;
+  }
+  .pillar-card .eyebrow{
+    font-size:.78rem;
+    letter-spacing:.18em;
   }
 }
 

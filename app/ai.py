@@ -799,6 +799,9 @@ def daily_wealth_brief() -> str:
             "provide me with",
             "could you provide",
             "timing mismatch",
+            "timing issue",
+            "search result provided is from",
+            "i cannot accurately describe",
             "if you share those details",
         ]
         return any(marker in lowered for marker in refusal_markers)

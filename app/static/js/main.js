@@ -794,7 +794,8 @@ const initPalChat = () => {
   const textarea = form.querySelector("textarea");
   if (textarea) {
     textarea.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" && !event.shiftKey) {
+      const key = event.key || event.code;
+      if (!event.shiftKey && (key === "Enter" || key === "Return")) {
         event.preventDefault();
         form.requestSubmit();
       }

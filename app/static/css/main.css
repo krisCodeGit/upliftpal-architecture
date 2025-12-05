@@ -788,11 +788,11 @@ textarea.form-control{ min-height:90px; }
   width:48px;
   height:48px;
   border-radius:50%;
-  background:linear-gradient(180deg, rgba(255,255,255,.1), rgba(0,0,0,.35));
-  border:1px solid rgba(255,255,255,.2);
-  box-shadow:0 10px 18px rgba(0,0,0,.5);
+  background:linear-gradient(180deg, rgba(255,255,255,.08), rgba(8,8,8,.65));
+  border:1px solid rgba(255,255,255,.15);
+  box-shadow:0 10px 18px rgba(0,0,0,.55);
   position:relative;
-  color:#fff;
+  color:#f3f3f3;
   -webkit-appearance:none;
   appearance:none;
 }
@@ -801,22 +801,22 @@ textarea.form-control{ min-height:90px; }
   position:absolute;
   top:8px;
   right:8px;
-  width:8px;
-  height:8px;
+  width:7px;
+  height:7px;
   border-radius:50%;
-  background:rgba(66,255,179,.9);
-  box-shadow:0 0 6px rgba(84,255,200,.8);
+  background:rgba(78,255,190,.9);
+  box-shadow:0 0 6px rgba(78,255,190,.6);
 }
 .btn-icon.btn-chat::after{
   content:"Chat";
   position:absolute;
-  bottom:-1.3rem;
+  bottom:-1.2rem;
   left:50%;
   transform:translateX(-50%);
-  font-size:.6rem;
+  font-size:.58rem;
   text-transform:uppercase;
   letter-spacing:.08em;
-  color:rgba(255,255,255,.6);
+  color:rgba(255,255,255,.55);
 }
 .btn-icon.btn-chat svg{
   filter:drop-shadow(0 2px 4px rgba(0,0,0,.6));

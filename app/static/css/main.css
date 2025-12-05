@@ -765,12 +765,12 @@ textarea.form-control{ min-height:90px; }
   object-fit:cover;
 }
 .pal-chat-head .eyebrow{
-  font-size:.72rem;
-  letter-spacing:.18em;
+  font-size:.66rem;
+  letter-spacing:.16em;
 }
 .pal-chat-head h5{
-  font-size:1.15rem;
-  margin-bottom:.15rem;
+  font-size:1.05rem;
+  margin-bottom:.1rem;
 }
 .pal-chat-head .btn-link{
   font-size:.85rem;

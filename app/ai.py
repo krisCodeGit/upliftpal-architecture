@@ -797,6 +797,8 @@ def daily_wealth_brief() -> str:
             "training data has a cutoff",
             "cannot browse the internet",
             "provide me with",
+            "could you provide",
+            "timing mismatch",
             "if you share those details",
         ]
         return any(marker in lowered for marker in refusal_markers)

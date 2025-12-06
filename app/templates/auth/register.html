@@ -10,16 +10,16 @@
           {{ form.csrf_token }}
           <input type="hidden" name="next" value="{{ next_page or request.args.get('next') or request.form.get('next') or '' }}">
           <div class="mb-3">
-            {{ form.username.label(class="form-label") }}
-            {{ form.username(class="form-control", placeholder="Enter your first name", aria_label="First name") }}
+            {{ form.first_name.label(class="form-label") }}
+            {{ form.first_name(class="form-control", placeholder="Enter your first name", aria_label="First name", autocomplete="given-name") }}
           </div>
           <div class="mb-3">
             {{ form.email.label(class="form-label") }}
-            {{ form.email(class="form-control", placeholder="you@example.com", aria_label="Email") }}
+            {{ form.email(class="form-control", placeholder="you@example.com", aria_label="Email", autocomplete="email", inputmode="email") }}
           </div>
           <div class="mb-3">
             {{ form.password.label(class="form-label") }}
-            {{ form.password(class="form-control", placeholder="At least 6 characters", aria_label="Password") }}
+            {{ form.password(class="form-control", placeholder="At least 6 characters", aria_label="Password", autocomplete="new-password") }}
           </div>
           {{ form.submit(class="btn btn-primary w-100") }}
         </form>

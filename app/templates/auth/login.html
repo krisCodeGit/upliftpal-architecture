@@ -11,11 +11,11 @@
           {{ form.csrf_token }}
           <div class="mb-3">
             {{ form.email.label(class="form-label") }}
-            {{ form.email(class="form-control", placeholder="you@example.com", aria_label="Email") }}
+            {{ form.email(class="form-control", placeholder="you@example.com", aria_label="Email", autocomplete="email", inputmode="email") }}
           </div>
           <div class="mb-3">
             {{ form.password.label(class="form-label") }}
-            {{ form.password(class="form-control", placeholder="Your password", aria_label="Password") }}
+            {{ form.password(class="form-control", placeholder="Your password", aria_label="Password", autocomplete="current-password") }}
           </div>
           {{ form.submit(class="btn btn-primary w-100") }}
         </form>

@@ -175,7 +175,7 @@ def register():
     next_page = _safe_next(request.args.get("next")) or _safe_next(request.form.get("next"))
     if form.validate_on_submit():
         email_value = form.email.data.strip().lower()
-        username_value = form.username.data.strip()
+        username_value = form.first_name.data.strip()
         existing = User.query.filter((User.email == email_value) | (User.username == username_value)).first()
         if existing:
             flash("Looks like you already have an account. Please log in to continue.", "warning")

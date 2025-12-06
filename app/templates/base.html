@@ -22,10 +22,14 @@
           <ul class="navbar-nav ms-auto">
             {% if current_user.is_authenticated %}
             <li class="nav-item"><a class="nav-link" href="/dashboard">Dashboard</a></li>
+            {% endif %}
             <li class="nav-item"><a class="nav-link" href="/wealth">Wealth</a></li>
             <li class="nav-item"><a class="nav-link" href="/health">Health</a></li>
+            {% if current_user.is_authenticated %}
             <li class="nav-item"><a class="nav-link" href="{{ url_for('pal_onboarding_faq') }}">FAQ</a></li>
+            {% endif %}
             <li class="nav-item"><a class="nav-link" href="{{ url_for('index') }}#how-it-works">About & Contact</a></li>
+            {% if current_user.is_authenticated %}
             <li class="nav-item"><a class="nav-link nav-link-muted" href="/auth/logout">Logout</a></li>
             {% else %}
             <li class="nav-item"><a class="nav-link" href="/auth/login">Login</a></li>

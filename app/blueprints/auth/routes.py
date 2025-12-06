@@ -262,8 +262,9 @@ def verify_email():
         _send_email_verification(challenge.user)
         return redirect(url_for("auth.login"))
     _complete_email_verification(challenge)
+    login_user(challenge.user)
     flash("Your email has been verified. Welcome to UpliftPal!", "success")
-    return redirect(url_for("auth.login"))
+    return redirect(url_for("dashboard"))
 
 @auth_bp.route("/verify-email/code", methods=["GET", "POST"])
 def verify_email_code():
@@ -295,8 +296,9 @@ def verify_email_code():
             flash("That code is incorrect. Double-check it or request another email.", "danger")
             return redirect(url_for("auth.verify_email_code"))
         _complete_email_verification(challenge)
-        flash("Your email is verified. You can log in now.", "success")
-        return redirect(url_for("auth.login"))
+        login_user(user)
+        flash("Your email is verified.", "success")
+        return redirect(url_for("dashboard"))
     return render_template("auth/verify_email_code.html", form=form)
 
 @auth_bp.route("/change-password", methods=["GET", "POST"])

@@ -93,6 +93,9 @@ a{ color:var(--accent-2); }
 .card p{
   color:rgba(253,246,236,.92);
 }
+.text-amber{
+  color:var(--accent) !important;
+}
 .card ul,
 .card ol{
   color:rgba(253,246,236,.9);

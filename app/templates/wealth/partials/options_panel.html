@@ -87,7 +87,15 @@
         <p class="eyebrow mb-1">Momentum check</p>
         <h5 class="card-title mb-0">Pump or dump</h5>
       </div>
-      <button class="btn btn-outline-primary btn-sm" data-role="momentum-toggle">Show</button>
+      <button class="btn btn-liquid" type="button"
+              data-role="momentum-toggle"
+              data-collapsed-label="Show momentum reads"
+              data-expanded-label="Hide momentum reads"
+              data-collapsed-icon="&#x21B5;"
+              data-expanded-icon="&#x21B5;">
+        <span class="visually-hidden">Show momentum reads</span>
+        <span aria-hidden="true">&#x21B5;</span>
+      </button>
     </div>
     <div class="pump-dump-grid collapsed" data-role="momentum-panel">
       {% if options_notice %}
@@ -113,7 +121,15 @@
         <p class="eyebrow mb-1">Levels</p>
         <h5 class="card-title mb-0">Support & resistance radar</h5>
       </div>
-      <button class="btn btn-outline-primary btn-sm" data-role="levels-toggle">Show</button>
+      <button class="btn btn-liquid" type="button"
+              data-role="levels-toggle"
+              data-collapsed-label="Show key levels"
+              data-expanded-label="Hide key levels"
+              data-collapsed-icon="&#x21B5;"
+              data-expanded-icon="&#x21B5;">
+        <span class="visually-hidden">Show key levels</span>
+        <span aria-hidden="true">&#x21B5;</span>
+      </button>
     </div>
     <div class="levels-grid collapsed" data-role="levels-panel">
       {% if levels_notice %}

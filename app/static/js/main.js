@@ -163,10 +163,27 @@ const initIdeasBoard = () => {
   });
 };
 
+const setToggleButtonVisual = (btn, collapsed, defaults = {}) => {
+  if (!btn) return;
+  const collapsedLabel = btn.dataset.collapsedLabel || defaults.collapsedText || "Show";
+  const expandedLabel = btn.dataset.expandedLabel || defaults.expandedText || "Hide";
+  const collapsedIcon = btn.dataset.collapsedIcon;
+  const expandedIcon = btn.dataset.expandedIcon;
+  const label = collapsed ? collapsedLabel : expandedLabel;
+  const icon = collapsed ? collapsedIcon : expandedIcon;
+  btn.setAttribute("aria-label", label);
+  if (icon) {
+    btn.innerHTML = `<span class="visually-hidden">${label}</span><span aria-hidden="true">${icon}</span>`;
+  } else {
+    btn.textContent = label;
+  }
+};
+
 const bindPanelToggle = (btn, panel, collapsedText = "Show", expandedText = "Hide") => {
   if (!btn || !panel) return;
   const updateLabel = () => {
-    btn.textContent = panel.classList.contains("collapsed") ? collapsedText : expandedText;
+    const collapsed = panel.classList.contains("collapsed");
+    setToggleButtonVisual(btn, collapsed, { collapsedText, expandedText });
   };
   btn.addEventListener("click", () => {
     panel.classList.toggle("collapsed");
@@ -600,7 +617,7 @@ const initSectionToggles = () => {
     if (!target) return;
     const updateLabel = () => {
       const collapsed = target.classList.contains("collapsed");
-      btn.textContent = collapsed ? "Show" : "Hide";
+      setToggleButtonVisual(btn, collapsed);
       if (section) {
         section.classList.toggle("collapsed", collapsed);
       }

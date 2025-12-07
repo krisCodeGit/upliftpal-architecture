@@ -49,9 +49,17 @@
         <div class="d-flex justify-content-between align-items-center mb-2">
           <div>
             <p class="eyebrow mb-1">Nutrition</p>
-            <h5 class="card-title mb-0">Macro Targets</h5>
+            <h5 class="card-title card-title-white mb-0">Macro Targets</h5>
           </div>
-          <button class="btn btn-outline-primary btn-sm" data-role="macro-toggle">Show</button>
+          <button class="btn btn-liquid" type="button"
+                  data-role="macro-toggle"
+                  data-collapsed-label="Show macro targets"
+                  data-expanded-label="Hide macro targets"
+                  data-collapsed-icon="&#x21B5;"
+                  data-expanded-icon="&#x21B5;">
+            <span class="visually-hidden">Show macro targets</span>
+            <span aria-hidden="true">&#x21B5;</span>
+          </button>
         </div>
         <div class="macro-panel collapsed" data-role="macro-panel">
           <form method="post" action="/health/macros" data-role="macro-form" enctype="multipart/form-data">
@@ -71,10 +79,10 @@
             </div>
             <div class="mt-3">
               <input type="file" name="physique_photo" id="physiquePhoto" class="input-visually-hidden" accept="image/*">
-              <label for="physiquePhoto" class="btn btn-upload btn-pressable">Snap or upload photo</label>
+              <label for="physiquePhoto" class="btn btn-upload btn-glass text-white">Snap or upload photo</label>
               <small class="microcopy d-block mt-1">Optional—helps fine-tune your macro guidance.</small>
             </div>
-            <button class="btn btn-outline-primary mt-3" type="submit">Refresh macros</button>
+            <button class="btn btn-outline-primary btn-glass mt-3" type="submit">Refresh macros</button>
           </form>
           <div class="mt-3" data-role="macro-upload-preview" hidden>
             <p class="microcopy mb-2">Progress photo preview:</p>
@@ -94,15 +102,15 @@
     <div class="card h-100">
       <div class="card-body">
         <p class="eyebrow mb-1">Meal Lab</p>
-        <h5 class="card-title mb-3">Instant Analysis</h5>
+        <h5 class="card-title card-title-white mb-3">Instant Analysis</h5>
         <form method="post" action="/health/meal" data-role="meal-form" enctype="multipart/form-data">
           <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
             <input type="file" name="meal_image" id="mealImage" class="input-visually-hidden" accept="image/*">
-            <label for="mealImage" class="btn btn-upload btn-pressable">Snap meal photo</label>
+            <label for="mealImage" class="btn btn-upload btn-glass text-white">Snap meal photo</label>
             <span class="microcopy mb-0">Upload a quick snap or describe it below (max 10MB).</span>
           </div>
           <textarea name="description" id="mealDescription" class="form-control" rows="2" placeholder="Describe your meal (e.g., grilled salmon, jasmine rice, miso soup)"></textarea>
-          <button class="btn btn-outline-success mt-3" type="submit">Analyze meal</button>
+          <button class="btn btn-outline-success btn-glass mt-3" type="submit">Analyze meal</button>
         </form>
         <div class="mt-3" data-role="meal-upload-preview" hidden>
           <p class="microcopy mb-2">Meal upload preview:</p>
@@ -128,9 +136,17 @@
         <div class="d-flex justify-content-between align-items-center mb-2">
           <div>
             <p class="eyebrow mb-1">Training</p>
-            <h5 class="card-title mb-0">Today's Workout</h5>
+            <h5 class="card-title card-title-white mb-0">Today's Workout</h5>
           </div>
-          <button class="btn btn-outline-primary btn-sm" data-role="workout-toggle">Toggle</button>
+          <button class="btn btn-liquid" type="button"
+                  data-role="workout-toggle"
+                  data-collapsed-label="Show today's workout"
+                  data-expanded-label="Hide today's workout"
+                  data-collapsed-icon="&#x21B5;"
+                  data-expanded-icon="&#x21B5;">
+            <span class="visually-hidden">Show today's workout</span>
+            <span aria-hidden="true">&#x21B5;</span>
+          </button>
         </div>
         <div class="ai-output ai-text reading-panel collapsed" data-role="coach-panel" data-type="workout">
           <span class="microcopy">Agents crafting your sets...</span>
@@ -144,9 +160,17 @@
         <div class="d-flex justify-content-between align-items-center mb-2">
           <div>
             <p class="eyebrow mb-1">Preview</p>
-            <h5 class="card-title mb-0">Body Transformation</h5>
+            <h5 class="card-title card-title-white mb-0">Body Transformation</h5>
           </div>
-          <button class="btn btn-outline-primary btn-sm" data-role="preview-toggle">Toggle</button>
+          <button class="btn btn-liquid" type="button"
+                  data-role="preview-toggle"
+                  data-collapsed-label="Show body transformation preview"
+                  data-expanded-label="Hide body transformation preview"
+                  data-collapsed-icon="&#x21B5;"
+                  data-expanded-icon="&#x21B5;">
+            <span class="visually-hidden">Show body transformation preview</span>
+            <span aria-hidden="true">&#x21B5;</span>
+          </button>
         </div>
         <div class="ai-output ai-text reading-panel collapsed" data-role="coach-panel" data-type="preview">
           <span class="microcopy">Rendering your 8-week projection...</span>
@@ -161,7 +185,7 @@
     <div class="card h-100" id="vision">
       <div class="card-body">
         <p class="eyebrow mb-1">Visualize</p>
-        <h5 class="card-title mb-3">See your future appearance</h5>
+        <h5 class="card-title card-title-white mb-3">See your future appearance</h5>
         <p class="microcopy">Choose a timeline and, if you want Pal to personalize the projection, add a clear, well-lit snapshot (face, body, or abs).</p>
         <form method="post" action="{{ url_for('health.vision') }}" data-role="vision-form" enctype="multipart/form-data" class="row g-3 align-items-end">
           <div class="col-sm-4">
@@ -175,11 +199,11 @@
           </div>
           <div class="col-sm-5">
             <input type="file" name="reference_photo" id="referencePhoto" class="input-visually-hidden" accept="image/*">
-            <label for="referencePhoto" class="btn btn-upload btn-pressable">Snap or upload photo</label>
+            <label for="referencePhoto" class="btn btn-upload btn-glass text-white">Snap or upload photo</label>
             <small class="microcopy d-block mt-1">Fresh, clear lighting makes the private AI render pop.</small>
           </div>
           <div class="col-sm-3">
-            <button class="btn btn-outline-primary" type="submit">Preview look</button>
+            <button class="btn btn-outline-primary btn-glass" type="submit">Preview look</button>
           </div>
         </form>
         <div class="mt-3" data-role="vision-upload-preview" hidden>

@@ -9,7 +9,16 @@
         <h2 class="mb-0">Day trading command</h2>
         <p class="text-muted small mb-0">Watchlist: {{ options_watchlist }}</p>
       </div>
-      <button class="btn btn-outline-primary btn-sm" data-role="section-toggle" data-target="#optionsBody">Show</button>
+      <button class="btn btn-liquid" type="button"
+              data-role="section-toggle"
+              data-target="#optionsBody"
+              data-collapsed-label="Show Options desk"
+              data-expanded-label="Hide Options desk"
+              data-collapsed-icon="&#x21B5;"
+              data-expanded-icon="&#x21B5;">
+        <span class="visually-hidden">Show Options desk</span>
+        <span aria-hidden="true">&#x21B5;</span>
+      </button>
     </div>
     <div class="section-body collapsed" id="optionsBody">
       <form method="post" class="card watchlist-panel" data-role="watchlist-form" data-watchlist-mode="swing">
@@ -48,7 +57,16 @@
         <h3 class="mb-0">Multi-day cheat sheet</h3>
         <p class="text-muted small mb-0">Watchlist: {{ swing_watchlist }}</p>
       </div>
-      <button class="btn btn-outline-primary btn-sm" data-role="section-toggle" data-target="#swingBody">Show</button>
+      <button class="btn btn-liquid" type="button"
+              data-role="section-toggle"
+              data-target="#swingBody"
+              data-collapsed-label="Show swing desk"
+              data-expanded-label="Hide swing desk"
+              data-collapsed-icon="&#x21B5;"
+              data-expanded-icon="&#x21B5;">
+        <span class="visually-hidden">Show swing desk</span>
+        <span aria-hidden="true">&#x21B5;</span>
+      </button>
     </div>
     <div class="section-body collapsed" id="swingBody">
       <form method="post" class="card watchlist-panel" data-role="watchlist-form" data-watchlist-mode="swing">
@@ -90,7 +108,16 @@
         <h3 class="mb-0">Portfolio alignment</h3>
         <p class="text-muted small mb-0">Watchlist: {{ long_watchlist }}</p>
       </div>
-      <button class="btn btn-outline-primary btn-sm" data-role="section-toggle" data-target="#longBody">Show</button>
+      <button class="btn btn-liquid" type="button"
+              data-role="section-toggle"
+              data-target="#longBody"
+              data-collapsed-label="Show long-term desk"
+              data-expanded-label="Hide long-term desk"
+              data-collapsed-icon="&#x21B5;"
+              data-expanded-icon="&#x21B5;">
+        <span class="visually-hidden">Show long-term desk</span>
+        <span aria-hidden="true">&#x21B5;</span>
+      </button>
     </div>
     <div class="section-body collapsed" id="longBody">
       <form method="post" class="card watchlist-panel" data-role="watchlist-form" data-watchlist-mode="long">

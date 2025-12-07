@@ -790,7 +790,7 @@ textarea.form-control{ min-height:90px; }
   padding-bottom:0;
 }
 .pal-chat-title{
-  font-size:clamp(.84rem, 2.3vw, .96rem);
+  font-size:clamp(1rem, 3vw, 1.25rem);
   margin-bottom:0;
   font-weight:600;
   font-family:"Caveat","Segoe Script","Bradley Hand",cursive;

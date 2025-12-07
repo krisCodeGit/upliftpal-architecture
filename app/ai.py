@@ -1144,13 +1144,23 @@ def _generate_keyai_body_render(
     weeks: int,
     reference_photo: bytes | None,
     reference_mime: str | None,
+    target_weight: Optional[float] = None,
+    gender: Optional[str] = None,
 ) -> Tuple[Optional[str], Optional[str]]:
+    gender_hint = ""
+    if gender:
+        gender_hint = f" Subject identifies as {gender}. Keep gender expression and facial structure consistent."
+    weight_hint = ""
+    if target_weight:
+        weight_hint = f" Project the subject trending toward roughly {target_weight:.0f} lbs with healthier body composition."
     prompt = (
         f"Body recomposition forecast after {weeks} weeks focused on {goal} goals at a {level} training level. "
+        f"{weight_hint} "
         "Warm, flattering studio lighting with confident yet natural posture, photoreal portrait framing. "
         "Enhance the existing physique instead of rebuilding it—keep the original body proportions, skin tone, and overall style from the reference photo. "
         "If the reference presents as feminine, keep feminine waist-to-hip ratio, natural bust, and lean athletic arms; avoid adding bulky male torsos, exaggerated traps, or veiny bodybuilder arms. "
         "If the reference presents as masculine, keep the masculine frame. Do not change gender."
+        f"{gender_hint}"
     )
     input_image = None
     if reference_photo:
@@ -1165,12 +1175,22 @@ def generate_body_render(
     weeks: int,
     reference_photo: bytes | None = None,
     reference_mime: str | None = None,
+    target_weight: Optional[float] = None,
+    gender: Optional[str] = None,
 ) -> Tuple[Optional[str], Optional[str]]:
+    gender_text = ""
+    if gender:
+        gender_text = f" Subject identifies as {gender}; keep that expression, wardrobe energy, and silhouette intact."
+    weight_text = ""
+    if target_weight:
+        weight_text = f" Show them trending toward approximately {target_weight:.0f} lbs with visible yet realistic progress."
     base_prompt = (
         f"Illustrate a realistic fitness transformation after {weeks} weeks for someone targeting {goal} at a {level} level. "
+        f"{weight_text} "
         "Soft, flattering lighting, neutral studio background, highlight posture improvements and healthier tone. "
         "Enhance the subject's existing body type rather than replacing it—keep their clothing vibe, proportions, and skin tone. "
         "If the reference presents as feminine, emphasise a graceful, toned look with feminine curves and bust while avoiding bulky male torsos or overly vascular arms; if masculine, keep the masculine build. Do not change gender."
+        f"{gender_text}"
     )
     if reference_photo:
         prompt = (
@@ -1181,10 +1201,12 @@ def generate_body_render(
         prompt = base_prompt
     providers = _image_provider_sequence()
     logger.info(
-        "body render request goal=%s level=%s weeks=%s providers=%s with_reference=%s",
+        "body render request goal=%s level=%s weeks=%s target_weight=%s gender=%s providers=%s with_reference=%s",
         goal,
         level,
         weeks,
+        target_weight,
+        gender,
         providers,
         bool(reference_photo),
     )
@@ -1196,7 +1218,9 @@ def generate_body_render(
     for provider in providers:
         if provider == "keyai":
             try:
-                render, keyai_error = _generate_keyai_body_render(goal, level, weeks, reference_photo, reference_mime)
+                render, keyai_error = _generate_keyai_body_render(
+                    goal, level, weeks, reference_photo, reference_mime, target_weight, gender
+                )
             except KeyAIAuthError as exc:
                 logger.error("KeyAI authentication failed: %s", exc)
                 return None, f"KeyAI authentication failed: {exc}"

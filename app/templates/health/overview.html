@@ -64,16 +64,36 @@
         <div class="macro-panel collapsed" data-role="macro-panel">
           <form method="post" action="/health/macros" data-role="macro-form" enctype="multipart/form-data">
             <div class="row g-2">
-              <div class="col-sm-6">
+              <div class="col-sm-4">
                 <label class="form-label">Enter your goal weight (lbs)</label>
-                <input name="weight" class="form-control input-visual" value="{{ default_weight }}" placeholder="e.g., 175">
+                <input name="weight" class="form-control input-visual" value="{{ default_weight }}" placeholder="e.g., 175" data-pref-field="target_weight">
               </div>
-              <div class="col-sm-6">
+              <div class="col-sm-4">
                 <label class="form-label">Choose your goal</label>
-                <select name="goal" class="form-select input-visual">
+                <select name="goal" class="form-select input-visual" data-pref-field="health_goal">
                   <option value="cut" {% if default_goal == 'cut' %}selected{% endif %}>6-Pack & Lean</option>
                   <option value="bulk" {% if default_goal == 'bulk' %}selected{% endif %}>6-Pack & Bulk</option>
                   <option value="recomp" {% if default_goal == 'recomp' %}selected{% endif %}>Mind & Body Harmony</option>
+                </select>
+              </div>
+              <div class="col-sm-4">
+                <label class="form-label">Projection timeline</label>
+                <select name="weeks" class="form-select input-visual" data-role="vision-weeks" data-pref-field="projection_weeks">
+                  <option value="8" {% if default_weeks == 8 %}selected{% endif %}>8 weeks</option>
+                  <option value="12" {% if default_weeks == 12 %}selected{% endif %}>12 weeks</option>
+                  <option value="16" {% if default_weeks == 16 %}selected{% endif %}>16 weeks</option>
+                  <option value="24" {% if default_weeks == 24 %}selected{% endif %}>24 weeks</option>
+                </select>
+              </div>
+            </div>
+            <div class="row g-2 mt-1">
+              <div class="col-sm-4">
+                <label class="form-label">Gender (optional)</label>
+                <select name="gender" class="form-select input-visual" data-role="vision-gender" data-pref-field="gender">
+                  <option value="" {% if not default_gender %}selected{% endif %}>Prefer not to say</option>
+                  <option value="female" {% if default_gender == 'female' %}selected{% endif %}>Female</option>
+                  <option value="male" {% if default_gender == 'male' %}selected{% endif %}>Male</option>
+                  <option value="nonbinary" {% if default_gender == 'nonbinary' %}selected{% endif %}>Non-binary</option>
                 </select>
               </div>
             </div>
@@ -100,16 +120,7 @@
         <h5 class="card-title card-title-white mb-3">See your future appearance</h5>
         <p class="microcopy">Snap or upload a clear, well-lit photo and Pal will auto-generate your projected look.</p>
         <form method="post" action="{{ url_for('health.vision') }}" data-role="vision-form" enctype="multipart/form-data" class="row g-3 align-items-end">
-          <div class="col-sm-5">
-            <label class="form-label">Timeline</label>
-            <select name="weeks" class="form-select input-visual" data-role="vision-weeks">
-              <option value="8">8 weeks</option>
-              <option value="12" selected>12 weeks</option>
-              <option value="16">16 weeks</option>
-              <option value="24">24 weeks</option>
-            </select>
-          </div>
-          <div class="col-sm-7">
+          <div class="col-sm-12">
             <input type="file" name="reference_photo" id="referencePhoto" class="input-visually-hidden" accept="image/*">
             <label for="referencePhoto" class="btn btn-upload btn-glass text-amber w-100">Snap or upload photo</label>
             <small class="microcopy d-block mt-1">Pal starts processing as soon as your photo loads (max 10MB) — your future self appears in seconds.</small>
@@ -147,18 +158,21 @@
             <label for="mealImage" class="btn btn-upload btn-glass text-white">Snap meal photo</label>
             <span class="microcopy mb-0">Upload a quick snap or describe it below (max 10MB).</span>
           </div>
+          <div class="mt-2" data-role="meal-status"></div>
+          <div class="mt-3">
+            <div id="mealResult" class="mb-3">
+              <p class="microcopy mb-0">Results will appear here.</p>
+            </div>
+            <div data-role="meal-upload-preview" hidden>
+              <p class="microcopy mb-2">Meal upload preview:</p>
+              <div class="ai-image ai-image--thumb">
+                <img alt="Meal preview" style="max-width: 220px; height: auto;" />
+              </div>
+            </div>
+          </div>
           <textarea name="description" id="mealDescription" class="form-control" rows="2" placeholder="Describe your meal (e.g., grilled salmon, jasmine rice, miso soup)"></textarea>
           <button class="btn btn-outline-success btn-glass mt-3" type="submit">Analyze meal</button>
         </form>
-        <div class="mt-3" data-role="meal-upload-preview" hidden>
-          <p class="microcopy mb-2">Meal upload preview:</p>
-          <div class="ai-image ai-image--thumb">
-            <img alt="Meal preview" style="max-width: 220px; height: auto;" />
-          </div>
-        </div>
-        <div id="mealResult" class="mt-3">
-          <p class="microcopy mb-0">Results will appear here.</p>
-        </div>
       </div>
     </div>
   </div>

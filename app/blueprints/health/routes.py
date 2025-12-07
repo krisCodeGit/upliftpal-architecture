@@ -1,7 +1,7 @@
 """Health blueprint routes leveraging Agentic AI for coaching and visualization."""
 
 import logging
-from flask import render_template, request
+from flask import render_template, request, jsonify
 from flask_login import login_required, current_user
 from . import health_bp
 from .services import macro_targets, hydration_tip, physique_insight
@@ -12,6 +12,8 @@ from app.ai import (
     transformation_preview,
     generate_body_render,
 )
+from app import db
+from app.models import Preference
 
 logger = logging.getLogger("upliftpal.health")
 
@@ -31,9 +33,11 @@ VISION_CUES = {
 @login_required
 def overview():
     prefs = current_user.preferences
-    goal = prefs.health_goal or "recomp"
-    level = prefs.fitness_level or "intermediate"
-    default_weight = 180
+    goal = (prefs.health_goal if prefs and prefs.health_goal else "recomp")
+    level = (prefs.fitness_level if prefs and prefs.fitness_level else "intermediate")
+    default_weight = (prefs.target_weight if prefs and prefs.target_weight else 180)
+    default_weeks = (prefs.projection_weeks if prefs and prefs.projection_weeks else 12)
+    default_gender = (prefs.gender if prefs and prefs.gender else "")
     macro_defaults = macro_targets(default_weight, goal)
     hydration = hydration_tip(goal)
     insight = physique_insight(goal, False)
@@ -45,6 +49,8 @@ def overview():
         hydration=hydration,
         default_weight=default_weight,
         default_goal=goal,
+        default_weeks=default_weeks,
+        default_gender=default_gender,
         default_insight=insight,
         goal_value=goal,
         level_value=level,
@@ -59,6 +65,12 @@ def macros():
     except ValueError:
         weight = 180.0
     goal = request.form.get("goal", "recomp") or "recomp"
+    weeks = request.form.get("weeks", "12")
+    try:
+        weeks_value = int(weeks)
+    except ValueError:
+        weeks_value = 12
+    gender = (request.form.get("gender") or "").strip()
     photo = request.files.get("physique_photo")
     photo_bytes = None
     photo_mime = None
@@ -68,7 +80,69 @@ def macros():
     macros = macro_targets(weight, goal)
     ai_insight = analyze_macro_photo(goal, weight, photo_bytes, photo_mime) if photo_bytes else None
     insight = ai_insight or physique_insight(goal, bool(photo_bytes))
+    prefs = current_user.preferences
+    if not prefs:
+        prefs = Preference(user=current_user)
+        db.session.add(prefs)
+    changed = False
+    if prefs.health_goal != goal:
+        prefs.health_goal = goal
+        changed = True
+    if prefs.target_weight != weight:
+        prefs.target_weight = weight
+        changed = True
+    if prefs.projection_weeks != weeks_value:
+        prefs.projection_weeks = weeks_value
+        changed = True
+    if (prefs.gender or "") != gender:
+        prefs.gender = gender
+        changed = True
+    if changed:
+        db.session.commit()
     return {"macros": macros, "insight": insight}
+
+@health_bp.route("/preferences", methods=["POST"])
+@login_required
+def save_preferences():
+    data = request.get_json(silent=True) or {}
+    field = data.get("field")
+    value = data.get("value")
+    prefs = current_user.preferences
+    if not prefs:
+        prefs = Preference(user=current_user)
+        db.session.add(prefs)
+    changed = False
+    if field == "health_goal":
+        normalized = value or "recomp"
+        if prefs.health_goal != normalized:
+            prefs.health_goal = normalized
+            changed = True
+    elif field == "target_weight":
+        try:
+            weight_val = float(value)
+        except (TypeError, ValueError):
+            return {"status": "error", "message": "Invalid weight"}, 400
+        if prefs.target_weight != weight_val:
+            prefs.target_weight = weight_val
+            changed = True
+    elif field == "projection_weeks":
+        try:
+            weeks_val = int(value)
+        except (TypeError, ValueError):
+            return {"status": "error", "message": "Invalid weeks"}, 400
+        if prefs.projection_weeks != weeks_val:
+            prefs.projection_weeks = weeks_val
+            changed = True
+    elif field == "gender":
+        normalized = value or ""
+        if (prefs.gender or "") != normalized:
+            prefs.gender = normalized
+            changed = True
+    else:
+        return {"status": "ignored"}, 400
+    if changed:
+        db.session.commit()
+    return {"status": "ok", "changed": changed}
 
 @health_bp.route("/meal", methods=["POST"])
 @login_required
@@ -81,7 +155,13 @@ def meal():
         photo_bytes = meal_image.read()
         photo_mime = meal_image.mimetype
     result = analyze_meal(description, photo_bytes, photo_mime)
-    note = "Meal photo analyzed with vision." if photo_bytes else ""
+    note = ""
+    if photo_bytes and not description.strip():
+        note = "Pal analyzed your meal photo."
+    elif photo_bytes and description.strip():
+        note = "Pal blended your meal photo with your notes."
+    elif not photo_bytes:
+        note = "Manual entry analyzed."
     return {"analysis": result, "note": note, "image": None}
 
 def _goal_level():
@@ -133,12 +213,23 @@ def coach_preview():
 @login_required
 def vision():
     weeks = request.form.get("weeks", "12")
-    goal = request.form.get("goal") or (current_user.preferences.health_goal if current_user.preferences else "recomp")
-    level = request.form.get("level") or (current_user.preferences.fitness_level if current_user.preferences else "intermediate")
+    prefs = current_user.preferences
+    goal = request.form.get("goal") or (prefs.health_goal if prefs and prefs.health_goal else "recomp")
+    level = request.form.get("level") or (prefs.fitness_level if prefs and prefs.fitness_level else "intermediate")
     try:
         weeks_value = int(weeks)
     except ValueError:
         weeks_value = 12
+    target_weight = request.form.get("weight")
+    if not target_weight and prefs and prefs.target_weight:
+        target_weight = prefs.target_weight
+    try:
+        target_weight_value = float(target_weight)
+    except (TypeError, ValueError):
+        target_weight_value = None
+    gender = request.form.get("gender")
+    if not gender and prefs:
+        gender = prefs.gender
     preview = _vision_summary(goal, level, weeks_value)
     photo = request.files.get("reference_photo")
     photo_bytes = None
@@ -161,6 +252,8 @@ def vision():
         goal,
         level,
         weeks_value,
+        target_weight=target_weight_value,
+        gender=gender,
         reference_photo=photo_bytes,
         reference_mime=photo_mime,
     )

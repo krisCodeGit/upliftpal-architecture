@@ -69,30 +69,80 @@ const attachForms = () => {
 
   const mealForm = document.querySelector('[data-role="meal-form"]');
   const mealTarget = document.getElementById("mealResult");
-  if (mealForm) {
-    mealForm.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      if (mealTarget) {
-        mealTarget.innerHTML = `<span class="microcopy">Pal AI is analyzing your meal… give it a heartbeat.</span>`;
-      }
-      const fd = new FormData(mealForm);
+  const mealPreviewWrapper = document.querySelector("[data-role='meal-upload-preview']");
+  const mealPreviewImg = mealPreviewWrapper ? mealPreviewWrapper.querySelector("img") : null;
+  const mealInput = mealForm ? mealForm.querySelector("#mealImage") : null;
+  const mealStatus = mealForm ? mealForm.querySelector("[data-role='meal-status']") : null;
+  const renderMealStatus = (html) => {
+    if (!mealStatus) return;
+    mealStatus.innerHTML = html;
+    mealStatus.hidden = !html;
+  };
+  if (mealStatus) {
+    renderMealStatus("");
+  }
+  const runMealAnalysis = async () => {
+    if (!mealForm) return;
+    if (mealForm.dataset.mealBusy === "true") return;
+    mealForm.dataset.mealBusy = "true";
+    const spinnerMarkup = `
+      <div class="pal-chat-spinner">
+        <div class="spinner-border spinner-border-sm" role="status"></div>
+        <span>Analyzing your meal… Pal is breaking down the nutrition.</span>
+      </div>
+    `;
+    renderMealStatus(`<span class="microcopy text-muted">Analyzing your meal… hang tight for the breakdown.</span>`);
+    if (mealTarget) {
+      mealTarget.innerHTML = spinnerMarkup;
+    }
+    const fd = new FormData(mealForm);
+    try {
       const res = await fetch(mealForm.action, { method: "POST", body: fd });
-      let data = {};
-      try {
-        data = await res.json();
-      } catch (error) {
-        data = {};
-      }
+      const data = await res.json();
       if (!res.ok) {
-        mealTarget.innerHTML = `<span class="microcopy text-warning">${data.error || "Unable to reach AI right now."}</span>`;
-        return;
+        const message = data.error || "Unable to reach AI right now.";
+      renderMealStatus(
+        `<span class="microcopy text-warning">${message}. Try the text box below and tap “Analyze meal” instead.</span>`
+      );
+      return;
       }
+      renderMealStatus("");
       renderMealResult(mealTarget, data.analysis || "No analysis available.", data.image);
       const existing = mealTarget.querySelector(".microcopy.note");
       if (existing) existing.remove();
       if (data.note) {
         mealTarget.insertAdjacentHTML("beforeend", `<p class="microcopy mt-2 note">${data.note}</p>`);
       }
+    } catch (error) {
+      renderMealStatus(
+        `<span class="microcopy text-warning">[Meal delay] ${error.message}. Try manual entry below and tap Analyze meal.</span>`
+      );
+    } finally {
+      mealForm.dataset.mealBusy = "false";
+    }
+  };
+  if (mealInput && mealPreviewWrapper && mealPreviewImg) {
+    mealInput.addEventListener("change", (event) => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) {
+        mealPreviewWrapper.hidden = true;
+        mealPreviewImg.removeAttribute("src");
+        renderMealStatus("");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        mealPreviewImg.src = ev.target.result;
+        mealPreviewWrapper.hidden = false;
+      };
+      reader.readAsDataURL(file);
+      runMealAnalysis();
+    });
+  }
+  if (mealForm) {
+    mealForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      runMealAnalysis();
     });
   }
 };
@@ -697,7 +747,8 @@ const hydrateVision = () => {
   const target = document.getElementById("visionResult");
   if (!form || !target) return;
   const fileInput = form.querySelector("#referencePhoto");
-  const weeksSelect = form.querySelector("[data-role='vision-weeks']");
+  const weeksSelect = document.querySelector("[data-role='vision-weeks']");
+  const genderSelect = document.querySelector("[data-role='vision-gender']");
   const previewWrapper = document.querySelector("[data-role='vision-upload-preview']");
   const previewImg = previewWrapper ? previewWrapper.querySelector("img") : null;
   const generatedWrapper = document.querySelector("[data-role='vision-generated']");
@@ -739,9 +790,9 @@ const hydrateVision = () => {
     `);
   };
   const renderError = (message) => {
-    renderStatus(
-      `<span class="microcopy text-warning">${message || "I'm experiencing issues with live AI analysis at this time. Please re-try with a well-lit photo under 10MB."}</span>`
-    );
+    const fallback =
+      "Pal is having trouble with this photo. Please try a different, well-lit shot under 10MB or retry in a bit.";
+    renderStatus(`<span class="microcopy text-warning">${message || fallback}</span>`);
   };
   const submitVision = async () => {
     const file = fileInput && fileInput.files && fileInput.files[0];
@@ -754,6 +805,12 @@ const hydrateVision = () => {
     renderAnalyzing();
     setGenerated(null);
     const fd = new FormData(form);
+    if (weeksSelect) {
+      fd.set("weeks", weeksSelect.value || "12");
+    }
+    if (genderSelect) {
+      fd.set("gender", genderSelect.value || "");
+    }
     try {
       const res = await fetch(form.action, { method: "POST", body: fd });
       const payload = await res.json();
@@ -798,14 +855,13 @@ const hydrateVision = () => {
       submitVision();
     });
   }
-  if (weeksSelect) {
-    weeksSelect.addEventListener("change", () => {
+  const reactiveSelects = [weeksSelect, genderSelect].filter(Boolean);
+  reactiveSelects.forEach((select) => {
+    select.addEventListener("change", () => {
       const file = fileInput && fileInput.files && fileInput.files[0];
-      if (file) {
-        submitVision();
-      }
+      if (file) submitVision();
     });
-  }
+  });
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     submitVision();
@@ -1044,6 +1100,40 @@ const bootstrapApp = () => {
   if (previewToggle && previewPanel) {
     bindPanelToggle(previewToggle, previewPanel);
   }
+  initPreferenceAutosave();
 };
 
 document.addEventListener("DOMContentLoaded", bootstrapApp);
+
+const initPreferenceAutosave = () => {
+  const fields = document.querySelectorAll("[data-pref-field]");
+  fields.forEach((field) => {
+    let lastValue = field.value;
+    field.addEventListener("change", async () => {
+      const newValue = field.value;
+      if (newValue === lastValue) return;
+      lastValue = newValue;
+      try {
+        await fetch("/health/preferences", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ field: field.dataset.prefField, value: newValue }),
+        });
+      } catch (error) {
+        console.warn("Preference autosave failed", error);
+      }
+    });
+    if (field.tagName === "INPUT") {
+      field.addEventListener("blur", () => {
+        const newValue = field.value;
+        if (newValue === lastValue) return;
+        lastValue = newValue;
+        fetch("/health/preferences", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ field: field.dataset.prefField, value: newValue }),
+        }).catch((error) => console.warn("Preference autosave failed", error));
+      });
+    }
+  });
+};

@@ -36,6 +36,9 @@ class Preference(db.Model):
     long_watchlist = db.Column(db.String(128), default="VTI,VOO,XLK,LLY,MSFT")
     health_goal = db.Column(db.String(128), default="recomp")
     fitness_level = db.Column(db.String(64), default="intermediate")
+    target_weight = db.Column(db.Float, default=180.0)
+    projection_weeks = db.Column(db.Integer, default=12)
+    gender = db.Column(db.String(32), default="")
 
 class Subscription(db.Model):
     id = db.Column(db.Integer, primary_key=True)

@@ -20,13 +20,13 @@
     {% if current_user.is_authenticated %}
       <p class="microcopy mt-3">Signed in as {{ current_user.username }}.</p>
       <div class="cta-row d-flex justify-content-center gap-2 mt-4">
-        <a href="/dashboard" class="btn btn-primary btn-lg px-4 pulse-cta">Go to dashboard</a>
-        <a href="/auth/logout" class="btn btn-ghost btn-lg px-4">Logout</a>
+        <a href="/dashboard" class="btn btn-primary btn-glass btn-lg px-4 pulse-cta">Go to dashboard</a>
+        <a href="/auth/logout" class="btn btn-ghost btn-glass btn-lg px-4">Logout</a>
       </div>
     {% else %}
       <div class="cta-row d-flex justify-content-center gap-2 mt-4">
-        <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-lg px-4 pulse-cta">Start my 30-day free trial</a>
-        <a href="#how-it-works" class="btn btn-outline-primary btn-lg px-4 delayed-fade">See how it works ↓</a>
+        <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-glass btn-lg px-4 pulse-cta">Start my 30-day free trial</a>
+        <a href="#how-it-works" class="btn btn-outline-primary btn-glass btn-lg px-4 delayed-fade">See how it works ↓</a>
       </div>
     {% endif %}
   </div>
@@ -76,7 +76,7 @@
             <li>Auto position sizing, risk, and exit scaffolds</li>
           </ul>
           <p class="stat">71% of members pull trade scaffolds before market open</p>
-          <a href="{{ url_for('auth.login', next=url_for('dashboard')) }}" class="btn btn-outline-primary w-100 mt-3">Open my desk</a>
+          <a href="{{ url_for('auth.login', next=url_for('dashboard')) }}" class="btn btn-outline-primary btn-glass w-100 mt-3">Open my desk</a>
         </div>
       </article>
       <article class="col-md-6">
@@ -91,7 +91,7 @@
             <li>Cut, Recomp, and Lean Bulk presets with Pal check-ins</li>
           </ul>
           <p class="stat">10K+ macros dialed daily—zero photo retention</p>
-          <a href="{{ url_for('auth.login', next=url_for('dashboard')) }}" class="btn btn-outline-primary w-100 mt-3">Visualize my plan</a>
+          <a href="{{ url_for('auth.login', next=url_for('dashboard')) }}" class="btn btn-outline-primary btn-glass w-100 mt-3">Visualize my plan</a>
         </div>
       </article>
     </div>
@@ -133,7 +133,7 @@
       {% set default_link = url_for('auth.login', next=url_for('payments.checkout')) %}
     {% endif %}
     <div class="d-flex justify-content-center">
-      <a href="{{ default_link }}" class="btn btn-primary">Upgrade now</a>
+      <a href="{{ default_link }}" class="btn btn-primary btn-glass">Upgrade now</a>
     </div>
     {% if current_user.is_authenticated %}
       {% set default_link = url_for('payments.checkout') %}

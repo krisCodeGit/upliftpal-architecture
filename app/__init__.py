@@ -93,10 +93,11 @@ def create_app(test_config=None):
     app.register_blueprint(payments_bp, url_prefix="/pay")
 
     @app.context_processor
-    def inject_pricing():
+    def inject_template_globals():
         return {
             "recurring_price_id": app.config.get("RECURRING_PRICE_ID", ""),
             "premium_default_price_id": app.config.get("PREMIUM_PRICE_ID", ""),
+            "asset_version": app.config.get("ASSET_VERSION", "1"),
         }
 
     @app.errorhandler(RequestEntityTooLarge)

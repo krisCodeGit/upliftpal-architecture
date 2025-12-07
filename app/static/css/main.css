@@ -175,11 +175,35 @@ a{ color:var(--accent-2); }
   transition:transform .1s ease, box-shadow .1s ease, background .15s ease;
 }
 .btn-primary{
+  --bs-btn-color:#1f1100;
+  --bs-btn-bg:#fbb04a;
+  --bs-btn-border-color:#f2992e;
+  --bs-btn-hover-color:#1f1100;
+  --bs-btn-hover-bg:#fbb04a;
+  --bs-btn-hover-border-color:#f2992e;
+  --bs-btn-focus-shadow-rgb:247,165,63;
+  --bs-btn-active-color:#1f1100;
+  --bs-btn-active-bg:#d07a1a;
+  --bs-btn-active-border-color:#f2992e;
+  --bs-btn-disabled-color:#1f1100;
+  --bs-btn-disabled-bg:#fbb04a;
+  --bs-btn-disabled-border-color:#f2992e;
   background:linear-gradient(180deg, #fbb04a, #d07a1a);
   border-color:#f2992e;
   color:#1f1100;
 }
 .btn-outline-primary{
+  --bs-btn-color:#f7a53f;
+  --bs-btn-border-color:#f2992e;
+  --bs-btn-hover-color:#1f1100;
+  --bs-btn-hover-bg:#f7a53f;
+  --bs-btn-hover-border-color:#f2992e;
+  --bs-btn-active-color:#1f1100;
+  --bs-btn-active-bg:#d07a1a;
+  --bs-btn-active-border-color:#f2992e;
+  --bs-btn-disabled-color:rgba(255,255,255,.5);
+  --bs-btn-disabled-border-color:rgba(255,255,255,.2);
+  --bs-btn-focus-shadow-rgb:247,165,63;
   border-color:#f2992e;
   color:#f7a53f;
   background:linear-gradient(180deg, rgba(255,255,255,.1), rgba(0,0,0,.05));
@@ -200,11 +224,33 @@ a{ color:var(--accent-2); }
   box-shadow:0 4px 12px -10px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.1);
 }
 .btn-outline-success{
+  --bs-btn-color:#38d39f;
+  --bs-btn-border-color:#38d39f;
+  --bs-btn-hover-color:#0d1a14;
+  --bs-btn-hover-bg:#38d39f;
+  --bs-btn-hover-border-color:#38d39f;
+  --bs-btn-active-color:#0d1a14;
+  --bs-btn-active-bg:#2fb385;
+  --bs-btn-active-border-color:#38d39f;
+  --bs-btn-disabled-color:#38d39f;
+  --bs-btn-disabled-border-color:rgba(56,211,159,.4);
+  --bs-btn-focus-shadow-rgb:56,211,159;
   border-color:#38d39f;
   color:#38d39f;
   background:linear-gradient(180deg, rgba(56,211,159,.15), rgba(0,0,0,.08));
 }
 .btn-outline-secondary{
+  --bs-btn-color:var(--text);
+  --bs-btn-border-color:rgba(255,255,255,.25);
+  --bs-btn-hover-color:var(--text);
+  --bs-btn-hover-bg:rgba(255,255,255,.18);
+  --bs-btn-hover-border-color:rgba(255,255,255,.35);
+  --bs-btn-active-color:var(--text);
+  --bs-btn-active-bg:rgba(255,255,255,.22);
+  --bs-btn-active-border-color:rgba(255,255,255,.35);
+  --bs-btn-disabled-color:rgba(255,255,255,.5);
+  --bs-btn-disabled-border-color:rgba(255,255,255,.15);
+  --bs-btn-focus-shadow-rgb:255,255,255;
   border-color:rgba(255,255,255,.25);
   color:var(--text);
   background:linear-gradient(180deg, rgba(255,255,255,.15), rgba(0,0,0,.08));
@@ -1454,4 +1500,17 @@ textarea.form-control{ min-height:90px; }
   .card-dashboard .btn-pill-mini .btn-destination{
     font-size:1em;
   }
+}
+.btn-ghost{
+  --bs-btn-color:rgba(255,255,255,.85);
+  --bs-btn-border-color:rgba(255,255,255,.25);
+  --bs-btn-hover-color:rgba(255,255,255,.95);
+  --bs-btn-hover-bg:rgba(255,255,255,.12);
+  --bs-btn-hover-border-color:rgba(255,255,255,.35);
+  --bs-btn-active-color:rgba(255,255,255,.95);
+  --bs-btn-active-bg:rgba(255,255,255,.16);
+  --bs-btn-active-border-color:rgba(255,255,255,.35);
+  --bs-btn-disabled-color:rgba(255,255,255,.45);
+  --bs-btn-disabled-border-color:rgba(255,255,255,.2);
+  --bs-btn-focus-shadow-rgb:255,255,255;
 }

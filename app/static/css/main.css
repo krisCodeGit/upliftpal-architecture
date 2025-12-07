@@ -400,7 +400,11 @@ pre{
   width:min(100%, 820px);
   max-width:820px;
   margin:0 auto;
-  padding:3rem 1.5rem;
+  padding:3.5rem 1.5rem 4rem;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:clamp(1.5rem, 3vw, 2.5rem);
 }
 .hero-logo-shell{
   padding:0;
@@ -417,6 +421,7 @@ pre{
   text-transform:none;
   max-width:760px;
   margin:0 auto;
+  text-align:center;
 }
 .hero-subcopy{
   max-width:640px;
@@ -424,7 +429,8 @@ pre{
   font-size:1.05rem;
   line-height:1.6;
   font-style:italic;
-  margin:1rem auto 0;
+  margin:0 auto;
+  text-align:center;
 }
 .hero-ticker{
   background:#0a0a0a;
@@ -476,6 +482,11 @@ pre{
 .cta-row{
   width:100%;
   flex-wrap:wrap;
+  justify-content:center;
+  gap:clamp(.75rem, 2vw, 1.5rem);
+}
+.hero .cta-row{
+  margin-top:clamp(1.5rem, 4vw, 3rem);
 }
 .hero-pillars{
   margin-top:1rem;
@@ -848,13 +859,13 @@ textarea.form-control{ min-height:90px; }
 }
 
 .pal-chat-avatar{
-  width:46px;
-  height:46px;
-  border-radius:18px;
+  width:52px;
+  height:52px;
+  border-radius:20px;
   overflow:visible;
   border:none;
   background:transparent;
-  box-shadow:0 0 18px rgba(110,255,210,.9), 0 0 36px rgba(160,255,230,.5);
+  box-shadow:0 0 20px rgba(110,255,210,.75), 0 0 40px rgba(160,255,230,.45);
   position:relative;
   isolation:isolate;
   display:flex;
@@ -864,20 +875,21 @@ textarea.form-control{ min-height:90px; }
 .pal-chat-avatar::before{
   content:"";
   position:absolute;
-  inset:-12px;
-  border-radius:inherit;
-  background:radial-gradient(circle, rgba(110,255,210,.45), rgba(8,12,18,0));
-  filter:blur(6px);
-  opacity:.95;
+  inset:-18px;
+  border-radius:999px;
+  background:radial-gradient(circle, rgba(110,255,210,.35), rgba(8,12,18,0));
+  filter:blur(12px);
+  opacity:.9;
   z-index:0;
   pointer-events:none;
 }
 .pal-chat-avatar img{
-  width:100%;
-  height:100%;
+  width:92%;
+  height:92%;
   object-fit:contain;
   position:relative;
   z-index:1;
+  filter:drop-shadow(0 4px 10px rgba(0,0,0,.45));
 }
 .pal-chat-head{
   padding-bottom:0;
@@ -1187,10 +1199,11 @@ textarea.form-control{ min-height:90px; }
   .hero-canvas{
     min-height:auto;
     margin-top:1rem;
-    padding:3.5rem 1.25rem 2.75rem;
+    padding:3.75rem 1.25rem 3rem;
   }
   .hero-content{
-    padding:2rem 1rem;
+    padding:2.25rem 1rem 3rem;
+    gap:1.75rem;
   }
   .hero-tagline{
     font-size:1.45rem;
@@ -1247,14 +1260,15 @@ textarea.form-control{ min-height:90px; }
     padding:4.5rem .75rem 3rem;
   }
   .hero-canvas{
-    padding:3rem 1rem 2.25rem;
+    padding:3.25rem 1rem 2.5rem;
     border-radius:24px;
     overflow:visible;
     width:100%;
     margin:0 auto;
   }
   .hero-content{
-    padding:1rem 0.25rem;
+    padding:1.5rem 0.25rem 2.5rem;
+    gap:1.25rem;
     max-width:none;
     width:100%;
   }

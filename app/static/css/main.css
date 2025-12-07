@@ -1247,7 +1247,8 @@ textarea.form-control{ min-height:90px; }
   border:0;
 }
 .btn-upload{
-  min-width:200px;
+  min-width:auto;
+  width:auto;
   display:inline-flex;
   align-items:center;
   justify-content:center;

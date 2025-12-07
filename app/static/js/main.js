@@ -695,13 +695,18 @@ const hydrateCoachPanels = () => {
 const hydrateVision = () => {
   const form = document.querySelector("[data-role='vision-form']");
   const target = document.getElementById("visionResult");
-  const fileInput = form ? form.querySelector("#referencePhoto") : null;
+  if (!form || !target) return;
+  const fileInput = form.querySelector("#referencePhoto");
+  const weeksSelect = form.querySelector("[data-role='vision-weeks']");
   const previewWrapper = document.querySelector("[data-role='vision-upload-preview']");
   const previewImg = previewWrapper ? previewWrapper.querySelector("img") : null;
+  const generatedWrapper = document.querySelector("[data-role='vision-generated']");
+  const generatedImg = generatedWrapper ? generatedWrapper.querySelector("img") : null;
   const resetPreview = () => {
-    if (!previewWrapper || !previewImg) return;
-    previewWrapper.hidden = true;
-    previewImg.removeAttribute("src");
+    if (previewWrapper && previewImg) {
+      previewWrapper.hidden = true;
+      previewImg.removeAttribute("src");
+    }
   };
   const showPreview = (file) => {
     if (!previewWrapper || !previewImg || !file) return;
@@ -712,39 +717,98 @@ const hydrateVision = () => {
     };
     reader.readAsDataURL(file);
   };
-  if (!form || !target) return;
+  const setGenerated = (src) => {
+    if (!generatedWrapper || !generatedImg) return;
+    if (src) {
+      generatedImg.src = src;
+      generatedWrapper.hidden = false;
+    } else {
+      generatedWrapper.hidden = true;
+      generatedImg.removeAttribute("src");
+    }
+  };
+  const renderStatus = (html) => {
+    target.innerHTML = html;
+  };
+  const renderAnalyzing = () => {
+    renderStatus(`
+      <div class="pal-chat-spinner">
+        <div class="spinner-border spinner-border-sm" role="status"></div>
+        <span>Analyzing your photo and projecting your future appearance…</span>
+      </div>
+    `);
+  };
+  const renderError = (message) => {
+    renderStatus(
+      `<span class="microcopy text-warning">${message || "I'm experiencing issues with live AI analysis at this time. Please re-try with a well-lit photo under 10MB."}</span>`
+    );
+  };
+  const submitVision = async () => {
+    const file = fileInput && fileInput.files && fileInput.files[0];
+    if (!file) {
+      renderStatus(`<span class="microcopy">Pal will drop your future projection right here.</span>`);
+      return;
+    }
+    if (form.dataset.visionBusy === "true") return;
+    form.dataset.visionBusy = "true";
+    renderAnalyzing();
+    setGenerated(null);
+    const fd = new FormData(form);
+    try {
+      const res = await fetch(form.action, { method: "POST", body: fd });
+      const payload = await res.json();
+      if (!res.ok || payload.error) {
+        renderError(
+          payload.error ||
+            "I'm experiencing issues with live AI analysis at this time. Please re-try with a photo of you that is well lit and under 10MB."
+        );
+        return;
+      }
+      if (payload.image) {
+        setGenerated(`data:image/png;base64,${payload.image}`);
+      } else {
+        setGenerated(null);
+      }
+      let html = "";
+      if (payload.notice) {
+        html += `<div class="microcopy mb-2">${payload.notice}</div>`;
+      }
+      if (payload.preview) {
+        html += `<pre class="ai-output small">${payload.preview}</pre>`;
+      } else {
+        html += `<p class="microcopy mb-0">Pal is dialing in your plan.</p>`;
+      }
+      renderStatus(html);
+    } catch (error) {
+      renderError(`[AI delay] ${error.message}`);
+    } finally {
+      form.dataset.visionBusy = "false";
+    }
+  };
   if (fileInput) {
     fileInput.addEventListener("change", (event) => {
       const file = event.target.files && event.target.files[0];
       if (!file) {
         resetPreview();
+        setGenerated(null);
+        renderStatus(`<span class="microcopy">Pal will drop your future projection right here.</span>`);
         return;
       }
       showPreview(file);
+      submitVision();
     });
   }
-  form.addEventListener("submit", async (event) => {
+  if (weeksSelect) {
+    weeksSelect.addEventListener("change", () => {
+      const file = fileInput && fileInput.files && fileInput.files[0];
+      if (file) {
+        submitVision();
+      }
+    });
+  }
+  form.addEventListener("submit", (event) => {
     event.preventDefault();
-    target.innerHTML = `<span class="microcopy">Pal AI is generating a preview of your future appearance—give it a few seconds...</span>`;
-    const fd = new FormData(form);
-    try {
-      const res = await fetch(form.action, { method: "POST", body: fd });
-      const payload = await res.json();
-      let html = "";
-      if (payload.error) {
-        html += `<div class="microcopy text-warning mb-2">${payload.error}</div>`;
-      }
-      if (payload.notice) {
-        html += `<div class="microcopy mb-2">${payload.notice}</div>`;
-      }
-      if (payload.image) {
-        html += `<div class="ai-image mb-3"><img src="data:image/png;base64,${payload.image}" alt="Future self render"></div>`;
-      }
-      html += `<pre class="ai-output small">${payload.preview || "[No preview available]"} </pre>`;
-      target.innerHTML = html;
-    } catch (error) {
-      target.innerHTML = `<span class="microcopy">[AI delay] ${error.message}</span>`;
-    }
+    submitVision();
   });
 };
 

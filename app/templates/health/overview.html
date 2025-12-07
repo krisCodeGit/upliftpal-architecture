@@ -77,11 +77,6 @@
                 </select>
               </div>
             </div>
-            <div class="mt-3">
-              <input type="file" name="physique_photo" id="physiquePhoto" class="input-visually-hidden" accept="image/*">
-              <label for="physiquePhoto" class="btn btn-upload btn-glass text-white">Snap or upload photo</label>
-              <small class="microcopy d-block mt-1">Optional—helps fine-tune your macro guidance.</small>
-            </div>
             <button class="btn btn-outline-primary btn-glass mt-3" type="submit">Refresh macros</button>
           </form>
           <div class="mt-3" data-role="macro-upload-preview" hidden>
@@ -99,6 +94,49 @@
     </div>
   </div>
   <div class="col-lg-6">
+    <div class="card h-100" id="vision">
+      <div class="card-body">
+        <p class="eyebrow mb-1">Visualize</p>
+        <h5 class="card-title card-title-white mb-3">See your future appearance</h5>
+        <p class="microcopy">Snap or upload a clear, well-lit photo and Pal will auto-generate your projected look.</p>
+        <form method="post" action="{{ url_for('health.vision') }}" data-role="vision-form" enctype="multipart/form-data" class="row g-3 align-items-end">
+          <div class="col-sm-5">
+            <label class="form-label">Timeline</label>
+            <select name="weeks" class="form-select input-visual" data-role="vision-weeks">
+              <option value="8">8 weeks</option>
+              <option value="12" selected>12 weeks</option>
+              <option value="16">16 weeks</option>
+              <option value="24">24 weeks</option>
+            </select>
+          </div>
+          <div class="col-sm-7">
+            <input type="file" name="reference_photo" id="referencePhoto" class="input-visually-hidden" accept="image/*">
+            <label for="referencePhoto" class="btn btn-upload btn-glass text-amber w-100">Snap or upload photo</label>
+            <small class="microcopy d-block mt-1">Pal starts processing as soon as your photo loads (max 10MB) — your future self appears in seconds.</small>
+          </div>
+        </form>
+        <div class="mt-3" data-role="vision-generated" hidden>
+          <p class="microcopy mb-2">Pal's projection:</p>
+          <div class="ai-image ai-image--thumb">
+            <img alt="Future appearance preview" style="max-width: 260px; height: auto;" />
+          </div>
+        </div>
+        <div id="visionResult" class="ai-output ai-text reading-panel mt-3">
+          <span class="microcopy">Pal will drop your future projection right here.</span>
+        </div>
+        <div class="mt-3" data-role="vision-upload-preview" hidden>
+          <p class="microcopy mb-2">Your upload:</p>
+          <div class="ai-image ai-image--thumb">
+            <img alt="Reference preview" style="max-width: 220px; height: auto;" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mt-1">
+  <div class="col-12">
     <div class="card h-100">
       <div class="card-body">
         <p class="eyebrow mb-1">Meal Lab</p>
@@ -180,43 +218,4 @@
   </div>
 </div>
 
-<div class="row g-3 mt-1">
-  <div class="col-12">
-    <div class="card h-100" id="vision">
-      <div class="card-body">
-        <p class="eyebrow mb-1">Visualize</p>
-        <h5 class="card-title card-title-white mb-3">See your future appearance</h5>
-        <p class="microcopy">Choose a timeline and, if you want Pal to personalize the projection, add a clear, well-lit snapshot (face, body, or abs).</p>
-        <form method="post" action="{{ url_for('health.vision') }}" data-role="vision-form" enctype="multipart/form-data" class="row g-3 align-items-end">
-          <div class="col-sm-4">
-            <label class="form-label">Timeline</label>
-            <select name="weeks" class="form-select input-visual">
-              <option value="8">8 weeks</option>
-              <option value="12" selected>12 weeks</option>
-              <option value="16">16 weeks</option>
-              <option value="24">24 weeks</option>
-            </select>
-          </div>
-          <div class="col-sm-5">
-            <input type="file" name="reference_photo" id="referencePhoto" class="input-visually-hidden" accept="image/*">
-            <label for="referencePhoto" class="btn btn-upload btn-glass text-white">Snap or upload photo</label>
-            <small class="microcopy d-block mt-1">Fresh, clear lighting makes the private AI render pop.</small>
-          </div>
-          <div class="col-sm-3">
-            <button class="btn btn-outline-primary btn-glass" type="submit">Preview look</button>
-          </div>
-        </form>
-        <div class="mt-3" data-role="vision-upload-preview" hidden>
-          <p class="microcopy mb-2">Your upload (local preview only):</p>
-          <div class="ai-image ai-image--thumb">
-            <img alt="Reference preview" style="max-width: 220px; height: auto;" />
-          </div>
-        </div>
-        <div id="visionResult" class="ai-output ai-text reading-panel mt-3">
-          <span class="microcopy">Bring your future self into focus in seconds.</span>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
 {% endblock %}

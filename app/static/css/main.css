@@ -765,11 +765,26 @@ textarea.form-control{ min-height:90px; }
   border:1px solid rgba(255,255,255,.25);
   background:rgba(8,12,18,.75);
   box-shadow:0 0 14px rgba(110,255,210,.9), 0 0 32px rgba(160,255,230,.5);
+  position:relative;
+  isolation:isolate;
+}
+.pal-chat-avatar::before{
+  content:"";
+  position:absolute;
+  inset:-8px;
+  border-radius:inherit;
+  background:radial-gradient(circle, rgba(110,255,210,.45), rgba(8,12,18,0));
+  filter:blur(6px);
+  opacity:.95;
+  z-index:0;
+  pointer-events:none;
 }
 .pal-chat-avatar img{
   width:100%;
   height:100%;
   object-fit:cover;
+  position:relative;
+  z-index:1;
 }
 .pal-chat-head{
   padding-bottom:0;
@@ -790,6 +805,12 @@ textarea.form-control{ min-height:90px; }
   height:44px;
   padding:0;
   border-radius:50%;
+}
+.btn-icon.btn-chat-send{
+  width:auto;
+  min-width:72px;
+  padding:0 1.1rem;
+  border-radius:18px;
 }
 .pal-chat-spinner{
   display:flex;
@@ -1256,4 +1277,14 @@ textarea.form-control{ min-height:90px; }
 }
 .card-dashboard .btn-pill-mini{
   padding:.15rem .65rem;
+}
+@media (max-width:600px){
+  .card-dashboard .btn-pill-mini{
+    font-size:.92rem;
+    padding:.32rem 1rem;
+  }
+  .card-dashboard .btn-pill-mini .btn-action,
+  .card-dashboard .btn-pill-mini .btn-destination{
+    font-size:1em;
+  }
 }

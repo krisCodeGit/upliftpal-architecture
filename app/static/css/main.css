@@ -793,6 +793,8 @@ textarea.form-control{ min-height:90px; }
   font-size:clamp(.84rem, 2.3vw, .96rem);
   margin-bottom:0;
   font-weight:600;
+  font-family:"Caveat","Segoe Script","Bradley Hand",cursive;
+  letter-spacing:.02em;
 }
 .pal-chat-form textarea{
   font-size:.95rem;

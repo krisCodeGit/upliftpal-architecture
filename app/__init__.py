@@ -4,6 +4,7 @@ import os
 import logging
 import logging.config
 import threading
+import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from datetime import datetime, timedelta
@@ -12,6 +13,7 @@ from flask import Flask, request, jsonify, session
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager, login_required
 from dotenv import load_dotenv
+from sqlalchemy import event
 from werkzeug.exceptions import RequestEntityTooLarge
 
 
@@ -70,6 +72,28 @@ def _configure_logging(app: Flask):
     )
     logging.getLogger("upliftpal").info("AI logging enabled. Writing to %s", log_file)
 
+def _configure_sqlite_performance(app: Flask):
+    uri = app.config.get("SQLALCHEMY_DATABASE_URI", "") or ""
+    if not uri.startswith("sqlite"):
+        return
+
+    def _set_sqlite_pragmas(dbapi_connection, connection_record):
+        if not isinstance(dbapi_connection, sqlite3.Connection):
+            return
+        cursor = dbapi_connection.cursor()
+        try:
+            cursor.execute("PRAGMA journal_mode=WAL;")
+            cursor.execute("PRAGMA synchronous=NORMAL;")
+        finally:
+            cursor.close()
+
+    with app.app_context():
+        engine = db.engine
+        if getattr(engine, "_upliftpal_sqlite_pragmas", False):
+            return
+        event.listen(engine, "connect", _set_sqlite_pragmas)
+        engine._upliftpal_sqlite_pragmas = True
+
 def create_app(test_config=None):
     load_dotenv()
     app = Flask(__name__, template_folder="templates", static_folder="static")
@@ -81,6 +105,7 @@ def create_app(test_config=None):
     login_manager.init_app(app)
 
     _configure_logging(app)
+    _configure_sqlite_performance(app)
 
     from app.blueprints.auth.routes import auth_bp
     from app.blueprints.wealth.routes import wealth_bp

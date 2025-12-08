@@ -5,8 +5,9 @@ venv/
 .env
 # Ignore dev version of db from committing to Git for Production
 instance/upliftpal.db
+instance/upliftpal.db-shm
+instance/upliftpal.db-wal
 logs/
 __pycache__/
 *.pyc
 *.DS_Store
-

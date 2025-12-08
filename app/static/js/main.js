@@ -64,8 +64,16 @@ const formatMealTable = (block = "") => {
     .filter((cells) => cells.some((cell) => cell.replace(/[-\s]/g, "")));
   if (!rows.length) return "";
   const isSeparator = (cells) => cells.every((cell) => /^-+$/.test(cell.replace(/\s+/g, "")));
-  const header = rows[0];
-  const bodyRows = rows.slice(1).filter((row) => !isSeparator(row));
+  let header = rows[0];
+  let bodyRows = rows.slice(1).filter((row) => !isSeparator(row));
+  const quantityIndex = header.findIndex((cell) => /quantity/i.test(cell));
+  if (quantityIndex !== -1 && header.length > 1) {
+    const columnOrder = header.map((_, idx) => idx).filter((idx) => idx !== quantityIndex);
+    columnOrder.push(quantityIndex);
+    const reorder = (row) => columnOrder.map((idx) => row[idx] ?? "");
+    header = reorder(header);
+    bodyRows = bodyRows.map(reorder);
+  }
   const colCount = Math.max(header.length, ...bodyRows.map((row) => row.length));
   const normalize = (row) => {
     const copy = [...row];
@@ -106,6 +114,37 @@ const formatMealAnalysis = (text = "") => {
   return `<p>${cleanText(text)}</p>`;
 };
 
+const initMealTableScrollHints = (root = document) => {
+  const wrappers = root.querySelectorAll(".meal-table-wrapper");
+  wrappers.forEach((wrapper) => {
+    if (!wrapper || wrapper.dataset.scrollInit === "true") return;
+    wrapper.dataset.scrollInit = "true";
+    const updateHint = () => {
+      const overflow = wrapper.scrollWidth > wrapper.clientWidth + 2;
+      if (!overflow) {
+        delete wrapper.dataset.scrollable;
+        delete wrapper.dataset.scrollEnd;
+        return;
+      }
+      wrapper.dataset.scrollable = "true";
+      const atEnd = wrapper.scrollLeft + wrapper.clientWidth >= wrapper.scrollWidth - 4;
+      if (atEnd) {
+        wrapper.dataset.scrollEnd = "true";
+      } else {
+        delete wrapper.dataset.scrollEnd;
+      }
+    };
+    updateHint();
+    wrapper.addEventListener("scroll", updateHint);
+    if (typeof ResizeObserver !== "undefined") {
+      const observer = new ResizeObserver(updateHint);
+      observer.observe(wrapper);
+    } else {
+      window.addEventListener("resize", updateHint);
+    }
+  });
+};
+
 const renderMacroResult = (container, data) => {
   if (!container) return;
   const stats = data.macros || data;
@@ -138,6 +177,7 @@ const renderMealResult = (container, text, imageUrl) => {
     html += `<div class="ai-image"><img src="data:image/png;base64,${imageUrl}" alt="Meal render"></div>`;
   }
   container.innerHTML = html;
+  initMealTableScrollHints(container);
 };
 
 const attachForms = () => {

@@ -1450,6 +1450,8 @@ textarea.form-control{ min-height:90px; }
   border-radius:14px;
   overflow-x:auto;
   background:rgba(0,0,0,.2);
+  position:relative;
+  scrollbar-width:thin;
 }
 .meal-table{
   width:100%;
@@ -1478,6 +1480,36 @@ textarea.form-control{ min-height:90px; }
   text-transform:uppercase;
   color:rgba(255,255,255,.7);
   margin-bottom:.3rem;
+}
+.meal-table-wrapper[data-scrollable="true"]::after{
+  content:"";
+  position:absolute;
+  top:0;
+  right:0;
+  bottom:0;
+  width:56px;
+  pointer-events:none;
+  background:linear-gradient(270deg, rgba(8,8,10,.95), rgba(8,8,10,0));
+  border-radius:inherit;
+  opacity:.85;
+  transition:opacity .2s ease;
+}
+.meal-table-wrapper[data-scrollable="true"]::before{
+  content:"Swipe →";
+  position:absolute;
+  right:.75rem;
+  bottom:.35rem;
+  font-size:.68rem;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  color:rgba(255,255,255,.75);
+  pointer-events:none;
+  opacity:.9;
+  transition:opacity .2s ease;
+}
+.meal-table-wrapper[data-scroll-end="true"]::after,
+.meal-table-wrapper[data-scroll-end="true"]::before{
+  opacity:0;
 }
 .input-visually-hidden,
 .sr-only{

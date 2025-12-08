@@ -252,9 +252,16 @@ def vision():
         goal,
         level,
         weeks_value,
-        target_weight=target_weight_value,
-        gender=gender,
         reference_photo=photo_bytes,
         reference_mime=photo_mime,
+        target_weight=target_weight_value,
+        gender=gender,
     )
-    return {"preview": preview, "image": render, "error": render_error}
+    notice = None
+    if render and render_error:
+        notice = render_error
+        render_error = None
+    response = {"preview": preview, "image": render, "error": render_error}
+    if notice:
+        response["notice"] = notice
+    return response

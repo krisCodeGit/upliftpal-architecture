@@ -20,6 +20,7 @@ logger = logging.getLogger("upliftpal.ai")
 KEYAI_API_BASE = os.getenv("KEYAI_API_BASE", "https://api.kie.ai")
 KEYAI_UPLOAD_ENDPOINT = os.getenv("KEYAI_UPLOAD_ENDPOINT", "https://kieai.redpandaai.co/api/file-base64-upload")
 KEYAI_IMAGE_EDIT_MODEL = os.getenv("KEYAI_IMAGE_EDIT_MODEL", "")
+KEYAI_IMAGE_PROVIDER = (os.getenv("KEYAI_IMAGE_PROVIDER") or "").strip().lower()
 PERPLEXITY_API_URL = os.getenv("PERPLEXITY_API_URL", "https://api.perplexity.ai/chat/completions")
 ET_ZONE = ZoneInfo("America/New_York")
 
@@ -913,8 +914,23 @@ def _image_edit_provider() -> str:
 def _openai_image_configured() -> bool:
     return bool(os.getenv("OPENAI_IMAGE_EDIT_MODEL"))
 
+def _normalized_keyai_provider(value: str | None) -> str:
+    normalized = (value or "").strip().lower()
+    if normalized in {"", "flux", "kontext"}:
+        return "flux"
+    if normalized.startswith("seedream"):
+        return "seedream"
+    return normalized
+
+def _keyai_model_configs() -> List[tuple[str, str]]:
+    model = (KEYAI_IMAGE_EDIT_MODEL or "").strip()
+    if not model:
+        return []
+    provider = _normalized_keyai_provider(KEYAI_IMAGE_PROVIDER)
+    return [(provider, model)]
+
 def _keyai_image_configured() -> bool:
-    return bool(os.getenv("KEYAI_API_KEY") and KEYAI_IMAGE_EDIT_MODEL)
+    return bool(os.getenv("KEYAI_API_KEY") and _keyai_model_configs())
 
 def _image_provider_sequence() -> List[str]:
     provider = _image_edit_provider()
@@ -1056,7 +1072,7 @@ def _keyai_fetch_image(url: str) -> Optional[str]:
         logger.warning("KeyAI image download failed url=%s error=%s", url, exc)
         return None
 
-def _keyai_poll_result(task_id: str, *, attempts: int = 10, delay: float = 2.5) -> Tuple[Optional[str], Optional[str]]:
+def _keyai_poll_result(task_id: str, *, attempts: int = 18, delay: float = 3.0) -> Tuple[Optional[str], Optional[str]]:
     params = {"taskId": task_id}
     for attempt in range(attempts):
         try:
@@ -1098,8 +1114,177 @@ def _keyai_poll_result(task_id: str, *, attempts: int = 10, delay: float = 2.5) 
     logger.warning("KeyAI task timed out task_id=%s", task_id)
     return None, "KeyAI task timed out"
 
-def _keyai_generate_flux(prompt: str, aspect_ratio: str, input_image: Optional[str]) -> Tuple[Optional[str], Optional[str]]:
-    model = KEYAI_IMAGE_EDIT_MODEL or ""
+
+_SEEDREAM_STATUS_ENDPOINTS: List[tuple[str, str, str]] = [
+    ("GET", "/api/v1/jobs/recordInfo", "params"),
+    ("POST", "/api/v1/jobs/queryTask", "json"),
+    ("GET", "/api/v1/jobs/taskInfo", "params"),
+    ("GET", "/api/v1/jobs/getTask", "params"),
+]
+
+
+def _seedream_request(url: str, method: str, payload_type: str, task_id: str) -> Optional[dict]:
+    kwargs = {"headers": _keyai_headers(), "timeout": 45}
+    if payload_type == "json":
+        kwargs["json"] = {"taskId": task_id}
+    else:
+        kwargs["params"] = {"taskId": task_id}
+    try:
+        response = httpx.request(method, url, **kwargs)
+        if response.status_code == 404:
+            logger.debug("Seedream endpoint unavailable url=%s", url)
+            return None
+        response.raise_for_status()
+        return response.json()
+    except httpx.HTTPStatusError as exc:
+        status = exc.response.status_code if exc.response else "n/a"
+        if status == 401:
+            raise KeyAIAuthError("Seedream authentication failed")
+        if status != 404:
+            logger.warning("Seedream status error url=%s status=%s", url, status)
+        return None
+    except Exception as exc:
+        logger.warning("Seedream status request failed url=%s error=%s", url, exc)
+        return None
+
+
+def _seedream_extract_url(source) -> Optional[str]:
+    if isinstance(source, str):
+        text = source.strip()
+        if text.startswith("http"):
+            return text
+        if (text.startswith("{") and text.endswith("}")) or (text.startswith("[") and text.endswith("]")):
+            try:
+                decoded = json.loads(text)
+                return _seedream_extract_url(decoded)
+            except Exception:
+                return None
+        return None
+    if isinstance(source, dict):
+        for key in ("resultImageUrl", "originImageUrl", "imageUrl", "image_url", "url"):
+            value = source.get(key)
+            found = _seedream_extract_url(value)
+            if found:
+                return found
+        for key in ("images", "imageUrls", "image_urls", "resultUrls", "result", "resultJson", "output", "data"):
+            value = source.get(key)
+            found = _seedream_extract_url(value)
+            if found:
+                return found
+    if isinstance(source, list):
+        for item in source:
+            found = _seedream_extract_url(item)
+            if found:
+                return found
+    return None
+
+
+def _seedream_status_label(data: dict) -> str:
+    raw = (
+        data.get("status")
+        or data.get("taskStatus")
+        or data.get("state")
+        or data.get("jobStatus")
+        or data.get("successFlag")
+    )
+    if raw is None:
+        return ""
+    if isinstance(raw, (int, float)):
+        return str(int(raw))
+    return str(raw).strip().lower()
+
+
+def _seedream_poll_result(task_id: str, *, attempts: int = 20, delay: float = 3.0) -> Tuple[Optional[str], Optional[str]]:
+    if not task_id:
+        return None, "Seedream task id missing"
+    for attempt in range(attempts):
+        payload: Optional[dict] = None
+        for method, path, payload_type in _SEEDREAM_STATUS_ENDPOINTS:
+            url = f"{KEYAI_API_BASE}{path}"
+            payload = _seedream_request(url, method, payload_type, task_id)
+            if payload is not None:
+                break
+        if not payload:
+            time.sleep(delay)
+            continue
+        code = payload.get("code", 200)
+        if code != 200:
+            message = payload.get("message") or payload.get("msg") or "Seedream status error"
+            if code == 401:
+                raise KeyAIAuthError(message)
+            logger.warning("Seedream status failed task_id=%s code=%s message=%s", task_id, code, message)
+            time.sleep(delay)
+            continue
+        data = payload.get("data") or {}
+        image_url = _seedream_extract_url(data)
+        status = _seedream_status_label(data)
+        if status in {"success", "finished", "done", "complete", "completed", "1"}:
+            if image_url:
+                return _keyai_fetch_image(image_url), None
+            logger.warning("Seedream reported success but no image url task_id=%s", task_id)
+        if status in {"fail", "failed", "failure", "error", "timeout", "cancelled", "-1"}:
+            message = (
+                data.get("failMsg")
+                or data.get("errorMessage")
+                or data.get("message")
+                or "Seedream task failed"
+            )
+            return None, message
+        time.sleep(delay)
+    logger.warning("Seedream task timed out task_id=%s", task_id)
+    return None, "Seedream task timed out"
+
+
+def _keyai_generate_seedream(
+    prompt: str,
+    aspect_ratio: str,
+    input_image: Optional[str],
+    *,
+    model: str,
+) -> Tuple[Optional[str], Optional[str]]:
+    if not input_image:
+        return None, "Seedream requires a reference image"
+    payload = {
+        "model": model,
+        "input": {
+            "prompt": prompt,
+            "image_urls": [input_image],
+            "aspect_ratio": aspect_ratio or "3:4",
+            "quality": "basic",
+        },
+    }
+    try:
+        response = httpx.post(
+            f"{KEYAI_API_BASE}/api/v1/jobs/createTask",
+            headers=_keyai_headers(),
+            json=payload,
+            timeout=60,
+        )
+        response.raise_for_status()
+        body = response.json()
+    except Exception as exc:
+        logger.warning("Seedream generation call failed: %s", exc)
+        return None, f"Seedream request failed: {exc}"
+    code = body.get("code", 200)
+    if code != 200:
+        msg = body.get("message") or body.get("msg") or "Seedream generation error"
+        if code == 401:
+            raise KeyAIAuthError(msg)
+        logger.warning("Seedream generation error code=%s msg=%s payload=%s", code, msg, body)
+        return None, f"Seedream request failed: {msg}"
+    task_id = ((body.get("data") or {}).get("taskId") or "").strip()
+    if not task_id:
+        logger.warning("Seedream generation missing taskId payload=%s", body)
+        return None, "Seedream did not provide a task id"
+    return _seedream_poll_result(task_id)
+
+def _keyai_generate_flux(
+    prompt: str,
+    aspect_ratio: str,
+    input_image: Optional[str],
+    *,
+    model: str,
+) -> Tuple[Optional[str], Optional[str]]:
     if not model:
         logger.warning("KeyAI image model not configured")
         return None, "KeyAI model not configured"
@@ -1139,35 +1324,45 @@ def _keyai_generate_flux(prompt: str, aspect_ratio: str, input_image: Optional[s
     return _keyai_poll_result(task_id)
 
 def _generate_keyai_body_render(
-    goal: str,
-    level: str,
-    weeks: int,
+    prompt: str,
     reference_photo: bytes | None,
     reference_mime: str | None,
-    target_weight: Optional[float] = None,
-    gender: Optional[str] = None,
 ) -> Tuple[Optional[str], Optional[str]]:
-    gender_hint = ""
-    if gender:
-        gender_hint = f" Subject identifies as {gender}. Keep gender expression and facial structure consistent."
-    weight_hint = ""
-    if target_weight:
-        weight_hint = f" Project the subject trending toward roughly {target_weight:.0f} lbs with healthier body composition."
-    prompt = (
-        f"Body recomposition forecast after {weeks} weeks focused on {goal} goals at a {level} training level. "
-        f"{weight_hint} "
-        "Warm, flattering studio lighting with confident yet natural posture, photoreal portrait framing. "
-        "Enhance the existing physique instead of rebuilding it—keep the original body proportions, skin tone, and overall style from the reference photo. "
-        "If the reference presents as feminine, keep feminine waist-to-hip ratio, natural bust, and lean athletic arms; avoid adding bulky male torsos, exaggerated traps, or veiny bodybuilder arms. "
-        "If the reference presents as masculine, keep the masculine frame. Do not change gender."
-        f"{gender_hint}"
-    )
+    configs = _keyai_model_configs()
+    if not configs:
+        return None, "KeyAI model not configured"
     input_image = None
     if reference_photo:
         input_image = _keyai_upload_reference(reference_photo, reference_mime)
         if not input_image:
             return None, "KeyAI reference upload failed"
-    return _keyai_generate_flux(prompt, aspect_ratio="3:4", input_image=input_image)
+    last_error: Optional[str] = None
+    for provider, model in configs:
+        if provider == "seedream":
+            render, error = _keyai_generate_seedream(
+                prompt,
+                aspect_ratio="3:4",
+                input_image=input_image,
+                model=model,
+            )
+        else:
+            render, error = _keyai_generate_flux(
+                prompt,
+                aspect_ratio="3:4",
+                input_image=input_image,
+                model=model,
+            )
+        if render:
+            logger.info("KeyAI render success provider=%s model=%s", provider, model)
+            return render, None
+        last_error = error or f"{provider} render unavailable"
+        logger.warning(
+            "KeyAI provider failed provider=%s model=%s error=%s",
+            provider,
+            model,
+            last_error,
+        )
+    return None, last_error
 
 def generate_body_render(
     goal: str,
@@ -1175,23 +1370,30 @@ def generate_body_render(
     weeks: int,
     reference_photo: bytes | None = None,
     reference_mime: str | None = None,
-    target_weight: Optional[float] = None,
-    gender: Optional[str] = None,
+    target_weight: float | None = None,
+    gender: str | None = None,
 ) -> Tuple[Optional[str], Optional[str]]:
-    gender_text = ""
-    if gender:
-        gender_text = f" Subject identifies as {gender}; keep that expression, wardrobe energy, and silhouette intact."
-    weight_text = ""
+    goal_desc = goal or "recomp"
+    level_desc = level or "intermediate"
+    context_bits: List[str] = []
     if target_weight:
-        weight_text = f" Show them trending toward approximately {target_weight:.0f} lbs with visible yet realistic progress."
+        target_label = int(round(target_weight))
+        context_bits.append(f"target weight around {target_label} pounds")
+    gender_normalized = (gender or "").strip().lower()
+    if gender_normalized == "female":
+        context_bits.append("identifies as female and prefers feminine curves")
+    elif gender_normalized == "male":
+        context_bits.append("identifies as male and wants the masculine frame preserved")
+    elif gender_normalized == "nonbinary":
+        context_bits.append("identifies as non-binary and wants an androgynous presentation")
     base_prompt = (
-        f"Illustrate a realistic fitness transformation after {weeks} weeks for someone targeting {goal} at a {level} level. "
-        f"{weight_text} "
+        f"Illustrate a realistic fitness transformation after {weeks} weeks for someone targeting {goal_desc} at a {level_desc} level. "
         "Soft, flattering lighting, neutral studio background, highlight posture improvements and healthier tone. "
         "Enhance the subject's existing body type rather than replacing it—keep their clothing vibe, proportions, and skin tone. "
         "If the reference presents as feminine, emphasise a graceful, toned look with feminine curves and bust while avoiding bulky male torsos or overly vascular arms; if masculine, keep the masculine build. Do not change gender."
-        f"{gender_text}"
     )
+    if context_bits:
+        base_prompt += " The client " + " and ".join(context_bits) + "."
     if reference_photo:
         prompt = (
             base_prompt
@@ -1201,12 +1403,10 @@ def generate_body_render(
         prompt = base_prompt
     providers = _image_provider_sequence()
     logger.info(
-        "body render request goal=%s level=%s weeks=%s target_weight=%s gender=%s providers=%s with_reference=%s",
+        "body render request goal=%s level=%s weeks=%s providers=%s with_reference=%s",
         goal,
         level,
         weeks,
-        target_weight,
-        gender,
         providers,
         bool(reference_photo),
     )
@@ -1215,11 +1415,14 @@ def generate_body_render(
         logger.info("No image edit providers configured (IMAGE_EDIT_PROVIDER=%s); returning text preview", configured)
         return None, None
     keyai_reason: Optional[str] = None
+    openai_reason: Optional[str] = None
     for provider in providers:
         if provider == "keyai":
             try:
                 render, keyai_error = _generate_keyai_body_render(
-                    goal, level, weeks, reference_photo, reference_mime, target_weight, gender
+                    prompt,
+                    reference_photo,
+                    reference_mime,
                 )
             except KeyAIAuthError as exc:
                 logger.error("KeyAI authentication failed: %s", exc)
@@ -1254,6 +1457,7 @@ def generate_body_render(
                     return render, f"{keyai_reason}. Showing OpenAI fallback preview."
                 logger.info("OpenAI body render success goal=%s level=%s weeks=%s", goal, level, weeks)
                 return render, None
+            openai_reason = "OpenAI render unavailable"
             logger.warning(
                 "OpenAI body render unavailable goal=%s level=%s weeks=%s",
                 goal,
@@ -1261,4 +1465,6 @@ def generate_body_render(
                 weeks,
             )
     fallback_message = keyai_reason
+    if keyai_reason and openai_reason:
+        fallback_message = f"{keyai_reason}. {openai_reason}."
     return None, fallback_message

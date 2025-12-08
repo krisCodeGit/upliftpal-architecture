@@ -1072,7 +1072,7 @@ def _keyai_fetch_image(url: str) -> Optional[str]:
         logger.warning("KeyAI image download failed url=%s error=%s", url, exc)
         return None
 
-def _keyai_poll_result(task_id: str, *, attempts: int = 18, delay: float = 3.0) -> Tuple[Optional[str], Optional[str]]:
+def _keyai_poll_result(task_id: str, *, attempts: int = 20, delay: float = 3.0) -> Tuple[Optional[str], Optional[str]]:
     params = {"taskId": task_id}
     for attempt in range(attempts):
         try:

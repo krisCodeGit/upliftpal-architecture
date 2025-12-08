@@ -1,0 +1,137 @@
+<!-- Dedicated About & Contact page -->
+{% extends "base.html" %}
+{% block content %}
+<div class="about-page">
+  <section class="about-section">
+    <div class="card about-hero-card">
+      <p class="eyebrow mb-2 text-uppercase text-muted">About UpliftPal</p>
+      <h1 class="about-headline">Wall Street-grade gut checks plus on-call coaching.</h1>
+      <p class="about-lede">
+        UpliftPal is your AI pal for money moves and wellness wins. It sits quietly behind your day, giving you instant reads and
+        coaching so you can chase plays, stay strong, and still live your life.
+      </p>
+      <p class="about-lede">
+        Built by Wall Street technologists and high-performance coaches, Pal combines disciplined trading infrastructure with
+        athlete-grade accountability.
+      </p>
+    </div>
+  </section>
+
+  <section class="about-section">
+    <div class="card about-pillars-card">
+      <h2>We bring two engines together</h2>
+      <ul class="about-list">
+        <li><strong>0DTE Alpha Engine</strong> for high-impact trading support across options, stocks, and ETFs.</li>
+        <li><strong>Future-Self Generator</strong> for 4–8 week body previews with macros and adaptive training to match.</li>
+      </ul>
+      <p class="about-lede mb-0">One Pal, two pillars: wealth and health moving in the same direction.</p>
+    </div>
+  </section>
+
+  <div class="about-divider" aria-hidden="true">⸻</div>
+
+  <section class="about-section">
+    <div class="card about-mission-card">
+      <h2>Our Mission</h2>
+      <p>Help driven people make smarter decisions with less noise.</p>
+      <p>UpliftPal focuses on three things:</p>
+      <ul class="about-list">
+        <li><strong>Clarity</strong> – simple, actionable views of what to do next.</li>
+        <li><strong>Speed</strong> – strategies returned in under a second where possible.</li>
+        <li><strong>Time</strong> – less dashboard grind, more living your life.</li>
+      </ul>
+    </div>
+  </section>
+
+  <div class="about-divider" aria-hidden="true">⸻</div>
+
+  <section class="about-section">
+    <article class="bio-card card">
+      <div class="bio-photo">
+        <img src="{{ url_for('static', filename='img/about-kris.jpg') }}" alt="Headshot of Kris Rajesh" loading="lazy" decoding="async">
+      </div>
+      <div class="bio-content">
+        <p class="eyebrow text-muted mb-2">Founder</p>
+        <h3>Kris Rajesh</h3>
+        <p class="microcopy mb-3">Founder</p>
+        <p>
+          Kris Rajesh spent years shipping trading technology at JPMorgan, Credit Suisse, and UBS, working across front to back
+          investment banking platforms. Along the way he built an AI Pal for himself to balance the pace of Wall Street with daily HIIT
+          training.
+        </p>
+        <p>
+          Time quickly became his most important asset. The Pal helped him hit targets in both wealth and health without wasting it.
+          That personal system became the blueprint for UpliftPal.
+        </p>
+        <p>Kris brings:</p>
+        <ul class="about-list">
+          <li>Execution discipline from trading and production management.</li>
+          <li>A long-running commitment to fitness, including being a Fitness America finalist.</li>
+        </ul>
+        <p class="mb-0">This mix of financial precision and athlete discipline is the foundation of UpliftPal: simple, decisive, and built to help you move forward.</p>
+      </div>
+    </article>
+  </section>
+
+  <div class="about-divider" aria-hidden="true">⸻</div>
+
+  <section class="about-section about-grid">
+    <article class="bio-card card">
+      <div class="bio-photo">
+        <img src="{{ url_for('static', filename='img/about-austin.jpg') }}" alt="Headshot of Austin Head" loading="lazy" decoding="async">
+      </div>
+      <div class="bio-content">
+        <p class="eyebrow text-muted mb-2">Core Team</p>
+        <h3>Austin Head</h3>
+        <p class="microcopy mb-3">2x Guinness World Records Holder, Fitness Instructor</p>
+        <p>
+          Austin brings high-performance energy and real-world coaching experience to UpliftPal’s health side. As a two-time Guinness
+          World Records holder and fitness instructor, he understands how to drive big results while keeping the process sustainable.
+        </p>
+        <p class="mb-0">Austin is an inspiration to many, and his Mind &amp; Body workshops are highly regarded by New Yorkers.</p>
+      </div>
+    </article>
+  </section>
+
+  <section class="about-section about-grid">
+    <article class="bio-card card">
+      <div class="bio-photo">
+        <img src="{{ url_for('static', filename='img/about-chai.jpg') }}" alt="Headshot of Chai Kolavennu" loading="lazy" decoding="async">
+      </div>
+      <div class="bio-content">
+        <p class="eyebrow text-muted mb-2">Advisors</p>
+        <h3>Chai Kolavennu</h3>
+        <p class="microcopy mb-3">Investment Banking Senior Leader, Head of Collateral Management & Regulatory Technology</p>
+        <p>
+          Chai is a senior leader in investment banking technology with deep experience in collateral management and regulatory
+          platforms. He brings a rigorous view of risk, controls, and large-scale financial systems.
+        </p>
+        <p>As an advisor to UpliftPal, Chai supports:</p>
+        <ul class="about-list">
+          <li>How we think about risk and capital efficiency in trading workflows.</li>
+          <li>The design of resilient, institution-grade foundations.</li>
+          <li>Translating complex market structure into a clean, everyday experience.</li>
+        </ul>
+      </div>
+    </article>
+  </section>
+
+  <div class="about-divider" aria-hidden="true">⸻</div>
+
+  <section class="about-section">
+    <div class="card contact-panel">
+      <h2>Contact</h2>
+      <div class="row g-4">
+        <div class="col-md-6">
+          <p class="eyebrow text-muted mb-1">Business enquiries, partnerships, media</p>
+          <p class="mb-0"><a href="mailto:sales@upliftpal.com">sales@upliftpal.com</a></p>
+        </div>
+        <div class="col-md-6">
+          <p class="eyebrow text-muted mb-1">Customer support or technical issues</p>
+          <p class="mb-0"><a href="mailto:support@upliftpal.com">support@upliftpal.com</a></p>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

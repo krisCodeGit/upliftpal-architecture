@@ -205,7 +205,7 @@ def login():
     form = LoginForm()
     next_page = _safe_next(request.args.get("next"))
     if form.validate_on_submit():
-        email_value = form.email.data.strip().lower()
+        email_value = form.username.data.strip().lower()
         u = User.query.filter_by(email=email_value).first()
         if not u or not u.check_password(form.password.data):
             return render_template("auth/login.html", form=form, error="Invalid credentials")

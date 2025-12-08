@@ -10,12 +10,25 @@
         <form method="post" novalidate>
           {{ form.csrf_token }}
           <div class="mb-3">
-            {{ form.email.label(class="form-label") }}
-            {{ form.email(class="form-control", placeholder="you@example.com", aria_label="Email", autocomplete="username", inputmode="email") }}
+            {{ form.username.label(class="form-label") }}
+            {{ form.username(
+              class="form-control",
+              placeholder="you@example.com",
+              aria_label="Email",
+              autocomplete="username",
+              inputmode="email",
+              autocapitalize="none",
+              spellcheck="false"
+            ) }}
           </div>
           <div class="mb-3">
             {{ form.password.label(class="form-label") }}
-            {{ form.password(class="form-control", placeholder="Your password", aria_label="Password", autocomplete="current-password") }}
+            {{ form.password(
+              class="form-control",
+              placeholder="Your password",
+              aria_label="Password",
+              autocomplete="current-password"
+            ) }}
           </div>
           {{ form.submit(class="btn btn-primary btn-glass w-100 text-amber") }}
         </form>

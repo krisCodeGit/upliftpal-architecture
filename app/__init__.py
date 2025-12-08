@@ -175,6 +175,12 @@ def create_app(test_config=None):
         from flask import render_template
         return render_template("index.html")
 
+    @app.route("/about")
+    @login_required
+    def about_page():
+        from flask import render_template
+        return render_template("about.html")
+
     @app.route("/dashboard")
     def dashboard():
         from flask_login import current_user

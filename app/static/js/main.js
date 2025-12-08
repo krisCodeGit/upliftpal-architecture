@@ -938,7 +938,9 @@ const hydrateVision = () => {
   const submitVision = async () => {
     const file = fileInput && fileInput.files && fileInput.files[0];
     if (!file) {
-      renderStatus(`<span class="microcopy">Pal will drop your future projection right here.</span>`);
+      renderStatus(
+        `<span class="microcopy">Your future self appears right here in seconds—Pal starts processing as soon as your photo loads.</span>`
+      );
       return;
     }
     if (form.dataset.visionBusy === "true") return;
@@ -989,7 +991,9 @@ const hydrateVision = () => {
       if (!file) {
         resetPreview();
         setGenerated(null);
-        renderStatus(`<span class="microcopy">Pal will drop your future projection right here.</span>`);
+        renderStatus(
+          `<span class="microcopy">Your future self appears right here in seconds—Pal starts processing as soon as your photo loads.</span>`
+        );
         return;
       }
       showPreview(file);

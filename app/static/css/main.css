@@ -1440,9 +1440,44 @@ textarea.form-control{ min-height:90px; }
   .sentiment-row{
     gap:.4rem;
   }
-  .sizing-table-wrapper{
-    overflow-x:auto;
-  }
+}
+.sizing-table-wrapper{
+  overflow-x:auto;
+}
+.meal-table-wrapper{
+  margin:.5rem 0 .75rem;
+  border:1px solid rgba(255,255,255,.08);
+  border-radius:14px;
+  overflow-x:auto;
+  background:rgba(0,0,0,.2);
+}
+.meal-table{
+  width:100%;
+  border-collapse:collapse;
+  font-size:.95rem;
+}
+.meal-table th,
+.meal-table td{
+  padding:.45rem .6rem;
+  border-bottom:1px solid rgba(255,255,255,.08);
+}
+.meal-table th{
+  font-weight:600;
+  color:rgba(255,255,255,.9);
+}
+.meal-table tbody tr:last-child td{
+  border-bottom:none;
+}
+.meal-list{
+  padding-left:1.35rem;
+  margin-bottom:.35rem;
+}
+.meal-label{
+  letter-spacing:.1em;
+  font-size:.72rem;
+  text-transform:uppercase;
+  color:rgba(255,255,255,.7);
+  margin-bottom:.3rem;
 }
 .input-visually-hidden,
 .sr-only{

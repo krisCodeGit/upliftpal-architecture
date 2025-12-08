@@ -1376,9 +1376,6 @@ def generate_body_render(
     goal_desc = goal or "recomp"
     level_desc = level or "intermediate"
     context_bits: List[str] = []
-    if target_weight:
-        target_label = int(round(target_weight))
-        context_bits.append(f"target weight around {target_label} pounds")
     gender_normalized = (gender or "").strip().lower()
     if gender_normalized == "female":
         context_bits.append("identifies as female and prefers feminine curves")
@@ -1388,19 +1385,13 @@ def generate_body_render(
         context_bits.append("identifies as non-binary and wants an androgynous presentation")
     base_prompt = (
         f"Illustrate a realistic fitness transformation after {weeks} weeks for someone targeting {goal_desc} at a {level_desc} level. "
-        "Soft, flattering lighting, neutral studio background, highlight posture improvements and healthier tone. "
-        "Enhance the subject's existing body type rather than replacing it—keep their clothing vibe, proportions, and skin tone. "
-        "If the reference presents as feminine, emphasise a graceful, toned look with feminine curves and bust while avoiding bulky male torsos or overly vascular arms; if masculine, keep the masculine build. Do not change gender."
+        "Flattering lighting, highlight posture improvements and healthier tone. "
+        "Enhance the subject's existing body type rather than replacing it—keep their facial structure, proportions, clothing vibe, and skin tone consistent with the supplied reference photo (if reference photo is included). "
+        "If the reference presents as feminine, emphasise a graceful, attractive, toned look with feminine curves and bust while avoiding bulky male torsos or overly vascular arms; if masculine, enhance the masculine build. Do not change gender."
     )
     if context_bits:
         base_prompt += " The client " + " and ".join(context_bits) + "."
-    if reference_photo:
-        prompt = (
-            base_prompt
-            + " Keep facial structure, hairstyle, and body proportions consistent with the supplied reference photo, simply projecting healthier tone and posture without altering gender."
-        )
-    else:
-        prompt = base_prompt
+    prompt = base_prompt
     providers = _image_provider_sequence()
     logger.info(
         "body render request goal=%s level=%s weeks=%s providers=%s with_reference=%s",

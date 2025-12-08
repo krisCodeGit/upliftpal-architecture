@@ -6,6 +6,106 @@ const fetchJSON = async (endpoint) => {
   return res.json();
 };
 
+const escapeHTML = (value = "") =>
+  value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
+const applyInlineFormatting = (text) => text.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+
+const cleanText = (value = "") => applyInlineFormatting(escapeHTML(value));
+
+const formatMealCopy = (raw = "") => {
+  const lines = raw.split(/\r?\n/);
+  const html = [];
+  let listItems = [];
+  const flushList = () => {
+    if (!listItems.length) return;
+    const items = listItems.map((item) => `<li>${cleanText(item)}</li>`).join("");
+    html.push(`<ul class="meal-list">${items}</ul>`);
+    listItems = [];
+  };
+  lines.forEach((line) => {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      flushList();
+      return;
+    }
+    if (/^[-•]\s+/.test(trimmed)) {
+      listItems.push(trimmed.replace(/^[-•]\s+/, ""));
+      return;
+    }
+    flushList();
+    if (/^#{2,}\s+/i.test(trimmed)) {
+      const label = trimmed.replace(/^#+\s+/, "");
+      html.push(`<p class="meal-label">${cleanText(label)}</p>`);
+      return;
+    }
+    html.push(`<p>${cleanText(trimmed)}</p>`);
+  });
+  flushList();
+  return html.join("");
+};
+
+const formatMealTable = (block = "") => {
+  const rows = block
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith("|") && line.endsWith("|"))
+    .map((line) =>
+      line
+        .slice(1, -1)
+        .split("|")
+        .map((cell) => cleanText(cell.trim()))
+    )
+    .filter((cells) => cells.some((cell) => cell.replace(/[-\s]/g, "")));
+  if (!rows.length) return "";
+  const isSeparator = (cells) => cells.every((cell) => /^-+$/.test(cell.replace(/\s+/g, "")));
+  const header = rows[0];
+  const bodyRows = rows.slice(1).filter((row) => !isSeparator(row));
+  const colCount = Math.max(header.length, ...bodyRows.map((row) => row.length));
+  const normalize = (row) => {
+    const copy = [...row];
+    while (copy.length < colCount) {
+      copy.push("");
+    }
+    return copy;
+  };
+  const thead = `<thead><tr>${normalize(header)
+    .map((cell) => `<th>${cell || "&nbsp;"}</th>`)
+    .join("")}</tr></thead>`;
+  const tbody = bodyRows
+    .map((row) => {
+      const cells = normalize(row)
+        .map((cell) => `<td>${cell || "&nbsp;"}</td>`)
+        .join("");
+      return `<tr>${cells}</tr>`;
+    })
+    .join("");
+  return `<div class="meal-table-wrapper"><table class="meal-table">${thead}<tbody>${tbody}</tbody></table></div>`;
+};
+
+const formatMealAnalysis = (text = "") => {
+  if (!text.trim()) return "";
+  const tableMatch = text.match(/((?:^\|.*\n?)+)/m);
+  let before = text;
+  let after = "";
+  let tableHTML = "";
+  if (tableMatch) {
+    before = text.slice(0, tableMatch.index);
+    after = text.slice(tableMatch.index + tableMatch[0].length);
+    tableHTML = formatMealTable(tableMatch[0]);
+  }
+  const intro = formatMealCopy(before);
+  const outro = formatMealCopy(after);
+  const assembled = [intro, tableHTML, outro].filter(Boolean).join("");
+  if (assembled) return assembled;
+  return `<p>${cleanText(text)}</p>`;
+};
+
 const renderMacroResult = (container, data) => {
   if (!container) return;
   const stats = data.macros || data;
@@ -32,7 +132,8 @@ const renderMacroResult = (container, data) => {
 
 const renderMealResult = (container, text, imageUrl) => {
   if (!container) return;
-  let html = `<pre class="ai-output small">${text}</pre>`;
+  const formatted = formatMealAnalysis(text || "");
+  let html = `<div class="ai-output ai-text reading-panel">${formatted || "<p>No analysis available.</p>"}</div>`;
   if (imageUrl) {
     html += `<div class="ai-image"><img src="data:image/png;base64,${imageUrl}" alt="Meal render"></div>`;
   }

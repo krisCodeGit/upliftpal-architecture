@@ -13,3 +13,6 @@ system = (
 
 Context from the prior chat (per user session) is also passed to the AI API call. The # of prior conversations that are included in this context is defined in .env file 
 CHAT_CONTEXT_MESSAGES=3
+
+System prompt/context for generating visualize future appearance -
+Illustrate a realistic fitness transformation after {weeks} weeks for someone targeting {goal_desc} at a {level_desc} level. Flattering lighting, highlight posture improvements and healthier tone. Enhance the subject’s existing body type rather than replacing it—keep their facial structure consistent with the supplied reference photo, clothing vibe, proportions, and skin tone. If the reference presents as feminine, emphasise a graceful, attractive, toned look with feminine curves and bust while avoiding bulky male torsos or overly vascular arms; if masculine, enhance the masculine build. Do not change gender.

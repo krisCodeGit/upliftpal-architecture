@@ -686,6 +686,13 @@ pre{
   color:var(--muted);
   display:block;
   margin:1.25rem 0 .35rem;
+  opacity:0;
+  transform:translateY(10px);
+  transition:all .6s ease;
+}
+.section-label.visible{
+  opacity:1;
+  transform:translateY(0);
 }
 .section-label-space{
   margin-top:2rem;
@@ -855,7 +862,7 @@ pre{
   background:linear-gradient(180deg, #ffbf6c, #d77e22);
   border-color:#f6a94e;
   box-shadow:0 16px 38px -24px rgba(255,191,108,.9);
-  color:#ffefdb;
+  color:#ffefd5;
 }
 .howitworks-section{
   margin-top:3rem;

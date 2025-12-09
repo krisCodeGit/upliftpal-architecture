@@ -1216,6 +1216,7 @@ const hydrateDashboardCards = () => {
 const bootstrapApp = () => {
   attachForms();
   initIdeasBoard();
+  initSectionLabelReveal();
   hydrateCoachPanels();
   hydrateVision();
   hydrateMealPreview();
@@ -1281,4 +1282,22 @@ const initPreferenceAutosave = () => {
       });
     }
   });
+};
+
+const initSectionLabelReveal = () => {
+  if (typeof IntersectionObserver === "undefined") return;
+  const labels = document.querySelectorAll(".section-label");
+  if (!labels.length) return;
+  const observer = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("visible");
+          observer.unobserve(entry.target);
+        }
+      });
+    },
+    { threshold: 0.2 }
+  );
+  labels.forEach((label) => observer.observe(label));
 };

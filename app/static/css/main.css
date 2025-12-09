@@ -387,8 +387,8 @@ a{ color:var(--accent-2); }
   margin-bottom:1.75rem !important;
 }
 .login-intro{
-  margin-top:-.25rem;
-  margin-bottom:1.5rem !important;
+  margin-top:-.1rem;
+  margin-bottom:1.2rem !important;
 }
 .btn-glass:active{
   transform:translateY(2px);

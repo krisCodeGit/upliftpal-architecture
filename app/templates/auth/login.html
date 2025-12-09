@@ -6,7 +6,7 @@
     <div class="card">
       <div class="card-body">
         <h4 class="mb-3 mt-2">Log in</h4>
-        <p class="microcopy text-muted mb-3 login-intro">Your data stays private and secure — welcome back.</p>
+        <p class="microcopy text-muted mb-3 login-intro">Your data stays private and secure — welcome back, let's get you in.</p>
         {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
         <form method="post" novalidate>
           {{ form.csrf_token }}
@@ -38,8 +38,8 @@
           <a href="{{ url_for('auth.change_password') }}" class="small">Change password</a>
         </div>
         {% set register_link = next_page and url_for('auth.register', next=next_page) or url_for('auth.register') %}
-        <p class="microcopy mt-2 mb-1">New here? <a href="{{ register_link }}">Create an account.</a></p>
-        <p class="microcopy mt-2 mb-0">
+        <p class="microcopy mt-1 mb-1">New here? <a href="{{ register_link }}">Create an account.</a></p>
+        <p class="microcopy mt-1 mb-0">
           Verification email missing? <a href="{{ url_for('auth.verify_email_code') }}">Enter your code manually.</a>
         </p>
       </div>

@@ -5,7 +5,7 @@
   <div class="col-md-6 col-lg-5">
     <div class="card">
       <div class="card-body">
-        <p class="microcopy mb-3 signup-intro">Sign up in three quick steps — first name, email, password. No extra forms, no payments. We protect your privacy.</p>
+        <p class="microcopy mb-3 signup-intro">Sign up in three quick steps — first name, email, password. No extra forms, no payments. UpliftPal protects your privacy — always.</p>
         <form method="post" novalidate>
           {{ form.csrf_token }}
           <input type="hidden" name="next" value="{{ next_page or request.args.get('next') or request.form.get('next') or '' }}">
@@ -20,6 +20,7 @@
           <div class="mb-3">
             {{ form.password.label(class="form-label") }}
             {{ form.password(class="form-control", placeholder="At least 6 characters", aria_label="Password", autocomplete="new-password") }}
+            <small class="form-text text-muted">No symbols required — just 6+ characters.</small>
           </div>
           {{ form.submit(class="btn btn-primary w-100 mt-1") }}
         </form>

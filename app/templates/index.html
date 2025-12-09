@@ -16,16 +16,16 @@
       >
     </div>
     <p class="hero-tagline mt-3">Your AI pal for money moves and wellness wins.</p>
-    <p class="hero-subcopy">“Wall Street gut checks with on-call coaching, so you can chase plays, stay strong, and still live your life - lowkey AI support, 24/7. No nerdy dashboards, no grind.”</p>
+    <p class="hero-subcopy">Wall Street gut checks with on-call coaching, so you can chase plays, stay strong, and still live your life - lowkey AI support, 24/7. No nerdy dashboards, no grind.</p>
     {% if current_user.is_authenticated %}
       <p class="microcopy mt-3">Signed in as {{ current_user.username }}.</p>
-      <div class="cta-row d-flex justify-content-center gap-2 mt-4">
+      <div class="cta-row hero-cta hero-cta-auth">
         <a href="/dashboard" class="btn btn-primary btn-glass btn-lg px-4 pulse-cta text-amber">Go to Dashboard</a>
         <a href="/auth/logout" class="btn btn-ghost btn-glass btn-lg px-4">Logout</a>
       </div>
     {% else %}
-      <div class="cta-row d-flex justify-content-center gap-2 mt-4">
-        <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-glass btn-lg px-4 pulse-cta text-amber">Start my 30-day free trial</a>
+      <div class="cta-row hero-cta hero-cta-guest">
+        <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-glass btn-lg px-4 pulse-cta text-amber">Start my free 30-day trial</a>
         <a href="#how-it-works" class="btn btn-outline-primary btn-glass btn-lg px-4 delayed-fade text-white">See how it works ↓</a>
       </div>
     {% endif %}

@@ -3,10 +3,10 @@
 {% block content %}
 <div class="row justify-content-center auth-row">
   <div class="col-md-5">
-    <div class="card">
+    <div class="card auth-card">
       <div class="card-body">
         <h4 class="mb-3 mt-2">Log in</h4>
-        <p class="microcopy text-muted mb-3 login-intro">Your data stays private and secure — welcome back, let's get you in.</p>
+        <p class="microcopy text-muted mb-3 login-intro">Your data stays private and secure. Welcome back — let's get you in.</p>
         {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
         <form method="post" novalidate>
           {{ form.csrf_token }}
@@ -19,7 +19,8 @@
               autocomplete="username",
               inputmode="email",
               autocapitalize="none",
-              spellcheck="false"
+              spellcheck="false",
+              autofocus=True
             ) }}
           </div>
           <div class="mb-3">

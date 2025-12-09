@@ -191,9 +191,9 @@ def register():
         db.session.commit()
         verification_sent = _send_email_verification(u)
         if verification_sent:
-            flash("Account created. Check your inbox to verify your email.", "success")
+            flash("Account created ✔️ Check your email for a quick verification link.", "success")
         else:
-            flash("Account created, but we could not send the verification email. Contact support if this continues.", "warning")
+            flash("Account created ✔️ but we couldn't send the verification email. Contact support if this continues.", "warning")
         login_url = url_for("auth.login")
         if next_page:
             login_url = url_for("auth.login", next=next_page)

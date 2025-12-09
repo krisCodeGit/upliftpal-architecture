@@ -380,6 +380,16 @@ a{ color:var(--accent-2); }
     0 12px 24px -16px rgba(0,0,0,.85);
   border-color:rgba(255,255,255,.26);
 }
+.auth-row{
+  margin-top:.75rem;
+}
+.signup-intro{
+  margin-bottom:1.75rem !important;
+}
+.login-intro{
+  margin-top:-.25rem;
+  margin-bottom:1.5rem !important;
+}
 .btn-glass:active{
   transform:translateY(2px);
   box-shadow:

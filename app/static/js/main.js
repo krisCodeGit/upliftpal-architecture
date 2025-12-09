@@ -1216,6 +1216,7 @@ const hydrateDashboardCards = () => {
 const bootstrapApp = () => {
   attachForms();
   initIdeasBoard();
+  initDashboardClock();
   initSectionLabelReveal();
   hydrateCoachPanels();
   hydrateVision();
@@ -1300,4 +1301,40 @@ const initSectionLabelReveal = () => {
     { threshold: 0.2 }
   );
   labels.forEach((label) => observer.observe(label));
+};
+
+const initDashboardClock = () => {
+  const clock = document.querySelector("[data-role='dashboard-clock']");
+  if (!clock || typeof Intl === "undefined" || typeof Intl.DateTimeFormat === "undefined") return;
+  const startAttr = clock.dataset.startTime;
+  let currentMs = startAttr ? Date.parse(startAttr) : Date.now();
+  if (Number.isNaN(currentMs)) currentMs = Date.now();
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "numeric",
+    second: "numeric",
+    hour12: true,
+    timeZone: "America/New_York",
+  });
+  const formatValue = (date) => {
+    const parts = formatter.formatToParts(date);
+    const pick = (type) => parts.find((part) => part.type === type)?.value || "";
+    const weekday = pick("weekday");
+    const month = pick("month");
+    const day = pick("day");
+    const hour = pick("hour");
+    const minute = pick("minute");
+    const second = pick("second");
+    const period = (pick("dayPeriod") || "").toLowerCase();
+    return `${weekday} ${month} ${day}, ${hour}:${minute}:${second}${period} EST`;
+  };
+  const tick = () => {
+    clock.textContent = formatValue(new Date(currentMs));
+    currentMs += 1000;
+  };
+  tick();
+  setInterval(tick, 1000);
 };

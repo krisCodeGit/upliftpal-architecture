@@ -5,7 +5,7 @@
   <div class="col-md-6 col-lg-5">
     <div class="card">
       <div class="card-body">
-        <p class="microcopy mb-3 signup-intro">Sign up in three quick steps: first name, email, password. No extra forms or payments. UpliftPal protects your privacy.</p>
+        <p class="microcopy mb-3 signup-intro">Sign up in three quick steps — first name, email, password. No extra forms, no payments. UpliftPal protects your privacy.</p>
         <form method="post" novalidate>
           {{ form.csrf_token }}
           <input type="hidden" name="next" value="{{ next_page or request.args.get('next') or request.form.get('next') or '' }}">
@@ -23,8 +23,8 @@
           </div>
           {{ form.submit(class="btn btn-primary w-100 mt-1") }}
         </form>
-        <p class="microcopy mt-3 mb-1">We'll email you a quick verification link right after sign-up.</p>
-        <p class="microcopy text-muted mb-3">Takes under 20 seconds.</p>
+        <p class="microcopy text-muted mt-3 mb-1">Takes under 20 seconds.</p>
+        <p class="microcopy mb-3">We'll email you a quick verification link right after you create your account.</p>
         {% set login_target = next_page and url_for('auth.login', next=next_page) or (request.args.get('next') and url_for('auth.login', next=request.args.get('next'))) or url_for('auth.login') %}
         <p class="microcopy mt-2 mb-0">Already have an account? <a href="{{ login_target }}">Log in instead.</a></p>
       </div>

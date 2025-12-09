@@ -1058,6 +1058,9 @@ textarea.form-control{ min-height:90px; }
 .desk-read-text{
   line-height:1.45;
 }
+.dashboard-timestamp{
+  font-size:.78rem;
+}
 
 .wealth-shell{
   display:flex;

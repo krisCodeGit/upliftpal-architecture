@@ -8,7 +8,9 @@
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
           <div>
             <p class="eyebrow mb-0">Market pulse</p>
-            <span class="microcopy text-muted">{{ current_time.strftime('%a, %b %d').replace(' 0', ' ') if current_time else '' }}</span>
+            <span class="microcopy text-muted dashboard-timestamp">
+              {{ current_time.strftime('%a %b %d, %I:%M:%S%p %Z').replace(' 0', ' ').replace('AM', 'am').replace('PM', 'pm') if current_time else '' }}
+            </span>
           </div>
           <a class="btn btn-outline-primary btn-glass btn-pill-mini btn-pulse-mini" href="/wealth">
             <span class="btn-action">open</span> <span class="btn-destination">Wealth →</span>

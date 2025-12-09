@@ -6,8 +6,8 @@
     <div class="section-header">
       <div>
         <p class="eyebrow mb-1">Options Desk · 0DTE</p>
-        <h2 class="mb-0">Day trading command</h2>
-        <p class="text-muted small mb-0">Watchlist: {{ options_watchlist }}</p>
+        <h2 class="mb-0 section-title">Day trading command</h2>
+        <p class="text-muted small mb-0">Watch: {{ options_watchlist.replace(',', ' · ') }}</p>
       </div>
       <button class="btn btn-liquid" type="button"
               data-role="section-toggle"
@@ -23,7 +23,9 @@
     <div class="section-body collapsed" id="optionsBody">
       <form method="post" class="card watchlist-panel" data-role="watchlist-form" data-watchlist-mode="swing">
         <input type="hidden" name="form_id" value="options">
-        <div class="card-body row g-3 align-items-end">
+        <div class="card-body">
+          <p class="eyebrow mb-2 text-muted text-uppercase small">Trade parameters</p>
+          <div class="row g-4 align-items-end">
           <div class="col-lg-6">
             <label class="form-label">Scalper watchlist</label>
             <input name="watchlist" class="form-control" value="{{ watchlist_value }}" placeholder="TSLA,NVDA,SPX,SPY">
@@ -38,6 +40,7 @@
           </div>
           <div class="col-md-12 col-lg-2">
             <button class="btn btn-outline-primary w-100" type="submit">Refresh desk</button>
+          </div>
           </div>
         </div>
       </form>
@@ -54,8 +57,8 @@
     <div class="section-header">
       <div>
         <p class="eyebrow mb-1">Stocks / ETF Swings</p>
-        <h3 class="mb-0">Multi-day cheat sheet</h3>
-        <p class="text-muted small mb-0">Watchlist: {{ swing_watchlist }}</p>
+        <h3 class="mb-0 section-title">Multi-day cheat sheet</h3>
+        <p class="text-muted small mb-0">Watch: {{ swing_watchlist.replace(',', ' · ') }}</p>
       </div>
       <button class="btn btn-liquid" type="button"
               data-role="section-toggle"
@@ -72,7 +75,9 @@
       <form method="post" class="card watchlist-panel" data-role="watchlist-form" data-watchlist-mode="swing">
         <input type="hidden" name="form_id" value="swing">
         <input type="hidden" name="ai_value" value="{{ swing_ai_value }}">
-        <div class="card-body row g-3 align-items-end">
+        <div class="card-body">
+          <p class="eyebrow mb-2 text-muted text-uppercase small">Trade parameters</p>
+          <div class="row g-4 align-items-end">
           <div class="col-lg-8">
             <label class="form-label">Your swing watchlist</label>
             <input name="swing_watchlist" class="form-control" value="{{ swing_watchlist_value }}" placeholder="SMCI,LLY,AVGO">
@@ -80,6 +85,7 @@
           <div class="col-lg-4 d-flex gap-2">
             <input type="hidden" name="update_mode" value="custom">
             <button class="btn btn-outline-primary flex-fill" type="submit">Update your swing watchlist</button>
+          </div>
           </div>
         </div>
         <small class="microcopy d-flex flex-wrap align-items-center gap-2">
@@ -105,8 +111,8 @@
     <div class="section-header">
       <div>
         <p class="eyebrow mb-1">Long-term allocations</p>
-        <h3 class="mb-0">Portfolio alignment</h3>
-        <p class="text-muted small mb-0">Watchlist: {{ long_watchlist }}</p>
+        <h3 class="mb-0 section-title">Portfolio alignment</h3>
+        <p class="text-muted small mb-0">Watch: {{ long_watchlist.replace(',', ' · ') }}</p>
       </div>
       <button class="btn btn-liquid" type="button"
               data-role="section-toggle"
@@ -123,7 +129,9 @@
       <form method="post" class="card watchlist-panel" data-role="watchlist-form" data-watchlist-mode="long">
         <input type="hidden" name="form_id" value="long">
         <input type="hidden" name="ai_value" value="{{ long_ai_value }}">
-        <div class="card-body row g-3 align-items-end">
+        <div class="card-body">
+          <p class="eyebrow mb-2 text-muted text-uppercase small">Trade parameters</p>
+          <div class="row g-4 align-items-end">
           <div class="col-lg-8">
             <label class="form-label">Your long-term watchlist</label>
             <input name="long_watchlist" class="form-control" value="{{ long_watchlist_value }}" placeholder="VTI,VOO,MSFT">
@@ -131,6 +139,7 @@
           <div class="col-lg-4 d-flex gap-2">
             <input type="hidden" name="update_mode" value="custom">
             <button class="btn btn-outline-primary flex-fill" type="submit">Update your long watchlist</button>
+          </div>
           </div>
         </div>
         <small class="microcopy d-flex flex-wrap align-items-center gap-2">

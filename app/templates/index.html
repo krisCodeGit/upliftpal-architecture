@@ -34,6 +34,7 @@
 </section>
 
 <div class="home-shell">
+  <p class="section-label text-center text-muted mb-1">How it works</p>
   <section id="how-it-works" class="howitworks-section">
     <div class="howitworks-video-card">
       <div class="howitworks-video-frame mt-3">
@@ -63,7 +64,11 @@
       </div>
     </div>
 
-    <div class="feature-cards row g-3 mt-3">
+    <div class="section-label text-muted text-uppercase text-center mt-4">Wealth</div>
+    <div class="feature-cards row g-3 mt-2">
+      <div class="col-12 d-none d-md-block">
+        <div class="section-label text-muted text-uppercase text-center mt-3">Health</div>
+      </div>
       <article class="col-md-6">
         <div class="pillar-card hover-lift">
           <div class="pillar-icon"><span>📈</span></div>
@@ -71,14 +76,15 @@
           <h4>0DTE Alpha Engine</h4>
           <p>Real-time desk intel combining VWAP, volume, and order flow to surface A+ setups in under a second.</p>
           <ul class="feature-list">
-            <li>Market tone synced to your watchlist</li>
+            <li><strong>Market tone synced to your watchlist</strong></li>
             <li>Hedge fund, dark pool, and congressional flows</li>
-            <li>Auto position sizing, risk, and exit scaffolds</li>
+            <li><strong>Auto position sizing, risk, and exit scaffolds</strong></li>
           </ul>
           <p class="stat">71% of members pull trade scaffolds before market open</p>
-          <a href="{{ url_for('auth.login', next=url_for('dashboard')) }}" class="btn btn-outline-primary btn-glass w-100 mt-3">Open my desk</a>
+          <a href="{{ url_for('auth.login', next=url_for('dashboard')) }}" class="btn btn-outline-primary btn-glass w-100 mt-4">Open my desk</a>
         </div>
       </article>
+      <div class="section-label text-muted text-uppercase text-center mt-3 d-md-none">Health</div>
       <article class="col-md-6">
         <div class="pillar-card hover-lift">
           <div class="pillar-icon"><span>💪</span></div>
@@ -91,19 +97,20 @@
             <li>Cut, Recomp, and Lean Bulk presets with Pal check-ins</li>
           </ul>
           <p class="stat">10K+ macros dialed daily—zero photo retention</p>
-          <a href="{{ url_for('auth.login', next=url_for('dashboard')) }}" class="btn btn-outline-primary btn-glass w-100 mt-3">Visualize my plan</a>
+          <a href="{{ url_for('auth.login', next=url_for('dashboard')) }}" class="btn btn-outline-primary btn-glass w-100 mt-4">Visualize my plan</a>
         </div>
       </article>
     </div>
   </section>
 
+  <div class="section-label text-center text-muted mt-5 mb-1">Behind UpliftPal</div>
   <section id="about" class="about-teaser mt-5">
     <p class="eyebrow mb-2 text-muted text-uppercase">Behind UpliftPal</p>
     <p class="about-copy mb-3">
-      Built by Wall Street technologists and high-performance coaches, UpliftPal is your AI pal for money moves and wellness wins.
+      Built by <strong>Wall Street technologists and high-performance coaches</strong>, UpliftPal is your AI pal for money moves and wellness wins.
       Meet the founder, core team, and advisors behind the 0DTE Alpha Engine and Future-Self Generator.
     </p>
-    <a href="{{ url_for('about_page') }}" class="btn btn-primary btn-glass text-amber">Meet the team</a>
+    <a href="{{ url_for('about_page') }}" class="btn btn-primary btn-glass text-amber mt-3">Meet the team</a>
   </section>
 
   <footer class="homepage-footer mt-5 text-center">
@@ -112,6 +119,7 @@
 </div>
 
 <div class="sticky-premium" data-role="sticky-premium">
+  <p class="section-label text-center text-muted mb-2">Upgrade</p>
   <div>
     <strong>Unlock real-time 0DTE AI + body previews</strong>
     <p>$5 covers the next month of access with no auto-renew, just top up when you want.</p>
@@ -121,7 +129,7 @@
       {% set default_link = url_for('auth.login', next=url_for('payments.checkout')) %}
     {% endif %}
     <div class="d-flex justify-content-center">
-      <a href="{{ default_link }}" class="btn btn-primary btn-glass text-amber">Upgrade now</a>
+      <a href="{{ default_link }}" class="btn btn-primary btn-upgrade text-amber">Upgrade now</a>
     </div>
     {% if current_user.is_authenticated %}
       {% set default_link = url_for('payments.checkout') %}
@@ -134,7 +142,7 @@
       {% else %}
         {% set monthly_link = url_for('auth.login', next=url_for('payments.checkout', price_id=recurring_price_id)) %}
       {% endif %}
-      <p class="microcopy mt-2 mb-0">
+      <p class="microcopy mt-3 mb-0">
         Want hands-off renewals? <a href="{{ monthly_link }}">Click here for automatic monthly billing.</a>
       </p>
     {% endif %}

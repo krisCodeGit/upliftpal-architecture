@@ -658,6 +658,9 @@ pre{
 .feature-list li{
   margin-bottom:.25rem;
 }
+.feature-list strong{
+  color:#fff;
+}
 .pillar-icon{
   font-size:2rem;
   margin-bottom:.5rem;
@@ -675,6 +678,14 @@ pre{
 .hover-lift:hover{
   transform:translateY(-8px);
   box-shadow:0 25px 45px -30px rgba(0,0,0,.8);
+}
+.section-label{
+  font-size:.78rem;
+  letter-spacing:.32em;
+  text-transform:uppercase;
+  color:var(--muted);
+  display:block;
+  margin:1.25rem 0 .35rem;
 }
 .hero .lead{
   max-width:720px;
@@ -837,6 +848,11 @@ pre{
   max-width:520px;
   width:calc(100% - 2rem);
 }
+.sticky-premium .btn-upgrade{
+  background:linear-gradient(180deg, #ffbf6c, #d77e22);
+  border-color:#f6a94e;
+  box-shadow:0 16px 38px -24px rgba(255,191,108,.9);
+}
 .howitworks-section{
   margin-top:3rem;
   max-width:1040px;
@@ -849,7 +865,7 @@ pre{
   border:none;
   border-radius:0;
   box-shadow:none;
-  padding:0;
+  padding:12px 0 0;
 }
 .howitworks-subtitle{
   color:var(--muted);
@@ -881,12 +897,23 @@ pre{
   background:transparent;
   border:none;
   position:relative;
+  padding-bottom:10px;
 }
 .howitworks-video{
   display:block;
   width:100%;
   height:auto;
   aspect-ratio:9/16;
+}
+.howitworks-video-frame::after{
+  content:"";
+  position:absolute;
+  left:0;
+  right:0;
+  bottom:0;
+  height:90px;
+  pointer-events:none;
+  background:linear-gradient(180deg, rgba(5,5,5,0), rgba(5,5,5,.6));
 }
 .howitworks-video-fallback{
   width:100%;

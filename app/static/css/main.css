@@ -540,11 +540,12 @@ pre{
 .hero-subcopy{
   max-width:600px;
   width:min(92%, 600px);
-  color:rgba(255,255,255,.82);
+  color:rgba(255,255,255,.88);
   font-size:1.05rem;
-  line-height:1.35;
+  line-height:1.4;
   font-style:normal;
   margin:0 auto;
+  margin-top:.35rem;
   text-align:center;
 }
 .hero-ticker{
@@ -608,10 +609,10 @@ pre{
   width:100%;
   max-width:420px;
   margin:0 auto;
-  gap:1rem;
+  gap:.85rem;
 }
 .hero-cta.hero-cta-guest{
-  gap:1.25rem;
+  gap:1.1rem;
 }
 .hero-cta a{
   width:100%;

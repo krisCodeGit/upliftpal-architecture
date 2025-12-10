@@ -432,7 +432,8 @@ const initWealthControls = (root = document) => {
 const initHowItWorksVideo = () => {
   const section = document.getElementById("how-it-works");
   if (!section) return;
-  const videos = Array.from(section.querySelectorAll(".howitworks-video"));
+  const videoContainer = section.querySelector(".howitworks-video-card") || section;
+  const videos = Array.from(videoContainer.querySelectorAll(".howitworks-video"));
   const overlay = section.querySelector("[data-role='howitworks-overlay']");
   if (!videos.length) return;
 
@@ -521,7 +522,7 @@ const initHowItWorksVideo = () => {
   }
 
   const isSectionInViewport = () => {
-    const rect = section.getBoundingClientRect();
+    const rect = videoContainer.getBoundingClientRect();
     const viewHeight = window.innerHeight || document.documentElement.clientHeight;
     return rect.bottom > 40 && rect.top < viewHeight - 40;
   };
@@ -540,7 +541,7 @@ const initHowItWorksVideo = () => {
       },
       { threshold: 0.25, rootMargin: "-10% 0px -10% 0px" }
     );
-    observer.observe(section);
+    observer.observe(videoContainer);
   } else {
     startPlayback();
   }

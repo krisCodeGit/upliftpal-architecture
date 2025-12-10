@@ -1,48 +1,105 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="container py-4">
-  <div class="row justify-content-center">
-    <div class="col-lg-8">
-      <div class="card">
-        <div class="card-body">
-          <p class="eyebrow">FAQ</p>
-          <h2 class="h4">How do I use Pal to get started?</h2>
-          <p>
-            When you log in you land on the Dashboard with three pillars: <strong>Wealth</strong> (instant market snapshot and trade scaffolding),
-            <strong>Health</strong> (mind/body trends plus actionable habits), and the <strong>live Pal chat</strong>. Pal chat is your single point
-            for every question—ask for trades, macros, workflows, or app guidance and get the answer in real time. Hit <em>Try Pal</em> and feel the loop.
-            Tap the Wealth button to open your Wealth desk or the Health button to enter your Health lab.
-          </p>
-          <p>From there, UpliftPal keeps onboarding ultra-simple with a 3-step rhythm:</p>
-          <ol>
-            <li><strong>Visualize the result.</strong> Snap/upload in Health or choose your Wealth lane so Pal can show the destination.</li>
-            <li><strong>See the plan.</strong> Review macros, training plans, or trade workspaces tailored to that vision.</li>
-            <li><strong>Chat in real time.</strong> Use the dashboard chat to keep Pal beside you for every tweak.</li>
-          </ol>
-          <h3 class="h6 mt-4">Health flow</h3>
-          <ul>
-            <li>Open Health to visualize your future-state target—snap/upload in check-ins (photos aren’t stored server-side).</li>
-            <li>Use the macro card plus quick meal photos for instant macro breakdowns and daily adjustments.</li>
-            <li>Follow Pal’s training schedule and check-ins for accountability; ask the chat for substitution ideas on the fly.</li>
-          </ul>
-          <h3 class="h6 mt-4">Wealth flow</h3>
-          <ul>
-            <li>Open Wealth to pick the lane that fits today: Long-Term, Swing Trades, or 0DTE Options.</li>
-            <li>Work through the desks inside that lane—watchlists, briefs, setups, and execution checklists update live.</li>
-            <li>Pepper Pal with requests for trade ideas, market tone, sizing help, or level confirmation. For custom workflows, email <a href="mailto:support@upliftpal.com">support@upliftpal.com</a> or <a href="mailto:sales@upliftpal.com">sales@upliftpal.com</a>.</li>
-          </ul>
-          <h3 class="h6 mt-4">Top prompts on Pal (Live)</h3>
-          <ul>
-            <li>“Give me a trade or investment idea right now.”</li>
-            <li>“How do I use the UpliftPal app / Wealth / Health page?”</li>
-            <li>“What’s NVDA trading pre-market / after-hours? How are the Mag 7 moving today?”</li>
-            <li>“I’m a beginner—how do I get started with investing or trading?”</li>
-            <li>“I want a 6-pack physique. What’s my plan?”</li>
-          </ul>
-          <p class="mt-4">Need more? Ping Pal in the dashboard chat and you’ll get the guided steps instantly.</p>
-        </div>
-      </div>
-    </div>
+<section id="faq" class="faq-section">
+  <div class="faq-container">
+    <article id="faq-dashboard" class="faq-item">
+      <h2 class="faq-question">What is the purpose of the UpliftPal Dashboard?</h2>
+      <p class="faq-answer">
+        The Dashboard is the heart of UpliftPal’s vision. It unifies <strong>Wealth</strong>, <strong>Health</strong>, and <strong>Pal</strong>
+        into a single, ultra-fast, 5-second snapshot that replaces hours of noise with immediate clarity.
+      </p>
+      <ul>
+        <li><strong>Wealth</strong> – A 3-sentence, near real-time snapshot of the financial markets: momentum, tone, and key risks or opportunities.</li>
+        <li><strong>Health</strong> – A 2-second read on your daily health trend: how your habits, energy, and consistency are moving.</li>
+        <li><strong>Pal (Live)</strong> – A full-time AI companion that explains markets, breaks down trades, analyzes meals, designs workouts, and guides you through the app.</li>
+      </ul>
+      <p>You know where the world is, where <em>you</em> are, and what to do next – in seconds.</p>
+      <p>
+        This is how the Dashboard expresses UpliftPal’s mission:<br>
+        <strong>Clarity</strong> – one simple, actionable view.<br>
+        <strong>Speed</strong> – insights in under a second where possible.<br>
+        <strong>Time</strong> – less dashboard grind, more living your life.
+      </p>
+    </article>
+
+    <article id="faq-wealth" class="faq-item">
+      <h2 class="faq-question">What is the business use case for Wealth?</h2>
+      <p class="faq-answer">
+        UpliftPal Wealth focuses on financial markets first because the demand for high-clarity, high-speed financial intelligence is exploding across all professionals – not just traders.
+      </p>
+      <h3>Retail participation is surging</h3>
+      <p>
+        Major financial publications, including <em>The Wall Street Journal</em>, report that retail trading activity has increased by roughly <strong>50% year-over-year</strong>. Everyday investors now move markets in ways that used to be dominated by institutions.
+      </p>
+      <p>
+        Institutional desks use AI models, tensor-flow pipelines, and internal research teams. Most professionals and retail investors rely on scattered news, social feeds, and manual chart scanning. UpliftPal Wealth closes this gap.
+      </p>
+      <h3>What UpliftPal Wealth delivers</h3>
+      <ul>
+        <li>A 3-sentence, near real-time market snapshot on the Dashboard.</li>
+        <li>High-signal, low-noise insights on tone, momentum, and macro structure.</li>
+        <li>AI-generated scenarios, opportunities, and portfolio implications.</li>
+        <li>A live AI Pal that can explain any move, level, or thesis in plain language.</li>
+      </ul>
+      <h3>Deep support for traders (initial vertical)</h3>
+      <ul>
+        <li><strong>ODTE Options</strong> – market tone, whale/flow insights, pump/dump risk, and Pine scripts for TradingView.</li>
+        <li><strong>Swing Trades</strong> – inflection levels, catalyst mapping, sector rotation and liquidity insights.</li>
+        <li><strong>Long-Term Portfolios</strong> – monitoring of earnings, macro shifts, and regulatory risks, plus AI-generated picklists and suggestions to improve existing positions.</li>
+      </ul>
+      <p>UpliftPal starts with markets because the need is immediate – but the Wealth pillar is designed to support any driven professional who makes financial decisions.</p>
+    </article>
+
+    <article id="faq-health" class="faq-item">
+      <h2 class="faq-question">What is the business use case for Health?</h2>
+      <p class="faq-answer">
+        UpliftPal Health is for any driven person, regardless of financial background. It does not require any market or investing knowledge. Where Wealth optimizes your financial decisions, Health optimizes <strong>you</strong>.
+      </p>
+      <h3>What sets UpliftPal Health apart</h3>
+      <ul>
+        <li><strong>Future-Self Visualization</strong> – snap a photo and see a realistic, AI-generated projection of your future physique aligned with your goals.</li>
+        <li><strong>AI-Assisted Meal Intelligence</strong> – take a picture of your meal and get an instant macro breakdown plus adjustments to stay on track.</li>
+        <li><strong>Goal-Tuned Training Plans</strong> – workouts built around the physique and performance you want.</li>
+        <li><strong>Always-On AI Coaching</strong> – daily tweaks, substitutions, motivation, and course corrections designed to significantly improve success rates.</li>
+      </ul>
+      <p>
+        UpliftPal Health removes friction from planning meals, designing workouts, and interpreting progress so professionals can stay healthy without making it a second full-time job.
+      </p>
+    </article>
+
+    <article id="faq-get-started" class="faq-item">
+      <h2 class="faq-question">How do I get started with UpliftPal?</h2>
+      <h3>Step 1: Start at the Dashboard</h3>
+      <p>When you log in, you’ll land on the Dashboard, showing your Wealth snapshot, Health trend, and the Pal chat docked and ready.</p>
+      <h3>Step 2: Choose your focus for today</h3>
+      <ul>
+        <li>If today is a markets &amp; money day – tap <strong>Wealth</strong>.</li>
+        <li>If today is a health &amp; physique day – tap <strong>Health</strong>.</li>
+        <li>If you’re not sure, ask <strong>Pal</strong>: <em>“What should I focus on today to move forward fastest?”</em></li>
+      </ul>
+      <h3>Step 3: Go deeper into your lane</h3>
+      <p><strong>Health flow:</strong> visualize your future-state, upload meals for macros, follow or adjust your training plan, and use Pal for tweaks or substitutions.</p>
+      <p><strong>Wealth flow:</strong> pick your lane (Long-Term, Swing, ODTE), review briefs, levels, and setups, download Pine scripts where available, and use Pal for market tone and risk checks.</p>
+      <h3>Step 4: Use Pal (Live) as your co-pilot</h3>
+      <p>Try prompts like:</p>
+      <ul>
+        <li>“Summarize what’s happening in markets today in 3 sentences.”</li>
+        <li>“Break down the macros in this meal.”</li>
+        <li>“Design a 4-day workout split for fat loss and strength.”</li>
+        <li>“Explain my UpliftPal Dashboard like I’m 12.”</li>
+      </ul>
+    </article>
+
+    <article id="faq-mission" class="faq-item">
+      <h2 class="faq-question">What is UpliftPal’s mission?</h2>
+      <p class="faq-answer"><strong>Mission:</strong> Help driven people make smarter decisions with less noise.</p>
+      <ul>
+        <li><strong>Clarity</strong> – simple, actionable views of what to do next.</li>
+        <li><strong>Speed</strong> – strategies and insights returned in under a second where possible.</li>
+        <li><strong>Time</strong> – less dashboard grind, more living your life.</li>
+      </ul>
+      <p>Wealth and Health are two expressions of the same idea: giving people a clearer tomorrow, faster, with less friction.</p>
+    </article>
   </div>
-</div>
+</section>
 {% endblock %}

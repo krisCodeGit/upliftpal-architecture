@@ -1057,15 +1057,6 @@ pre{
   opacity:1;
   pointer-events:auto;
 }
-.howitworks-overlay.unmute-ready{
-  width:auto;
-  inset:auto 16px 16px auto;
-  padding:.4rem .9rem;
-  border-radius:999px;
-  background:rgba(0,0,0,.55);
-  font-size:.78rem;
-  letter-spacing:.12em;
-}
 .feature-cards{
   margin-top:1.25rem;
 }

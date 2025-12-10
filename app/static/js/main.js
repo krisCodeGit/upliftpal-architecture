@@ -476,13 +476,6 @@ const initHowItWorksVideo = () => {
     videos.forEach((v) => v.pause());
   };
 
-  const convertOverlayToButton = () => {
-    if (!overlay) return;
-    overlay.classList.add("unmute-ready");
-    overlay.classList.add("show");
-    overlay.style.pointerEvents = "auto";
-  };
-
   const hideOverlay = () => {
     if (!overlay) return;
     overlay.classList.remove("show");
@@ -496,7 +489,6 @@ const initHowItWorksVideo = () => {
     videos
       .slice(1)
       .forEach((vid, index) => setTimeout(() => loadVideoSource(vid), (index + 1) * 400));
-    convertOverlayToButton();
   };
 
   const resumeActiveVideo = () => {
@@ -519,6 +511,7 @@ const initHowItWorksVideo = () => {
 
   if (overlay) {
     overlay.classList.add("show");
+    overlay.style.pointerEvents = "auto";
     overlay.addEventListener("click", () => {
       startPlayback();
       unmuteVideos();

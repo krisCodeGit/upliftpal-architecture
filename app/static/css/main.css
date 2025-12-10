@@ -652,16 +652,35 @@ pre{
   margin-top:1rem;
 }
 .pillar-card{
+  position:relative;
   border:1px solid rgba(255,255,255,.1);
   border-radius:18px;
-  padding:1.5rem;
+  padding:1.75rem;
   background:linear-gradient(145deg, rgba(23,21,22,.9), rgba(15,14,15,.95));
   height:100%;
   box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  overflow:hidden;
+}
+.pillar-card::after{
+  content:"";
+  position:absolute;
+  left:0;
+  right:0;
+  bottom:0;
+  height:38px;
+  background:linear-gradient(180deg, rgba(5,5,5,0), rgba(4,4,4,.55));
+  pointer-events:none;
+}
+.pillar-card > *{
+  position:relative;
+  z-index:1;
 }
 .pillar-card h4{
   margin-bottom:.5rem;
-  font-size:clamp(1.15rem, 3.5vw, 1.35rem);
+  font-size:clamp(1.2rem, 3.2vw, 1.5rem);
+}
+.pillar-title{
+  font-size:clamp(1.25rem, 3.4vw, 1.55rem);
 }
 .pillar-card p{
   color:rgba(255,255,255,.9);
@@ -685,6 +704,71 @@ pre{
 .pillar-icon{
   font-size:2rem;
   margin-bottom:.5rem;
+}
+.card-subheading{
+  font-weight:600;
+  margin-bottom:.6rem;
+  color:rgba(255,255,255,.9);
+}
+.pillar-card .card-body{
+  display:flex;
+  flex-direction:column;
+  gap:.65rem;
+}
+.card-intro{
+  font-weight:600;
+  color:rgba(255,255,255,.92);
+}
+.card-update{
+  font-size:.88rem;
+  color:var(--muted);
+  font-weight:600;
+}
+.micro-stat-leading{
+  font-size:.85rem;
+  color:var(--muted);
+}
+.card-footer{
+  margin-top:1rem;
+  padding-top:.9rem;
+  border-top:1px solid rgba(255,255,255,.08);
+  display:flex;
+  flex-direction:column;
+  gap:.35rem;
+  font-size:.85rem;
+  color:var(--muted);
+}
+.card-trust{
+  font-size:.9rem;
+  color:rgba(255,255,255,.85);
+}
+.micro-stats{
+  display:flex;
+  flex-direction:column;
+  gap:.25rem;
+  margin-top:1rem;
+  font-size:.85rem;
+  color:var(--muted);
+}
+.trust-line{
+  margin-top:.5rem;
+  font-size:.9rem;
+  color:rgba(255,255,255,.85);
+}
+.btn-pill-lg{
+  padding:.7rem 1.5rem;
+  font-size:1rem;
+}
+.pillar-card .btn{
+  margin-top:1rem;
+}
+.pillar-card .card-btn{
+  margin-top:.5rem;
+}
+.section-divider{
+  font-size:.85rem;
+  letter-spacing:.1em;
+  color:var(--muted);
 }
 .stat{
   color:#FFA500;
@@ -1060,6 +1144,39 @@ textarea.form-control{ min-height:90px; }
 }
 .dashboard-timestamp{
   font-size:.78rem;
+}
+.faq-nav{
+  display:flex;
+  flex-direction:column;
+  gap:.75rem;
+  margin-bottom:2rem;
+}
+.faq-nav a{
+  display:block;
+  color:var(--accent-2);
+  text-decoration:none;
+  padding:.65rem 1rem;
+  border:1px solid rgba(255,255,255,.08);
+  border-radius:16px;
+  font-size:.95rem;
+  background:rgba(255,255,255,.02);
+  display:flex;
+  align-items:center;
+  gap:.6rem;
+}
+.faq-nav a span{
+  font-size:.85rem;
+  letter-spacing:.2em;
+  color:var(--muted);
+}
+.faq-divider{
+  text-align:center;
+  color:rgba(255,255,255,.25);
+  letter-spacing:.5rem;
+  margin:2rem auto;
+}
+.about-summary{
+  font-weight:600;
 }
 
 .wealth-shell{
@@ -1593,7 +1710,10 @@ textarea.form-control{ min-height:90px; }
     min-width:0;
   }
   .pillar-card{
-    padding:1.35rem;
+    padding:1.45rem;
+  }
+  .pillar-card h4{
+    font-size:1.15rem;
   }
   .pillar-card .eyebrow{
     font-size:.78rem;

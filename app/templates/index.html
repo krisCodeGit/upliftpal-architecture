@@ -66,44 +66,53 @@
 
     <div class="section-label section-label-space text-muted text-uppercase text-center mt-4">Wealth</div>
     <div class="feature-cards row g-3 mt-2">
-      <div class="col-12 d-none d-md-block">
-        <div class="section-label section-label-space text-muted text-uppercase text-center mt-3">Health</div>
-      </div>
       <article class="col-md-6">
-        <div class="pillar-card hover-lift">
-          <div class="pillar-icon"><span>📈</span></div>
-          <p class="eyebrow mb-2">Wealth</p>
-          <h4>0DTE Alpha Engine</h4>
-          <p>Real-time desk intel combining VWAP, volume, and order flow to surface A+ setups in under a second.</p>
-          <ul class="feature-list">
-            <li><strong>Market tone synced to your watchlist</strong></li>
-            <li>Hedge fund, dark pool, and congressional flows</li>
-            <li><strong>Auto position sizing, risk, and exit scaffolds</strong></li>
-          </ul>
-          <p class="stat">71% of members pull trade scaffolds before market open</p>
-          <a href="{{ url_for('auth.login', next=url_for('dashboard')) }}" class="btn btn-outline-primary btn-glass w-100 mt-4">Open my desk</a>
+        <div class="pillar-card hover-lift card-wealth">
+          <div class="card-body">
+            <div class="pillar-icon"><span>📈</span></div>
+            <h4 class="pillar-title">Wall Street-Grade Market Engine</h4>
+            <p class="microcopy text-muted mb-2">(powered by the ODTE Alpha Engine)</p>
+            <p class="card-intro">Your real-time financial intelligence engine for markets, money moves, and decisive action.</p>
+            <p class="card-update">📊 Updated every 45 seconds</p>
+            <p>Real-time desk intel on VWAP, volume, and flow to surface A+ setups in seconds.</p>
+            <p><strong>Market tone synced to your watchlist</strong><br>Hedge fund, dark pool, and congressional flows</p>
+            <p><strong>Auto risk, sizing, and exit scaffolds</strong></p>
+            <p><strong>71% of members pull trade scaffolds before market open</strong></p>
+            <p class="card-trust">Trusted by driven professionals, investors, and retail traders who want Wall Street-grade support without the terminal.</p>
+            <a href="{{ url_for('auth.login', next=url_for('dashboard')) }}" class="btn btn-outline-primary btn-glass w-100 btn-pill-lg card-btn">Open my desk</a>
+            <div class="card-footer">
+              <p>🔍 3-sentence briefs written for clarity</p>
+              <p>🧭 Plain-language insights, no quant jargon</p>
+            </div>
+          </div>
         </div>
       </article>
       <div class="section-label section-label-space text-muted text-uppercase text-center mt-3 d-md-none">Health</div>
       <article class="col-md-6">
-        <div class="pillar-card hover-lift">
-          <div class="pillar-icon"><span>💪</span></div>
-          <p class="eyebrow mb-2">Health</p>
-          <h4>Future-Self Generator</h4>
-          <p>Generate 4–8 week body previews plus the day-by-day macro and training plan to match.</p>
-          <ul class="feature-list">
-            <li>Daily macro blocks with grocery-ready meals</li>
-            <li>Adaptive workout scripts aligned to your goal</li>
-            <li>Cut, Recomp, and Lean Bulk presets with Pal check-ins</li>
-          </ul>
-          <p class="stat">10K+ macros dialed daily—zero photo retention</p>
-          <a href="{{ url_for('auth.login', next=url_for('dashboard')) }}" class="btn btn-outline-primary btn-glass w-100 mt-4">Visualize my plan</a>
+        <div class="pillar-card hover-lift card-health">
+          <div class="card-body">
+            <div class="pillar-icon"><span>💪</span></div>
+            <h4 class="pillar-title">Future-Self Health Engine</h4>
+            <p class="microcopy text-muted mb-2">(powered by the AI Future-Self Generator)</p>
+            <p class="card-intro">Your adaptive body-performance engine for realistic results and sustainable routines.</p>
+            <p class="card-update">🔥 Personalized in under 1 second · 📷 Photos never stored</p>
+            <p>Generate 4–8 week body previews with macro blocks and training plans that adjust dynamically to your goal.</p>
+            <p>Daily macro blocks with grocery-ready meals</p>
+            <p>Adaptive workout scripts aligned to your physique goals</p>
+            <p>Cut, Recomp, and Lean Bulk presets with Pal check-ins</p>
+            <p><strong>10K+ meals analyzed daily</strong></p>
+            <a href="{{ url_for('auth.login', next=url_for('dashboard')) }}" class="btn btn-outline-primary btn-glass w-100 btn-pill-lg card-btn">See my Future-Self plan</a>
+            <div class="card-footer">
+              <p>💡 Plans adapt in real time as your days change</p>
+              <p>🧠 Pal coach keeps success rates high</p>
+            </div>
+          </div>
         </div>
       </article>
     </div>
+    <div class="section-divider text-center mt-4">Two engines. One Pal. Wealth + Health moving in the same direction.</div>
   </section>
 
-  <div class="section-label text-center text-muted mt-5 mb-1">Behind UpliftPal</div>
   <section id="about" class="about-teaser mt-5">
     <p class="eyebrow mb-2 text-muted text-uppercase">Behind UpliftPal</p>
     <p class="about-copy mb-3">

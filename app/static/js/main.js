@@ -520,19 +520,25 @@ const initHowItWorksVideo = () => {
     });
   }
 
-  const handleVisibility = (entry) => {
-    if (entry.intersectionRatio >= 0.35) {
-      startPlayback();
-      resumeActiveVideo();
-    } else if (entry.intersectionRatio <= 0.05 || !entry.isIntersecting) {
-      if (started) pauseAllVideos();
-    }
+  const isSectionInViewport = () => {
+    const rect = section.getBoundingClientRect();
+    const viewHeight = window.innerHeight || document.documentElement.clientHeight;
+    return rect.bottom > 40 && rect.top < viewHeight - 40;
   };
 
   if ("IntersectionObserver" in window) {
     const observer = new IntersectionObserver(
-      (entries) => entries.forEach(handleVisibility),
-      { threshold: [0, 0.05, 0.35] }
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            startPlayback();
+            resumeActiveVideo();
+          } else if (started) {
+            pauseAllVideos();
+          }
+        });
+      },
+      { threshold: 0.25, rootMargin: "-10% 0px -10% 0px" }
     );
     observer.observe(section);
   } else {
@@ -543,25 +549,22 @@ const initHowItWorksVideo = () => {
     if (document.hidden) {
       pauseAllVideos();
     } else if (started) {
-      resumeActiveVideo();
+      if (isSectionInViewport()) {
+        resumeActiveVideo();
+      }
     }
   });
 
-  window.addEventListener(
-    "scroll",
-    () => {
-      const rect = section.getBoundingClientRect();
-      const viewHeight = window.innerHeight || document.documentElement.clientHeight;
-      const isInView = rect.bottom > viewHeight * 0.15 && rect.top < viewHeight * 0.85;
-      if (isInView) {
-        startPlayback();
-        resumeActiveVideo();
-      } else if (started) {
-        pauseAllVideos();
-      }
-    },
-    { passive: true }
-  );
+  const handleScroll = () => {
+    if (isSectionInViewport()) {
+      startPlayback();
+      resumeActiveVideo();
+    } else if (started) {
+      pauseAllVideos();
+    }
+  };
+
+  window.addEventListener("scroll", handleScroll, { passive: true });
   window.addEventListener(
     "beforeunload",
     () => {

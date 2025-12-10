@@ -468,6 +468,27 @@ const initHowItWorksVideo = () => {
     });
   };
 
+  const unmuteVideos = () => {
+    videos.forEach((v) => (v.muted = false));
+  };
+
+  const pauseAllVideos = () => {
+    videos.forEach((v) => v.pause());
+  };
+
+  const convertOverlayToButton = () => {
+    if (!overlay) return;
+    overlay.classList.add("unmute-ready");
+    overlay.classList.add("show");
+    overlay.style.pointerEvents = "auto";
+  };
+
+  const hideOverlay = () => {
+    if (!overlay) return;
+    overlay.classList.remove("show");
+    overlay.style.pointerEvents = "none";
+  };
+
   const startPlayback = () => {
     if (started) return;
     started = true;
@@ -475,6 +496,16 @@ const initHowItWorksVideo = () => {
     videos
       .slice(1)
       .forEach((vid, index) => setTimeout(() => loadVideoSource(vid), (index + 1) * 400));
+    convertOverlayToButton();
+  };
+
+  const resumeActiveVideo = () => {
+    const activeVideo = section.querySelector(".howitworks-video.active");
+    if (activeVideo) {
+      loadVideoSource(activeVideo);
+      const playPromise = activeVideo.play();
+      if (playPromise && typeof playPromise.catch === "function") playPromise.catch(() => {});
+    }
   };
 
   loadVideoSource(videos[0]);
@@ -490,38 +521,62 @@ const initHowItWorksVideo = () => {
     overlay.classList.add("show");
     overlay.addEventListener("click", () => {
       startPlayback();
-      videos.forEach((v) => (v.muted = false));
-      const activeVideo = section.querySelector(".howitworks-video.active");
-      if (activeVideo) {
-        loadVideoSource(activeVideo);
-        const playPromise = activeVideo.play();
-        if (playPromise && typeof playPromise.catch === "function") playPromise.catch(() => {});
-      }
-      overlay.classList.remove("show");
-      overlay.style.pointerEvents = "none";
+      unmuteVideos();
+      resumeActiveVideo();
+      hideOverlay();
     });
   }
 
   const handleVisibility = (entry) => {
-    if (entry.isIntersecting) {
+    if (entry.intersectionRatio >= 0.35) {
       startPlayback();
-      const activeVideo = section.querySelector(".howitworks-video.active");
-      if (activeVideo) {
-        loadVideoSource(activeVideo);
-        activeVideo.play().catch(() => {});
-      }
-    } else if (started) {
-      videos.forEach((v) => v.pause());
+      resumeActiveVideo();
+    } else if (entry.intersectionRatio <= 0.05 || !entry.isIntersecting) {
+      if (started) pauseAllVideos();
     }
   };
 
   if ("IntersectionObserver" in window) {
     const observer = new IntersectionObserver(
       (entries) => entries.forEach(handleVisibility),
-      { threshold: 0.35 }
+      { threshold: [0, 0.05, 0.35] }
     );
     observer.observe(section);
   } else {
+    startPlayback();
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      pauseAllVideos();
+    } else if (started) {
+      resumeActiveVideo();
+    }
+  });
+
+  window.addEventListener(
+    "scroll",
+    () => {
+      const rect = section.getBoundingClientRect();
+      const viewHeight = window.innerHeight || document.documentElement.clientHeight;
+      const isInView = rect.bottom > viewHeight * 0.15 && rect.top < viewHeight * 0.85;
+      if (isInView) {
+        startPlayback();
+        resumeActiveVideo();
+      } else if (started) {
+        pauseAllVideos();
+      }
+    },
+    { passive: true }
+  );
+  window.addEventListener(
+    "beforeunload",
+    () => {
+      pauseAllVideos();
+    },
+    { once: true }
+  );
+  if (!overlay) {
     startPlayback();
   }
 };

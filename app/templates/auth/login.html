@@ -8,7 +8,7 @@
         <h4 class="mb-3 mt-2">Log in</h4>
         <p class="microcopy text-muted mb-3 login-intro">Your data stays private and secure. Welcome back — let's get you in.</p>
         {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
-        <form method="post" novalidate>
+        <form method="post">
           {{ form.csrf_token }}
           <div class="mb-3">
             {{ form.username.label(class="form-label") }}
@@ -20,7 +20,9 @@
               inputmode="email",
               autocapitalize="none",
               spellcheck="false",
-              autofocus=True
+              autofocus=True,
+              required=True,
+              data_email_field="true"
             ) }}
           </div>
           <div class="mb-3">

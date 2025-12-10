@@ -6,7 +6,7 @@
     <div class="card auth-card">
       <div class="card-body">
         <p class="microcopy mb-3 signup-intro">Sign up in three quick steps — first name, email, password. No extra forms, no payments.</p>
-        <form method="post" novalidate>
+        <form method="post">
           {{ form.csrf_token }}
           <input type="hidden" name="next" value="{{ next_page or request.args.get('next') or request.form.get('next') or '' }}">
           <div class="mb-3">
@@ -15,7 +15,7 @@
           </div>
           <div class="mb-3">
             {{ form.email.label(class="form-label") }}
-            {{ form.email(class="form-control", placeholder="you@example.com", aria_label="Email", autocomplete="email", inputmode="email") }}
+            {{ form.email(class="form-control", placeholder="you@example.com", aria_label="Email", autocomplete="email", inputmode="email", required=True, data_email_field="true") }}
           </div>
           <div class="mb-3">
             {{ form.password.label(class="form-label") }}

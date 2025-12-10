@@ -1217,6 +1217,7 @@ const bootstrapApp = () => {
   attachForms();
   initIdeasBoard();
   initDashboardClock();
+  initEmailValidation();
   initSectionLabelReveal();
   hydrateCoachPanels();
   hydrateVision();
@@ -1337,4 +1338,23 @@ const initDashboardClock = () => {
   };
   tick();
   setInterval(tick, 1000);
+};
+
+const initEmailValidation = () => {
+  const fields = document.querySelectorAll("[data-email-field='true']");
+  if (!fields.length) return;
+  const pattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/i;
+  fields.forEach((field) => {
+    const validate = () => {
+      const value = (field.value || "").trim();
+      if (!value || pattern.test(value)) {
+        field.setCustomValidity("");
+      } else {
+        field.setCustomValidity("Enter a valid email (ex: you@example.com).");
+      }
+    };
+    field.addEventListener("input", validate);
+    field.addEventListener("blur", validate);
+    validate();
+  });
 };

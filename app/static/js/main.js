@@ -521,25 +521,29 @@ const initHowItWorksVideo = () => {
     });
   }
 
-  const isSectionInViewport = () => {
+  const getVisibilityRatio = () => {
     const rect = videoContainer.getBoundingClientRect();
-    const viewHeight = window.innerHeight || document.documentElement.clientHeight;
-    return rect.bottom > 40 && rect.top < viewHeight - 40;
+    const viewHeight = window.innerHeight || document.documentElement.clientHeight || 0;
+    const visibleHeight = Math.min(rect.bottom, viewHeight) - Math.max(rect.top, 0);
+    if (rect.height <= 0) return 0;
+    return Math.max(0, Math.min(visibleHeight / rect.height, 1));
   };
+
+  const isSectionInViewport = () => getVisibilityRatio() > 0.3;
 
   if ("IntersectionObserver" in window) {
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
-          if (entry.isIntersecting) {
+          if (entry.intersectionRatio >= 0.35) {
             startPlayback();
             resumeActiveVideo();
-          } else if (started) {
+          } else if (entry.intersectionRatio <= 0.2 && started) {
             pauseAllVideos();
           }
         });
       },
-      { threshold: 0.25, rootMargin: "-10% 0px -10% 0px" }
+      { threshold: [0, 0.2, 0.35], rootMargin: "0px 0px 0px 0px" }
     );
     observer.observe(videoContainer);
   } else {

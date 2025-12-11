@@ -611,13 +611,14 @@ def _normalize_health_trend(trend) -> Optional[dict]:
             trend.get("insight") or trend.get("note") or trend.get("summary") or trend.get("description") or ""
         ).strip()
         bonus = str(trend.get("bonus") or trend.get("extra") or trend.get("proof") or "").strip()
+        color = str(trend.get("color") or trend.get("vibe") or trend.get("detail") or "").strip()
     else:
         title = ""
         insight = ""
         bonus = ""
-    if not title and not insight and not bonus:
+    if not title and not insight and not bonus and not color:
         return None
-    return {"title": title, "insight": insight, "bonus": bonus}
+    return {"title": title, "insight": insight, "bonus": bonus, "color": color}
 
 
 def _normalize_health_brief(payload) -> dict:
@@ -931,7 +932,7 @@ def daily_health_brief() -> dict:
     """Quick mind-body spark plus a trending headline for the dashboard."""
 
     def _generate():
-        schema = '{"tip":"Micro action here.","extra":"Bonus action line.","trend":{"title":"Trend headline","insight":"Why it matters in <=30 words.","bonus":"Social proof or celeb reference"}}'
+        schema = '{"tip":"Micro action here.","extra":"Bonus action line.","trend":{"title":"Trend headline","insight":"Why it matters in <=30 words.","bonus":"Social proof or celeb reference","color":"30-word vibe builder"}}'
         system = (
             "You are a joyful high-performance coach for Gen Z and millennials. "
             "You track real mind & body wellness trends (sleep, recovery, mobility snacks, focus stacks, nutrition hacks) from social feeds, TikTok, Reddit, pro circles, and mainstream wellness headlines."
@@ -942,7 +943,8 @@ def daily_health_brief() -> dict:
             "extra = ONE more energizing hack or ritual (<=18 words) that pairs with the tip—keep it punchy. "
             "trend.title = 2-5 word headline for a mind/body moment trending in the last 24h (social buzz, celeb routine, science headline). "
             "trend.insight = <=30 words on why it matters or what to watch. "
-            "trend.bonus = <=25 words referencing who is hyping it (creator, athlete, celeb, or social stat)."
+            "trend.bonus = <=25 words referencing who is hyping it (creator, athlete, celeb, or social stat). "
+            "trend.color = <=30 words painting sensory detail or results so it feels vivid."
         )
         try:
             raw = complete(system, user, temperature=0.55)

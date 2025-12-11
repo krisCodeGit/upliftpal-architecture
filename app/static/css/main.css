@@ -1881,9 +1881,9 @@ textarea.form-control{ min-height:90px; }
   display:flex;
   flex-direction:column;
   gap:.65rem;
-  height:292px;
-  max-height:292px;
-  min-height:292px;
+  height:307px;
+  max-height:307px;
+  min-height:307px;
   overflow-y:auto;
   padding-right:.35rem;
   position:relative;
@@ -1915,9 +1915,9 @@ textarea.form-control{ min-height:90px; }
 }
 @media (max-width: 575.98px){
   .market-pulse-scroll{
-    height:263px;
-    max-height:263px;
-    min-height:263px;
+    height:277px;
+    max-height:277px;
+    min-height:277px;
   }
 }
 .market-pulse-scroll[data-scrollable="true"]::after{
@@ -1950,8 +1950,8 @@ textarea.form-control{ min-height:90px; }
   display:flex;
   flex-direction:column;
   gap:.65rem;
-  min-height:188px;
-  max-height:207px;
+  min-height:170px;
+  max-height:188px;
   overflow-y:auto;
   padding-right:.35rem;
   position:relative;
@@ -2025,6 +2025,11 @@ textarea.form-control{ min-height:90px; }
   font-size:.9rem;
   color:rgba(255,255,255,.7);
   margin-top:.3rem;
+}
+.health-trend-color{
+  font-size:.9rem;
+  color:rgba(255,255,255,.7);
+  margin-top:.2rem;
 }
 .health-extra{
   font-size:.95rem;

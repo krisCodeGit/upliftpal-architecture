@@ -75,6 +75,9 @@
             <p class="health-trend-bonus mb-0" data-role="health-trend-bonus" {% if not health_trend or not health_trend.bonus %}hidden{% endif %}>
               {{ health_trend.bonus if health_trend else "" }}
             </p>
+            <p class="health-trend-color mb-0" data-role="health-trend-color" {% if not health_trend or not health_trend.color %}hidden{% endif %}>
+              {{ health_trend.color if health_trend else "" }}
+            </p>
           </div>
         </div>
       </div>

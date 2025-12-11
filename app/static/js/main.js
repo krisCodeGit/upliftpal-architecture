@@ -1255,6 +1255,7 @@ const hydrateDashboardCards = () => {
   const healthTrendTitle = document.querySelector("[data-role='health-trend-title']");
   const healthTrendText = document.querySelector("[data-role='health-trend-text']");
   const healthTrendBonus = document.querySelector("[data-role='health-trend-bonus']");
+  const healthTrendColor = document.querySelector("[data-role='health-trend-color']");
   if (!wealthSummaryEl && !healthTipEl) return;
 
   const renderWatchList = (listEl, items) => {
@@ -1379,7 +1380,8 @@ const hydrateDashboardCards = () => {
       const title = (trend && trend.title) || "";
       const copy = (trend && trend.insight) || "";
       const bonus = (trend && trend.bonus) || "";
-      if (title || copy || bonus) {
+      const color = (trend && trend.color) || "";
+      if (title || copy || bonus || color) {
         healthTrendWrap.hidden = false;
         if (healthTrendTitle) healthTrendTitle.textContent = title;
         if (healthTrendText) healthTrendText.textContent = copy;
@@ -1389,6 +1391,14 @@ const hydrateDashboardCards = () => {
             healthTrendBonus.textContent = bonus;
           } else {
             healthTrendBonus.hidden = true;
+          }
+        }
+        if (healthTrendColor) {
+          if (color) {
+            healthTrendColor.hidden = false;
+            healthTrendColor.textContent = color;
+          } else {
+            healthTrendColor.hidden = true;
           }
         }
       } else {

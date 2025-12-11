@@ -945,6 +945,7 @@ def daily_health_brief() -> dict:
             "trend.insight = <=30 words on why it matters or what to watch. "
             "trend.bonus = <=25 words referencing who is hyping it (creator, athlete, celeb, or social stat). "
             "trend.color = <=30 words painting sensory detail or results so it feels vivid."
+            " Close with one hypey, ultra-actionable 'do this → get that' cue Gen Z lives for—e.g., '5 pulse squats = lifted glutes'."
         )
         try:
             raw = complete(system, user, temperature=0.55)

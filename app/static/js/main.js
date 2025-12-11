@@ -1254,6 +1254,7 @@ const hydrateDashboardCards = () => {
   const healthTrendWrap = document.querySelector("[data-role='health-trend']");
   const healthTrendTitle = document.querySelector("[data-role='health-trend-title']");
   const healthTrendText = document.querySelector("[data-role='health-trend-text']");
+  const healthTrendBonus = document.querySelector("[data-role='health-trend-bonus']");
   if (!wealthSummaryEl && !healthTipEl) return;
 
   const renderWatchList = (listEl, items) => {
@@ -1377,10 +1378,19 @@ const hydrateDashboardCards = () => {
       const trend = payload?.trend;
       const title = (trend && trend.title) || "";
       const copy = (trend && trend.insight) || "";
-      if (title || copy) {
+      const bonus = (trend && trend.bonus) || "";
+      if (title || copy || bonus) {
         healthTrendWrap.hidden = false;
         if (healthTrendTitle) healthTrendTitle.textContent = title;
         if (healthTrendText) healthTrendText.textContent = copy;
+        if (healthTrendBonus) {
+          if (bonus) {
+            healthTrendBonus.hidden = false;
+            healthTrendBonus.textContent = bonus;
+          } else {
+            healthTrendBonus.hidden = true;
+          }
+        }
       } else {
         healthTrendWrap.hidden = true;
       }

@@ -72,6 +72,9 @@
               <strong data-role="health-trend-title">{{ health_trend.title if health_trend else "" }}</strong>
               <span data-role="health-trend-text">{{ health_trend.insight if health_trend else "" }}</span>
             </p>
+            <p class="health-trend-bonus mb-0" data-role="health-trend-bonus" {% if not health_trend or not health_trend.bonus %}hidden{% endif %}>
+              {{ health_trend.bonus if health_trend else "" }}
+            </p>
           </div>
         </div>
       </div>

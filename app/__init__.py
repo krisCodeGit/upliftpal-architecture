@@ -144,6 +144,19 @@ def create_app(test_config=None):
 
     _dashboard_prefetch_state = {"running": False}
 
+    def _normalize_pulse(payload):
+        if isinstance(payload, dict):
+            summary = (payload.get("summary") or "").strip()
+            long_watch = payload.get("long_watch") or []
+            short_watch = payload.get("short_watch") or []
+            return {
+                "summary": summary,
+                "long_watch": long_watch,
+                "short_watch": short_watch,
+            }
+        summary = str(payload or "").strip()
+        return {"summary": summary, "long_watch": [], "short_watch": []}
+
     def _kick_dashboard_prefetch(*, include_wealth: bool = False, include_health: bool = False):
         if not include_wealth and not include_health:
             return
@@ -192,6 +205,7 @@ def create_app(test_config=None):
         if wealth_snapshot is None:
             from app.ai import daily_wealth_brief
             wealth_snapshot = daily_wealth_brief()
+        wealth_snapshot = _normalize_pulse(wealth_snapshot)
         health_snapshot = cached_daily_health_brief()
         if health_snapshot is None:
             _kick_dashboard_prefetch(include_health=True)
@@ -221,7 +235,7 @@ def create_app(test_config=None):
             health_brief = health_future.result()
         return jsonify(
             {
-                "wealth_brief": wealth_brief,
+                "wealth_brief": _normalize_pulse(wealth_brief),
                 "health_brief": health_brief,
             }
         )
@@ -230,7 +244,7 @@ def create_app(test_config=None):
     @login_required
     def dashboard_card_wealth():
         from app.ai import daily_wealth_brief
-        return jsonify({"wealth_brief": daily_wealth_brief()})
+        return jsonify({"wealth_brief": _normalize_pulse(daily_wealth_brief())})
 
     @app.route("/dashboard/cards/health")
     @login_required

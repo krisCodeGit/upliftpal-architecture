@@ -1872,6 +1872,123 @@ textarea.form-control{ min-height:90px; }
 .card-dashboard .btn-pill-mini{
   padding:.15rem .65rem;
 }
+.market-pulse-scroll{
+  display:flex;
+  flex-direction:column;
+  gap:.65rem;
+  height:210px;
+  max-height:210px;
+  min-height:210px;
+  overflow-y:auto;
+  padding-right:.35rem;
+  position:relative;
+  scrollbar-width:thin;
+  scrollbar-color:rgba(255,255,255,.35) transparent;
+  -webkit-overflow-scrolling:touch;
+}
+.market-pulse-scroll::-webkit-scrollbar{
+  width:4px;
+}
+.market-pulse-scroll::-webkit-scrollbar-track{
+  background:transparent;
+}
+.market-pulse-scroll::-webkit-scrollbar-thumb{
+  background:rgba(255,255,255,.35);
+  border-radius:999px;
+}
+.market-pulse-scroll[data-scrollable="true"]::before{
+  content:"";
+  position:absolute;
+  right:0;
+  top:0;
+  bottom:0;
+  width:12px;
+  pointer-events:none;
+  background:linear-gradient(270deg, rgba(0,0,0,.35), rgba(0,0,0,0));
+  opacity:.85;
+  transition:opacity .2s ease;
+}
+@media (max-width: 575.98px){
+  .market-pulse-scroll{
+    max-height:none;
+  }
+}
+.market-pulse-scroll[data-scrollable="true"]::after{
+  content:"scroll";
+  position:absolute;
+  right:.35rem;
+  bottom:.25rem;
+  font-size:.65rem;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+  opacity:.85;
+  padding:.1rem .35rem;
+  border-radius:999px;
+  background:rgba(255,255,255,.08);
+  color:rgba(255,255,255,.85);
+  transition:opacity .2s ease;
+}
+.market-pulse-scroll[data-scroll-end="true"]::after,
+.market-pulse-scroll[data-scrollable="false"]::after{
+  opacity:0;
+}
+.market-pulse-scroll[data-scrollable="false"]::before{
+  opacity:0;
+}
+.market-pulse-watchlists[hidden],
+.market-pulse-watch[hidden]{
+  display:none !important;
+}
+.market-pulse-watchlists{
+  display:grid;
+  gap:.75rem;
+}
+@media (min-width: 768px){
+  .market-pulse-watchlists{
+    grid-template-columns:repeat(2, minmax(0, 1fr));
+  }
+}
+.market-pulse-list{
+  list-style:none;
+  margin:0;
+  padding:0;
+  display:flex;
+  flex-direction:column;
+  gap:.35rem;
+}
+.market-pulse-list li{
+  display:flex;
+  align-items:flex-start;
+  gap:.4rem;
+  font-size:.92rem;
+  line-height:1.35;
+}
+.market-pulse-list .ticker{
+  font-weight:600;
+  letter-spacing:.08em;
+}
+.market-pulse-list .reason{
+  flex:1;
+}
+.pulse-label{
+  display:flex;
+  align-items:center;
+  gap:.35rem;
+  letter-spacing:.18em;
+}
+.pulse-icon{
+  font-size:.9rem;
+  font-weight:700;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+}
+.pulse-icon-long{
+  color:#4ade80 !important;
+}
+.pulse-icon-short{
+  color:#fb7185 !important;
+}
 @media (max-width:600px){
   .card-dashboard .btn-pill-mini{
     font-size:.92rem;

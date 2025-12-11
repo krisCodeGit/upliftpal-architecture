@@ -16,7 +16,37 @@
             <span class="btn-action">open</span> <span class="btn-destination">Wealth →</span>
           </a>
         </div>
-        <p class="card-text flex-grow-1" data-role="wealth-brief">{{ wealth_brief or "Priming Pal’s market pulse…" }}</p>
+        {% set pulse_summary = wealth_brief.summary if wealth_brief and wealth_brief.summary else "" %}
+        {% set pulse_long = wealth_brief.long_watch if wealth_brief and wealth_brief.long_watch else [] %}
+        {% set pulse_short = wealth_brief.short_watch if wealth_brief and wealth_brief.short_watch else [] %}
+        {% set pulse_fallback = "Priming Pal’s market pulse…" %}
+        <div class="market-pulse-scroll flex-grow-1" data-role="market-pulse">
+          <p class="card-text mb-2" data-role="wealth-brief" data-fallback="{{ pulse_fallback }}">{{ pulse_summary or pulse_fallback }}</p>
+          <div class="market-pulse-watchlists" data-role="pulse-watchlists" {% if not pulse_long and not pulse_short %}hidden{% endif %}>
+            <div class="market-pulse-watch" data-role="pulse-watch" data-type="long" {% if not pulse_long %}hidden{% endif %}>
+              <p class="microcopy text-muted text-uppercase mb-1 pulse-label">
+                <span class="pulse-icon pulse-icon-long" aria-hidden="true">▲</span>
+                <span>Top longs</span>
+              </p>
+              <ul class="market-pulse-list mb-0" data-role="pulse-list" data-type="long" data-empty-text="Live long setups warming up.">
+                {% for idea in pulse_long[:3] %}
+                  <li><span class="ticker">{{ idea.ticker }}</span><span class="reason text-muted">{{ idea.reason }}</span></li>
+                {% endfor %}
+              </ul>
+            </div>
+            <div class="market-pulse-watch" data-role="pulse-watch" data-type="short" {% if not pulse_short %}hidden{% endif %}>
+              <p class="microcopy text-muted text-uppercase mb-1 pulse-label">
+                <span class="pulse-icon pulse-icon-short" aria-hidden="true">▼</span>
+                <span>Top shorts</span>
+              </p>
+              <ul class="market-pulse-list mb-0" data-role="pulse-list" data-type="short" data-empty-text="Scanning for short pressure.">
+                {% for idea in pulse_short[:3] %}
+                  <li><span class="ticker">{{ idea.ticker }}</span><span class="reason text-muted">{{ idea.reason }}</span></li>
+                {% endfor %}
+              </ul>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>

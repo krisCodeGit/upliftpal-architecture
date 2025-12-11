@@ -8,7 +8,7 @@ import logging
 import time
 from datetime import datetime
 from io import BytesIO
-from typing import Iterable, List, Optional, Tuple
+from typing import Any, Iterable, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -92,29 +92,42 @@ def _perplexity_chat(messages: list[dict], *, model: str | None = None, temperat
             raise
     return _perplexity_extract_text(body)
 
-def _perplexity_market_context() -> str:
+def _perplexity_market_context() -> dict:
     configured_model = (os.getenv("FIN_NEWS_SCRAPER_AI_MODEL") or "").strip()
     if not configured_model:
         logger.info("perplexity market context skipped; FIN_NEWS_SCRAPER_AI_MODEL not set")
-        return ""
+        return {}
     as_of = datetime.now(ET_ZONE)
+    schema = (
+        '{"summary":"Sentence one. Sentence two.",'
+        '"long_watch":[{"ticker":"NVDA","reason":"Catalyst driven long idea."}],'
+        '"short_watch":[{"ticker":"TSLA","reason":"Catalyst driven short idea."}]}'
+    )
     system_prompt = (
-        "You are a real-time U.S. equities desk analyst. "
-        "Blend live headlines, macro data, and leadership flows across the S&P 500 and Nasdaq." 
-        " Prioritize today’s developments with credible attributions."
+        "You are a real-time U.S. equities desk analyst. Blend live headlines, macro data, and flows across the S&P 500 and Nasdaq."
+        " Prioritize today’s developments with credible attributions woven into the prose—no bracketed citations."
     )
     user_prompt = (
         f"Today is {as_of.strftime('%A, %B %d, %Y at %I:%M %p ET').lstrip('0')}. "
-        "Write EXACTLY two sentences (<70 words total) with no bracketed citations: "
-        "Sentence 1 = describe S&P 500 / Nasdaq direction plus the catalysts or tickers driving it today. "
-        "Sentence 2 = give a specific opportunity or risk takeaway that names the sectors or stocks to watch. "
-        "Sources must be from today, but weave them into the prose instead of using [1]/[2]."
+        f"Return compact JSON exactly matching {schema}. "
+        "summary = EXACTLY two sentences (<70 words total) covering S&P 500/Nasdaq direction plus catalysts, ending with a takeaway. "
+        "long_watch = top 3 tickers best positioned for long exposure today; short_watch = top 3 primed for shorts/puts."
+        " Every reason must be ≤18 words, cite the catalyst/flow, and feel actionable for active traders."
     )
     messages = [
         {"role": "system", "content": system_prompt},
         {"role": "user", "content": user_prompt},
     ]
-    return _perplexity_chat(messages, model=configured_model)
+    raw = _perplexity_chat(messages, model=configured_model)
+    text = _clean_json_text(raw)
+    try:
+        data = json.loads(text)
+    except Exception as exc:
+        logger.warning("perplexity market context returned non-JSON: %s", exc)
+        return _normalize_market_pulse(text)
+    if not isinstance(data, dict):
+        raise ValueError("Perplexity market context must return a JSON object")
+    return _normalize_market_pulse(data)
 
 def _rewrite_market_brief(raw_note: str) -> str:
     cleaned = (raw_note or "").strip()
@@ -132,7 +145,7 @@ def _rewrite_market_brief(raw_note: str) -> str:
     rewritten = complete(system_prompt, user_prompt, temperature=0.35)
     return (rewritten or "").strip()
 
-def _fallback_market_brief() -> str:
+def _fallback_market_brief() -> dict:
     system = (
         "You are a financial storyteller trained to detect market patterns even without live price feeds. "
         "In 2 sentences, give a fresh, high-value micro-insight about today’s U.S. equity market direction (S&P 500 and Nasdaq) and describe what’s driving it using common catalysts like earnings, economic data, sector rotation, or AI-tech leadership. "
@@ -142,9 +155,10 @@ def _fallback_market_brief() -> str:
         "Give today’s quick market pulse in under 2 sentences with a specific driver and what it means for a regular person."
     )
     try:
-        return complete(system, user, temperature=0.4)
+        summary = complete(system, user, temperature=0.4)
     except Exception as exc:
-        return f"[AI delay] {exc}"
+        summary = f"[AI delay] {exc}"
+    return _normalize_market_pulse({"summary": summary})
 
 def _client():
     api_key = os.getenv("OPENAI_API_KEY")
@@ -532,6 +546,48 @@ def _clean_json_text(raw: str) -> str:
         text = text.strip()
     return text
 
+
+def _pulse_watch_list(blocks) -> list[dict[str, str]]:
+    """Normalize AI payload for long/short watchlists."""
+    if not blocks:
+        return []
+    normalized: list[dict[str, str]] = []
+    if isinstance(blocks, dict):
+        blocks = [blocks]
+    if not isinstance(blocks, Iterable):
+        return []
+    for block in blocks:
+        if not isinstance(block, dict):
+            continue
+        ticker = (block.get("ticker") or block.get("symbol") or "").strip().upper()
+        reason = (block.get("reason") or block.get("note") or block.get("catalyst") or "").strip()
+        if not ticker:
+            continue
+        if not reason:
+            reason = "Monitoring price action."
+        normalized.append({"ticker": ticker, "reason": reason})
+        if len(normalized) >= 3:
+            break
+    return normalized
+
+
+def _normalize_market_pulse(payload) -> dict:
+    """Ensure dashboard pulse payload always has summary + lists."""
+    summary = ""
+    if isinstance(payload, dict):
+        summary = str(payload.get("summary") or "").strip()
+        long_watch = _pulse_watch_list(payload.get("long_watch"))
+        short_watch = _pulse_watch_list(payload.get("short_watch"))
+    else:
+        summary = str(payload or "").strip()
+        long_watch = []
+        short_watch = []
+    return {
+        "summary": summary,
+        "long_watch": long_watch,
+        "short_watch": short_watch,
+    }
+
 def _focus_list(items: List[str], *, limit: int, default: list[str]) -> list[str]:
     cleaned: list[str] = []
     for symbol in items[:limit]:
@@ -761,10 +817,10 @@ def transformation_preview(goal: str, level: str, weeks: int = 8) -> str:
     )
     return complete(system, user, temperature=0.5)
 
-_BRIEF_CACHE: dict[str, tuple[float, str]] = {}
+_BRIEF_CACHE: dict[str, tuple[float, Any]] = {}
 _BRIEF_TTL = 1800  # 30 minutes
 
-def cached_brief_snapshot(key: str) -> Optional[str]:
+def cached_brief_snapshot(key: str) -> Optional[Any]:
     cached = _BRIEF_CACHE.get(key)
     if not cached:
         return None
@@ -774,7 +830,7 @@ def cached_brief_snapshot(key: str) -> Optional[str]:
         return None
     return value
 
-def _cached_brief(key: str, generator) -> str:
+def _cached_brief(key: str, generator):
     snapshot = cached_brief_snapshot(key)
     if snapshot is not None:
         return snapshot
@@ -787,7 +843,7 @@ def _cached_brief(key: str, generator) -> str:
         _BRIEF_CACHE[key] = (time.time(), value)
     return value
 
-def daily_wealth_brief() -> str:
+def daily_wealth_brief() -> dict:
     """Simple-market digest for the dashboard."""
     def _looks_like_refusal(note: str) -> bool:
         if not note:
@@ -808,13 +864,16 @@ def daily_wealth_brief() -> str:
         return any(marker in lowered for marker in refusal_markers)
 
     def _generate():
-        sonar_note = ""
+        sonar_note: dict | str = {}
         try:
             sonar_note = _perplexity_market_context()
         except Exception as exc:
             logger.warning("perplexity market context failed: %s", exc)
-        if sonar_note and not _looks_like_refusal(sonar_note):
-            return sonar_note, True
+            sonar_note = {}
+        normalized_note = _normalize_market_pulse(sonar_note)
+        summary = normalized_note.get("summary") or ""
+        if summary and not _looks_like_refusal(summary):
+            return normalized_note, True
         # Do not cache the fallback so each dashboard load retries Perplexity until it recovers.
         return _fallback_market_brief(), False
     return _cached_brief("wealth_brief", _generate)
@@ -836,7 +895,7 @@ def daily_health_brief() -> str:
             return f"[AI delay] {exc}"
     return _cached_brief("health_brief", _generate)
 
-def cached_daily_wealth_brief() -> Optional[str]:
+def cached_daily_wealth_brief() -> Optional[dict]:
     return cached_brief_snapshot("wealth_brief")
 
 def cached_daily_health_brief() -> Optional[str]:

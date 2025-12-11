@@ -1243,9 +1243,13 @@ const initPalChat = () => {
 };
 
 const hydrateDashboardCards = () => {
-  const wealthEl = document.querySelector("[data-role='wealth-brief']");
+  const wealthSummaryEl = document.querySelector("[data-role='wealth-brief']");
+  const pulseListsWrap = document.querySelector("[data-role='pulse-watchlists']");
+  const longListEl = document.querySelector("[data-role='pulse-list'][data-type='long']");
+  const shortListEl = document.querySelector("[data-role='pulse-list'][data-type='short']");
+  const pulseScrollEl = document.querySelector("[data-role='market-pulse']");
   const healthEl = document.querySelector("[data-role='health-brief']");
-  if (!wealthEl && !healthEl) return;
+  if (!wealthSummaryEl && !healthEl) return;
 
   const hydrateSingle = (endpoint, target, field, fallback) => {
     if (!target) return;
@@ -1265,7 +1269,88 @@ const hydrateDashboardCards = () => {
       });
   };
 
-  hydrateSingle("/dashboard/cards/wealth", wealthEl, "wealth_brief", "[No market pulse available]");
+  const renderWatchList = (listEl, items) => {
+    if (!listEl) return false;
+    const host = listEl.closest("[data-role='pulse-watch']");
+    listEl.innerHTML = "";
+    const entries = Array.isArray(items)
+      ? items
+          .map((item) => ({
+            ticker: (item?.ticker || "").toUpperCase(),
+            reason: item?.reason || "",
+          }))
+          .filter((item) => item.ticker && item.reason)
+      : [];
+    if (!entries.length) {
+      if (host) host.hidden = true;
+      return false;
+    }
+    entries.slice(0, 3).forEach((entry) => {
+      const li = document.createElement("li");
+      const tickerSpan = document.createElement("span");
+      tickerSpan.className = "ticker";
+      tickerSpan.textContent = entry.ticker;
+      const reasonSpan = document.createElement("span");
+      reasonSpan.className = "reason text-muted";
+      reasonSpan.textContent = entry.reason;
+      li.appendChild(tickerSpan);
+      li.appendChild(reasonSpan);
+      listEl.appendChild(li);
+    });
+    if (host) host.hidden = false;
+    return true;
+  };
+
+  const updatePulseScrollState = () => {
+    if (!pulseScrollEl) return;
+    const scrollable = pulseScrollEl.scrollHeight - 2 > pulseScrollEl.clientHeight;
+    pulseScrollEl.dataset.scrollable = scrollable ? "true" : "false";
+    if (!scrollable) {
+      pulseScrollEl.dataset.scrollEnd = "true";
+      return;
+    }
+    const atBottom = pulseScrollEl.scrollTop + pulseScrollEl.clientHeight >= pulseScrollEl.scrollHeight - 4;
+    pulseScrollEl.dataset.scrollEnd = atBottom ? "true" : "false";
+  };
+
+  const renderMarketPulse = (payload) => {
+    if (!wealthSummaryEl) return;
+    const fallback = wealthSummaryEl.dataset.fallback || "Priming Pal’s market pulse…";
+    const summary = (payload && payload.summary) || fallback;
+    wealthSummaryEl.textContent = summary;
+    const hasLong = renderWatchList(longListEl, payload?.long_watch || []);
+    const hasShort = renderWatchList(shortListEl, payload?.short_watch || []);
+    if (pulseListsWrap) {
+      pulseListsWrap.hidden = !(hasLong || hasShort);
+    }
+    requestAnimationFrame(() => updatePulseScrollState());
+  };
+
+  if (pulseScrollEl) {
+    pulseScrollEl.addEventListener("scroll", () => updatePulseScrollState());
+    window.addEventListener("resize", () => updatePulseScrollState());
+  }
+
+  if (wealthSummaryEl) {
+    fetch("/dashboard/cards/wealth", {
+      headers: { "X-Requested-With": "XMLHttpRequest" },
+      credentials: "same-origin",
+    })
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "AI delay");
+        }
+        return data;
+      })
+      .then((data) => {
+        renderMarketPulse(data.wealth_brief || null);
+      })
+      .catch((error) => {
+        renderMarketPulse({ summary: `[Dashboard delay] ${error.message}` });
+      });
+  }
+
   hydrateSingle("/dashboard/cards/health", healthEl, "health_brief", "[No health cue available]");
 };
 

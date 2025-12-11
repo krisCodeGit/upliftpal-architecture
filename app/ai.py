@@ -559,6 +559,7 @@ def _clean_json_text(raw: str) -> str:
         if text.lower().startswith("json"):
             text = text[4:]
         text = text.strip()
+    text = text.replace("“", '"').replace("”", '"').replace("’", "'").replace("‘", "'")
     return text
 
 

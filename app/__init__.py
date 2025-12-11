@@ -161,13 +161,27 @@ def create_app(test_config=None):
         if isinstance(payload, dict):
             tip = (payload.get("tip") or "").strip()
             extra = (payload.get("extra") or "").strip()
+            stat = (payload.get("stat") or "").strip()
+            routine = payload.get("routine") or []
+            if isinstance(routine, str):
+                routine = [chunk.strip() for chunk in routine.split("\n") if chunk.strip()]
+            elif isinstance(routine, list):
+                routine = [str(item).strip() for item in routine if str(item).strip()]
+            else:
+                routine = []
             trend = payload.get("trend") or {}
             title = (trend.get("title") or "").strip()
             insight = (trend.get("insight") or "").strip()
-            normalized_trend = {"title": title, "insight": insight} if (title or insight) else None
-            return {"tip": tip, "extra": extra, "trend": normalized_trend}
+            bonus = (trend.get("bonus") or "").strip()
+            color = (trend.get("color") or "").strip()
+            normalized_trend = (
+                {"title": title, "insight": insight, "bonus": bonus, "color": color}
+                if (title or insight or bonus or color)
+                else None
+            )
+            return {"tip": tip, "extra": extra, "stat": stat, "routine": routine[:3], "trend": normalized_trend}
         tip = str(payload or "").strip()
-        return {"tip": tip, "extra": "", "trend": None}
+        return {"tip": tip, "extra": "", "stat": "", "routine": [], "trend": None}
 
     def _kick_dashboard_prefetch(*, include_wealth: bool = False, include_health: bool = False):
         if not include_wealth and not include_health:

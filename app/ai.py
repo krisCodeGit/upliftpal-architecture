@@ -173,7 +173,14 @@ def _fallback_health_brief() -> dict:
         summary = complete(system, user, temperature=0.6)
     except Exception as exc:
         summary = f"[AI delay] {exc}"
-    return _normalize_health_brief({"tip": summary, "extra": "Add one playful micro-mobility break or breathwork loop whenever you check the markets."})
+    return _normalize_health_brief(
+        {
+            "tip": summary,
+            "extra": "Add one playful micro-mobility break or breathwork loop whenever you check the markets.",
+            "stat": "+12% mood lift reported after five gratitude breaths (Harvard Health).",
+            "routine": ["Inhale for 4", "Hold for 4", "Exhale for 6"],
+        }
+    )
 
 def _client():
     api_key = os.getenv("OPENAI_API_KEY")
@@ -633,11 +640,21 @@ def _normalize_health_brief(payload) -> dict:
         ).strip()
         trend = _normalize_health_trend(payload.get("trend") or payload.get("headline"))
         extra = str(payload.get("extra") or payload.get("bonus") or payload.get("action") or "").strip()
+        stat = str(payload.get("stat") or payload.get("flex") or payload.get("callout") or "").strip()
+        routine_raw = payload.get("routine") or payload.get("micro_routine") or []
+        if isinstance(routine_raw, str):
+            routine_items = [chunk.strip("-• ").strip() for chunk in routine_raw.split("\n") if chunk.strip()]
+        elif isinstance(routine_raw, list):
+            routine_items = [str(item).strip() for item in routine_raw if str(item).strip()]
+        else:
+            routine_items = []
     else:
         tip = str(payload or "").strip()
         trend = None
         extra = ""
-    return {"tip": tip, "extra": extra, "trend": trend}
+        stat = ""
+        routine_items = []
+    return {"tip": tip, "extra": extra, "stat": stat, "routine": routine_items[:3], "trend": trend}
 
 def _focus_list(items: List[str], *, limit: int, default: list[str]) -> list[str]:
     cleaned: list[str] = []
@@ -933,20 +950,27 @@ def daily_health_brief() -> dict:
     """Quick mind-body spark plus a trending headline for the dashboard."""
 
     def _generate():
-        schema = '{"tip":"Micro action here.","extra":"Bonus action line.","trend":{"title":"Trend headline","insight":"Why it matters in <=30 words.","bonus":"Social proof or celeb reference","color":"30-word vibe builder"}}'
+        schema = '{"tip":"One short micro-action users can try now.","extra":"One hype or clever bonus action line.","stat":"A surprising or screenshot-worthy data fact.","routine":["Quick step 1","Quick step 2"],"trend":{"title":"A trending wellness headline","insight":"Why this matters in <=30 words.","bonus":"Social proof or celeb reference","color":"A 30-word sensory vibe builder describing the look/feel/mood"}}'
         system = (
-            "You are a joyful high-performance coach for Gen Z and millennials. "
-            "You track real mind & body wellness trends (sleep, recovery, mobility snacks, focus stacks, nutrition hacks) from social feeds, TikTok, Reddit, pro circles, and mainstream wellness headlines."
+            "You are a joyful, hype-yet-grounded high-performance coach for Gen Z and millennials. "
+            "You combine evidence-backed wellness with the energy of a creator who lives on TikTok, Reddit, YouTube Shorts, Strava, WHOOP/8Sleep communities, and celeb performance routines. "
+            "Serve one high-impact 'scroll-stopping' micro-insight users want to check multiple times a day. "
+            "It must feel fresh, real, and non-generic—like something a best friend deep into wellness would send them. "
+            "Tone: energetic but not cringe, short, punchy, dopamine-snappy, personal but not personalized. No clichés. Use real cultural cues (creators, athletes, micro-trends, tech, wellness gear). Everything must feel usable today."
         )
         user = (
             f"Return JSON exactly matching {schema}. "
-            "tip = 1-2 upbeat sentences with ONE micro action they can try today. "
-            "extra = ONE more energizing hack or ritual (<=18 words) that pairs with the tip—keep it punchy. "
+            "tip = 1-2 sentences highlighting ONE micro action they can try now. "
+            "extra = a hype or clever bonus action line (<=18 words). "
+            "stat = a surprising or screenshot-worthy data fact (<=18 words). "
+            "routine = array of 2-3 quick steps (<=12 words each). "
             "trend.title = 2-5 word headline for a mind/body moment trending in the last 24h (social buzz, celeb routine, science headline). "
-            "trend.insight = <=30 words on why it matters or what to watch. "
+            "trend.insight = <=30 words explaining why this matters. "
             "trend.bonus = <=25 words referencing who is hyping it (creator, athlete, celeb, or social stat). "
-            "trend.color = <=30 words painting sensory detail or results so it feels vivid."
-            " Close with one hypey, ultra-actionable 'do this → get that' cue Gen Z lives for—e.g., '5 pulse squats = lifted glutes'."
+            "trend.color = <=30 words evoking a sensory/mood vibe. "
+            "Close with one hypey, ultra-actionable 'do this → get that' cue Gen Z lives for—e.g., '5 pulse squats = lifted glutes'. "
+            "Avoid repetition across days; every output must feel new. "
+            "Incorporate emerging trends like mobility snacks, circadian stacking, slow caffeine, micro-dopamine rituals, focus stacks, nutrition swaps, zone-2 hacks, mental pattern interrupts, breathwork for screen fatigue, or creator-popular tools."
         )
         try:
             raw = complete(system, user, temperature=0.55)

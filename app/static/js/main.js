@@ -1251,6 +1251,9 @@ const hydrateDashboardCards = () => {
   const healthTipEl = document.querySelector("[data-role='health-tip']");
   const healthScrollEl = document.querySelector("[data-role='health-scroll']");
   const healthExtraEl = document.querySelector("[data-role='health-extra']");
+  const healthStatEl = document.querySelector("[data-role='health-stat']");
+  const healthRoutineWrap = document.querySelector("[data-role='health-routine']");
+  const healthRoutineList = document.querySelector("[data-role='health-routine-list']");
   const healthTrendWrap = document.querySelector("[data-role='health-trend']");
   const healthTrendTitle = document.querySelector("[data-role='health-trend-title']");
   const healthTrendText = document.querySelector("[data-role='health-trend-text']");
@@ -1594,3 +1597,27 @@ const initEmailValidation = () => {
     validate();
   });
 };
+    if (healthStatEl) {
+      const stat = (payload && payload.stat) || "";
+      if (stat) {
+        healthStatEl.hidden = false;
+        healthStatEl.textContent = stat;
+      } else {
+        healthStatEl.hidden = true;
+      }
+    }
+    if (healthRoutineWrap && healthRoutineList) {
+      const routine = Array.isArray(payload?.routine) ? payload.routine.filter((item) => item) : [];
+      if (routine.length) {
+        healthRoutineWrap.hidden = false;
+        healthRoutineList.innerHTML = "";
+        routine.slice(0, 3).forEach((item) => {
+          const li = document.createElement("li");
+          li.textContent = item;
+          healthRoutineList.appendChild(li);
+        });
+      } else {
+        healthRoutineWrap.hidden = true;
+        healthRoutineList.innerHTML = "";
+      }
+    }

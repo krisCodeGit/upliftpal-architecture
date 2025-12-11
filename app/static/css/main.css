@@ -2035,6 +2035,44 @@ textarea.form-control{ min-height:90px; }
   font-size:.95rem;
   color:rgba(255,255,255,.85);
 }
+.health-stat{
+  display:inline-flex;
+  align-items:center;
+  gap:.35rem;
+  font-size:.85rem;
+  letter-spacing:.05em;
+  text-transform:uppercase;
+  padding:.2rem .6rem;
+  border-radius:999px;
+  background:rgba(0,0,0,.35);
+  color:rgba(255,255,255,.75);
+}
+.health-routine{
+  margin-bottom:.35rem;
+}
+.health-routine-list{
+  list-style:none;
+  margin:0;
+  padding-left:1rem;
+  display:flex;
+  flex-direction:column;
+  gap:.15rem;
+  counter-reset:steps;
+}
+.health-routine-list li{
+  position:relative;
+  font-size:.92rem;
+  line-height:1.35;
+  padding-left:.4rem;
+}
+.health-routine-list li::before{
+  counter-increment:steps;
+  content:counter(steps) ".";
+  position:absolute;
+  left:-.7rem;
+  color:rgba(255,255,255,.55);
+  font-size:.8rem;
+}
 
 .market-pulse-watchlists[hidden],
 .market-pulse-watch[hidden]{

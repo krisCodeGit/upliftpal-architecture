@@ -160,13 +160,14 @@ def create_app(test_config=None):
     def _normalize_health(payload):
         if isinstance(payload, dict):
             tip = (payload.get("tip") or "").strip()
+            extra = (payload.get("extra") or "").strip()
             trend = payload.get("trend") or {}
             title = (trend.get("title") or "").strip()
             insight = (trend.get("insight") or "").strip()
             normalized_trend = {"title": title, "insight": insight} if (title or insight) else None
-            return {"tip": tip, "trend": normalized_trend}
+            return {"tip": tip, "extra": extra, "trend": normalized_trend}
         tip = str(payload or "").strip()
-        return {"tip": tip, "trend": None}
+        return {"tip": tip, "extra": "", "trend": None}
 
     def _kick_dashboard_prefetch(*, include_wealth: bool = False, include_health: bool = False):
         if not include_wealth and not include_health:

@@ -2014,8 +2014,16 @@ textarea.form-control{ min-height:90px; }
   gap:.35rem;
 }
 .health-trend-line strong{
-  letter-spacing:.05em;
-  font-size:1em;
+  letter-spacing:.04em;
+  font-size:.9em;
+}
+.health-trend .microcopy{
+  font-size:.65rem;
+  letter-spacing:.22em;
+}
+.health-extra{
+  font-size:.95rem;
+  color:rgba(255,255,255,.85);
 }
 
 .market-pulse-watchlists[hidden],

@@ -1250,6 +1250,7 @@ const hydrateDashboardCards = () => {
   const pulseScrollEl = document.querySelector("[data-role='market-pulse']");
   const healthTipEl = document.querySelector("[data-role='health-tip']");
   const healthScrollEl = document.querySelector("[data-role='health-scroll']");
+  const healthExtraEl = document.querySelector("[data-role='health-extra']");
   const healthTrendWrap = document.querySelector("[data-role='health-trend']");
   const healthTrendTitle = document.querySelector("[data-role='health-trend-title']");
   const healthTrendText = document.querySelector("[data-role='health-trend-text']");
@@ -1363,6 +1364,15 @@ const hydrateDashboardCards = () => {
     const fallback = healthTipEl.dataset.fallback || "Loading your momentum cue…";
     const tip = (payload && payload.tip) || fallback;
     healthTipEl.textContent = tip;
+    if (healthExtraEl) {
+      const extra = (payload && payload.extra) || "";
+      if (extra) {
+        healthExtraEl.hidden = false;
+        healthExtraEl.textContent = extra;
+      } else {
+        healthExtraEl.hidden = true;
+      }
+    }
     if (healthTrendWrap) {
       const trend = payload?.trend;
       const title = (trend && trend.title) || "";

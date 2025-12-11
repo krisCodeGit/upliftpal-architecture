@@ -173,7 +173,7 @@ def _fallback_health_brief() -> dict:
         summary = complete(system, user, temperature=0.6)
     except Exception as exc:
         summary = f"[AI delay] {exc}"
-    return _normalize_health_brief({"tip": summary})
+    return _normalize_health_brief({"tip": summary, "extra": "Add one playful micro-mobility break or breathwork loop whenever you check the markets."})
 
 def _client():
     api_key = os.getenv("OPENAI_API_KEY")
@@ -628,10 +628,12 @@ def _normalize_health_brief(payload) -> dict:
             or ""
         ).strip()
         trend = _normalize_health_trend(payload.get("trend") or payload.get("headline"))
+        extra = str(payload.get("extra") or payload.get("bonus") or payload.get("action") or "").strip()
     else:
         tip = str(payload or "").strip()
         trend = None
-    return {"tip": tip, "trend": trend}
+        extra = ""
+    return {"tip": tip, "extra": extra, "trend": trend}
 
 def _focus_list(items: List[str], *, limit: int, default: list[str]) -> list[str]:
     cleaned: list[str] = []
@@ -927,7 +929,7 @@ def daily_health_brief() -> dict:
     """Quick mind-body spark plus a trending headline for the dashboard."""
 
     def _generate():
-        schema = '{"tip":"Micro action here.","trend":{"title":"Trend headline","insight":"Why it matters in <=30 words."}}'
+        schema = '{"tip":"Micro action here.","extra":"Bonus action line.","trend":{"title":"Trend headline","insight":"Why it matters in <=30 words."}}'
         system = (
             "You are a joyful high-performance coach for Gen Z and millennials. "
             "You track real mind & body wellness trends (sleep, recovery, mobility snacks, focus stacks, nutrition hacks) from social feeds, TikTok, Reddit, pro circles, and mainstream wellness headlines."
@@ -935,6 +937,7 @@ def daily_health_brief() -> dict:
         user = (
             f"Return JSON exactly matching {schema}. "
             "tip = 1-2 upbeat sentences with ONE micro action they can try today. "
+            "extra = ONE more energizing hack or ritual (<=18 words) that pairs with the tip—keep it punchy. "
             "trend.title = 2-5 word headline for a mind/body moment trending in the last 24h (social buzz, celeb routine, science headline). "
             "trend.insight = <=30 words on why it matters or what to watch."
         )

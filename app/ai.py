@@ -98,21 +98,20 @@ def _perplexity_market_context() -> dict:
         logger.info("perplexity market context skipped; FIN_NEWS_SCRAPER_AI_MODEL not set")
         return {}
     as_of = datetime.now(ET_ZONE)
-    schema = (
-        '{"summary":"Sentence one. Sentence two.",'
-        '"long_watch":[{"ticker":"NVDA","reason":"Catalyst driven long idea."}],'
-        '"short_watch":[{"ticker":"TSLA","reason":"Catalyst driven short idea."}]}'
-    )
+    schema = '{"pulse":"Two-sentence, high-impact intraday summary.","topLong":["TICKER: catalyst"],"topShort":["TICKER: catalyst"]}'
     system_prompt = (
-        "You are a real-time U.S. equities desk analyst. Blend live headlines, macro data, and flows across the S&P 500 and Nasdaq."
-        " Prioritize today’s developments with credible attributions woven into the prose—no bracketed citations."
+        "You are a real-time U.S. equities desk analyst producing intraday market color for active traders. "
+        "Blend verified live headlines, macro prints, sector/ETF flows, and S&P 500 / Nasdaq leadership. "
+        "Prioritize what matters right now—pre-market, open, mid-session rotations, or close-drive flows depending on the timestamp. "
+        "Tone = professional desk commentary, no filler, no clichés, no bracketed citations; use natural attributions only."
     )
     user_prompt = (
         f"Today is {as_of.strftime('%A, %B %d, %Y at %I:%M %p ET').lstrip('0')}. "
-        f"Return compact JSON exactly matching {schema}. "
-        "summary = EXACTLY two sentences (<70 words total) covering S&P 500/Nasdaq direction plus catalysts, ending with a takeaway. "
-        "long_watch = top 3 tickers best positioned for long exposure today; short_watch = top 3 primed for shorts/puts."
-        " Every reason must be ≤18 words, cite the catalyst/flow, and feel actionable for active traders."
+        f"Return JSON exactly matching {schema}. "
+        "pulse = two sentences (<=70 words) covering index direction + catalyst. "
+        "Emphasize rate expectations, big tech flow, sector laggards/leaders, and risk-on/off tone. "
+        "Avoid predictions; focus on what's moving and why. "
+        "topLong/topShort = top 3 tickers formatted as 'TICKER: ≤18-word catalyst'."
     )
     messages = [
         {"role": "system", "content": system_prompt},
@@ -158,7 +157,7 @@ def _fallback_market_brief() -> dict:
         summary = complete(system, user, temperature=0.4)
     except Exception as exc:
         summary = f"[AI delay] {exc}"
-    return _normalize_market_pulse({"summary": summary})
+    return _normalize_market_pulse({"pulse": summary})
 
 
 def _fallback_health_brief() -> dict:
@@ -580,10 +579,20 @@ def _pulse_watch_list(blocks) -> list[dict[str, str]]:
     if not isinstance(blocks, Iterable):
         return []
     for block in blocks:
-        if not isinstance(block, dict):
-            continue
-        ticker = (block.get("ticker") or block.get("symbol") or "").strip().upper()
-        reason = (block.get("reason") or block.get("note") or block.get("catalyst") or "").strip()
+        ticker = ""
+        reason = ""
+        if isinstance(block, dict):
+            ticker = (block.get("ticker") or block.get("symbol") or "").strip().upper()
+            reason = (block.get("reason") or block.get("note") or block.get("catalyst") or "").strip()
+        elif isinstance(block, str):
+            text = block.strip().strip('"').strip()
+            if ":" in text:
+                ticker, reason = text.split(":", 1)
+                ticker = ticker.strip().upper()
+                reason = reason.strip()
+            else:
+                ticker = text.strip().upper()
+                reason = ""
         if not ticker:
             continue
         if not reason:
@@ -598,9 +607,9 @@ def _normalize_market_pulse(payload) -> dict:
     """Ensure dashboard pulse payload always has summary + lists."""
     summary = ""
     if isinstance(payload, dict):
-        summary = str(payload.get("summary") or "").strip()
-        long_watch = _pulse_watch_list(payload.get("long_watch"))
-        short_watch = _pulse_watch_list(payload.get("short_watch"))
+        summary = str(payload.get("summary") or payload.get("pulse") or "").strip()
+        long_watch = _pulse_watch_list(payload.get("long_watch") or payload.get("topLong"))
+        short_watch = _pulse_watch_list(payload.get("short_watch") or payload.get("topShort"))
     else:
         summary = str(payload or "").strip()
         long_watch = []
@@ -624,6 +633,7 @@ def _normalize_health_trend(trend) -> Optional[dict]:
         title = ""
         insight = ""
         bonus = ""
+        color = ""
     if not title and not insight and not bonus and not color:
         return None
     return {"title": title, "insight": insight, "bonus": bonus, "color": color}
@@ -701,7 +711,8 @@ def _perplexity_wealth_payload(
         f"{schema} "
         "All prices/levels must be realistic for today’s U.S. market session (use current quotes, not historical). "
         "If you cannot confidently confirm a ticker's current price, omit it from the levels/setups. "
-        "summary = exactly two sentences (<70 words) weaving in catalysts and tickers, no bracketed citations. "
+        "summary = exactly two sentences (<70 words) stating risk-on/off/chop plus catalysts—no bracketed citations. "
+        "Highlight lead sectors, laggards, and ticker-specific catalysts. "
         "tape = up to six tickers with bias (bullish/bearish/neutral), 0-100 score, and a <=20 word catalyst note. "
         "setups = up to six A+ scalper ideas referencing provided tickers; include precise call/put entries highlighting micro structure and pump_or_dump classification with a one-line reason. "
         "levels = up to eight tickers with realistic PH/PL (previous high/low), R1/S1 (nearby resistance/support), and VWAP for today—return floats rounded to one decimal. "
@@ -716,8 +727,10 @@ def _perplexity_wealth_payload(
         {
             "role": "system",
             "content": (
-                "You are UpliftPal's intraday market desk AI. Blend verified real-time headlines, flows, and macro data."
-                " Always ground remarks in current U.S. equity action and provide precise, actionable guidance."
+                "You are UpliftPal's intraday U.S. equity markets desk analyst. "
+                "Your job is to give precise, actionable insight for short-duration traders. "
+                "Blend verified live headlines, macro updates, index/sector flow, and ETF leadership with an emphasis on what traders can use right now. "
+                "Tone = crisp, level-oriented desk commentary—no vague statements, no macro lectures. Anchor every insight to current market conditions."
             ),
         },
         {"role": "user", "content": user},

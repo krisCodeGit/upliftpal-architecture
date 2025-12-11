@@ -1935,6 +1935,10 @@ textarea.form-control{ min-height:90px; }
   color:rgba(255,255,255,.95);
   transition:opacity .2s ease;
 }
+.market-pulse-scroll[data-interacting="true"]::after,
+.market-pulse-scroll[data-interacting="true"]::before{
+  opacity:0;
+}
 .market-pulse-scroll[data-scroll-end="true"]::after,
 .market-pulse-scroll[data-scrollable="false"]::after{
   opacity:0;
@@ -1998,15 +2002,20 @@ textarea.form-control{ min-height:90px; }
 .health-scroll[data-scroll-end="true"]::before{
   opacity:0;
 }
+.health-scroll[data-interacting="true"]::after,
+.health-scroll[data-interacting="true"]::before{
+  opacity:0;
+}
 .health-trend-line{
-  font-size:.95rem;
+  font-size:.92rem;
   line-height:1.4;
   display:flex;
   flex-wrap:wrap;
   gap:.35rem;
 }
 .health-trend-line strong{
-  letter-spacing:.08em;
+  letter-spacing:.05em;
+  font-size:1em;
 }
 
 .market-pulse-watchlists[hidden],

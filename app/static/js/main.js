@@ -1312,8 +1312,20 @@ const hydrateDashboardCards = () => {
     requestAnimationFrame(() => updatePulseScrollState());
   };
 
+  let pulseScrollTimer = null;
   if (pulseScrollEl) {
-    pulseScrollEl.addEventListener("scroll", () => updatePulseScrollState());
+    const handlePulseScroll = () => {
+      if (!pulseScrollEl) return;
+      pulseScrollEl.dataset.interacting = "true";
+      if (pulseScrollTimer) clearTimeout(pulseScrollTimer);
+      pulseScrollTimer = setTimeout(() => {
+        if (pulseScrollEl) {
+          pulseScrollEl.dataset.interacting = "false";
+        }
+      }, 400);
+      updatePulseScrollState();
+    };
+    pulseScrollEl.addEventListener("scroll", handlePulseScroll);
     window.addEventListener("resize", () => updatePulseScrollState());
   }
 
@@ -1329,8 +1341,20 @@ const hydrateDashboardCards = () => {
     healthScrollEl.dataset.scrollEnd = atBottom ? "true" : "false";
   };
 
+  let healthScrollTimer = null;
   if (healthScrollEl) {
-    healthScrollEl.addEventListener("scroll", () => updateHealthScrollState());
+    const handleHealthScroll = () => {
+      if (!healthScrollEl) return;
+      healthScrollEl.dataset.interacting = "true";
+      if (healthScrollTimer) clearTimeout(healthScrollTimer);
+      healthScrollTimer = setTimeout(() => {
+        if (healthScrollEl) {
+          healthScrollEl.dataset.interacting = "false";
+        }
+      }, 400);
+      updateHealthScrollState();
+    };
+    healthScrollEl.addEventListener("scroll", handleHealthScroll);
     window.addEventListener("resize", () => updateHealthScrollState());
   }
 

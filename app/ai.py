@@ -160,6 +160,21 @@ def _fallback_market_brief() -> dict:
         summary = f"[AI delay] {exc}"
     return _normalize_market_pulse({"summary": summary})
 
+
+def _fallback_health_brief() -> dict:
+    system = (
+        "You are a joyful high-performance coach for Gen Z and millennials. "
+        "In 1-2 sentences, highlight ONE buzzy wellness micro-habit and give ONE tiny action they can try today."
+    )
+    user = (
+        "Share a concise, plain-English wellness tip that feels current on social media, sounds optimistic, and motivates someone juggling trading, training, and work."
+    )
+    try:
+        summary = complete(system, user, temperature=0.6)
+    except Exception as exc:
+        summary = f"[AI delay] {exc}"
+    return _normalize_health_brief({"tip": summary})
+
 def _client():
     api_key = os.getenv("OPENAI_API_KEY")
     return OpenAI(api_key=api_key)
@@ -588,6 +603,36 @@ def _normalize_market_pulse(payload) -> dict:
         "short_watch": short_watch,
     }
 
+
+def _normalize_health_trend(trend) -> Optional[dict]:
+    if isinstance(trend, dict):
+        title = str(trend.get("title") or trend.get("headline") or trend.get("topic") or "").strip()
+        insight = str(
+            trend.get("insight") or trend.get("note") or trend.get("summary") or trend.get("description") or ""
+        ).strip()
+    else:
+        title = ""
+        insight = ""
+    if not title and not insight:
+        return None
+    return {"title": title, "insight": insight}
+
+
+def _normalize_health_brief(payload) -> dict:
+    if isinstance(payload, dict):
+        tip = str(
+            payload.get("tip")
+            or payload.get("summary")
+            or payload.get("message")
+            or payload.get("trend")
+            or ""
+        ).strip()
+        trend = _normalize_health_trend(payload.get("trend") or payload.get("headline"))
+    else:
+        tip = str(payload or "").strip()
+        trend = None
+    return {"tip": tip, "trend": trend}
+
 def _focus_list(items: List[str], *, limit: int, default: list[str]) -> list[str]:
     cleaned: list[str] = []
     for symbol in items[:limit]:
@@ -878,27 +923,44 @@ def daily_wealth_brief() -> dict:
         return _fallback_market_brief(), False
     return _cached_brief("wealth_brief", _generate)
 
-def daily_health_brief() -> str:
-    """Quick mind-body spark for the dashboard."""
+def daily_health_brief() -> dict:
+    """Quick mind-body spark plus a trending headline for the dashboard."""
+
     def _generate():
+        schema = '{"tip":"Micro action here.","trend":{"title":"Trend headline","insight":"Why it matters in <=30 words."}}'
         system = (
             "You are a joyful high-performance coach for Gen Z and millennials. "
-            "You track real mind & body wellness trends (sleep, recovery, mobility snacks, focus stacks, nutrition hacks) from social feeds and pro circles. "
-            "In 1-2 sentences, highlight ONE buzzy trend and give ONE tiny action they can try today. Keep it upbeat, encouraging, and practical for a busy person."
+            "You track real mind & body wellness trends (sleep, recovery, mobility snacks, focus stacks, nutrition hacks) from social feeds, TikTok, Reddit, pro circles, and mainstream wellness headlines."
         )
         user = (
-            "Share a concise, plain-English wellness tip that feels current on social media, sounds optimistic, and motivates someone juggling trading, training, and work."
+            f"Return JSON exactly matching {schema}. "
+            "tip = 1-2 upbeat sentences with ONE micro action they can try today. "
+            "trend.title = 2-5 word headline for a mind/body moment trending in the last 24h (social buzz, celeb routine, science headline). "
+            "trend.insight = <=30 words on why it matters or what to watch."
         )
         try:
-            return complete(system, user, temperature=0.6)
+            raw = complete(system, user, temperature=0.55)
         except Exception as exc:
-            return f"[AI delay] {exc}"
+            logger.warning("health brief request failed: %s", exc)
+            return _fallback_health_brief(), False
+        text = _clean_json_text(raw)
+        try:
+            data = json.loads(text)
+        except Exception as exc:
+            logger.warning("health brief JSON parse failed: %s", exc)
+            data = raw
+        normalized = _normalize_health_brief(data)
+        if normalized.get("tip"):
+            return normalized, True
+        # Do not cache fallback payload so we retry for richer data.
+        return _fallback_health_brief(), False
+
     return _cached_brief("health_brief", _generate)
 
 def cached_daily_wealth_brief() -> Optional[dict]:
     return cached_brief_snapshot("wealth_brief")
 
-def cached_daily_health_brief() -> Optional[str]:
+def cached_daily_health_brief() -> Optional[dict]:
     return cached_brief_snapshot("health_brief")
 
 def _image_payload_to_b64(payload) -> Optional[str]:

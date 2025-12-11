@@ -1248,26 +1248,12 @@ const hydrateDashboardCards = () => {
   const longListEl = document.querySelector("[data-role='pulse-list'][data-type='long']");
   const shortListEl = document.querySelector("[data-role='pulse-list'][data-type='short']");
   const pulseScrollEl = document.querySelector("[data-role='market-pulse']");
-  const healthEl = document.querySelector("[data-role='health-brief']");
-  if (!wealthSummaryEl && !healthEl) return;
-
-  const hydrateSingle = (endpoint, target, field, fallback) => {
-    if (!target) return;
-    fetch(endpoint, {
-      headers: { "X-Requested-With": "XMLHttpRequest" },
-      credentials: "same-origin",
-    })
-      .then(async (res) => {
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || "AI delay");
-        }
-        target.textContent = data[field] || fallback;
-      })
-      .catch((error) => {
-        target.textContent = `[Dashboard delay] ${error.message}`;
-      });
-  };
+  const healthTipEl = document.querySelector("[data-role='health-tip']");
+  const healthScrollEl = document.querySelector("[data-role='health-scroll']");
+  const healthTrendWrap = document.querySelector("[data-role='health-trend']");
+  const healthTrendTitle = document.querySelector("[data-role='health-trend-title']");
+  const healthTrendText = document.querySelector("[data-role='health-trend-text']");
+  if (!wealthSummaryEl && !healthTipEl) return;
 
   const renderWatchList = (listEl, items) => {
     if (!listEl) return false;
@@ -1331,6 +1317,43 @@ const hydrateDashboardCards = () => {
     window.addEventListener("resize", () => updatePulseScrollState());
   }
 
+  const updateHealthScrollState = () => {
+    if (!healthScrollEl) return;
+    const scrollable = healthScrollEl.scrollHeight - 2 > healthScrollEl.clientHeight;
+    healthScrollEl.dataset.scrollable = scrollable ? "true" : "false";
+    if (!scrollable) {
+      healthScrollEl.dataset.scrollEnd = "true";
+      return;
+    }
+    const atBottom = healthScrollEl.scrollTop + healthScrollEl.clientHeight >= healthScrollEl.scrollHeight - 4;
+    healthScrollEl.dataset.scrollEnd = atBottom ? "true" : "false";
+  };
+
+  if (healthScrollEl) {
+    healthScrollEl.addEventListener("scroll", () => updateHealthScrollState());
+    window.addEventListener("resize", () => updateHealthScrollState());
+  }
+
+  const renderHealthBrief = (payload) => {
+    if (!healthTipEl) return;
+    const fallback = healthTipEl.dataset.fallback || "Loading your momentum cue…";
+    const tip = (payload && payload.tip) || fallback;
+    healthTipEl.textContent = tip;
+    if (healthTrendWrap) {
+      const trend = payload?.trend;
+      const title = (trend && trend.title) || "";
+      const copy = (trend && trend.insight) || "";
+      if (title || copy) {
+        healthTrendWrap.hidden = false;
+        if (healthTrendTitle) healthTrendTitle.textContent = title;
+        if (healthTrendText) healthTrendText.textContent = copy;
+      } else {
+        healthTrendWrap.hidden = true;
+      }
+    }
+    requestAnimationFrame(() => updateHealthScrollState());
+  };
+
   if (wealthSummaryEl) {
     fetch("/dashboard/cards/wealth", {
       headers: { "X-Requested-With": "XMLHttpRequest" },
@@ -1351,7 +1374,25 @@ const hydrateDashboardCards = () => {
       });
   }
 
-  hydrateSingle("/dashboard/cards/health", healthEl, "health_brief", "[No health cue available]");
+  if (healthTipEl) {
+    fetch("/dashboard/cards/health", {
+      headers: { "X-Requested-With": "XMLHttpRequest" },
+      credentials: "same-origin",
+    })
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "AI delay");
+        }
+        return data;
+      })
+      .then((data) => {
+        renderHealthBrief(data.health_brief || null);
+      })
+      .catch((error) => {
+        renderHealthBrief({ tip: `[Dashboard delay] ${error.message}` });
+      });
+  }
 };
 
 const bootstrapApp = () => {

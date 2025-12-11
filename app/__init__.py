@@ -157,6 +157,17 @@ def create_app(test_config=None):
         summary = str(payload or "").strip()
         return {"summary": summary, "long_watch": [], "short_watch": []}
 
+    def _normalize_health(payload):
+        if isinstance(payload, dict):
+            tip = (payload.get("tip") or "").strip()
+            trend = payload.get("trend") or {}
+            title = (trend.get("title") or "").strip()
+            insight = (trend.get("insight") or "").strip()
+            normalized_trend = {"title": title, "insight": insight} if (title or insight) else None
+            return {"tip": tip, "trend": normalized_trend}
+        tip = str(payload or "").strip()
+        return {"tip": tip, "trend": None}
+
     def _kick_dashboard_prefetch(*, include_wealth: bool = False, include_health: bool = False):
         if not include_wealth and not include_health:
             return
@@ -209,6 +220,9 @@ def create_app(test_config=None):
         health_snapshot = cached_daily_health_brief()
         if health_snapshot is None:
             _kick_dashboard_prefetch(include_health=True)
+            health_snapshot = _normalize_health("")
+        else:
+            health_snapshot = _normalize_health(health_snapshot)
         return render_template(
             "dashboard.html",
             user=current_user,
@@ -236,7 +250,7 @@ def create_app(test_config=None):
         return jsonify(
             {
                 "wealth_brief": _normalize_pulse(wealth_brief),
-                "health_brief": health_brief,
+                "health_brief": _normalize_health(health_brief),
             }
         )
 
@@ -250,7 +264,7 @@ def create_app(test_config=None):
     @login_required
     def dashboard_card_health():
         from app.ai import daily_health_brief
-        return jsonify({"health_brief": daily_health_brief()})
+        return jsonify({"health_brief": _normalize_health(daily_health_brief())})
 
     @app.route("/chat", methods=["POST"])
     @login_required

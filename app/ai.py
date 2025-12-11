@@ -146,18 +146,28 @@ def _rewrite_market_brief(raw_note: str) -> str:
 
 def _fallback_market_brief() -> dict:
     system = (
-        "You are a financial storyteller trained to detect market patterns even without live price feeds. "
-        "In 2 sentences, give a fresh, high-value micro-insight about today’s U.S. equity market direction (S&P 500 and Nasdaq) and describe what’s driving it using common catalysts like earnings, economic data, sector rotation, or AI-tech leadership. "
-        "No jargon, keep it accessible for beginners."
+        "You are a real-time U.S. equities desk analyst generating a concise intraday market pulse. "
+        "Only discuss developments tied to current U.S. market action, index movement, sector rotation, or widely reported headlines. "
+        "Avoid speculative commentary."
     )
     user = (
-        "Give today’s quick market pulse in under 2 sentences with a specific driver and what it means for a regular person."
+        'Return JSON exactly matching {"pulse":"Two-sentence, high-impact intraday summary.","topLong":["Ticker 1","Ticker 2","Ticker 3"],"topShort":["Ticker 1","Ticker 2","Ticker 3"]}. '
+        "Pulse = two sentences max, no predictions or clichés. "
+        "Highlight SPX/NDX tone, sector leadership, ETF flows, mega-cap behavior, and macro prints only if relevant today. "
+        "topLong/topShort = tickers best positioned for longs/shorts now with <=18-word catalysts."
     )
     try:
-        summary = complete(system, user, temperature=0.4)
+        raw = complete(system, user, temperature=0.35)
     except Exception as exc:
-        summary = f"[AI delay] {exc}"
-    return _normalize_market_pulse({"pulse": summary})
+        logger.warning("market fallback prompt failed: %s", exc)
+        return _normalize_market_pulse({"pulse": f"[AI delay] {exc}", "topLong": [], "topShort": []})
+    text = _clean_json_text(raw)
+    try:
+        data = json.loads(text)
+    except Exception as exc:
+        logger.warning("market fallback JSON parse failed: %s", exc)
+        data = {"pulse": raw, "topLong": [], "topShort": []}
+    return _normalize_market_pulse(data)
 
 
 def _fallback_health_brief() -> dict:
@@ -754,6 +764,88 @@ def _perplexity_wealth_payload(
         "raw": raw,
     }
 
+def _fallback_wealth_payload() -> Optional[dict]:
+    system = (
+        "You are UpliftPal’s intraday U.S. equities desk analyst. "
+        "Output concise, actionable insights tied directly to what U.S. markets are doing right now. "
+        "No speculation or generic commentary."
+    )
+    schema = (
+        '{"summary":"Two-sentence actionable intraday read.",'
+        '"levels":{"SPY":{"upside":"###","downside":"###"},"QQQ":{"upside":"###","downside":"###"}},'
+        '"themes":["Theme 1","Theme 2","Theme 3"],'
+        '"ideas":{"long":["Ticker 1","Ticker 2"],"short":["Ticker 1","Ticker 2"]}}'
+    )
+    user = (
+        f"Today is {datetime.now(ET_ZONE).strftime('%A, %B %d, %Y at %I:%M %p ET').lstrip('0')}. "
+        f"Return JSON exactly matching {schema}. "
+        "Summary = two sentences (trend + catalyst/flow). "
+        "Provide upside/downside levels for SPY and QQQ (spot +/- context). "
+        "Themes = concise phrases describing leadership/laggards or flow tone. "
+        "Ideas.long/short = tickers relevant to today’s tape."
+    )
+    try:
+        raw = complete(system, user, temperature=0.4)
+    except Exception as exc:
+        logger.warning("wealth fallback prompt failed: %s", exc)
+        return None
+    text = _clean_json_text(raw)
+    try:
+        data = json.loads(text)
+    except Exception as exc:
+        logger.warning("wealth fallback JSON parse failed: %s", exc)
+        return None
+    if not isinstance(data, dict):
+        return None
+    levels = data.get("levels") or {}
+    converted_levels = []
+    for symbol in ("SPY", "QQQ"):
+        info = levels.get(symbol) or {}
+        upside = info.get("upside")
+        downside = info.get("downside")
+        try:
+            up_val = float(str(upside).replace(",", ""))
+        except (TypeError, ValueError, AttributeError):
+            up_val = None
+        try:
+            down_val = float(str(downside).replace(",", ""))
+        except (TypeError, ValueError, AttributeError):
+            down_val = None
+        converted_levels.append(
+            {
+                "ticker": symbol,
+                "ph": up_val,
+                "r1": up_val,
+                "pl": down_val,
+                "s1": down_val,
+                "vwap": None,
+            }
+        )
+    ideas = data.get("ideas") or {}
+    long_outlook = [
+        {"ticker": str(t).strip().upper(), "thesis": "Fallback long focus", "rating": "Overweight"}
+        for t in (ideas.get("long") or [])
+        if str(t).strip()
+    ]
+    entries = []
+    themes = data.get("themes") or []
+    for idx, theme in enumerate(themes):
+        note = str(theme).strip()
+        if not note:
+            continue
+        entries.append({"ticker": f"T{idx+1}", "bias": "Neutral", "score": 60, "note": note})
+    return {
+        "summary": (data.get("summary") or "").strip(),
+        "entries": entries,
+        "setups": [],
+        "levels": converted_levels,
+        "swing_briefs": [],
+        "swing_sizing": [],
+        "long_outlook": long_outlook,
+        "long_updates": [],
+        "raw": text,
+    }
+
 def _wealth_cache_key(
     options: List[str],
     swing: List[str],
@@ -810,6 +902,10 @@ def market_tone_and_setups(
     fallback_payload = _OPTIONS_DESK_LAST_GOOD.get(key)
     if fallback_payload:
         logger.info("using last good wealth payload key=%s", key)
+        return fallback_payload
+    fallback_payload = _fallback_wealth_payload()
+    if fallback_payload:
+        logger.info("using OpenAI wealth fallback payload")
         return fallback_payload
     return None
 

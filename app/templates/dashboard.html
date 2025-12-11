@@ -65,7 +65,7 @@
         <div class="health-scroll card-text flex-grow-1" data-role="health-scroll">
           <p class="mb-2" data-role="health-tip" data-fallback="{{ health_fallback }}">{{ health_tip or health_fallback }}</p>
           <div class="health-trend" data-role="health-trend" {% if not health_trend %}hidden{% endif %}>
-            <p class="microcopy text-muted text-uppercase mb-1">Trending mind &amp; body</p>
+            <p class="microcopy text-muted text-uppercase mb-1">Trending today</p>
             <p class="health-trend-line mb-0">
               <strong data-role="health-trend-title">{{ health_trend.title if health_trend else "" }}</strong>
               <span data-role="health-trend-text">{{ health_trend.insight if health_trend else "" }}</span>

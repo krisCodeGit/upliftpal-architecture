@@ -1881,9 +1881,9 @@ textarea.form-control{ min-height:90px; }
   display:flex;
   flex-direction:column;
   gap:.65rem;
-  height:252px;
-  max-height:252px;
-  min-height:252px;
+  height:292px;
+  max-height:292px;
+  min-height:292px;
   overflow-y:auto;
   padding-right:.35rem;
   position:relative;
@@ -1906,8 +1906,8 @@ textarea.form-control{ min-height:90px; }
   position:absolute;
   left:0;
   right:0;
-  bottom:0;
-  height:46px;
+  bottom:-2px;
+  height:52px;
   pointer-events:none;
   background:linear-gradient(0deg, rgba(0,0,0,.65), rgba(0,0,0,0));
   opacity:.85;
@@ -1915,22 +1915,21 @@ textarea.form-control{ min-height:90px; }
 }
 @media (max-width: 575.98px){
   .market-pulse-scroll{
-    height:230px;
-    max-height:230px;
-    min-height:230px;
+    height:263px;
+    max-height:263px;
+    min-height:263px;
   }
 }
 .market-pulse-scroll[data-scrollable="true"]::after{
   content:"scroll ▾";
   position:absolute;
-  right:50%;
-  transform:translate(50%, 0);
-  bottom:.4rem;
-  font-size:.75rem;
+  right:1rem;
+  bottom:.35rem;
+  font-size:.72rem;
   letter-spacing:.1em;
   text-transform:uppercase;
   opacity:.95;
-  padding:.15rem .65rem;
+  padding:.15rem .55rem;
   border-radius:999px;
   background:rgba(0,0,0,.55);
   color:rgba(255,255,255,.95);
@@ -1947,8 +1946,8 @@ textarea.form-control{ min-height:90px; }
   display:flex;
   flex-direction:column;
   gap:.65rem;
-  min-height:210px;
-  max-height:230px;
+  min-height:188px;
+  max-height:207px;
   overflow-y:auto;
   padding-right:.35rem;
   position:relative;

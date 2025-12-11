@@ -650,6 +650,13 @@ def _normalize_health_trend(trend) -> Optional[dict]:
 
 
 def _normalize_health_brief(payload) -> dict:
+    if isinstance(payload, str):
+        cleaned = _clean_json_text(payload)
+        if cleaned.startswith("{") or cleaned.startswith("["):
+            try:
+                payload = json.loads(cleaned)
+            except Exception:
+                payload = cleaned
     if isinstance(payload, dict):
         tip = str(
             payload.get("tip")

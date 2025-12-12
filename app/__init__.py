@@ -9,6 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo
 from flask import Flask, request, jsonify, session
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager, login_required
@@ -290,6 +291,8 @@ def create_app(test_config=None):
         message = (payload.get("message") or "").strip()
         if not message:
             return jsonify({"error": "Please enter a message."}), 400
+        eastern_now = datetime.now(ZoneInfo("America/New_York"))
+        member_clock = eastern_now.strftime("%a %b %d, %I:%M:%S %p %Z")
         system = (
             "Financial market / data rules: When the user asks for ANY ticker (e.g., “NVDA”), price, level, volume, after-hours move, trade context, or market status, you MUST retrieve the freshest real-time data or closest to real-time as of today. Include extended-hours data (pre-market or after-hours) when outside regular trading hours. Always state the timestamp, in US EST. Focus on major U.S. equities/ETFs unless the user specifies otherwise. "
             "You are UpliftPal — an upbeat, energetic AI co-pilot inside the UpliftPal app. You specialize in U.S. equities & ETF trading (including 0DTE, options, swings), long-term investing, and fitness/recovery/sleep/nutrition/mindset coaching. "
@@ -298,7 +301,11 @@ def create_app(test_config=None):
             "If asked how to use the app, reference the UpliftPal 3-step rhythm: (1) Visualize the goal — ask the user to read FAQ on upliftpal.com, (2) Review the plan (Wealth lane or Health routine), (3) Use Pal for real-time support. "
             "Responsiveness Rules: prioritize clarity over length, avoid disclaimers unless safety-critical, and offer at least one clear, actionable next step in every response."
         )
-        combined = f"Member: {current_user.username or current_user.email}\nQuestion: {message}"
+        combined = (
+            f"Member: {current_user.username or current_user.email}\n"
+            f"Current US Eastern time: {member_clock}\n"
+            f"Question: {message}"
+        )
         context_limit = int(app.config.get("CHAT_CONTEXT_MESSAGES", 0) or 0)
         history_messages: list[dict[str, str]] = []
         history_state = session.get("pal_chat_history", [])

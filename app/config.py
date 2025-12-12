@@ -26,6 +26,7 @@ class Config:
     KEYAI_IMAGE_EDIT_MODEL = os.getenv("KEYAI_IMAGE_EDIT_MODEL", "")
 
     CHAT_CONTEXT_MESSAGES = int((os.getenv("CHAT_CONTEXT_MESSAGES") or "0").strip() or "0")
+    AUDIT_LOGGING_ENABLED = (os.getenv("AUDIT", "").strip().lower() in {"1", "true", "yes", "on"})
 
     MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_BYTES", "10485760"))
     MAX_CONTENT_LENGTH = MAX_UPLOAD_BYTES

@@ -19,6 +19,7 @@ from app.models import (
     EmailVerificationStatus,
 )
 from app import db
+from app.audit import log_audit_event
 from . import auth_bp
 from .forms import (
     RegisterForm,
@@ -219,6 +220,15 @@ def login():
                 next_page=next_page,
             )
         login_user(u)
+        ip_address = request.headers.get("X-Forwarded-For", request.remote_addr)
+        log_audit_event(
+            "login.success",
+            user=u,
+            metadata={
+                "ip": ip_address,
+                "user_agent": request.headers.get("User-Agent", ""),
+            },
+        )
         if next_page and urlparse(next_page).netloc == "":
             return redirect(next_page)
         return redirect(url_for("dashboard"))

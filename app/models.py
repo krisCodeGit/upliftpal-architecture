@@ -15,6 +15,7 @@ class User(db.Model, UserMixin):
     preferences = db.relationship("Preference", backref="user", uselist=False)
     subscription = db.relationship("Subscription", backref="user", uselist=False)
     verification_status = db.relationship("EmailVerificationStatus", backref="user", uselist=False)
+    audit_events = db.relationship("AuditEvent", backref="user", lazy=True)
 
     def set_password(self, password):
         # Explicitly use pbkdf2 since macOS system Python lacks hashlib.scrypt
@@ -67,6 +68,16 @@ class EmailVerificationChallenge(db.Model):
     consumed_at = db.Column(db.DateTime)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     user = db.relationship("User", backref="pending_verifications")
+
+
+class AuditEvent(db.Model):
+    __tablename__ = "audit_events"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"))
+    action = db.Column(db.String(64), nullable=False)
+    details = db.Column(db.JSON, default=dict)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
 @login_manager.user_loader
 def load_user(user_id):

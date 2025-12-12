@@ -1,6 +1,8 @@
 """Application factory wiring together blueprints, login, and database."""
 
 import os
+import json
+import ast
 import logging
 import logging.config
 import threading
@@ -159,6 +161,20 @@ def create_app(test_config=None):
         return {"summary": summary, "long_watch": [], "short_watch": []}
 
     def _normalize_health(payload):
+        if isinstance(payload, str):
+            cleaned = payload.strip()
+            if cleaned.startswith("```"):
+                cleaned = cleaned.strip("`")
+                if cleaned.lower().startswith("json"):
+                    cleaned = cleaned[4:]
+                cleaned = cleaned.strip()
+            try:
+                payload = json.loads(cleaned)
+            except Exception:
+                try:
+                    payload = ast.literal_eval(cleaned)
+                except Exception:
+                    pass
         if isinstance(payload, dict):
             tip = (payload.get("tip") or "").strip()
             extra = (payload.get("extra") or "").strip()

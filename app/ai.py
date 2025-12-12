@@ -656,7 +656,12 @@ def _normalize_health_brief(payload) -> dict:
             try:
                 payload = json.loads(cleaned)
             except Exception:
-                payload = cleaned
+                try:
+                    import ast
+
+                    payload = ast.literal_eval(cleaned)
+                except Exception:
+                    payload = cleaned
     if isinstance(payload, dict):
         tip = str(
             payload.get("tip")

@@ -1166,7 +1166,15 @@ const initPalChat = () => {
       return;
     }
     renderStatus("Pal is typing…");
-    const payload = { message };
+    let timezone = null;
+    try {
+      if (typeof Intl !== "undefined" && Intl.DateTimeFormat) {
+        timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+      }
+    } catch (err) {
+      timezone = null;
+    }
+    const payload = { message, timezone };
     try {
       const res = await fetch("/chat", {
         method: "POST",

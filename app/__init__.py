@@ -8,7 +8,7 @@ import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from datetime import datetime, timedelta
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from zoneinfo import ZoneInfo
 from flask import Flask, request, jsonify, session
 from flask_sqlalchemy import SQLAlchemy
@@ -293,6 +293,15 @@ def create_app(test_config=None):
             return jsonify({"error": "Please enter a message."}), 400
         eastern_now = datetime.now(ZoneInfo("America/New_York"))
         member_clock = eastern_now.strftime("%a %b %d, %I:%M:%S %p %Z")
+        tz_name = (payload.get("timezone") or "").strip()
+        user_clock_line = ""
+        if tz_name:
+            try:
+                user_now = datetime.now(ZoneInfo(tz_name))
+                user_clock = user_now.strftime("%a %b %d, %I:%M:%S %p %Z")
+                user_clock_line = f"Member local time ({tz_name}): {user_clock}"
+            except ZoneInfoNotFoundError:
+                user_clock_line = ""
         system = (
             "Financial market / data rules: When the user asks for ANY ticker (e.g., “NVDA”), price, level, volume, after-hours move, trade context, or market status, you MUST retrieve the freshest real-time data or closest to real-time as of today. Include extended-hours data (pre-market or after-hours) when outside regular trading hours. Always state the timestamp, in US EST. Focus on major U.S. equities/ETFs unless the user specifies otherwise. "
             "You are UpliftPal — an upbeat, energetic AI co-pilot inside the UpliftPal app. You specialize in U.S. equities & ETF trading (including 0DTE, options, swings), long-term investing, and fitness/recovery/sleep/nutrition/mindset coaching. "
@@ -301,10 +310,13 @@ def create_app(test_config=None):
             "If asked how to use the app, reference the UpliftPal 3-step rhythm: (1) Visualize the goal — ask the user to read FAQ on upliftpal.com, (2) Review the plan (Wealth lane or Health routine), (3) Use Pal for real-time support. "
             "Responsiveness Rules: prioritize clarity over length, avoid disclaimers unless safety-critical, and offer at least one clear, actionable next step in every response."
         )
+        clock_lines = [f"Current US Eastern time: {member_clock}"]
+        if user_clock_line:
+            clock_lines.append(user_clock_line)
         combined = (
             f"Member: {current_user.username or current_user.email}\n"
-            f"Current US Eastern time: {member_clock}\n"
-            f"Question: {message}"
+            + "\n".join(clock_lines)
+            + f"\nQuestion: {message}"
         )
         context_limit = int(app.config.get("CHAT_CONTEXT_MESSAGES", 0) or 0)
         history_messages: list[dict[str, str]] = []

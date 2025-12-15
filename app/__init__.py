@@ -160,21 +160,53 @@ def create_app(test_config=None):
         summary = str(payload or "").strip()
         return {"summary": summary, "long_watch": [], "short_watch": []}
 
+    def _clean_jsonish_text(block: str) -> str:
+        text = block.strip()
+        if not text:
+            return ""
+        if text.startswith("```"):
+            text = text.strip("`")
+            if text.lower().startswith("json"):
+                text = text[4:]
+            text = text.strip()
+        return text.replace("“", '"').replace("”", '"').replace("’", "'").replace("‘", "'")
+
+    def _extract_structured_block(text: str):
+        if not text:
+            return None
+        decoder = json.JSONDecoder()
+        for idx, char in enumerate(text):
+            if char in "{[":
+                snippet = text[idx:]
+                try:
+                    data, _ = decoder.raw_decode(snippet)
+                    return data
+                except ValueError:
+                    continue
+        for idx, char in enumerate(text):
+            if char in "{[":
+                snippet = text[idx:]
+                try:
+                    return ast.literal_eval(snippet)
+                except Exception:
+                    continue
+        return None
+
+    def _prepare_health_payload(payload):
+        cleaned = _clean_jsonish_text(payload)
+        parsed = _extract_structured_block(cleaned)
+        if parsed is not None:
+            return parsed
+        return cleaned
+
     def _normalize_health(payload):
         if isinstance(payload, str):
-            cleaned = payload.strip()
-            if cleaned.startswith("```"):
-                cleaned = cleaned.strip("`")
-                if cleaned.lower().startswith("json"):
-                    cleaned = cleaned[4:]
-                cleaned = cleaned.strip()
-            try:
-                payload = json.loads(cleaned)
-            except Exception:
-                try:
-                    payload = ast.literal_eval(cleaned)
-                except Exception:
-                    pass
+            payload = _prepare_health_payload(payload)
+        if isinstance(payload, list):
+            for block in payload:
+                if isinstance(block, dict):
+                    payload = block
+                    break
         if isinstance(payload, dict):
             tip = (payload.get("tip") or "").strip()
             extra = (payload.get("extra") or "").strip()

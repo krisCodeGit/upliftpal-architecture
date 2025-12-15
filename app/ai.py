@@ -3,6 +3,7 @@
 from __future__ import annotations
 import os
 import json
+import ast
 import base64
 import logging
 import time
@@ -579,6 +580,28 @@ def _clean_json_text(raw: str) -> str:
     return text
 
 
+def _extract_structured_json_block(text: str):
+    if not text:
+        return None
+    decoder = json.JSONDecoder()
+    for idx, char in enumerate(text):
+        if char in "{[":
+            snippet = text[idx:]
+            try:
+                data, _ = decoder.raw_decode(snippet)
+                return data
+            except ValueError:
+                continue
+    for idx, char in enumerate(text):
+        if char in "{[":
+            snippet = text[idx:]
+            try:
+                return ast.literal_eval(snippet)
+            except Exception:
+                continue
+    return None
+
+
 def _pulse_watch_list(blocks) -> list[dict[str, str]]:
     """Normalize AI payload for long/short watchlists."""
     if not blocks:
@@ -652,16 +675,16 @@ def _normalize_health_trend(trend) -> Optional[dict]:
 def _normalize_health_brief(payload) -> dict:
     if isinstance(payload, str):
         cleaned = _clean_json_text(payload)
-        if cleaned.startswith("{") or cleaned.startswith("["):
-            try:
-                payload = json.loads(cleaned)
-            except Exception:
-                try:
-                    import ast
-
-                    payload = ast.literal_eval(cleaned)
-                except Exception:
-                    payload = cleaned
+        extracted = _extract_structured_json_block(cleaned)
+        if extracted is not None:
+            payload = extracted
+        else:
+            payload = cleaned
+    if isinstance(payload, list):
+        for block in payload:
+            if isinstance(block, dict):
+                payload = block
+                break
     if isinstance(payload, dict):
         tip = str(
             payload.get("tip")

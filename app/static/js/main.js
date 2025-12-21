@@ -886,6 +886,15 @@ const initWatchlistForms = (root = document) => {
       const message = `Replace your ${modeLabel} with Pal’s latest picks?\n\nPress OK to use Pal’s AI list.\nPress Cancel to save any changes you made above.`;
       const useAI = window.confirm(message);
       modeInput.value = useAI ? "ai" : "custom";
+      const sectionSelector = isLong ? "#longSection" : "#swingSection";
+      const loader = document.querySelector(`${sectionSelector} [data-role='section-loader']`);
+      if (loader && loader.dataset.endpoint && window.sessionStorage) {
+        try {
+          sessionStorage.removeItem(`section:${loader.dataset.endpoint}`);
+        } catch (error) {
+          // Best effort; ignore storage errors.
+        }
+      }
       if (!useAI && manualInput) {
         const current = (manualInput.value || "").trim().toUpperCase();
         const initial = manualInput.dataset.initialValue || "";

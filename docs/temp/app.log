@@ -1,0 +1,19 @@
+2025-12-21 23:51:10,044 INFO [upliftpal] AI logging enabled. Writing to /home/ubuntu/upliftpal-mvp/logs/app.log
+2025-12-21 23:51:10,247 INFO [upliftpal] AI logging enabled. Writing to /home/ubuntu/upliftpal-mvp/logs/app.log
+2025-12-21 23:51:10,272 INFO [upliftpal] AI logging enabled. Writing to /home/ubuntu/upliftpal-mvp/logs/app.log
+2025-12-21 23:51:45,884 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_watchlist_swing
+2025-12-21 23:51:45,885 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_watchlist_long_rationale
+2025-12-21 23:51:47,829 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_watchlist_swing
+2025-12-21 23:51:47,829 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_watchlist_long_rationale
+2025-12-21 23:51:52,860 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_watchlist_long_rationale
+2025-12-21 23:51:55,244 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_tone_payload
+2025-12-21 23:51:59,034 WARNING [upliftpal.ai] perplexity wealth payload failed: Perplexity wealth payload not valid JSON: Unterminated string starting at: line 13 column 166 (char 1235)
+2025-12-21 23:51:59,034 INFO [upliftpal.ai] chat attempt model=gpt-4o-mini source=unknown snippet="Today is Sunday, December 21, 2025 at 06:51 PM ET. Return JSON exactly matching {"summary":"Two-sentence actionable intraday read.","levels":{"SPY":{"upside":"#"
+2025-12-21 23:52:01,868 INFO [upliftpal.ai] chat success model=gpt-4o-mini source=unknown duration=2.83s response="{   "summary": "The U.S. markets are currently experiencing a bullish trend driven by strong consumer sentiment and positive retail earnings reports. Increased buying pressure is evident, particularly"
+2025-12-21 23:52:01,868 INFO [upliftpal.ai] using OpenAI wealth fallback payload
+2025-12-21 23:52:12,472 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_watchlist_swing
+2025-12-21 23:52:13,883 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_tone_payload
+2025-12-21 23:52:18,318 WARNING [upliftpal.ai] perplexity wealth payload failed: Perplexity wealth payload not valid JSON: Unterminated string starting at: line 13 column 176 (char 1273)
+2025-12-21 23:52:18,318 INFO [upliftpal.ai] chat attempt model=gpt-4o-mini source=unknown snippet="Today is Sunday, December 21, 2025 at 06:52 PM ET. Return JSON exactly matching {"summary":"Two-sentence actionable intraday read.","levels":{"SPY":{"upside":"#"
+2025-12-21 23:52:22,453 INFO [upliftpal.ai] chat success model=gpt-4o-mini source=unknown duration=4.13s response="```json {   "summary": "U.S. markets are showing strength with a bullish trend as tech stocks rally on positive earnings reports. Increased buying interest in consumer discretionary indicates a potent"
+2025-12-21 23:52:22,453 INFO [upliftpal.ai] using OpenAI wealth fallback payload

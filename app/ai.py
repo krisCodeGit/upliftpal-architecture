@@ -574,6 +574,27 @@ def _parse_watchlist_rationale(raw: str, size: int) -> Tuple[List[str], List[dic
     return tickers, rationale
 
 
+def _parse_ticker_list(raw: str, size: int) -> list[str]:
+    if not raw:
+        return []
+    text = str(raw).replace("\n", " ").replace(";", ",")
+    items = re.split(r"[,\s]+", text)
+    tickers = []
+    for item in items:
+        if not item:
+            continue
+        symbol = re.sub(r"[^A-Z\.]", "", str(item).strip().upper())
+        if 1 <= len(symbol) <= 5:
+            tickers.append(symbol)
+    deduped = []
+    for ticker in tickers:
+        if ticker and ticker not in deduped:
+            deduped.append(ticker)
+        if len(deduped) >= size:
+            break
+    return deduped
+
+
 def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_rationale: bool = False, force: bool = False):
     """Ask AI for a compact, theme-specific watchlist."""
     mode = mode.lower()

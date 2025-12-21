@@ -1,58 +1,148 @@
+<!-- Swings Desk Panel - Simplified -->
+
+<!-- Your Swing Positions (matches watchlist) -->
 <div class="card">
   <div class="card-body">
-    <p class="eyebrow mb-1">Swing briefs</p>
-    {% if swing_notice %}
-    <p class="microcopy text-warning mb-2">* {{ swing_notice }}</p>
-    {% endif %}
-    <div class="levels-grid">
-      {% for brief in swing_briefs %}
-      <div class="level-card">
-        <strong>{{ brief.ticker }}</strong>
-        <p class="microcopy mb-1">Entry {{ brief.entry }} · Target {{ brief.target }}</p>
-        <p class="microcopy mb-0">{{ brief.momentum }}</p>
+    <div class="d-flex justify-content-between align-items-start mb-3">
+      <div>
+        <h5 class="card-title mb-1">Your Positions + Risk</h5>
+        <p class="microcopy text-muted mb-0">Your swing watchlist with entry, targets, and sizing.</p>
       </div>
-      {% endfor %}
     </div>
+    {% if swing_notice %}
+    <p class="microcopy text-warning mb-3">* {{ swing_notice }}</p>
+    {% endif %}
+
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Ticker</th>
+            <th>Entry</th>
+            <th>Target</th>
+            <th>Stop</th>
+            <th>Position Size</th>
+            <th>R:R</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for brief in swing_briefs %}
+          {% set sizing = sizing_cards[loop.index0].sizing if sizing_cards and loop.index0 < sizing_cards|length else {} %}
+          <tr>
+            <td><strong>{{ brief.ticker }}</strong></td>
+            <td>{{ brief.entry }}</td>
+            <td>{{ brief.target }}</td>
+            <td>{{ sizing.stop if sizing.stop else brief.entry }}</td>
+            <td>{{ sizing.position_size if sizing.position_size else '—' }} sh</td>
+            <td>{{ sizing.r_multiple if sizing.r_multiple else '—' }}R</td>
+          </tr>
+          {% endfor %}
+          {% if not swing_briefs %}
+          <tr>
+            <td colspan="6" class="text-muted text-center py-3">
+              Your watchlist tickers will appear here with AI sizing and levels.
+            </td>
+          </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+    {% if sizing_cards and sizing_cards|length > 0 %}
+    <div class="d-flex justify-content-between align-items-center mt-3">
+      <p class="microcopy text-muted mb-0">Need a deeper sizing breakdown?</p>
+      <button class="btn btn-link btn-sm p-0 sizing-toggle-link" type="button" data-role="sizing-toggle">Show sizing breakdown</button>
+    </div>
+    <div class="sizing-grid collapsed mt-3" data-role="sizing-grid">
+      <div class="table-responsive">
+        <table class="table table-sm table-striped mb-0">
+          <thead>
+            <tr>
+              <th>Ticker</th>
+              <th>Entry</th>
+              <th>Stop</th>
+              <th>Target</th>
+              <th>Risk %</th>
+              <th>Size (shares)</th>
+              <th>Risk $</th>
+              <th>Reward (R)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for block in sizing_cards %}
+            <tr>
+              <td>{{ block.ticker }}</td>
+              <td>{{ block.sizing.entry }}</td>
+              <td>{{ block.sizing.stop }}</td>
+              <td>{{ block.sizing.target }}</td>
+              <td>{{ block.sizing.risk_pct }}%</td>
+              <td>{{ block.sizing.position_size }}</td>
+              <td>${{ "%.0f"|format(block.sizing.risk_per_trade) }}</td>
+              <td>{{ block.sizing.r_multiple }}R</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
   </div>
 </div>
+
+<!-- AI Recommended Swings -->
+<div class="card mt-3">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-start mb-3">
+      <div>
+        <h5 class="card-title mb-1 action-watchlist-title">Action - Current watchlist</h5>
+        <p class="microcopy text-muted mb-0">Momentum cues for each ticker in your watchlist.</p>
+      </div>
+    </div>
+
+    {% if swing_briefs %}
+    <p class="small mb-0">
+      {% for brief in swing_briefs %}
+        <strong>{{ brief.ticker }}</strong> — {{ brief.momentum }}{% if not loop.last %} · {% endif %}
+      {% endfor %}
+    </p>
+    {% else %}
+    <p class="text-muted text-center py-3 mb-0">Update your watchlist above to see action cues.</p>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Reference: Institutional Activity (Collapsed) -->
 <div class="card mt-3">
   <div class="card-body">
     <div class="d-flex justify-content-between align-items-center mb-2">
       <div>
-        <p class="eyebrow mb-1">Position blueprint</p>
-        <h5 class="card-title mb-0">Risk sizing</h5>
+        <p class="eyebrow mb-1">REFERENCE</p>
+        <h6 class="card-title mb-0">Institutional Activity</h6>
       </div>
-      <button class="btn btn-outline-primary btn-sm" data-role="sizing-toggle">Toggle sizing</button>
+      <button class="btn btn-liquid" type="button"
+              data-bs-toggle="collapse"
+              data-bs-target="#whalesReferenceSwing"
+              aria-expanded="false"
+              aria-controls="whalesReferenceSwing">
+        <span aria-hidden="true">&#x21B5;</span>
+      </button>
     </div>
-    <div class="sizing-table-wrapper collapsed" data-role="sizing-grid">
-      <table class="table table-dark table-sm position-table mb-0">
-        <thead>
-          <tr>
-            <th>Ticker</th>
-            <th>Risk %</th>
-            <th>Size</th>
-            <th>Entry</th>
-            <th>Stop</th>
-            <th>Target</th>
-            <th>Risk $</th>
-            <th>Reward (R)</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for block in sizing_cards %}
-          <tr>
-            <td>{{ block.ticker }}</td>
-            <td>{{ block.sizing.risk_pct }}%</td>
-            <td>{{ block.sizing.position_size }} shares</td>
-            <td>{{ block.sizing.entry }}</td>
-            <td>{{ block.sizing.stop }}</td>
-            <td>{{ block.sizing.target }}</td>
-            <td>${{ "%.0f"|format(block.sizing.risk_per_trade) }}</td>
-            <td>{{ block.sizing.r_multiple }}R</td>
-          </tr>
+    <div class="collapse" id="whalesReferenceSwing">
+      <p class="microcopy text-muted mb-3">Context only — not trade signals. Shows recent hedge fund and congressional activity.</p>
+      <ul class="list-tidy small">
+        {% if trackers %}
+          {% for tracker in trackers %}
+          <li>
+            <div class="d-flex justify-content-between align-items-center">
+              <strong>{{ tracker.entity }}</strong>
+              <span class="text-muted small">{{ tracker.alpha }}</span>
+            </div>
+            <small class="text-muted">{{ tracker.move }}</small>
+          </li>
           {% endfor %}
-        </tbody>
-      </table>
+        {% else %}
+          <li class="text-muted">No institutional activity data available.</li>
+        {% endif %}
+      </ul>
     </div>
   </div>
 </div>

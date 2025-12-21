@@ -1,46 +1,96 @@
+<!-- Investments (Long-Term) Desk Panel - Simplified -->
+
+<!-- Your Holdings Summary -->
 <div class="card">
   <div class="card-body">
-    <div class="d-flex justify-content-between align-items-start mb-2">
-      <div>
-        <p class="eyebrow mb-1">Long-term allocations</p>
-        <h5 class="card-title mb-1">Portfolio alignment cues</h5>
-        <p class="microcopy text-muted mb-0">Quick read on positioning, sectors, and refresh points.</p>
-      </div>
-    </div>
     {% if long_notice %}
     <p class="microcopy text-warning mb-3">* {{ long_notice }}</p>
     {% endif %}
 
+      
+  </div>
+</div>
+
+<!-- AI Recommendations -->
+<div class="card mt-3">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-start mb-3">
+      <div>
+        <h5 class="card-title mb-1 action-holdings-title">Action - current holdings</h5>
+        <p class="microcopy text-muted mb-0">AI-suggested adjustments to your current holdings, based on market conditions.</p>
+      </div>
+    </div>
+
     <div class="row g-3">
-      <div class="col-lg-6">
-        <div class="reading-panel p-3">
-          <p class="microcopy text-muted mb-1">Outlook</p>
-          <ul class="list-tidy small mb-0">
-            {% for item in long_term_outlook %}
-              <li><strong>{{ item.ticker }}</strong>: {{ item.thesis }} <small class="text-muted">({{ item.rating }})</small></li>
-            {% endfor %}
-            {% if not long_term_outlook %}
-              <li class="text-muted">AI will refresh your long-term outlook shortly.</li>
-            {% endif %}
-          </ul>
+      {% for item in long_term_outlook %}
+      <div class="col-md-6">
+        <div class="border rounded p-3">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <strong>{{ item.ticker }}</strong>
+            <span class="badge
+              {% if 'add' in item.rating|lower %}bg-success
+              {% elif 'trim' in item.rating|lower %}bg-warning text-dark
+              {% else %}bg-secondary{% endif %}">
+              {{ item.rating }}
+            </span>
+          </div>
+          <p class="small mb-2">{{ item.thesis }}</p>
+
+          {% if item.allocation_pct and item.allocation_amount %}
+          <div class="bg-light rounded p-2 mb-2">
+            <p class="microcopy mb-1"><strong>Suggested allocation:</strong></p>
+            <p class="small mb-0">{{ item.allocation_pct }}% of portfolio ≈ ${{ item.allocation_amount }}</p>
+          </div>
+          {% endif %}
+
+          <p class="microcopy text-muted mb-0">
+            <strong>Strategy:</strong> Review quarterly and rebalance as needed.
+          </p>
         </div>
       </div>
-      <div class="col-lg-6">
-        <div class="reading-panel p-3">
-          <p class="microcopy text-muted mb-1">Position updates</p>
-          <ul class="list-tidy small mb-0">
-            {% for item in position_updates %}
-              <li>
-                <strong>{{ item.ticker }}</strong>: {{ item.action }}
-                <small class="text-muted d-block">{{ item.note }}</small>
-              </li>
-            {% endfor %}
-            {% if not position_updates %}
-              <li class="text-muted">No updates yet—stay balanced until signals refresh.</li>
-            {% endif %}
-          </ul>
-        </div>
+      {% endfor %}
+      {% if not long_term_outlook %}
+      <div class="col-12">
+        <p class="text-muted text-center py-3 mb-0">Update your watchlist above to see AI recommendations.</p>
       </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Reference: Whales & Lawmakers (Collapsed) -->
+<div class="card mt-3">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <div>
+        <p class="eyebrow mb-1">REFERENCE</p>
+        <h6 class="card-title mb-0">Institutional Activity</h6>
+      </div>
+      <button class="btn btn-liquid" type="button"
+              data-bs-toggle="collapse"
+              data-bs-target="#whalesReference"
+              aria-expanded="false"
+              aria-controls="whalesReference">
+        <span aria-hidden="true">&#x21B5;</span>
+      </button>
+    </div>
+    <div class="collapse" id="whalesReference">
+      <p class="microcopy text-muted mb-3">Context only — not trade signals. Shows recent hedge fund and congressional activity.</p>
+      <ul class="list-tidy small">
+        {% if trackers %}
+          {% for tracker in trackers %}
+          <li>
+            <div class="d-flex justify-content-between align-items-center">
+              <strong>{{ tracker.entity }}</strong>
+              <span class="text-muted small">{{ tracker.alpha }}</span>
+            </div>
+            <small class="text-muted">{{ tracker.move }}</small>
+          </li>
+          {% endfor %}
+        {% else %}
+          <li class="text-muted">No institutional activity data available.</li>
+        {% endif %}
+      </ul>
     </div>
   </div>
 </div>

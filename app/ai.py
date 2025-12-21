@@ -3,6 +3,7 @@
 from __future__ import annotations
 import os
 import json
+import re
 import ast
 import base64
 import logging
@@ -24,6 +25,47 @@ KEYAI_IMAGE_EDIT_MODEL = os.getenv("KEYAI_IMAGE_EDIT_MODEL", "")
 KEYAI_IMAGE_PROVIDER = (os.getenv("KEYAI_IMAGE_PROVIDER") or "").strip().lower()
 PERPLEXITY_API_URL = os.getenv("PERPLEXITY_API_URL", "https://api.perplexity.ai/chat/completions")
 ET_ZONE = ZoneInfo("America/New_York")
+FINANCIAL_MARKET_RULES = (
+    "Financial market / data rules:\n"
+    "- When the user asks for ANY ticker (e.g., \"NVDA\"), price, level, volume, after-hours move, trade context, "
+    "or market status, you MUST retrieve the freshest real-time data or closest to real-time as of today.\n"
+    "- Include extended-hours data (pre-market or after-hours) when outside regular trading hours.\n"
+    "- Always state the timestamp. If the member's timezone is known, state the timestamp in that timezone; "
+    "otherwise use US/Eastern (EST).\n"
+    "- Focus on major U.S. equities/ETFs unless user specifies otherwise."
+)
+
+# Wealth Page V2 - Desk-Specific AI Configuration
+# Optimized for user experience (attract individuals) + cost efficiency
+DESK_CONFIGS = {
+    "options": {
+        "temperature": 0.2,          # Precision for 0DTE execution
+        "max_tokens": 650,            # ~200 tokens/ticker for 3 tickers
+        "frequency_penalty": 0.1,     # Reduce repetitive language
+        "ticker_count": 3,            # Default 3, max 6 (spec allows 3-6)
+        "cache_ttl": 300,             # 5 min (upper bound of 1-5 min spec)
+    },
+    "swing": {
+        "temperature": 0.3,           # Balanced structure + variety
+        "max_tokens": 900,            # ~180 tokens/ticker for 5 tickers
+        "frequency_penalty": 0.1,     # Keep rationales fresh
+        "ticker_count": 5,            # Manageable for multi-day holds
+        "cache_ttl": 1800,            # 30 min (moderate refresh)
+    },
+    "long": {
+        "temperature": 0.4,           # "Coach + CIO" tone
+        "max_tokens": 900,            # ~180 tokens/ticker for 5 tickers
+        "presence_penalty": 0.1,      # Encourage topic variety
+        "frequency_penalty": 0.1,     # Avoid repetition
+        "ticker_count": 5,            # Core portfolio focus
+        "cache_ttl": 3600,            # 60 min (least time-sensitive)
+    },
+    "sizing": {
+        "temperature": 0.15,          # Math precision
+        "max_tokens": 500,            # Concise calculations
+        "frequency_penalty": 0.0,     # No penalty for math
+    },
+}
 
 def _wealth_feed_provider() -> str:
     return (os.getenv("WEALTH_PAGE_FEED_PROVIDER") or "").strip().lower()
@@ -62,9 +104,16 @@ def _perplexity_extract_text(payload: dict) -> str:
         content = str(content)
     return content.strip()
 
-def _perplexity_chat(messages: list[dict], *, model: str | None = None, temperature: float = 0.2) -> str:
+def _perplexity_chat(messages: list[dict], *, model: str | None = None, temperature: float = 0.2, source: str | None = None) -> str:
     if not messages:
         return ""
+    if _wealth_feed_provider() == "sonar":
+        has_rules = any(
+            (msg.get("role") == "system" and "Financial market / data rules" in str(msg.get("content", "")))
+            for msg in messages
+        )
+        if not has_rules:
+            messages = [{"role": "system", "content": FINANCIAL_MARKET_RULES}] + list(messages)
     selected_model = (model or os.getenv("FIN_NEWS_SCRAPER_AI_MODEL", "sonar")).strip() or "sonar"
     common_payload = {
         "model": selected_model,
@@ -77,9 +126,23 @@ def _perplexity_chat(messages: list[dict], *, model: str | None = None, temperat
     first_payload = {**common_payload, "search_recency_filter": "day"}
 
     def _dispatch(payload: dict) -> dict:
-        logger.info("perplexity request model=%s", payload.get("model"))
+        logger.info("perplexity request model=%s source=%s", payload.get("model"), source or "unknown")
         response = httpx.post(PERPLEXITY_API_URL, headers=_perplexity_headers(), json=payload, timeout=45)
-        response.raise_for_status()
+        try:
+            response.raise_for_status()
+        except httpx.HTTPStatusError:
+            body = ""
+            try:
+                body = response.text[:1000]
+            except Exception:
+                body = ""
+            logger.warning(
+                "perplexity request failed status=%s source=%s body=%s",
+                response.status_code,
+                source or "unknown",
+                body,
+            )
+            raise
         return response.json()
 
     try:
@@ -93,7 +156,7 @@ def _perplexity_chat(messages: list[dict], *, model: str | None = None, temperat
             raise
     return _perplexity_extract_text(body)
 
-def _perplexity_market_context() -> dict:
+def _perplexity_market_context(source: str | None = None) -> dict:
     configured_model = (os.getenv("FIN_NEWS_SCRAPER_AI_MODEL") or "").strip()
     if not configured_model:
         logger.info("perplexity market context skipped; FIN_NEWS_SCRAPER_AI_MODEL not set")
@@ -118,7 +181,7 @@ def _perplexity_market_context() -> dict:
         {"role": "system", "content": system_prompt},
         {"role": "user", "content": user_prompt},
     ]
-    raw = _perplexity_chat(messages, model=configured_model)
+    raw = _perplexity_chat(messages, model=configured_model, source=source)
     text = _clean_json_text(raw)
     try:
         data = json.loads(text)
@@ -211,7 +274,7 @@ def _extract_snippet(messages) -> str:
         snippet = str(content)
     return snippet.replace("\n", " ").strip()[:160]
 
-def _chat(messages, *, model: str | None = None, temperature: float | None = 0.4) -> str:
+def _chat(messages, *, model: str | None = None, temperature: float | None = 0.4, max_tokens: int | None = None, frequency_penalty: float | None = None, presence_penalty: float | None = None, source: str | None = None) -> str:
     primary = model or os.getenv("OPENAI_MODEL", "gpt-4o-mini")
     fallback = os.getenv("OPENAI_FALLBACK_MODEL", "gpt-4o-mini")
     tried = set()
@@ -222,18 +285,25 @@ def _chat(messages, *, model: str | None = None, temperature: float | None = 0.4
             continue
         tried.add(candidate)
         start = time.monotonic()
-        logger.info("chat attempt model=%s snippet=\"%s\"", candidate, snippet)
+        logger.info("chat attempt model=%s source=%s snippet=\"%s\"", candidate, source or "unknown", snippet)
         try:
             client = _client()
             kwargs = {"model": candidate, "messages": messages}
             if temperature is not None and _supports_temperature(candidate):
                 kwargs["temperature"] = temperature
+            if max_tokens is not None:
+                kwargs["max_tokens"] = max_tokens
+            if frequency_penalty is not None:
+                kwargs["frequency_penalty"] = frequency_penalty
+            if presence_penalty is not None:
+                kwargs["presence_penalty"] = presence_penalty
             res = client.chat.completions.create(**kwargs)
             duration = time.monotonic() - start
             reply = res.choices[0].message.content
             logger.info(
-                "chat success model=%s duration=%.2fs response=\"%s\"",
+                "chat success model=%s source=%s duration=%.2fs response=\"%s\"",
                 candidate,
+                source or "unknown",
                 duration,
                 (reply or "").replace("\n", " ")[:200],
             )
@@ -244,7 +314,19 @@ def _chat(messages, *, model: str | None = None, temperature: float | None = 0.4
             err_text = str(err).lower()
             invalid_model = "invalid model" in err_text or "model not found" in err_text
             transient = "502" in err_text or "gateway" in err_text or "timeout" in err_text
-            logger.warning("chat error model=%s duration=%.2fs error=%s", candidate, duration, err)
+            logger.warning("chat error model=%s source=%s duration=%.2fs error=%s", candidate, source or "unknown", duration, err)
+            if hasattr(err, "response") and getattr(err, "response") is not None:
+                try:
+                    resp = err.response
+                    status = getattr(resp, "status_code", "n/a")
+                    body = ""
+                    try:
+                        body = resp.text[:1000]
+                    except Exception:
+                        body = ""
+                    logger.warning("chat error response status=%s source=%s body=%s", status, source or "unknown", body)
+                except Exception:
+                    pass
             # Try the next model if we have not exhausted options yet.
             if candidate != fallback and (invalid_model or transient):
                 continue
@@ -253,51 +335,32 @@ def _chat(messages, *, model: str | None = None, temperature: float | None = 0.4
         raise last_error
     raise RuntimeError("No OpenAI model available")
 
-def complete(system: str, user: str, model: str | None = None, temperature: float = 0.4) -> str:
+def complete(system: str, user: str, model: str | None = None, temperature: float = 0.4, max_tokens: int | None = None, frequency_penalty: float | None = None, presence_penalty: float | None = None, source: str | None = None) -> str:
     messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
     try:
-        return _chat(messages, model=model, temperature=temperature)
+        return _chat(messages, model=model, temperature=temperature, max_tokens=max_tokens, frequency_penalty=frequency_penalty, presence_penalty=presence_penalty, source=source)
     except Exception as e:
         return f"[AI error: {e}]"
 
 
-def chat_messages(messages: list[dict], temperature: float = 0.5) -> str:
+def chat_messages(messages: list[dict], temperature: float = 0.5, source: str | None = None) -> str:
     provider = (os.getenv("CHAT_MODEL_PROVIDER") or "").strip().lower()
     chat_model = (os.getenv("CHAT_AI_MODEL") or "").strip()
     if provider == "perplexity":
         try:
-            return _perplexity_chat(messages, model=chat_model or None, temperature=temperature)
+            return _perplexity_chat(messages, model=chat_model or None, temperature=temperature, source=source)
         except Exception as exc:
             logger.warning("perplexity chat provider failed: %s", exc)
             return f"[AI error: {exc}]"
-    return _chat(messages, model=chat_model or None, temperature=temperature)
+    return _chat(messages, model=chat_model or None, temperature=temperature, source=source)
 
 
-def chat_reply(system: str, user: str, temperature: float = 0.5) -> str:
+def chat_reply(system: str, user: str, temperature: float = 0.5, source: str | None = None) -> str:
     messages = [
         {"role": "system", "content": system},
         {"role": "user", "content": user},
     ]
-    return chat_messages(messages, temperature=temperature)
-
-def generate_trade_ideas(tickers: List[str]) -> str:
-    system = (
-        "You are a prop-desk trader writing an actionable 0DTE cheat sheet. "
-        "Respond ONLY with a JSON array (no code fences, no prose). "
-        "Use straight double quotes and fill in realistic levels if unknown."
-    )
-    template = (
-        '["ticker","bias","levels","momentum","risk"] format:\n'
-        '{'
-        '"ticker":"SPY",'
-        '"bias":"bullish",'
-        '"levels":["PH/PL 522/515","R1/S1 524/513","VWAP 519"],'
-        '"momentum":"Above VWAP + strong volume = long | Below = short",'
-        '"risk":"Long stop 517 / target 526; Short stop 521 / target 512"'
-        '}'
-    )
-    user = f"{template}\nSymbols: {', '.join(tickers[:5])}"
-    return complete(system, user)
+    return chat_messages(messages, temperature=temperature, source=source)
 
 #Kris added this for A+ 0DTE setups and Pump/Dump tags
 def generate_zero_dte_setups(tickers: List[str]) -> str:
@@ -369,9 +432,17 @@ PUMP vs DUMP
         f"Apply the following rules for A+ 0DTE setups and Pump/Dump classification:\n{rules}\n"
         "Return one object per ticker, using the example JSON structure above as a guide."
     )
-    return complete(system, user, temperature=0.2)
+    config = DESK_CONFIGS["options"]
+    return complete(
+        system,
+        user,
+        temperature=config["temperature"],
+        max_tokens=config["max_tokens"],
+        frequency_penalty=config["frequency_penalty"],
+        source="wealth_zero_dte_setups",
+    )
 
-_WATCHLIST_CACHE: dict[str, tuple[float, str]] = {}
+_WATCHLIST_CACHE: dict[str, tuple[float, object]] = {}
 _WATCHLIST_TTL = 900
 
 def _watchlist_cache_key(mode: str, base_tickers: List[str]) -> str:
@@ -384,13 +455,15 @@ def _perplexity_watchlist(mode: str, base_tickers: List[str]) -> Optional[str]:
     model = os.getenv("FIN_NEWS_SCRAPER_AI_MODEL").strip()
     focus = ", ".join(_focus_list(base_tickers, limit=8, default=["SPY", "QQQ"]))
     if mode == "swing":
+        count = DESK_CONFIGS["swing"]["ticker_count"]
         ask = (
-            "Return 5-6 comma-separated tickers for multi-day swing trades using verified price/volume data from today. "
+            f"Return {count} comma-separated tickers for multi-day swing trades using verified price/volume data from today. "
             "Favor liquid names with strong relative strength, at least one sector ETF, and avoid duplicating the base list exactly."
         )
     else:
+        count = DESK_CONFIGS["long"]["ticker_count"]
         ask = (
-            "Return 4-6 comma-separated tickers for long-term core holdings. "
+            f"Return {count} comma-separated tickers for long-term core holdings. "
             "Blend broad-market ETFs plus 1-2 mega-cap growth/healthcare names. "
             "Replace weaker names with higher quality or defensive plays."
         )
@@ -404,19 +477,132 @@ def _perplexity_watchlist(mode: str, base_tickers: List[str]) -> Optional[str]:
         },
         {"role": "user", "content": f"Base list: {focus}. {ask} Only output tickers separated by commas."},
     ]
-    raw = _perplexity_chat(messages, model=model, temperature=0.2)
+    raw = _perplexity_chat(messages, model=model, temperature=0.2, source=f"wealth_watchlist_{mode}")
     if "," not in raw and " " in raw:
         raw = raw.replace(" ", ",")
     return ",".join([token.strip().upper() for token in raw.split(",") if token.strip()])
 
-def generate_watchlist_suggestion(mode: str, base_tickers: List[str]) -> str:
+def _perplexity_watchlist_with_rationale(mode: str, base_tickers: List[str]) -> Optional[str]:
+    if not _sonar_configured_for_wealth():
+        return None
+    model = os.getenv("FIN_NEWS_SCRAPER_AI_MODEL").strip()
+    focus = ", ".join(_focus_list(base_tickers, limit=8, default=["SPY", "QQQ"]))
+    if mode == "swing":
+        count = DESK_CONFIGS["swing"]["ticker_count"]
+        ask = (
+            f"Return {count} tickers for multi-day swing trades with a 1-line reason each. "
+            "Favor liquid names with strong relative strength, at least one sector ETF, and avoid duplicating the base list exactly."
+        )
+    else:
+        count = DESK_CONFIGS["long"]["ticker_count"]
+        ask = (
+            f"Return {count} tickers for long-term core holdings with a 1-line reason each. "
+            "Blend broad-market ETFs plus 1-2 mega-cap growth/healthcare names. "
+            "Replace weaker names with higher quality or defensive plays."
+        )
+    messages = [
+        {
+            "role": "system",
+            "content": (
+                "You are UpliftPal's live market scout, using up-to-the-minute data to refresh watchlists."
+                " Keep the list realistic and grounded in today's flows."
+            ),
+        },
+        {
+            "role": "user",
+            "content": (
+                f"Base list: {focus}. {ask} "
+                "Return JSON only as an array of objects: "
+                '[{"ticker":"VOO","reason":"Broad US equity exposure with steady inflows."}].'
+            ),
+        },
+    ]
+    return _perplexity_chat(messages, model=model, temperature=0.2, source=f"wealth_watchlist_{mode}_rationale")
+
+
+def _parse_watchlist_rationale(raw: str, size: int) -> Tuple[List[str], List[dict]]:
+    if not raw:
+        return [], []
+    cleaned = raw.strip()
+    if cleaned.startswith("```"):
+        cleaned = cleaned.strip("`")
+        if cleaned.lower().startswith("json"):
+            cleaned = cleaned[4:]
+        cleaned = cleaned.strip()
+    try:
+        data = json.loads(cleaned)
+    except Exception:
+        return [], []
+    items = []
+    if isinstance(data, dict):
+        if isinstance(data.get("items"), list):
+            items = data["items"]
+        elif isinstance(data.get("suggestions"), list):
+            items = data["suggestions"]
+        elif isinstance(data.get("tickers"), list):
+            items = data["tickers"]
+        else:
+            items = list(data.values())
+    elif isinstance(data, list):
+        items = data
+    tickers = []
+    rationale = []
+    for item in items:
+        ticker = ""
+        reason = ""
+        if isinstance(item, str):
+            ticker = item
+        elif isinstance(item, dict):
+            ticker = item.get("ticker") or item.get("symbol") or item.get("name") or ""
+            reason = item.get("reason") or item.get("rationale") or item.get("why") or item.get("note") or item.get("thesis") or ""
+            if not ticker and len(item) == 1:
+                key, value = next(iter(item.items()))
+                ticker = key
+                reason = str(value)
+        symbol = re.sub(r"[^A-Z\.]", "", str(ticker).upper())
+        if not symbol:
+            continue
+        tickers.append(symbol)
+        rationale.append(
+            {
+                "ticker": symbol,
+                "reason": reason.strip() or "Strong liquidity and quality fit for this strategy.",
+            }
+        )
+        if len(tickers) >= size:
+            break
+    return tickers, rationale
+
+
+def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_rationale: bool = False, force: bool = False):
     """Ask AI for a compact, theme-specific watchlist."""
     mode = mode.lower()
     key = _watchlist_cache_key(mode, base_tickers)
+    if with_rationale:
+        key = f"{key}:rationale"
     now = time.time()
     cached = _WATCHLIST_CACHE.get(key)
-    if cached and (now - cached[0]) < _WATCHLIST_TTL:
+    if not force and cached and (now - cached[0]) < _WATCHLIST_TTL:
         return cached[1]
+    if with_rationale:
+        config = DESK_CONFIGS["swing" if mode == "swing" else "long"]
+        count = config["ticker_count"]
+        raw = _perplexity_watchlist_with_rationale(mode, base_tickers)
+        tickers, rationale = _parse_watchlist_rationale(raw or "", count)
+        if not tickers:
+            suggestion = _perplexity_watchlist(mode, base_tickers) or ""
+            tickers = [token.strip().upper() for token in suggestion.split(",") if token.strip()]
+            rationale = [
+                {
+                    "ticker": ticker,
+                    "reason": "Strong liquidity and quality fit for this strategy.",
+                }
+                for ticker in tickers[:count]
+            ]
+            raw = suggestion
+        payload = {"tickers": tickers[:count], "rationale": rationale[:count], "raw": raw}
+        _WATCHLIST_CACHE[key] = (now, payload)
+        return payload
     suggestion = _perplexity_watchlist(mode, base_tickers)
     if not suggestion:
         focus = ", ".join(t.upper() for t in base_tickers[:8])
@@ -426,19 +612,29 @@ def generate_watchlist_suggestion(mode: str, base_tickers: List[str]) -> str:
             "Favor names with current momentum/liquidity; drop weaker names if better risk-adjusted options exist."
         )
         if mode == "swing":
+            config = DESK_CONFIGS["swing"]
+            count = config["ticker_count"]
             user = (
-                f"Return 5-6 tickers (comma separated, no prose) for multi-day swing trades. "
+                f"Return {count} tickers (comma separated, no prose) for multi-day swing trades. "
                 f"Start from the base list but only keep high-conviction names; replace weaker names with stronger momentum/liquidity. "
                 f"Include at least one sector ETF or mega-cap. Avoid returning the exact base list unless every name is truly best-in-class. "
                 f"Base list: {focus}."
             )
         else:
+            config = DESK_CONFIGS["long"]
+            count = config["ticker_count"]
             user = (
-                f"Return 4-6 tickers (comma separated, no prose) for long-term core holds. "
+                f"Return {count} tickers (comma separated, no prose) for long-term core holds. "
                 f"Blend broad-market ETFs plus 1-2 mega-cap growth/healthcare names. Keep only highest conviction from the base; replace weaker names with higher quality or defensive tilt. "
                 f"Avoid returning the exact base list unless it is already optimal. Base list: {focus}."
             )
-        suggestion = complete(system, user, temperature=0.55)
+        suggestion = complete(
+            system,
+            user,
+            temperature=config["temperature"],
+            max_tokens=min(300, config["max_tokens"] // 2),  # Watchlist is simpler, use less tokens
+            frequency_penalty=config["frequency_penalty"]
+        )
     _WATCHLIST_CACHE[key] = (now, suggestion)
     return suggestion
 
@@ -504,11 +700,11 @@ def analyze_macro_photo(goal: str, weight_lbs: float, photo: Optional[bytes], ph
 _MARKET_TONE_CACHE: dict[str, tuple[float, str]] = {}
 _MARKET_TONE_TTL = 900  # 15 minutes
 _OPTIONS_DESK_CACHE: dict[str, tuple[float, dict]] = {}
-_OPTIONS_DESK_TTL = 900
+_OPTIONS_DESK_TTL = 300  # 5 minutes (upper bound of 1-5 min spec for 0DTE time-sensitivity)
 _OPTIONS_DESK_LAST_GOOD: dict[str, dict] = {}
 _LEVELS_CACHE: dict[str, tuple[float, list]] = {}
 _LEVELS_LAST_GOOD: dict[str, list] = {}
-_LEVELS_TTL = 600
+_LEVELS_TTL = 300  # 5 minutes (matches OPTIONS_DESK_TTL)
 
 def _tone_cache_key(tickers: List[str]) -> str:
     cleaned: list[str] = []
@@ -538,7 +734,7 @@ def _perplexity_market_tone(tickers: List[str]) -> str:
         {"role": "system", "content": system},
         {"role": "user", "content": user},
     ]
-    return _perplexity_chat(messages, model=configured_model, temperature=0.25)
+    return _perplexity_chat(messages, model=configured_model, temperature=0.25, source="wealth_market_tone")
 
 def _openai_market_tone(tickers: List[str]) -> str:
     focus = ", ".join(tickers)
@@ -548,7 +744,7 @@ def _openai_market_tone(tickers: List[str]) -> str:
         "Line 1 = overall tone + catalysts. Line 2 = actionable takeaway for active investors."
     )
     user = f"Symbols: {focus}. Deliver the tape read."
-    return complete(system, user, temperature=0.2)
+    return complete(system, user, temperature=0.2, source="wealth_market_tone_openai")
 
 def summarize_market_sentiment(tickers: List[str]) -> str:
     key = _tone_cache_key(tickers)
@@ -780,7 +976,7 @@ def _perplexity_wealth_payload(
         },
         {"role": "user", "content": user},
     ]
-    raw = _perplexity_chat(messages, model=model, temperature=0.25)
+    raw = _perplexity_chat(messages, model=model, temperature=0.25, source="wealth_tone_payload")
     try:
         data = json.loads(_clean_json_text(raw))
     except Exception as exc:
@@ -966,7 +1162,7 @@ def _perplexity_levels_grid(tickers: List[str], model: str) -> list[dict]:
         },
         {"role": "user", "content": user},
     ]
-    raw = _perplexity_chat(messages, model=model, temperature=0.2)
+    raw = _perplexity_chat(messages, model=model, temperature=0.2, source="wealth_levels_grid")
     try:
         data = json.loads(_clean_json_text(raw))
     except Exception as exc:
@@ -1055,7 +1251,7 @@ def _cached_brief(key: str, generator):
         _BRIEF_CACHE[key] = (time.time(), value)
     return value
 
-def daily_wealth_brief() -> dict:
+def daily_wealth_brief(source: str | None = None) -> dict:
     """Simple-market digest for the dashboard."""
     def _looks_like_refusal(note: str) -> bool:
         if not note:
@@ -1078,7 +1274,7 @@ def daily_wealth_brief() -> dict:
     def _generate():
         sonar_note: dict | str = {}
         try:
-            sonar_note = _perplexity_market_context()
+            sonar_note = _perplexity_market_context(source=source)
         except Exception as exc:
             logger.warning("perplexity market context failed: %s", exc)
             sonar_note = {}
@@ -1090,7 +1286,7 @@ def daily_wealth_brief() -> dict:
         return _fallback_market_brief(), False
     return _cached_brief("wealth_brief", _generate)
 
-def daily_health_brief() -> dict:
+def daily_health_brief(source: str | None = None) -> dict:
     """Quick mind-body spark plus a trending headline for the dashboard."""
 
     def _generate():
@@ -1117,7 +1313,7 @@ def daily_health_brief() -> dict:
             "Incorporate emerging trends like mobility snacks, circadian stacking, slow caffeine, micro-dopamine rituals, focus stacks, nutrition swaps, zone-2 hacks, mental pattern interrupts, breathwork for screen fatigue, or creator-popular tools."
         )
         try:
-            raw = complete(system, user, temperature=0.55)
+            raw = complete(system, user, temperature=0.55, source=source)
         except Exception as exc:
             logger.warning("health brief request failed: %s", exc)
             return _fallback_health_brief(), False

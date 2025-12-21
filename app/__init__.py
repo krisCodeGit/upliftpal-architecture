@@ -4,6 +4,7 @@ import os
 import json
 import ast
 import logging
+import logging.handlers
 import logging.config
 import threading
 import sqlite3
@@ -40,14 +41,6 @@ def _configure_logging(app: Flask):
     logs_dir.mkdir(exist_ok=True)
     
     log_file = logs_dir / "app.log"
-    mode = "a"
-    #Kris added the below if to reset log file on each run in dev to avoid huge log files
-    if not log_file.exists(): mode = "w"     
-    #Kris commented out to avoid overwriting logs on each run in production
-    #if os.environ.get("UPLIFTPAL_LOG_INITIALIZED") != "1":
-    #    mode = "w"
-    #    os.environ["UPLIFTPAL_LOG_INITIALIZED"] = "1"
-
     logging.config.dictConfig(
         {
             "version": 1,
@@ -58,12 +51,14 @@ def _configure_logging(app: Flask):
             },
             "handlers": {
                 "file": {
-                    "class": "logging.FileHandler",
+                    "class": "logging.handlers.RotatingFileHandler",
                     "filename": str(log_file),
-                    "mode": mode,
+                    "mode": "a",
                     "encoding": "utf-8",
                     "formatter": "default",
                     "level": "INFO",
+                    "maxBytes": 5 * 1024 * 1024,
+                    "backupCount": 3,
                 }
             },
             "loggers": {
@@ -307,8 +302,8 @@ def create_app(test_config=None):
     def dashboard_cards():
         from app.ai import daily_wealth_brief, daily_health_brief
         with ThreadPoolExecutor(max_workers=2) as executor:
-            wealth_future = executor.submit(daily_wealth_brief)
-            health_future = executor.submit(daily_health_brief)
+            wealth_future = executor.submit(daily_wealth_brief, "dashboard_cards")
+            health_future = executor.submit(daily_health_brief, "dashboard_cards")
             wealth_brief = wealth_future.result()
             health_brief = health_future.result()
         return jsonify(
@@ -322,13 +317,13 @@ def create_app(test_config=None):
     @login_required
     def dashboard_card_wealth():
         from app.ai import daily_wealth_brief
-        return jsonify({"wealth_brief": _normalize_pulse(daily_wealth_brief())})
+        return jsonify({"wealth_brief": _normalize_pulse(daily_wealth_brief("dashboard_wealth"))})
 
     @app.route("/dashboard/cards/health")
     @login_required
     def dashboard_card_health():
         from app.ai import daily_health_brief
-        return jsonify({"health_brief": _normalize_health(daily_health_brief())})
+        return jsonify({"health_brief": _normalize_health(daily_health_brief("dashboard_health"))})
 
     @app.route("/chat", methods=["POST"])
     @login_required
@@ -384,7 +379,7 @@ def create_app(test_config=None):
                     history_messages.append({"role": "assistant", "content": assistant_text})
         messages = [{"role": "system", "content": system}, *history_messages, {"role": "user", "content": combined}]
         try:
-            reply = chat_messages(messages, temperature=0.5)
+            reply = chat_messages(messages, temperature=0.5, source="pal_chat")
         except Exception as exc:
             return jsonify({"error": f"AI delay: {exc}"}), 500
         if context_limit > 0:

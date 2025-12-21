@@ -1139,6 +1139,172 @@ textarea.form-control{ min-height:90px; }
 .watchlist-panel input:focus{
   border-color:var(--accent-2);
 }
+.wealth-shell .alert-light{
+  background:linear-gradient(135deg, rgba(255,255,255,.92), rgba(235,236,238,.95));
+  color:#1b1b1c;
+  border-color:rgba(255,255,255,.6);
+}
+.wealth-shell .alert-light .text-muted{
+  color:#5c5c63 !important;
+}
+.wealth-shell .alert-light .text-dark{
+  color:#1b1b1c !important;
+}
+.wealth-shell .alert-light .btn-link{
+  color:#c46e16;
+}
+.wealth-shell .ai-suggested-value{
+  font-weight:700;
+  letter-spacing:.02em;
+  display:inline-block;
+  color:#1b1b1c;
+  background:rgba(247,165,63,.16);
+  border:1px solid rgba(247,165,63,.26);
+  border-radius:999px;
+  padding:.2rem .7rem;
+  margin:.2rem 0 .3rem;
+}
+.wealth-shell .ai-suggested-value .text-muted,
+.wealth-shell .ai-suggested-value .text-dark{
+  color:#1b1b1c !important;
+}
+.wealth-shell .ai-refresh-link{
+  color:#c46e16;
+  font-weight:600;
+  text-decoration:underline;
+  white-space:nowrap;
+}
+.wealth-shell .sizing-toggle-link{
+  color:#f7a53f;
+  font-weight:600;
+  text-decoration:underline;
+}
+.wealth-shell .section-refresh-link{
+  color:#f7a53f;
+  font-weight:600;
+  text-decoration:underline;
+}
+.wealth-shell .ai-refresh-spinner{
+  display:none;
+  width:.85rem;
+  height:.85rem;
+  color:#c46e16;
+}
+.wealth-shell .ai-refresh-wrap.is-loading .ai-refresh-spinner{
+  display:inline-block;
+}
+.wealth-shell .ai-refresh-wrap.is-loading .ai-refresh-link{
+  opacity:.7;
+}
+.wealth-shell .ai-suggests{
+  border-radius:16px;
+}
+.wealth-shell .ai-suggests-title{
+  text-transform:uppercase;
+  letter-spacing:.18em;
+  font-size:.65rem;
+  color:#6b6b73;
+}
+.wealth-shell .ai-suggests-meta{
+  gap:.75rem;
+}
+.wealth-shell .ai-suggests-rationale{
+  color:#5c5c63;
+}
+.wealth-shell .tip-muted{
+  color:rgba(255,255,255,.55);
+  font-size:.78rem;
+}
+@media (max-width: 576px){
+  .wealth-shell .ai-suggests-meta{
+    flex-direction:column;
+    align-items:flex-start !important;
+  }
+}
+.wealth-shell .alert-light .small{
+  color:#231812;
+}
+.wealth-shell .bg-light{
+  background:rgba(245,245,247,.95) !important;
+  color:#1b1b1c;
+}
+.wealth-shell .bg-light p,
+.wealth-shell .bg-light .microcopy,
+.wealth-shell .bg-light .small,
+.wealth-shell .bg-light strong{
+  color:#1b1b1c !important;
+}
+.wealth-shell .bg-light .text-muted{
+  color:#5c5c63 !important;
+}
+.wealth-shell .bg-light .text-dark{
+  color:#1b1b1c !important;
+}
+.wealth-shell .table{
+  color:var(--text);
+  background:transparent;
+}
+.wealth-shell .table th,
+.wealth-shell .table td{
+  color:var(--text);
+  border-color:rgba(255,255,255,.08);
+  background-color:transparent;
+}
+.wealth-shell .table-striped > tbody > tr > *{
+  color:var(--text);
+  background-color:transparent;
+}
+.wealth-shell .table thead th{
+  background:rgba(255,255,255,.08);
+  color:var(--text);
+  text-transform:uppercase;
+  letter-spacing:.12em;
+  font-size:.72rem;
+}
+.wealth-shell .table:not(.table-striped) > tbody > tr{
+  background:rgba(0,0,0,.18);
+}
+.wealth-shell .table-striped > tbody > tr{
+  background:rgba(0,0,0,.12);
+}
+.wealth-shell .table-hover tbody tr:hover{
+  background:rgba(255,255,255,.06);
+}
+.wealth-shell .table-striped > tbody > tr:nth-of-type(odd){
+  background:rgba(255,255,255,.06);
+}
+.wealth-shell .table-striped > tbody > tr{
+  border-bottom:1px solid rgba(255,255,255,.06);
+}
+.wealth-shell .table-light{
+  background:transparent;
+}
+.wealth-shell .alert-warning{
+  background:linear-gradient(135deg, rgba(247,165,63,.18), rgba(14,14,16,.92));
+  color:#f9f1e6;
+  border-color:rgba(247,165,63,.3);
+}
+.wealth-shell .alert-warning strong{
+  color:#f9f1e6;
+}
+.wealth-shell .alert-info{
+  background:linear-gradient(135deg, rgba(247,165,63,.16), rgba(12,12,14,.92));
+  color:#f6e9db;
+  border-color:rgba(247,165,63,.28);
+}
+.wealth-shell .alert-info .alert-heading{
+  color:#f6e9db;
+}
+@media (max-width: 576px){
+  .wealth-shell .table thead th{
+    font-size:.78rem;
+    padding-top:.75rem;
+    padding-bottom:.75rem;
+  }
+}
+.wealth-shell .table-striped > tbody > tr:nth-of-type(odd) > *:first-child{
+  border-left:2px solid rgba(247,165,63,.35);
+}
 .desk-read-text{
   line-height:1.45;
 }
@@ -1180,16 +1346,37 @@ textarea.form-control{ min-height:90px; }
 }
 
 .wealth-shell{
+  --wealth-amber:rgba(247,165,63,.18);
+  --wealth-surface:rgba(12,12,13,.98);
+  --wealth-surface-alt:rgba(8,8,9,.98);
+  --wealth-border:rgba(255,255,255,.08);
   display:flex;
   flex-direction:column;
   gap:1.75rem;
+  background:
+    radial-gradient(520px 260px at 10% -10%, rgba(247,165,63,.08), transparent 70%),
+    radial-gradient(520px 260px at 90% 10%, rgba(255,255,255,.05), transparent 70%);
+  padding:clamp(.75rem, 2vw, 1rem);
+  border-radius:32px;
 }
 .section-block{
-  border:1px solid rgba(255,255,255,.08);
+  position:relative;
+  border:1px solid var(--wealth-border);
   border-radius:28px;
   padding:1.5rem;
-  background:linear-gradient(145deg, rgba(12,11,12,.95), rgba(5,4,6,.93));
-  box-shadow:0 25px 60px -40px rgba(0,0,0,.9);
+  background:linear-gradient(145deg, var(--wealth-surface), var(--wealth-surface-alt));
+  box-shadow:0 25px 60px -42px rgba(0,0,0,.88);
+}
+.section-block::before{
+  content:"";
+  position:absolute;
+  left:-1px;
+  top:18px;
+  bottom:18px;
+  width:3px;
+  border-radius:8px;
+  background:linear-gradient(180deg, rgba(247,165,63,.7), rgba(247,165,63,.12));
+  opacity:.45;
 }
 .section-header{
   display:flex;
@@ -1204,6 +1391,23 @@ textarea.form-control{ min-height:90px; }
   display:none;
 }
 .section-block.collapsed > .section-body{ display:none; }
+.wealth-shell .card{
+  background:linear-gradient(145deg, rgba(20,20,22,.98), rgba(10,10,12,.98));
+  border-color:rgba(255,255,255,.08);
+}
+.wealth-shell .watchlist-panel{
+  background:linear-gradient(145deg, rgba(18,18,20,.98), rgba(10,10,12,.98));
+  border-color:rgba(255,255,255,.08);
+}
+.wealth-shell .section-title{
+  color:#f7d2a2;
+}
+.wealth-shell .action-watchlist-title{
+  font-size:clamp(.95rem, 3.4vw, 1.05rem);
+}
+.wealth-shell .action-holdings-title{
+  font-size:clamp(.95rem, 3.4vw, 1.05rem);
+}
 .pump-dump-grid{
   display:grid;
   grid-template-columns:repeat(auto-fit,minmax(220px,1fr));

@@ -19,7 +19,6 @@ from .services import (
     price_levels_for_watchlist,
 )
 from app.ai import (
-    generate_trade_ideas,
     summarize_market_sentiment,
     generate_zero_dte_setups,
     generate_watchlist_suggestion,
@@ -30,9 +29,9 @@ from app import db
 from app.models import Preference
 
 
-DEFAULT_WATCHLIST = "NVDA,TSLA,AMZN,META,MSFT,AAPL,GOOGL,SPX,SPY,QQQ"
-DEFAULT_SWING_LIST = "SMCI,LLY,AVGO,XLE,XLF,AMD"
-DEFAULT_LONG_LIST = "VTI,VOO,XLK,LLY,MSFT"
+DEFAULT_WATCHLIST = "NVDA,TSLA,SPX"  # 3 tickers for Options (0DTE)
+DEFAULT_SWING_LIST = "SMCI,LLY,AVGO,XLE,XLF"  # 5 tickers for Swings
+DEFAULT_LONG_LIST = "VTI,VOO,XLK,LLY,MSFT"  # 5 tickers for Long-Term
 ALT_POOL = ["SMH", "XBI", "IWM", "TLT", "GLD", "USO", "XLK", "XLC", "XLP", "XLI", "ARKK"]
 AI_WATCHLIST_TTL_SECONDS = 1800  # cache AI suggestions for 30 minutes
 _AI_WATCHLIST_CACHE: dict[str, dict] = {}
@@ -54,35 +53,6 @@ def _format_et_timestamp(dt: Optional[datetime] = None) -> str:
 
 def _normalize_watchlist(raw: str) -> list[str]:
     return [t.strip().upper() for t in raw.split(",") if t.strip()]
-
-def _parse_trade_ideas(raw: str) -> list[dict]:
-    if not raw:
-        return []
-    raw = raw.strip()
-    if raw.startswith("```"):
-        raw = raw.strip("`")
-        if raw.startswith("json"):
-            raw = raw[4:]
-        raw = raw.strip()
-    if raw.startswith("[") or raw.startswith("{"):
-        try:
-            data = json.loads(raw)
-            if isinstance(data, dict):
-                data = [data]
-            return data
-        except Exception:
-            return []
-    cleaned = []
-    for block in raw.split("###"):
-        block = block.strip()
-        if not block:
-            continue
-        lines = [line.strip("- ").replace("**", "") for line in block.splitlines() if line.strip()]
-        if not lines:
-            continue
-        cleaned.append({"title": lines[0], "bullets": lines[1:]})
-    return cleaned
-
 
 def _parse_ticker_list(raw: str, size: int) -> list[str]:
     """Parse AI watchlist suggestions into clean tickers."""
@@ -137,22 +107,37 @@ def _ai_suggestion_list(base_list: str, fallback: str, size: int = 6) -> list[st
     return pool[: min(size, len(pool))]
 
 
-def _ai_watchlist_suggestion(mode: str, user_list: str, fallback: str, size: int) -> list[str]:
+def _ai_watchlist_suggestion(mode: str, user_list: str, fallback: str, size: int, force: bool = False):
     """Pull live AI watchlist ideas; fallback to current list if down."""
     base = _normalize_watchlist(user_list) or _normalize_watchlist(fallback)
     timestamp = _format_et_timestamp()
+    rationale = []
     try:
-        ai_raw = generate_watchlist_suggestion(mode, base)
+        if mode == "long":
+            ai_payload = generate_watchlist_suggestion(mode, base, with_rationale=True, force=force)
+            if isinstance(ai_payload, dict):
+                ai_raw = ai_payload.get("raw")
+                parsed = ai_payload.get("tickers") or []
+                rationale = ai_payload.get("rationale") or []
+            else:
+                ai_raw = ai_payload
+                parsed = _parse_ticker_list(ai_raw, size)
+            if isinstance(ai_raw, str) and ai_raw.strip().startswith("[AI error"):
+                return base[:size], ai_raw.strip(), ai_raw.strip(), timestamp, rationale
+            if parsed:
+                return parsed[:size], None, ai_raw, timestamp, rationale
+            return base[:size], "AI returned no tickers", ai_raw, timestamp, rationale
+        ai_raw = generate_watchlist_suggestion(mode, base, force=force)
         if isinstance(ai_raw, str) and ai_raw.strip().startswith("[AI error"):
-            return base[:size], ai_raw.strip(), ai_raw.strip(), timestamp
+            return base[:size], ai_raw.strip(), ai_raw.strip(), timestamp, rationale
         parsed = _parse_ticker_list(ai_raw, size)
         if parsed:
-            return parsed, None, ai_raw, timestamp
-        return base[:size], "AI returned no tickers", ai_raw, timestamp
+            return parsed, None, ai_raw, timestamp, rationale
+        return base[:size], "AI returned no tickers", ai_raw, timestamp, rationale
     except Exception as exc:
         print(f"[Wealth] AI watchlist suggestion failed mode={mode}: {exc}")
-        return base[:size], f"AI watchlist suggestion failed: {exc}", None, timestamp
-    return base[:size], None, None, timestamp
+        return base[:size], f"AI watchlist suggestion failed: {exc}", None, timestamp, rationale
+    return base[:size], None, None, timestamp, rationale
 
 
 def _schedule_ai_watchlist_refresh(mode: str, user_list: str, fallback: str, size: int) -> None:
@@ -160,12 +145,13 @@ def _schedule_ai_watchlist_refresh(mode: str, user_list: str, fallback: str, siz
 
     def _task():
         try:
-            tickers, error, raw, timestamp = _ai_watchlist_suggestion(mode, user_list, fallback, size)
+            tickers, error, raw, timestamp, rationale = _ai_watchlist_suggestion(mode, user_list, fallback, size)
             _AI_WATCHLIST_CACHE[mode] = {
                 "tickers": tickers,
                 "error": error,
                 "raw": raw,
                 "time": timestamp,
+                "rationale": rationale,
                 "timestamp": time.time(),
             }
         finally:
@@ -178,38 +164,67 @@ def _cached_ai_watchlist(mode: str, user_list: str, fallback: str, size: int):
     """Return cached AI watchlist data, triggering a refresh if stale."""
     cache = _AI_WATCHLIST_CACHE.get(mode)
     now = time.time()
-    stale = cache is None or (now - cache.get("timestamp", 0)) > AI_WATCHLIST_TTL_SECONDS
+
+    # Use desk-specific cache TTL from ai.DESK_CONFIGS
+    from app.ai import DESK_CONFIGS
+    desk_config = DESK_CONFIGS.get(mode, {})
+    cache_ttl = desk_config.get("cache_ttl", AI_WATCHLIST_TTL_SECONDS)
+
+    stale = cache is None or (now - cache.get("timestamp", 0)) > cache_ttl
     if stale and mode not in _AI_WATCHLIST_REFRESHING:
         _AI_WATCHLIST_REFRESHING.add(mode)
         _schedule_ai_watchlist_refresh(mode, user_list, fallback, size)
     if cache:
-        return cache["tickers"], cache.get("error"), cache.get("raw"), cache.get("time")
+        return (
+            cache["tickers"],
+            cache.get("error"),
+            cache.get("raw"),
+            cache.get("time"),
+            cache.get("rationale", []),
+        )
     fallback_list = _normalize_watchlist(user_list) or _normalize_watchlist(fallback)
     return (
         fallback_list[:size],
         "AI suggestion warming up. Try again shortly.",
         None,
         _format_et_timestamp(),
+        [],
     )
 
 
 def _watchlists_from_preferences(prefs) -> dict:
+    # Import desk configs to use proper ticker counts
+    from app.ai import DESK_CONFIGS
+
     watchlist_raw = (prefs.wealth_focus if prefs and prefs.wealth_focus else DEFAULT_WATCHLIST)
     tickers = _normalize_watchlist(watchlist_raw) or _normalize_watchlist(DEFAULT_WATCHLIST)
 
-    swing_raw = (prefs.swing_watchlist if prefs and prefs.swing_watchlist else DEFAULT_SWING_LIST)
-    swing_list = _normalize_watchlist(swing_raw) or _normalize_watchlist(DEFAULT_SWING_LIST)
+    has_swing_pref = bool(prefs and prefs.swing_watchlist and prefs.swing_watchlist.strip())
+    swing_raw = prefs.swing_watchlist if has_swing_pref else ""
+    swing_list = _normalize_watchlist(swing_raw) if has_swing_pref else []
 
-    long_raw = (prefs.long_watchlist if prefs and prefs.long_watchlist else DEFAULT_LONG_LIST)
-    long_list = _normalize_watchlist(long_raw) or _normalize_watchlist(DEFAULT_LONG_LIST)
+    has_long_pref = bool(prefs and prefs.long_watchlist and prefs.long_watchlist.strip())
+    long_raw = prefs.long_watchlist if has_long_pref else ""
+    long_list = _normalize_watchlist(long_raw) if has_long_pref else []
 
-    swing_ai, swing_ai_error, swing_ai_raw, swing_ai_time = _cached_ai_watchlist("swing", swing_raw, DEFAULT_SWING_LIST, size=6)
-    long_ai, long_ai_error, long_ai_raw, long_ai_time = _cached_ai_watchlist("long", long_raw, DEFAULT_LONG_LIST, size=5)
+    # Use ticker counts from DESK_CONFIGS
+    swing_count = DESK_CONFIGS["swing"]["ticker_count"]
+    long_count = DESK_CONFIGS["long"]["ticker_count"]
+
+    swing_ai, swing_ai_error, swing_ai_raw, swing_ai_time, swing_ai_rationale = _cached_ai_watchlist("swing", swing_raw, DEFAULT_SWING_LIST, size=swing_count)
+    long_ai, long_ai_error, long_ai_raw, long_ai_time, long_ai_rationale = _cached_ai_watchlist("long", long_raw, DEFAULT_LONG_LIST, size=long_count)
+
+    cached_swing = _AI_WATCHLIST_CACHE.get("swing", {}) or {}
+    cached_long = _AI_WATCHLIST_CACHE.get("long", {}) or {}
+    swing_input = swing_list if has_swing_pref else (cached_swing.get("tickers") or [])
+    long_input = long_list if has_long_pref else (cached_long.get("tickers") or [])
 
     return {
         "options": tickers,
         "swing": swing_list,
         "long": long_list,
+        "swing_input": swing_input,
+        "long_input": long_input,
         "swing_ai": swing_ai,
         "long_ai": long_ai,
         "swing_ai_error": swing_ai_error,
@@ -218,29 +233,33 @@ def _watchlists_from_preferences(prefs) -> dict:
         "long_ai_raw": long_ai_raw,
         "swing_ai_time": swing_ai_time,
         "long_ai_time": long_ai_time,
+        "long_ai_rationale": long_ai_rationale,
+        "swing_ai_rationale": swing_ai_rationale,
     }
 
 @wealth_bp.route("/watchlist/refresh/<mode>", methods=["POST"])
 @login_required
 def refresh_watchlist(mode):
+    from app.ai import DESK_CONFIGS
     mode = (mode or "").lower()
     prefs = current_user.preferences
     if mode == "swing":
         user_raw = prefs.swing_watchlist if prefs and prefs.swing_watchlist else DEFAULT_SWING_LIST
         fallback = DEFAULT_SWING_LIST
-        size = 6
+        size = DESK_CONFIGS["swing"]["ticker_count"]
     elif mode == "long":
         user_raw = prefs.long_watchlist if prefs and prefs.long_watchlist else DEFAULT_LONG_LIST
         fallback = DEFAULT_LONG_LIST
-        size = 5
+        size = DESK_CONFIGS["long"]["ticker_count"]
     else:
         return jsonify({"error": "Unknown watchlist"}), 404
-    tickers, error, raw_text, timestamp = _ai_watchlist_suggestion(mode, user_raw, fallback, size=size)
+    tickers, error, raw_text, timestamp, rationale = _ai_watchlist_suggestion(mode, user_raw, fallback, size=size, force=True)
     _AI_WATCHLIST_CACHE[mode] = {
         "tickers": tickers,
         "error": error,
         "raw": raw_text,
         "time": timestamp,
+        "rationale": rationale,
         "timestamp": time.time(),
     }
     return jsonify(
@@ -248,6 +267,7 @@ def refresh_watchlist(mode):
             "tickers": ", ".join(tickers),
             "time": timestamp,
             "error": error,
+            "rationale": rationale,
         }
     )
 
@@ -271,6 +291,22 @@ def _options_section_context(tickers, swing_list, long_list, capital_value, risk
     tone_payload = market_tone_and_setups(tickers[:12], swing_list[:8], long_list[:8], capital_value, risk_fraction)
     live_levels = market_levels_snapshot(tickers[:12])
     sonar_enabled = _sonar_enabled()
+    now = datetime.now(ET_ZONE)
+    is_weekday = now.weekday() < 5
+    is_market_open = (
+        is_weekday
+        and (now.hour > 9 or (now.hour == 9 and now.minute >= 30))
+        and (now.hour < 16 or (now.hour == 16 and now.minute == 0))
+    )
+    is_extended_hours = False
+    if is_weekday and not is_market_open:
+        pre_market = (now.hour > 4 or (now.hour == 4 and now.minute >= 0)) and (
+            now.hour < 9 or (now.hour == 9 and now.minute < 30)
+        )
+        after_market = (now.hour > 16 or (now.hour == 16 and now.minute > 0)) and (
+            now.hour < 20 or (now.hour == 20 and now.minute == 0)
+        )
+        is_extended_hours = pre_market or after_market
     entries_source = None
     sentiment_notice = None
     setup_notice = None
@@ -453,6 +489,8 @@ def _options_section_context(tickers, swing_list, long_list, capital_value, risk
         "options_notice": setup_notice,
         "pump_dump_signals": pump_dump_signals,
         "watchlist_value": ",".join(tickers),
+        "is_market_open": is_market_open,
+        "is_extended_hours": is_extended_hours,
     }
 
 
@@ -460,6 +498,7 @@ def _swing_section_context(options_list, swing_list, long_list, capital_value, r
     tone_payload = market_tone_and_setups(options_list[:12], swing_list[:10], long_list[:8], capital_value, risk_fraction)
     sonar_enabled = _sonar_enabled()
     swing_notice = None
+    trackers = hedge_congress_activity()
     if tone_payload:
         briefs = []
         for block in tone_payload.get("swing_briefs", []):
@@ -493,7 +532,12 @@ def _swing_section_context(options_list, swing_list, long_list, capital_value, r
                 }
             )
         if briefs or sizing_cards:
-            return {"swing_briefs": briefs, "sizing_cards": sizing_cards, "swing_notice": swing_notice}
+            return {
+                "swing_briefs": briefs,
+                "sizing_cards": sizing_cards,
+                "swing_notice": swing_notice,
+                "trackers": trackers,
+            }
     elif sonar_enabled:
         swing_notice = "Swing briefs will refresh when live data returns."
 
@@ -524,29 +568,42 @@ def _swing_section_context(options_list, swing_list, long_list, capital_value, r
         }
         for level in swing_levels[:8]
     ]
-    return {"swing_briefs": swing_briefs, "sizing_cards": sizing_cards, "swing_notice": swing_notice}
+    return {
+        "swing_briefs": swing_briefs,
+        "sizing_cards": sizing_cards,
+        "swing_notice": swing_notice,
+        "trackers": trackers,
+    }
 
 
 def _long_section_context(options_list, swing_list, long_list, capital_value, risk_fraction):
     tone_payload = market_tone_and_setups(options_list[:12], swing_list[:8], long_list[:10], capital_value, risk_fraction)
     sonar_enabled = _sonar_enabled()
     long_notice = None
+    trackers = hedge_congress_activity()
+
+    # Create a map of user's watchlist tickers for filtering
+    user_tickers_upper = {ticker.upper() for ticker in long_list[:8]}
+
     if tone_payload:
-        outlook = []
+        # Build AI outlook map from the payload
+        ai_outlook_map = {}
         for block in tone_payload.get("long_outlook", []):
             if not isinstance(block, dict):
                 continue
-            outlook.append(
-                {
-                    "ticker": (block.get("ticker") or "?").upper(),
+            ticker = (block.get("ticker") or "").upper()
+            if ticker:
+                ai_outlook_map[ticker] = {
                     "thesis": block.get("thesis") or block.get("note") or "Monitoring trend.",
                     "rating": block.get("rating") or "Hold",
                 }
-            )
-        updates = []
+
+        # Build AI updates map from the payload
+        ai_updates_map = {}
         for block in tone_payload.get("long_updates", []):
             if not isinstance(block, dict):
                 continue
+            ticker = (block.get("ticker") or "").upper()
             ma50_val = block.get("ma50")
             ma200_val = block.get("ma200")
             note_text = block.get("note") or block.get("reason") or "Awaiting next catalyst."
@@ -557,35 +614,84 @@ def _long_section_context(options_list, swing_list, long_list, capital_value, ri
                     note_text = f"{note_text} (MA50 {ma50_val} / MA200 {ma200_val})"
                 except (TypeError, ValueError):
                     pass
-            updates.append(
-                {
-                    "ticker": (block.get("ticker") or "?").upper(),
+            if ticker:
+                ai_updates_map[ticker] = {
                     "action": block.get("action") or "Hold positioning.",
                     "note": note_text,
                 }
-            )
+
+        # Build outlook using ONLY user's watchlist tickers (in order)
+        outlook = []
+        num_holdings = len(long_list[:8])
+        equal_allocation_pct = round(100 / num_holdings, 1) if num_holdings > 0 else 0
+
+        for ticker in long_list[:8]:
+            ticker_upper = ticker.upper()
+            ai_data = ai_outlook_map.get(ticker_upper, {})
+
+            # Calculate position sizing based on equal allocation
+            allocation_amount = round(capital_value * (equal_allocation_pct / 100), 0) if capital_value else None
+
+            outlook.append({
+                "ticker": ticker_upper,
+                "thesis": ai_data.get("thesis", "Accumulating on macro tailwinds and steady EPS growth."),
+                "rating": ai_data.get("rating", "Hold"),
+                "allocation_pct": equal_allocation_pct,
+                "allocation_amount": int(allocation_amount) if allocation_amount else None,
+            })
+
+        # Build position updates using ONLY user's watchlist tickers (in order)
+        updates = []
+        for ticker in long_list[:5]:
+            ticker_upper = ticker.upper()
+            ai_update = ai_updates_map.get(ticker_upper, {})
+            updates.append({
+                "ticker": ticker_upper,
+                "action": ai_update.get("action", "Hold positioning."),
+                "note": ai_update.get("note", "Monitoring institutional positioning."),
+            })
+
         if outlook or updates:
-            return {"long_term_outlook": outlook, "position_updates": updates, "long_notice": long_notice}
+            return {
+                "long_term_outlook": outlook,
+                "position_updates": updates,
+                "long_notice": long_notice,
+                "trackers": trackers,
+            }
     elif sonar_enabled:
         long_notice = "Long-term cues are using backup data until the live feed updates."
 
-    long_levels = price_levels_for_watchlist(long_list[:10])
+    # Use the actual user's long watchlist, not generated levels
     long_sentiment = market_sentiment_snapshot(long_list[:8])
     long_entries = long_sentiment.get("entries", []) if isinstance(long_sentiment, dict) else []
     long_sentiment_map = {entry.get("ticker", "").upper(): entry for entry in long_entries}
 
-    long_term_outlook = [
-        {
-            "ticker": level["ticker"],
-            "thesis": "Accumulating on macro tailwinds and steady EPS growth.",
-            "rating": (long_sentiment_map.get(level["ticker"].upper(), {}) or {}).get("bias", "Hold"),
-        }
-        for level in long_levels[:4]
-    ]
+    # Calculate equal allocation across holdings
+    num_holdings = len(long_list[:8])
+    equal_allocation_pct = round(100 / num_holdings, 1) if num_holdings > 0 else 0
 
-    def _position_update(level):
-        symbol = level.get("ticker", "?").upper()
+    # Build outlook from user's actual watchlist tickers with position sizing
+    long_term_outlook = []
+    for ticker in long_list[:8]:
+        ticker_upper = ticker.upper()
+        allocation_amount = round(capital_value * (equal_allocation_pct / 100), 0) if capital_value else None
+
+        long_term_outlook.append({
+            "ticker": ticker_upper,
+            "thesis": "Accumulating on macro tailwinds and steady EPS growth.",
+            "rating": (long_sentiment_map.get(ticker_upper, {}) or {}).get("bias", "Hold"),
+            "allocation_pct": equal_allocation_pct,
+            "allocation_amount": int(allocation_amount) if allocation_amount else None,
+        })
+
+    # Get price levels only for generating position update data (not for outlook)
+    long_levels_for_updates = price_levels_for_watchlist(long_list[:8])
+    levels_map = {level.get("ticker", "").upper(): level for level in long_levels_for_updates}
+
+    def _position_update(ticker):
+        symbol = ticker.upper()
         entry = long_sentiment_map.get(symbol, {}) or {}
+        level = levels_map.get(symbol, {})
         support = level.get("support", 0) or 0
         resistance = level.get("resistance", support) or support
         spread = max(resistance - support, 1)
@@ -649,8 +755,14 @@ def _long_section_context(options_list, swing_list, long_list, capital_value, ri
             update["note"] = "No high-conviction signal, stay benchmark-aligned."
         return update
 
-    position_updates = [_position_update(level) for level in long_levels[:4]]
-    return {"long_term_outlook": long_term_outlook, "position_updates": position_updates, "long_notice": long_notice}
+    # Generate position updates for user's watchlist tickers
+    position_updates = [_position_update(ticker) for ticker in long_list[:5]]
+    return {
+        "long_term_outlook": long_term_outlook,
+        "position_updates": position_updates,
+        "long_notice": long_notice,
+        "trackers": trackers
+    }
 
 @wealth_bp.route("/", methods=["GET", "POST"])
 @login_required
@@ -718,6 +830,7 @@ def overview():
     long_ai_error = lists.get("long_ai_error")
     swing_ai_raw = lists.get("swing_ai_raw")
     long_ai_raw = lists.get("long_ai_raw")
+    long_ai_rationale = lists.get("long_ai_rationale")
     swing_ai_time = lists.get("swing_ai_time")
     long_ai_time = lists.get("long_ai_time")
 
@@ -735,8 +848,8 @@ def overview():
         swing_watchlist=", ".join(swing_watchlist[:10]),
         long_watchlist=", ".join(long_watchlist[:10]),
         watchlist_value=",".join(tickers),
-        swing_watchlist_value=",".join(swing_list),
-        long_watchlist_value=",".join(long_list),
+    swing_watchlist_value=",".join(lists.get("swing_input", swing_list)),
+    long_watchlist_value=",".join(lists.get("long_input", long_list)),
         swing_ai_value=",".join(ai_swing_defaults),
         long_ai_value=",".join(ai_long_defaults),
         swing_ai_error=swing_ai_error,
@@ -745,6 +858,7 @@ def overview():
         long_ai_raw=long_ai_raw,
         swing_ai_time=swing_ai_time,
         long_ai_time=long_ai_time,
+        long_ai_rationale=long_ai_rationale,
     )
 
 
@@ -767,38 +881,14 @@ def section_fragment(section_id):
         template = "wealth/partials/swing_panel.html"
     elif section_id == "long":
         context = _long_section_context(options_list, swing_list, long_list, capital_value, risk_fraction)
+        context["long_ai_rationale"] = lists.get("long_ai_rationale", [])
+        context["long_ai_value"] = ",".join(lists.get("long_ai", []))
         template = "wealth/partials/long_panel.html"
     else:
         return jsonify({"error": "Unknown section"}), 404
 
     html = render_template(template, **context)
     return html
-
-@wealth_bp.route("/ai/ideas")
-@login_required
-def ai_ideas():
-    prefs = current_user.preferences
-    watchlist_raw = request.args.get("tickers") or (prefs.wealth_focus if prefs and prefs.wealth_focus else DEFAULT_WATCHLIST)
-    tickers = _normalize_watchlist(watchlist_raw)
-    if not tickers:
-        tickers = _normalize_watchlist(DEFAULT_WATCHLIST)
-    focus = tickers[:12]
-    idea_text = generate_trade_ideas(focus)
-    parsed = _parse_trade_ideas(idea_text)
-    prepared = []
-    by_ticker = { (block.get("ticker") or "").upper(): block for block in parsed }
-    for symbol in focus:
-        block = by_ticker.get(symbol.upper())
-        if not block:
-            block = {
-                "ticker": symbol.upper(),
-                "bias": "neutral",
-                "levels": ["PH/PL TBD", "R1/S1 TBD", "VWAP TBD"],
-                "momentum": "Awaiting fresh data",
-                "risk": "Use current plan until AI refreshes"
-            }
-        prepared.append(block)
-    return jsonify({"blocks": prepared, "raw": idea_text})
 
 @wealth_bp.route("/indicators")
 @login_required

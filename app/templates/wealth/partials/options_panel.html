@@ -1,159 +1,202 @@
-<div class="row g-3 mt-1">
-  <div class="col-lg-7">
-    <div class="card h-100">
-      <div class="card-body">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-          <div>
-            <p class="eyebrow mb-1">Market tone</p>
-            <h5 class="card-title mb-0">Desk read</h5>
-          </div>
-          <button class="btn btn-outline-primary btn-sm" data-role="sentiment-toggle">Toggle list</button>
-        </div>
-        <p class="mb-3 desk-read-text">{{ sentiment.summary }}</p>
-        {% if sentiment_notice %}
-        <p class="microcopy text-warning mb-2">* {{ sentiment_notice }}</p>
-        {% endif %}
-        <div class="sentiment-stream collapsed" data-role="sentiment-stream">
-          {% for row in sentiment.entries %}
-          <div class="sentiment-row">
-            <span class="tag-pill">{{ row.ticker }}</span>
-            <div class="flex-grow-1">
-              <div class="d-flex align-items-center justify-content-between">
-                <strong>{{ row.bias }}</strong>
-                <span class="text-muted small">score {{ row.score }}</span>
-              </div>
-              <small class="text-muted">{{ row.note }}</small>
+<!-- Options Desk (0DTE) Panel - AI-Driven Setups -->
+
+<!-- AI 0DTE Watchlist (3 Tickers - Calls & Puts) -->
+<div class="card">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <div>
+        <p class="eyebrow mb-1">AI 0DTE SETUPS</p>
+        <h5 class="card-title mb-0">Today's A+ opportunities</h5>
+        <p class="microcopy text-muted mb-0">3 tickers selected by AI based on momentum, VWAP, trend, volume, and key levels.</p>
+      </div>
+    </div>
+    {% if options_notice %}
+    <p class="microcopy text-warning mb-2">* {{ options_notice }}</p>
+    {% endif %}
+
+    <div class="row g-3">
+      {% for setup in options_setups[:6] %}
+      <div class="col-12">
+        <div class="border rounded p-3 {{ 'border-success' if 'bull' in setup.bias|lower else 'border-danger' if 'bear' in setup.bias|lower else '' }}">
+          <div class="d-flex justify-content-between align-items-start mb-3">
+            <div>
+              <h6 class="mb-1"><strong>{{ setup.ticker }}</strong></h6>
+              <span class="badge {{ 'bg-success' if 'bull' in setup.bias|lower else 'bg-danger' if 'bear' in setup.bias|lower else 'bg-secondary' }}">
+                {{ setup.bias|title }} Bias
+              </span>
             </div>
           </div>
-          {% endfor %}
+
+          <!-- Call Setup -->
+          {% if setup.call_plan and setup.call_plan != 'N/A' %}
+          <div class="mb-3 p-2 bg-success bg-opacity-10 rounded">
+            <div class="d-flex align-items-center gap-2 mb-2">
+              <span class="badge bg-success">📈 CALL SETUP</span>
+            </div>
+            <p class="small mb-0">{{ setup.call_plan }}</p>
+          </div>
+          {% endif %}
+
+          <!-- Put Setup -->
+          {% if setup.put_plan and setup.put_plan != 'N/A' %}
+          <div class="mb-3 p-2 bg-danger bg-opacity-10 rounded">
+            <div class="d-flex align-items-center gap-2 mb-2">
+              <span class="badge bg-danger">📉 PUT SETUP</span>
+            </div>
+            <p class="small mb-0">{{ setup.put_plan }}</p>
+          </div>
+          {% endif %}
+
+          <!-- Why This Setup -->
+          <div class="border-top pt-2 mt-2">
+            <p class="microcopy mb-1"><strong>Why recommended:</strong></p>
+            <p class="small text-muted mb-0">{{ setup.summary }}</p>
+          </div>
         </div>
+      </div>
+      {% endfor %}
+      {% if not options_setups %}
+      <div class="col-12">
+        {% if is_market_open %}
+        <p class="text-muted text-center py-4 mb-0">No 0DTE setups right now. Check back soon for new opportunities.</p>
+        {% elif is_extended_hours %}
+        <p class="text-muted text-center py-4 mb-0">Extended hours are active. 0DTE setups may be limited, but we’ll surface tickers as liquidity builds.</p>
+        {% else %}
+        <p class="text-muted text-center py-4 mb-0">Market is closed (weekends/holidays), so 0DTE setups are paused. Check back when markets reopen.</p>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Key Levels (Support & Resistance) -->
+{% if levels and levels|length > 0 %}
+<div class="card mt-3">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <div>
+        <p class="eyebrow mb-1">KEY LEVELS</p>
+        <h6 class="card-title mb-0">Intraday reference points</h6>
+      </div>
+    </div>
+    {% if levels_notice %}
+    <p class="microcopy text-warning mb-2">* {{ levels_notice }}</p>
+    {% endif %}
+
+    <div class="row g-3">
+      {% for level in levels[:3] %}
+      <div class="col-md-4">
+        <div class="border rounded p-3">
+          <strong class="d-block mb-2">{{ level.ticker }}</strong>
+          <p class="microcopy mb-1"><strong>High/Low:</strong> {{ level.high }} / {{ level.low }}</p>
+          <p class="microcopy mb-1"><strong>R1/S1:</strong> {{ level.resistance }} / {{ level.support }}</p>
+          <p class="microcopy mb-0"><strong>VWAP:</strong> {{ level.vwap }}</p>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Momentum Check (PUMP or DUMP) -->
+{% if pump_dump_signals and pump_dump_signals|length > 0 %}
+<div class="card mt-3">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <div>
+        <p class="eyebrow mb-1">MOMENTUM CHECK</p>
+        <h6 class="card-title mb-0">Current trend direction</h6>
+      </div>
+    </div>
+
+    <div class="row g-3">
+      {% for signal in pump_dump_signals[:3] %}
+      <div class="col-md-4">
+        <div class="border rounded p-3 {{ 'border-success' if signal.tag == 'PUMP' else 'border-danger' if signal.tag == 'DUMP' else '' }}">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <strong>{{ signal.ticker }}</strong>
+            <span class="badge {{ 'bg-success' if signal.tag == 'PUMP' else 'bg-danger' if signal.tag == 'DUMP' else 'bg-secondary' }}">
+              {{ signal.tag }}
+            </span>
+          </div>
+          <p class="small text-muted mb-0">{{ signal.reason }}</p>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Risk Controls -->
+<div class="card mt-3">
+  <div class="card-body">
+    <p class="eyebrow mb-2">RISK CONTROLS</p>
+    <div class="row g-3 align-items-center">
+      <div class="col-md-4">
+        <label class="form-label">Default Stop Loss %</label>
+        <select class="form-select" id="stopLossPercent">
+          <option value="5">5%</option>
+          <option value="10">10%</option>
+          <option value="15">15%</option>
+          <option value="20">20%</option>
+          <option value="25" selected>25%</option>
+          <option value="30">30%</option>
+        </select>
+      </div>
+      <div class="col-md-8">
+        <p class="microcopy text-muted mb-0">
+          Set your default stop loss for 0DTE trades. Adjust based on ticker volatility. Lower stop for tight risk management, higher for volatile names.
+        </p>
       </div>
     </div>
   </div>
-  <div class="col-lg-5">
-    <div class="card h-100">
-      <div class="card-body">
-        <p class="eyebrow mb-1">Hedge + Lawmakers</p>
-        <h5 class="card-title mb-3">Flow focus</h5>
-        <p class="microcopy mb-3">Agentic AI drills into the juiciest disclosures so you see what whales and lawmakers just did.</p>
-        <ul class="list-tidy">
-          {% for tracker in trackers %}
-          <li>
-            <div class="d-flex justify-content-between align-items-center">
-              <strong>{{ tracker.entity }}</strong>
-              <span class="text-muted small">{{ tracker.alpha }}</span>
-            </div>
-            <small class="text-muted">{{ tracker.move }}</small>
-          </li>
-          {% endfor %}
+</div>
+
+<!-- Important Trading Reminder -->
+<div class="alert alert-warning border-warning mt-3">
+  <div class="d-flex align-items-start gap-2">
+    <span style="font-size: 1.2rem;">⚠️</span>
+    <div>
+      <strong>Check your live chart:</strong> Confirm entries on pullbacks and exits at profit targets or stops. 0DTE options expire today—timing is critical.
+    </div>
+  </div>
+</div>
+
+<!-- Trading Execution Note -->
+<div class="card mt-3 border-info">
+  <div class="card-body">
+    <div class="d-flex align-items-start gap-2">
+      <span style="font-size: 1.2rem;">ℹ️</span>
+      <div>
+        <p class="eyebrow mb-1">EXECUTION NOTE</p>
+        <p class="small mb-2"><strong>Automated execution not enabled yet.</strong></p>
+        <p class="small text-muted mb-0">
+          Use the AI setups above as your trading plan. Execute manually in your brokerage:
+        </p>
+        <ul class="small text-muted mb-0 mt-2">
+          <li>Watch your live chart for entry on pullbacks</li>
+          <li>Enter when price approaches support (calls) or resistance (puts)</li>
+          <li>Set stop loss at 25% (default) or based on key levels</li>
+          <li>Exit at profit target (PT) or stop loss</li>
         </ul>
       </div>
     </div>
   </div>
 </div>
 
+<!-- TradingView Indicators -->
 <div class="card mt-3">
   <div class="card-body">
-    <div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
       <div>
-        <p class="eyebrow mb-1">AI setups</p>
-        <h5 class="card-title mb-0">A+ 0DTE entries</h5>
+        <p class="eyebrow mb-1">TRADINGVIEW INTEGRATION</p>
+        <h6 class="card-title mb-1">Live chart indicators</h6>
+        <p class="microcopy mb-0">Download Pine scripts to mirror AI desk signals on your charts.</p>
       </div>
-      <button class="btn btn-outline-primary btn-sm" data-role="ideas-toggle">Toggle board</button>
+      <a href="{{ url_for('wealth.indicators') }}" class="btn btn-outline-primary">Download indicators</a>
     </div>
-    {% if options_notice %}
-    <p class="microcopy text-warning mb-2 px-1">* {{ options_notice }}</p>
-    {% endif %}
-    <div class="ideas-grid collapsed" data-role="ideas-board" data-endpoint="{{ url_for('wealth.ai_ideas') }}?tickers={{ watchlist_value|urlencode }}">
-      {% for setup in options_setups %}
-      <div class="idea-card">
-        <div class="d-flex justify-content-between align-items-center">
-          <strong>{{ setup.ticker }}</strong>
-          <span class="badge {{ 'text-bg-success' if 'bull' in setup.bias|lower else 'text-bg-danger' if 'bear' in setup.bias|lower else 'text-bg-dark' }}">{{ setup.bias|title }}</span>
-        </div>
-        <p class="microcopy mb-1">{{ setup.summary }}</p>
-        <p class="microcopy mb-1"><strong>Call plan:</strong> {{ setup.call_plan }}</p>
-        <p class="microcopy mb-0"><strong>Put plan:</strong> {{ setup.put_plan }}</p>
-      </div>
-      {% endfor %}
-    </div>
-  </div>
-</div>
-
-<div class="card mt-3">
-  <div class="card-body">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-      <div>
-        <p class="eyebrow mb-1">Momentum check</p>
-        <h5 class="card-title mb-0">Pump or dump</h5>
-      </div>
-      <button class="btn btn-liquid" type="button"
-              data-role="momentum-toggle"
-              data-collapsed-label="Show momentum reads"
-              data-expanded-label="Hide momentum reads"
-              data-collapsed-icon="&#x21B5;"
-              data-expanded-icon="&#x21B5;">
-        <span class="visually-hidden">Show momentum reads</span>
-        <span aria-hidden="true">&#x21B5;</span>
-      </button>
-    </div>
-    <div class="pump-dump-grid collapsed" data-role="momentum-panel">
-      {% if options_notice %}
-      <p class="microcopy text-warning mb-2">* {{ options_notice }}</p>
-      {% endif %}
-      {% for signal in pump_dump_signals %}
-      <div class="pump-card">
-        <div class="d-flex justify-content-between align-items-center mb-1">
-          <strong>{{ signal.ticker }}</strong>
-          <span class="tag-pill {{ 'tag-green' if signal.tag == 'PUMP' else 'tag-red' if signal.tag == 'DUMP' else '' }}">{{ signal.tag }}</span>
-        </div>
-        <p class="microcopy mb-0">{{ signal.reason }}</p>
-      </div>
-      {% endfor %}
-    </div>
-  </div>
-</div>
-
-<div class="card mt-3">
-  <div class="card-body">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-      <div>
-        <p class="eyebrow mb-1">Levels</p>
-        <h5 class="card-title mb-0">Support & resistance radar</h5>
-      </div>
-      <button class="btn btn-liquid" type="button"
-              data-role="levels-toggle"
-              data-collapsed-label="Show key levels"
-              data-expanded-label="Hide key levels"
-              data-collapsed-icon="&#x21B5;"
-              data-expanded-icon="&#x21B5;">
-        <span class="visually-hidden">Show key levels</span>
-        <span aria-hidden="true">&#x21B5;</span>
-      </button>
-    </div>
-    <div class="levels-grid collapsed" data-role="levels-panel">
-      {% if levels_notice %}
-      <p class="microcopy text-warning mb-2">* {{ levels_notice }}</p>
-      {% endif %}
-      {% for level in levels[:6] %}
-      <div class="level-card">
-        <strong>{{ level.ticker }}</strong>
-        <p class="microcopy mb-1">PH/PL {{ level.high }} / {{ level.low }}</p>
-        <p class="microcopy mb-1">R1 {{ level.resistance }} · S1 {{ level.support }}</p>
-        <p class="microcopy mb-0">VWAP {{ level.vwap }}</p>
-      </div>
-      {% endfor %}
-    </div>
-  </div>
-</div>
-
-<div class="card mt-3">
-  <div class="card-body d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
-    <div>
-      <p class="eyebrow mb-1">Real-time toolkit</p>
-      <h5 class="card-title mb-1">Bring the desk into TradingView</h5>
-      <p class="microcopy mb-0">Download Pine scripts that mirror the AI desks so your local charts stay in sync.</p>
-    </div>
-    <a href="{{ url_for('wealth.indicators') }}" class="btn btn-outline-primary btn-pressable">Download real-time indicators</a>
   </div>
 </div>

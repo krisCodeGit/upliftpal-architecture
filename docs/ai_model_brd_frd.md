@@ -1,7 +1,7 @@
 # UpliftPal Internal AI Model – BRD + FRD
 
 ## Background / Vision
-UpliftPal currently relies on commercial models (OpenAI, KeyAI) for every conversational and visual task. This delivers top-tier results but leads to:
+UpliftPal currently relies on commercial models (OpenAI, Perplexity Sonar, KeyAI) for every conversational and visual task. This delivers top-tier results but leads to:
 
 - **Cost volatility** as usage scales (macros, dashboards, daily briefs, etc.).
 - **Latency variability** because calls depend on external queues.

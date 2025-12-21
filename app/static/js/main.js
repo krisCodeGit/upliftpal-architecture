@@ -682,12 +682,49 @@ const writeSectionCache = (key, html) => {
   }
 };
 
+const refreshSectionLoader = async (container) => {
+  if (!container || container.dataset.loading === "true") return false;
+  const endpoint = container.dataset.endpoint;
+  if (!endpoint) return false;
+  const cacheKey = `section:${endpoint}`;
+  container.dataset.loading = "true";
+  container.classList.add("section-refreshing");
+  try {
+    const res = await fetch(endpoint, { headers: { "X-Requested-With": "XMLHttpRequest" } });
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+    const html = await res.text();
+    container.innerHTML = html;
+    container.dataset.hasWarmCache = "true";
+    writeSectionCache(cacheKey, html);
+    initWealthControls(container);
+    initIdeasBoard();
+    return true;
+  } catch (error) {
+    container.innerHTML = `<p class="microcopy text-warning">[AI delay] ${error.message}</p>`;
+    return false;
+  } finally {
+    container.classList.remove("section-refreshing");
+    delete container.dataset.loading;
+  }
+};
+
 const initSectionLoaders = () => {
   const containers = document.querySelectorAll("[data-role='section-loader']");
   if (!containers.length) return;
   containers.forEach((container) => {
     if (container.dataset.loaderInit === "true") return;
     container.dataset.loaderInit = "true";
+    if (container.dataset.refreshInit !== "true") {
+      container.dataset.refreshInit = "true";
+      container.addEventListener("click", (event) => {
+        const btn = event.target.closest("[data-role='section-refresh']");
+        if (!btn) return;
+        event.preventDefault();
+        refreshSectionLoader(container);
+      });
+    }
     const endpoint = container.dataset.endpoint;
     if (!endpoint) return;
     const cacheKey = `section:${endpoint}`;
@@ -705,20 +742,17 @@ const initSectionLoaders = () => {
       if (container.dataset.hasWarmCache === "true") {
         container.classList.add("section-refreshing");
       } else {
-        container.innerHTML = `<p class="microcopy mb-0 text-muted">Syncing module...</p>`;
+        container.innerHTML = `
+          <p class="microcopy mb-0 text-muted d-flex align-items-center gap-2">
+            <span>Syncing module...</span>
+            <button type="button" class="btn btn-link btn-sm p-0 section-refresh-link" data-role="section-refresh">
+              🔄 Refresh
+            </button>
+          </p>
+        `;
       }
       try {
-        const res = await fetch(endpoint, { headers: { "X-Requested-With": "XMLHttpRequest" } });
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
-        const html = await res.text();
-        container.innerHTML = html;
-        loaded = true;
-        container.dataset.hasWarmCache = "true";
-        writeSectionCache(cacheKey, html);
-        initWealthControls(container);
-        initIdeasBoard();
+        loaded = await refreshSectionLoader(container);
       } catch (error) {
         container.innerHTML = `<p class="microcopy text-warning">[AI delay] ${error.message}</p>`;
       } finally {
@@ -766,12 +800,17 @@ const initWatchlistRefresh = (root = document) => {
     btn.addEventListener("click", async () => {
       const mode = btn.dataset.mode;
       const span = root.querySelector(`[data-role='ai-suggested'][data-mode='${mode}']`);
+      const rationale = root.querySelector(`[data-role='ai-rationale'][data-mode='${mode}']`);
+      const updated = root.querySelector(`[data-role='ai-updated'][data-mode='${mode}']`);
+      const refreshWrap = btn.closest(".ai-refresh-wrap");
       const form = btn.closest("form");
       const hiddenInput = form ? form.querySelector("input[name='ai_value']") : null;
       const originalLabel = btn.textContent;
       btn.disabled = true;
       btn.textContent = "Refreshing…";
       if (span) span.textContent = "Refreshing AI suggestion…";
+      if (rationale) rationale.textContent = "Refreshing rationale…";
+      if (refreshWrap) refreshWrap.classList.add("is-loading");
       try {
         const res = await fetch(`/wealth/watchlist/refresh/${mode}`, {
           method: "POST",
@@ -784,18 +823,46 @@ const initWatchlistRefresh = (root = document) => {
         }
         if (span) {
           const suffix = data.error ? ` (${data.error})` : "";
-          span.textContent = `AI suggested (${data.time || "now"}): ${data.tickers}${suffix}`;
+          span.textContent = `${data.tickers}${suffix}`;
+        }
+        if (updated && data.time) {
+          updated.textContent = `Updated ${data.time}`;
         }
         if (hiddenInput) {
           hiddenInput.value = (data.tickers || "").replace(/\s+/g, "");
+        }
+        if (rationale) {
+          if (Array.isArray(data.rationale) && data.rationale.length) {
+            rationale.textContent = data.rationale
+              .map((item) => `${item.ticker} — ${item.reason}`)
+              .join(" · ");
+          } else {
+            rationale.textContent = "Rationale pending; refresh for latest.";
+          }
+        }
+        if (mode === "long") {
+          const longSection = document.querySelector("#longSection [data-role='section-loader']");
+          if (longSection) {
+            await refreshSectionLoader(longSection);
+          }
+        }
+        if (mode === "swing") {
+          const swingSection = document.querySelector("#swingSection [data-role='section-loader']");
+          if (swingSection) {
+            await refreshSectionLoader(swingSection);
+          }
         }
       } catch (error) {
         if (span) {
           span.textContent = `[Refresh error] ${error.message}`;
         }
+        if (rationale) {
+          rationale.textContent = `[Refresh error] ${error.message}`;
+        }
       } finally {
         btn.disabled = false;
         btn.textContent = originalLabel;
+        if (refreshWrap) refreshWrap.classList.remove("is-loading");
       }
     });
   });

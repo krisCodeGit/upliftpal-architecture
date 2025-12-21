@@ -1,164 +1,257 @@
-<!-- Wealth dashboard redesigned into Options, Swing, Long-Term blocks -->
+<!-- Wealth Page V2 - Simplified for traders & beginners -->
 {% extends "base.html" %}
 {% block content %}
 <div class="wealth-shell">
-  <section class="section-block collapsed" id="optionsSection">
-    <div class="section-header">
-      <div>
-        <p class="eyebrow mb-1">Options Desk · 0DTE</p>
-        <h2 class="mb-0 section-title">Day trading command</h2>
-        <p class="text-muted small mb-0">Watch: {{ options_watchlist.replace(',', ' · ') }}</p>
+
+  <!-- Onboarding Banner (First-Time Guidance) -->
+  <div class="alert alert-info alert-dismissible fade show" id="wealthOnboarding" style="display: none;">
+    <div class="d-flex align-items-start">
+      <div class="flex-grow-1">
+        <h6 class="alert-heading mb-1">Choose your strategy</h6>
+        <p class="mb-0">Pick the timeframe that fits your goals. Investments for long-term growth, Swings for multi-day trades, or 0DTE for same-day options.</p>
       </div>
-      <button class="btn btn-liquid" type="button"
-              data-role="section-toggle"
-              data-target="#optionsBody"
-              data-collapsed-label="Show Options desk"
-              data-expanded-label="Hide Options desk"
-              data-collapsed-icon="&#x21B5;"
-              data-expanded-icon="&#x21B5;">
-        <span class="visually-hidden">Show Options desk</span>
-        <span aria-hidden="true">&#x21B5;</span>
-      </button>
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close" onclick="dismissOnboarding()"></button>
     </div>
-    <div class="section-body collapsed" id="optionsBody">
-      <form method="post" class="card watchlist-panel" data-role="watchlist-form" data-watchlist-mode="swing">
-        <input type="hidden" name="form_id" value="options">
-        <div class="card-body">
-          <p class="eyebrow mb-2 text-muted text-uppercase small">Trade parameters</p>
-          <div class="row g-4 align-items-end">
-          <div class="col-lg-6">
-            <label class="form-label">Scalper watchlist</label>
-            <input name="watchlist" class="form-control" value="{{ watchlist_value }}" placeholder="TSLA,NVDA,SPX,SPY">
-          </div>
-          <div class="col-md-3 col-lg-2">
-            <label class="form-label">Capital (USD)</label>
-            <input name="capital" type="number" step="100" class="form-control" value="{{ '%.0f'|format(capital_value) }}">
-          </div>
-          <div class="col-md-3 col-lg-2">
-            <label class="form-label">Risk %</label>
-            <input name="risk_pct" type="number" step="0.25" class="form-control" value="{{ risk_pct_value }}">
-          </div>
-          <div class="col-md-12 col-lg-2">
-            <button class="btn btn-outline-primary w-100" type="submit">Refresh desk</button>
-          </div>
-          </div>
-        </div>
-      </form>
+  </div>
 
-      
-      <div class="lazy-fragment" data-role="section-loader" data-preload="true" data-preload-delay="600" data-endpoint="{{ url_for('wealth.section_fragment', section_id='options', capital=capital_value, risk_pct=risk_pct_value) }}">
-        <p class="microcopy mb-0 text-muted">Expand to load the full day-trading desk.</p>
-      </div>
-
-    </div>
-  </section>
-
-  <section class="section-block collapsed" id="swingSection">
-    <div class="section-header">
-      <div>
-        <p class="eyebrow mb-1">Stocks / ETF Swings</p>
-        <h3 class="mb-0 section-title">Multi-day cheat sheet</h3>
-        <p class="text-muted small mb-0">Watch: {{ swing_watchlist.replace(',', ' · ') }}</p>
-      </div>
-      <button class="btn btn-liquid" type="button"
-              data-role="section-toggle"
-              data-target="#swingBody"
-              data-collapsed-label="Show swing desk"
-              data-expanded-label="Hide swing desk"
-              data-collapsed-icon="&#x21B5;"
-              data-expanded-icon="&#x21B5;">
-        <span class="visually-hidden">Show swing desk</span>
-        <span aria-hidden="true">&#x21B5;</span>
-      </button>
-    </div>
-    <div class="section-body collapsed" id="swingBody">
-      <form method="post" class="card watchlist-panel" data-role="watchlist-form" data-watchlist-mode="swing">
-        <input type="hidden" name="form_id" value="swing">
-        <input type="hidden" name="ai_value" value="{{ swing_ai_value }}">
-        <div class="card-body">
-          <p class="eyebrow mb-2 text-muted text-uppercase small">Trade parameters</p>
-          <div class="row g-4 align-items-end">
-          <div class="col-lg-8">
-            <label class="form-label">Your swing watchlist</label>
-            <input name="swing_watchlist" class="form-control" value="{{ swing_watchlist_value }}" placeholder="SMCI,LLY,AVGO">
-          </div>
-          <div class="col-lg-4 d-flex gap-2">
-            <input type="hidden" name="update_mode" value="custom">
-            <button class="btn btn-outline-primary flex-fill" type="submit">Update your swing watchlist</button>
-          </div>
-          </div>
-        </div>
-        <small class="microcopy d-flex flex-wrap align-items-center gap-2">
-          <span data-role="ai-suggested" data-mode="swing">
-          {% if swing_ai_error %}
-            AI swing agent is down — using your current list. ({{ swing_ai_error }})
-          {% else %}
-            AI suggested ({{ swing_ai_time or "now" }}): {{ swing_ai_value }}{% if swing_ai_value == swing_watchlist_value %} (matches your list){% endif %}
-          {% endif %}
-          </span>
-          <button type="button" class="btn btn-link btn-sm text-muted p-0" data-role="ai-refresh" data-mode="swing">Refresh AI</button>
-        </small>
-      </form>
-      
-      <div class="lazy-fragment" data-role="section-loader" data-endpoint="{{ url_for('wealth.section_fragment', section_id='swing', capital=capital_value, risk_pct=risk_pct_value) }}">
-        <p class="microcopy mb-0 text-muted">Expand to pull fresh swing briefs and sizing from AI.</p>
-      </div>
-
-    </div>
-  </section>
-
+  <!-- Desk 1: Investments (Long-Term) -->
   <section class="section-block collapsed" id="longSection">
     <div class="section-header">
       <div>
-        <p class="eyebrow mb-1">Long-term allocations</p>
-        <h3 class="mb-0 section-title">Portfolio alignment</h3>
-        <p class="text-muted small mb-0">Watch: {{ long_watchlist.replace(',', ' · ') }}</p>
+        <h2 class="mb-0 section-title">Investments</h2>
+        <p class="text-muted small mb-0">Holdings: {{ long_watchlist.replace(',', ' · ') }}</p>
       </div>
-      <button class="btn btn-liquid" type="button"
-              data-role="section-toggle"
-              data-target="#longBody"
-              data-collapsed-label="Show long-term desk"
-              data-expanded-label="Hide long-term desk"
-              data-collapsed-icon="&#x21B5;"
-              data-expanded-icon="&#x21B5;">
-        <span class="visually-hidden">Show long-term desk</span>
-        <span aria-hidden="true">&#x21B5;</span>
-      </button>
+      <div class="d-flex gap-2 align-items-center">
+        <button class="btn btn-liquid" type="button"
+                data-role="section-toggle"
+                data-target="#longBody"
+                data-collapsed-label="Show desk"
+                data-expanded-label="Hide desk"
+                data-collapsed-icon="&#x21B5;"
+                data-expanded-icon="&#x21B5;">
+          <span class="visually-hidden">Show desk</span>
+          <span aria-hidden="true">&#x21B5;</span>
+        </button>
+      </div>
     </div>
     <div class="section-body collapsed" id="longBody">
       <form method="post" class="card watchlist-panel" data-role="watchlist-form" data-watchlist-mode="long">
         <input type="hidden" name="form_id" value="long">
         <input type="hidden" name="ai_value" value="{{ long_ai_value }}">
         <div class="card-body">
-          <p class="eyebrow mb-2 text-muted text-uppercase small">Trade parameters</p>
-          <div class="row g-4 align-items-end">
-          <div class="col-lg-8">
-            <label class="form-label">Your long-term watchlist</label>
+          <p class="eyebrow mb-2 text-muted text-uppercase small">Your Holdings</p>
+          <div class="row g-3 align-items-end">
+          <div class="col-12">
+            <label class="form-label visually-hidden">Holdings</label>
             <input name="long_watchlist" class="form-control" value="{{ long_watchlist_value }}" placeholder="VTI,VOO,MSFT">
+            <p class="microcopy text-muted mb-0 mt-1 tip-muted">💡 Tip: use AI suggests as a starting point.</p>
           </div>
-          <div class="col-lg-4 d-flex gap-2">
+          <div class="col-6">
+            <label class="form-label">Capital (USD)</label>
+            <input name="capital" type="number" step="100" class="form-control" value="{{ '%.0f'|format(capital_value) }}">
+          </div>
+          <div class="col-6">
+            <label class="form-label">Risk tolerance</label>
+            <select name="risk_level" class="form-select">
+              <option value="low" {% if risk_pct_value <= 1.5 %}selected{% endif %}>Low</option>
+              <option value="medium" {% if risk_pct_value > 1.5 and risk_pct_value <= 3 %}selected{% endif %}>Medium</option>
+              <option value="high" {% if risk_pct_value > 3 %}selected{% endif %}>High</option>
+            </select>
+            <input type="hidden" name="risk_pct" value="{{ risk_pct_value }}">
+          </div>
+          <div class="col-12">
             <input type="hidden" name="update_mode" value="custom">
-            <button class="btn btn-outline-primary flex-fill" type="submit">Update your long watchlist</button>
+            <button class="btn btn-outline-primary w-100" type="submit">Update holdings</button>
           </div>
           </div>
         </div>
-        <small class="microcopy d-flex flex-wrap align-items-center gap-2">
-          <span data-role="ai-suggested" data-mode="long">
-          {% if long_ai_error %}
-            AI long-term agent is down — using your current list. ({{ long_ai_error }})
-          {% else %}
-            AI suggested ({{ long_ai_time or "now" }}): {{ long_ai_value }}{% if long_ai_value == long_watchlist_value %} (matches your list){% endif %}
-          {% endif %}
-          </span>
-          <button type="button" class="btn btn-link btn-sm text-muted p-0" data-role="ai-refresh" data-mode="long">Refresh AI</button>
-        </small>
+        <div class="alert alert-light border mb-0 py-2 px-3 ai-suggests">
+          <div class="d-flex align-items-start gap-2">
+            <span style="font-size: 1.1rem;">💡</span>
+            <div class="flex-grow-1">
+              <p class="small mb-1 ai-suggests-title"><strong>AI suggests</strong></p>
+              <span class="small ai-suggested-value" data-role="ai-suggested" data-mode="long">
+              {% if long_ai_error %}
+                <span class="text-muted">{{ long_ai_value }}{% if long_ai_value == long_watchlist_value %} (matches your list){% endif %}</span>
+              {% else %}
+                <span class="text-dark">{{ long_ai_value }}{% if long_ai_value == long_watchlist_value %} (matches your list){% endif %}</span>
+              {% endif %}
+              </span>
+              <p class="small text-muted mb-1 ai-suggests-rationale" data-role="ai-rationale" data-mode="long">
+                {% if long_ai_rationale %}
+                  {% for item in long_ai_rationale %}
+                    <strong>{{ item.ticker }}</strong> — {{ item.reason }}{% if not loop.last %} · {% endif %}
+                  {% endfor %}
+                {% else %}
+                  Rationale pending; refresh for latest.
+                {% endif %}
+              </p>
+              <p class="microcopy text-muted mb-0 mt-1 d-flex justify-content-between align-items-center ai-suggests-meta">
+                <span data-role="ai-updated" data-mode="long">Updated {{ long_ai_time or "now" }}</span>
+                <span class="d-inline-flex align-items-center gap-2 ai-refresh-wrap">
+                  <button type="button" class="btn btn-link btn-sm p-0 ai-refresh-link" data-role="ai-refresh" data-mode="long">Refresh for latest</button>
+                  <span class="spinner-border spinner-border-sm ai-refresh-spinner" role="status" aria-hidden="true"></span>
+                </span>
+              </p>
+            </div>
+          </div>
+        </div>
       </form>
-      
+
       <div class="lazy-fragment" data-role="section-loader" data-endpoint="{{ url_for('wealth.section_fragment', section_id='long', capital=capital_value, risk_pct=risk_pct_value) }}">
-        <p class="microcopy mb-0 text-muted">Expand to sync portfolio alignment guidance.</p>
+        <p class="microcopy mb-0 text-muted">Expand to load your holdings and AI recommendations.</p>
       </div>
 
     </div>
   </section>
+
+  <!-- Desk 2: Swings -->
+  <section class="section-block collapsed" id="swingSection">
+    <div class="section-header">
+      <div>
+        <h3 class="mb-0 section-title">Swings</h3>
+        <p class="text-muted small mb-0">Watch: {{ swing_watchlist.replace(',', ' · ') }}</p>
+      </div>
+      <div class="d-flex gap-2 align-items-center">
+        <button class="btn btn-liquid" type="button"
+                data-role="section-toggle"
+                data-target="#swingBody"
+                data-collapsed-label="Show desk"
+                data-expanded-label="Hide desk"
+                data-collapsed-icon="&#x21B5;"
+                data-expanded-icon="&#x21B5;">
+          <span class="visually-hidden">Show desk</span>
+          <span aria-hidden="true">&#x21B5;</span>
+        </button>
+      </div>
+    </div>
+    <div class="section-body collapsed" id="swingBody">
+      <form method="post" class="card watchlist-panel" data-role="watchlist-form" data-watchlist-mode="swing">
+        <input type="hidden" name="form_id" value="swing">
+        <input type="hidden" name="ai_value" value="{{ swing_ai_value }}">
+        <div class="card-body">
+          <p class="eyebrow mb-2 text-muted text-uppercase small">Your Swing Watchlist</p>
+          <div class="row g-3 align-items-end">
+          <div class="col-12 col-lg-5">
+            <label class="form-label visually-hidden">Swing watchlist</label>
+            <input name="swing_watchlist" class="form-control" value="{{ swing_watchlist_value }}" placeholder="SMCI,LLY,AVGO">
+            <p class="microcopy text-muted mb-0 mt-1 tip-muted">💡 Tip: use AI suggests as a starting point.</p>
+          </div>
+          <div class="col-6 col-lg-2">
+            <label class="form-label">Capital (USD)</label>
+            <input name="capital" type="number" step="100" class="form-control" value="{{ '%.0f'|format(capital_value) }}">
+          </div>
+          <div class="col-6 col-lg-2">
+            <label class="form-label">Risk %</label>
+            <input name="risk_pct" type="number" step="0.25" class="form-control" value="{{ risk_pct_value }}">
+          </div>
+          <div class="col-12">
+            <input type="hidden" name="update_mode" value="custom">
+            <button class="btn btn-outline-primary w-100" type="submit">Update watchlist</button>
+          </div>
+          </div>
+        </div>
+        <div class="alert alert-light border mb-0 py-2 px-3 ai-suggests">
+          <div class="d-flex align-items-start gap-2">
+            <span style="font-size: 1.1rem;">💡</span>
+            <div class="flex-grow-1">
+              <p class="small mb-1 ai-suggests-title"><strong>AI suggests</strong></p>
+              <span class="small ai-suggested-value" data-role="ai-suggested" data-mode="swing">
+              {% if swing_ai_error %}
+                <span class="text-muted">{{ swing_ai_value }}{% if swing_ai_value == swing_watchlist_value %} (matches your list){% endif %}</span>
+              {% else %}
+                <span class="text-dark">{{ swing_ai_value }}{% if swing_ai_value == swing_watchlist_value %} (matches your list){% endif %}</span>
+              {% endif %}
+              </span>
+              <p class="microcopy text-muted mb-0 mt-1 d-flex justify-content-between align-items-center ai-suggests-meta">
+                <span data-role="ai-updated" data-mode="swing">Updated {{ swing_ai_time or "now" }}</span>
+                <span class="d-inline-flex align-items-center gap-2 ai-refresh-wrap">
+                  <button type="button" class="btn btn-link btn-sm p-0 ai-refresh-link" data-role="ai-refresh" data-mode="swing">Refresh for latest</button>
+                  <span class="spinner-border spinner-border-sm ai-refresh-spinner" role="status" aria-hidden="true"></span>
+                </span>
+              </p>
+            </div>
+          </div>
+        </div>
+      </form>
+
+      <div class="lazy-fragment" data-role="section-loader" data-endpoint="{{ url_for('wealth.section_fragment', section_id='swing', capital=capital_value, risk_pct=risk_pct_value) }}">
+        <p class="microcopy mb-0 text-muted">Expand to load swing positions and AI sizing.</p>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- Desk 3: Options (0DTE) -->
+  <section class="section-block collapsed" id="optionsSection">
+    <div class="section-header">
+      <div>
+        <h2 class="mb-0 section-title">Options Desk (0DTE)</h2>
+        <p class="text-muted small mb-0">AI setups cached for 5 minutes · Refresh page for latest</p>
+      </div>
+      <div class="d-flex gap-2 align-items-center">
+        <button class="btn btn-liquid" type="button"
+                data-role="section-toggle"
+                data-target="#optionsBody"
+                data-collapsed-label="Show desk"
+                data-expanded-label="Hide desk"
+                data-collapsed-icon="&#x21B5;"
+                data-expanded-icon="&#x21B5;">
+          <span class="visually-hidden">Show desk</span>
+          <span aria-hidden="true">&#x21B5;</span>
+        </button>
+      </div>
+    </div>
+    <div class="section-body collapsed" id="optionsBody">
+      <div class="lazy-fragment" data-role="section-loader" data-preload="true" data-preload-delay="600" data-endpoint="{{ url_for('wealth.section_fragment', section_id='options', capital=capital_value, risk_pct=risk_pct_value) }}">
+        <p class="microcopy mb-0 text-muted">Expand to load AI 0DTE setups.</p>
+      </div>
+    </div>
+  </section>
 </div>
+
+<!-- Help Modal (reusable for all desks) -->
+<div class="modal fade" id="helpModal" tabindex="-1" aria-labelledby="helpModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="helpModalLabel">Desk Help</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body text-dark" id="helpModalBody">
+        <!-- Content will be injected by JS -->
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Onboarding banner logic
+(function() {
+  const hasSeenOnboarding = localStorage.getItem('wealthOnboardingSeen');
+  if (!hasSeenOnboarding) {
+    document.getElementById('wealthOnboarding').style.display = 'block';
+  }
+})();
+
+function dismissOnboarding() {
+  localStorage.setItem('wealthOnboardingSeen', 'true');
+}
+
+// Help modal population
+const helpModal = document.getElementById('helpModal');
+if (helpModal) {
+  helpModal.addEventListener('show.bs.modal', function (event) {
+    const button = event.relatedTarget;
+    const title = button.getAttribute('data-desk-title');
+    const help = button.getAttribute('data-desk-help');
+
+    const modalTitle = helpModal.querySelector('.modal-title');
+    const modalBody = helpModal.querySelector('#helpModalBody');
+
+    modalTitle.textContent = title;
+    modalBody.textContent = help;
+  });
+}
+</script>
 {% endblock %}

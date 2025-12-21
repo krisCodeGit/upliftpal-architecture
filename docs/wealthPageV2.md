@@ -219,24 +219,20 @@ User inputs:
 - Risk % per trade
 
 AI provides per ticker:
-- Thesis (short)
 - Entry zone
 - Target
 - Stop / stop %
 - **Position sizing recommendation**
   - Example: “Risk $200; stop 4%; size ~$5,000”
 
+Sizing breakdown is collapsed behind a **Show sizing breakdown** toggle to avoid clutter.
+
 ---
 
-### Section B: AI Recommended Swings
-- **4–5 ideas max**
+### Section B: Action - Current Watchlist
+- One-line momentum cues per ticker (single paragraph)
 - Refreshable
-- Each includes:
-  - Why it’s interesting *now*
-  - Entry / target / stop guidance
-  - Risk note
-
-User can selectively add to watchlist.
+- Designed to avoid redundancy with the positions table
 
 ---
 
@@ -256,17 +252,13 @@ This desk behaves like a **calm CIO**, not a trader.
 ---
 
 ### Section A: User Holdings / Watchlist
-- Allocation view (if available)
 - AI guidance: Add / Hold / Trim
 
 ---
 
-### Section B: AI Long-Term Ideas
-- **5 ideas max**
-- Each includes:
-  - Plain-English rationale
-  - Risk note
-  - “What would change my view?” (optional)
+### Section B: Action - Current Holdings
+- Actionable adjustments per holding
+- Plain-English rationale + allocation guidance when available
 
 ---
 

@@ -613,6 +613,7 @@ def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_ratio
         if not tickers:
             suggestion = _perplexity_watchlist(mode, base_tickers) or ""
             if not suggestion:
+                logger.warning("sonar fallback source=wealth_watchlist_%s_rationale reason=no_sonar_response", mode)
                 suggestion = generate_watchlist_suggestion(mode, base_tickers, with_rationale=False, force=force) or ""
             tickers = _parse_ticker_list(suggestion or "", count)
             rationale = [
@@ -628,6 +629,7 @@ def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_ratio
         return payload
     suggestion = _perplexity_watchlist(mode, base_tickers)
     if not suggestion:
+        logger.warning("sonar fallback source=wealth_watchlist_%s reason=no_sonar_response", mode)
         focus = ", ".join(t.upper() for t in base_tickers[:8])
         system = (
             "You are a portfolio assistant generating a concise list of liquid US equities/ETFs. "
@@ -783,6 +785,7 @@ def summarize_market_sentiment(tickers: List[str]) -> str:
         logger.warning("perplexity tone summary failed: %s", exc)
         summary = ""
     if not summary:
+        logger.warning("sonar fallback source=wealth_market_tone reason=empty_summary")
         summary = _openai_market_tone(tickers)
     _MARKET_TONE_CACHE[key] = (now, summary)
     return summary
@@ -1301,12 +1304,14 @@ def daily_wealth_brief(source: str | None = None) -> dict:
             sonar_note = _perplexity_market_context(source=source)
         except Exception as exc:
             logger.warning("perplexity market context failed: %s", exc)
+            logger.warning("sonar fallback source=%s reason=market_context_error", source or "dashboard_wealth")
             sonar_note = {}
         normalized_note = _normalize_market_pulse(sonar_note)
         summary = normalized_note.get("summary") or ""
         if summary and not _looks_like_refusal(summary):
             return normalized_note, True
         # Do not cache the fallback so each dashboard load retries Perplexity until it recovers.
+        logger.warning("sonar fallback source=%s reason=market_context_refusal", source or "dashboard_wealth")
         return _fallback_market_brief(), False
     return _cached_brief("wealth_brief", _generate)
 

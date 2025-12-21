@@ -591,7 +591,9 @@ def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_ratio
         tickers, rationale = _parse_watchlist_rationale(raw or "", count)
         if not tickers:
             suggestion = _perplexity_watchlist(mode, base_tickers) or ""
-            tickers = [token.strip().upper() for token in suggestion.split(",") if token.strip()]
+            if not suggestion:
+                suggestion = generate_watchlist_suggestion(mode, base_tickers, with_rationale=False, force=force) or ""
+            tickers = _parse_ticker_list(suggestion or "", count)
             rationale = [
                 {
                     "ticker": ticker,
@@ -633,7 +635,8 @@ def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_ratio
             user,
             temperature=config["temperature"],
             max_tokens=min(300, config["max_tokens"] // 2),  # Watchlist is simpler, use less tokens
-            frequency_penalty=config["frequency_penalty"]
+            frequency_penalty=config["frequency_penalty"],
+            source=f"wealth_watchlist_{mode}_openai_fallback",
         )
     _WATCHLIST_CACHE[key] = (now, suggestion)
     return suggestion

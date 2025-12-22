@@ -1184,6 +1184,15 @@ textarea.form-control{ min-height:90px; }
   font-weight:600;
   text-decoration:underline;
 }
+.wealth-shell .section-refresh-link.is-loading{
+  display:inline-flex;
+  align-items:center;
+  gap:.35rem;
+  animation:sectionRefreshSpin 1s linear infinite;
+}
+@keyframes sectionRefreshSpin{
+  to{ transform:rotate(360deg); }
+}
 .wealth-shell .ai-refresh-spinner{
   display:none;
   width:.85rem;

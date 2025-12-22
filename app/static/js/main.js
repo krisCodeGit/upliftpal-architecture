@@ -687,8 +687,10 @@ const refreshSectionLoader = async (container) => {
   const endpoint = container.dataset.endpoint;
   if (!endpoint) return false;
   const cacheKey = `section:${endpoint}`;
+  const refreshBtn = container.querySelector("[data-role='section-refresh']");
   container.dataset.loading = "true";
   container.classList.add("section-refreshing");
+  if (refreshBtn) refreshBtn.classList.add("is-loading");
   try {
     const res = await fetch(endpoint, { headers: { "X-Requested-With": "XMLHttpRequest" } });
     if (!res.ok) {
@@ -707,6 +709,7 @@ const refreshSectionLoader = async (container) => {
   } finally {
     container.classList.remove("section-refreshing");
     delete container.dataset.loading;
+    if (refreshBtn) refreshBtn.classList.remove("is-loading");
   }
 };
 

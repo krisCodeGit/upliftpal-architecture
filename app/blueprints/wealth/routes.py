@@ -54,6 +54,49 @@ def _format_et_timestamp(dt: Optional[datetime] = None) -> str:
 def _normalize_watchlist(raw: str) -> list[str]:
     return [t.strip().upper() for t in raw.split(",") if t.strip()]
 
+_TICKER_STOPWORDS = {
+    "I",
+    "IM",
+    "IVE",
+    "ID",
+    "DONT",
+    "HAVE",
+    "TO",
+    "PRICE",
+    "PRICES",
+    "BUY",
+    "SELL",
+    "HOLD",
+    "THE",
+    "AND",
+    "WITH",
+    "FROM",
+    "THIS",
+    "THAT",
+    "YOU",
+    "YOUR",
+    "ARE",
+    "WAS",
+    "WERE",
+    "WILL",
+    "CAN",
+    "NOT",
+    "YES",
+    "NO",
+    "NONE",
+    "NA",
+}
+
+
+def _sanitize_ticker(value: str) -> str:
+    symbol = re.sub(r"[^A-Z\.]", "", str(value).strip().upper())
+    if not symbol or not (1 <= len(symbol) <= 5):
+        return ""
+    if symbol in _TICKER_STOPWORDS:
+        return ""
+    return symbol
+
+
 def _parse_ticker_list(raw: str, size: int) -> list[str]:
     """Parse AI watchlist suggestions into clean tickers."""
     if not raw:
@@ -83,9 +126,8 @@ def _parse_ticker_list(raw: str, size: int) -> list[str]:
     for item in items:
         if not item:
             continue
-        symbol = str(item).strip().upper()
-        symbol = re.sub(r"[^A-Z\.]", "", symbol)
-        if 1 <= len(symbol) <= 5:
+        symbol = _sanitize_ticker(item)
+        if symbol:
             tickers.append(symbol)
     deduped = []
     for t in tickers:

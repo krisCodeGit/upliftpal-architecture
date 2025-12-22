@@ -520,6 +520,49 @@ def _perplexity_watchlist_with_rationale(mode: str, base_tickers: List[str]) -> 
     return _perplexity_chat(messages, model=model, temperature=0.2, source=f"wealth_watchlist_{mode}_rationale")
 
 
+_TICKER_STOPWORDS = {
+    "I",
+    "IM",
+    "IVE",
+    "ID",
+    "DONT",
+    "HAVE",
+    "TO",
+    "PRICE",
+    "PRICES",
+    "BUY",
+    "SELL",
+    "HOLD",
+    "THE",
+    "AND",
+    "WITH",
+    "FROM",
+    "THIS",
+    "THAT",
+    "YOU",
+    "YOUR",
+    "ARE",
+    "WAS",
+    "WERE",
+    "WILL",
+    "CAN",
+    "NOT",
+    "YES",
+    "NO",
+    "NONE",
+    "NA",
+}
+
+
+def _sanitize_ticker(value: str) -> str:
+    symbol = re.sub(r"[^A-Z\.]", "", str(value).upper())
+    if not symbol or not (1 <= len(symbol) <= 5):
+        return ""
+    if symbol in _TICKER_STOPWORDS:
+        return ""
+    return symbol
+
+
 def _parse_watchlist_rationale(raw: str, size: int) -> Tuple[List[str], List[dict]]:
     if not raw:
         return [], []
@@ -559,7 +602,7 @@ def _parse_watchlist_rationale(raw: str, size: int) -> Tuple[List[str], List[dic
                 key, value = next(iter(item.items()))
                 ticker = key
                 reason = str(value)
-        symbol = re.sub(r"[^A-Z\.]", "", str(ticker).upper())
+        symbol = _sanitize_ticker(ticker)
         if not symbol:
             continue
         tickers.append(symbol)
@@ -583,8 +626,8 @@ def _parse_ticker_list(raw: str, size: int) -> list[str]:
     for item in items:
         if not item:
             continue
-        symbol = re.sub(r"[^A-Z\.]", "", str(item).strip().upper())
-        if 1 <= len(symbol) <= 5:
+        symbol = _sanitize_ticker(item)
+        if symbol:
             tickers.append(symbol)
     deduped = []
     for ticker in tickers:
@@ -610,12 +653,16 @@ def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_ratio
         count = config["ticker_count"]
         raw = _perplexity_watchlist_with_rationale(mode, base_tickers)
         tickers, rationale = _parse_watchlist_rationale(raw or "", count)
+        if raw and not tickers:
+            logger.warning("watchlist parse filtered_all source=wealth_watchlist_%s_rationale", mode)
         if not tickers:
             suggestion = _perplexity_watchlist(mode, base_tickers) or ""
             if not suggestion:
                 logger.warning("sonar fallback source=wealth_watchlist_%s_rationale reason=no_sonar_response", mode)
                 suggestion = generate_watchlist_suggestion(mode, base_tickers, with_rationale=False, force=force) or ""
             tickers = _parse_ticker_list(suggestion or "", count)
+            if suggestion and not tickers:
+                logger.warning("watchlist parse filtered_all source=wealth_watchlist_%s_fallback", mode)
             rationale = [
                 {
                     "ticker": ticker,

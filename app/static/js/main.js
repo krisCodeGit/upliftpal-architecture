@@ -871,6 +871,70 @@ const initWatchlistRefresh = (root = document) => {
 const initWatchlistForms = (root = document) => {
   const forms = root.querySelectorAll("[data-role='watchlist-form']");
   if (!forms.length) return;
+
+  const showWatchlistConfirm = (modeLabel) => {
+    let modal = document.querySelector("[data-role='watchlist-confirm']");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.className = "watchlist-confirm";
+      modal.setAttribute("data-role", "watchlist-confirm");
+      modal.innerHTML = `
+        <div class="watchlist-confirm__backdrop"></div>
+        <div class="watchlist-confirm__card" role="dialog" aria-modal="true">
+          <button type="button" class="watchlist-confirm__close" aria-label="Close" data-role="watchlist-confirm-close">✕</button>
+          <h6 class="watchlist-confirm__title">Update your ${modeLabel}</h6>
+          <p class="watchlist-confirm__body">Pick one option below.</p>
+          <div class="watchlist-confirm__actions">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-role="watchlist-confirm-custom"></button>
+            <button type="button" class="btn btn-primary btn-sm" data-role="watchlist-confirm-ai"></button>
+            <button type="button" class="btn btn-ghost btn-sm" data-role="watchlist-confirm-cancel">Cancel</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+    }
+    modal.classList.add("is-visible");
+    const customBtn = modal.querySelector("[data-role='watchlist-confirm-custom']");
+    const aiBtn = modal.querySelector("[data-role='watchlist-confirm-ai']");
+    const cancelBtn = modal.querySelector("[data-role='watchlist-confirm-cancel']");
+    const closeBtn = modal.querySelector("[data-role='watchlist-confirm-close']");
+    const backdrop = modal.querySelector(".watchlist-confirm__backdrop");
+    customBtn.textContent = "Update with my changes";
+    aiBtn.textContent = "Replace with AI suggests";
+    return new Promise((resolve) => {
+      const cleanup = () => {
+        modal.classList.remove("is-visible");
+        customBtn.onclick = null;
+        aiBtn.onclick = null;
+        cancelBtn.onclick = null;
+        closeBtn.onclick = null;
+        if (backdrop) backdrop.onclick = null;
+      };
+      customBtn.onclick = () => {
+        cleanup();
+        resolve("custom");
+      };
+      aiBtn.onclick = () => {
+        cleanup();
+        resolve("ai");
+      };
+      cancelBtn.onclick = () => {
+        cleanup();
+        resolve("cancel");
+      };
+      closeBtn.onclick = () => {
+        cleanup();
+        resolve("cancel");
+      };
+      if (backdrop) {
+        backdrop.onclick = () => {
+          cleanup();
+          resolve("cancel");
+        };
+      }
+    });
+  };
+
   forms.forEach((form) => {
     if (form.dataset.watchInit === "true") return;
     form.dataset.watchInit = "true";
@@ -878,14 +942,21 @@ const initWatchlistForms = (root = document) => {
     if (manualInput) {
       manualInput.dataset.initialValue = (manualInput.value || "").trim().toUpperCase();
     }
-    form.addEventListener("submit", (event) => {
+    form.addEventListener("submit", async (event) => {
+      if (form.dataset.forceSubmit === "true") {
+        delete form.dataset.forceSubmit;
+        return;
+      }
       const modeInput = form.querySelector("input[name='update_mode']");
       if (!modeInput) return;
       const isLong = form.dataset.watchlistMode === "long";
       const modeLabel = isLong ? "long-term watchlist" : "swing watchlist";
-      const message = `Replace your ${modeLabel} with Pal’s latest picks?\n\nPress OK to use Pal’s AI list.\nPress Cancel to save any changes you made above.`;
-      const useAI = window.confirm(message);
-      modeInput.value = useAI ? "ai" : "custom";
+      event.preventDefault();
+      const choice = await showWatchlistConfirm(modeLabel);
+      if (choice === "cancel") {
+        return;
+      }
+      modeInput.value = choice === "ai" ? "ai" : "custom";
       const sectionSelector = isLong ? "#longSection" : "#swingSection";
       const loader = document.querySelector(`${sectionSelector} [data-role='section-loader']`);
       if (loader && loader.dataset.endpoint && window.sessionStorage) {
@@ -895,13 +966,15 @@ const initWatchlistForms = (root = document) => {
           // Best effort; ignore storage errors.
         }
       }
-      if (!useAI && manualInput) {
+      if (choice !== "ai" && manualInput) {
         const current = (manualInput.value || "").trim().toUpperCase();
         const initial = manualInput.dataset.initialValue || "";
         if (!current || current === initial) {
-          event.preventDefault();
+          return;
         }
       }
+      form.dataset.forceSubmit = "true";
+      form.submit();
     });
   });
 };

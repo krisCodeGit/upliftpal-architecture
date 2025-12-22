@@ -1215,6 +1215,63 @@ textarea.form-control{ min-height:90px; }
   color:rgba(255,255,255,.55);
   font-size:.78rem;
 }
+.watchlist-confirm{
+  position:fixed;
+  inset:0;
+  display:none;
+  align-items:center;
+  justify-content:center;
+  z-index:1055;
+}
+.watchlist-confirm.is-visible{
+  display:flex;
+}
+.watchlist-confirm__backdrop{
+  position:absolute;
+  inset:0;
+  background:rgba(0,0,0,.55);
+  backdrop-filter:blur(2px);
+}
+.watchlist-confirm__card{
+  position:relative;
+  z-index:1;
+  width:min(420px, 90vw);
+  background:linear-gradient(145deg, rgba(22,20,21,.98), rgba(12,10,11,.98));
+  border:1px solid rgba(255,255,255,.12);
+  border-radius:20px;
+  padding:1.25rem 1.25rem 1rem;
+  box-shadow:0 24px 60px -32px rgba(0,0,0,.8);
+  color:var(--text);
+}
+.watchlist-confirm__close{
+  position:absolute;
+  top:.65rem;
+  right:.75rem;
+  border:none;
+  background:transparent;
+  color:rgba(255,255,255,.7);
+  font-size:1.1rem;
+}
+.watchlist-confirm__close:hover{
+  color:#fff;
+}
+.watchlist-confirm__title{
+  margin:0 0 .35rem;
+  font-size:1rem;
+}
+.watchlist-confirm__body{
+  margin:0 0 1rem;
+  color:var(--muted);
+  font-size:.9rem;
+}
+.watchlist-confirm__actions{
+  display:flex;
+  flex-direction:column;
+  gap:.6rem;
+}
+.watchlist-confirm__actions .btn{
+  width:100%;
+}
 @media (max-width: 576px){
   .wealth-shell .ai-suggests-meta{
     flex-direction:column;

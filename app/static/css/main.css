@@ -1240,6 +1240,13 @@ textarea.form-control{ min-height:90px; }
   filter:invert(1);
   opacity:.7;
 }
+.onboarding-banner--compact{
+  padding:.65rem 1rem;
+}
+.onboarding-banner__copy{
+  font-size:.9rem;
+  letter-spacing:.01em;
+}
 .watchlist-confirm{
   position:fixed;
   inset:0;

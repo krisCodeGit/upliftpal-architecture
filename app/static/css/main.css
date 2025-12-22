@@ -1228,6 +1228,18 @@ textarea.form-control{ min-height:90px; }
   color:rgba(255,255,255,.55);
   font-size:.78rem;
 }
+.onboarding-banner{
+  background:linear-gradient(135deg, rgba(247,165,63,.18), rgba(14,14,16,.92));
+  color:#f6e9db;
+  border-color:rgba(247,165,63,.28);
+}
+.onboarding-banner .alert-heading{
+  color:#f6e9db;
+}
+.onboarding-banner .btn-close{
+  filter:invert(1);
+  opacity:.7;
+}
 .watchlist-confirm{
   position:fixed;
   inset:0;

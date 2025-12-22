@@ -1568,6 +1568,30 @@ const hydrateDashboardCards = () => {
         healthTrendWrap.hidden = true;
       }
     }
+    if (healthStatEl) {
+      const stat = (payload && payload.stat) || "";
+      if (stat) {
+        healthStatEl.hidden = false;
+        healthStatEl.textContent = stat;
+      } else {
+        healthStatEl.hidden = true;
+      }
+    }
+    if (healthRoutineWrap && healthRoutineList) {
+      const routine = Array.isArray(payload?.routine) ? payload.routine.filter((item) => item) : [];
+      if (routine.length) {
+        healthRoutineWrap.hidden = false;
+        healthRoutineList.innerHTML = "";
+        routine.slice(0, 3).forEach((item) => {
+          const li = document.createElement("li");
+          li.textContent = item;
+          healthRoutineList.appendChild(li);
+        });
+      } else {
+        healthRoutineWrap.hidden = true;
+        healthRoutineList.innerHTML = "";
+      }
+    }
     requestAnimationFrame(() => updateHealthScrollState());
   };
 
@@ -1757,27 +1781,3 @@ const initEmailValidation = () => {
     validate();
   });
 };
-    if (healthStatEl) {
-      const stat = (payload && payload.stat) || "";
-      if (stat) {
-        healthStatEl.hidden = false;
-        healthStatEl.textContent = stat;
-      } else {
-        healthStatEl.hidden = true;
-      }
-    }
-    if (healthRoutineWrap && healthRoutineList) {
-      const routine = Array.isArray(payload?.routine) ? payload.routine.filter((item) => item) : [];
-      if (routine.length) {
-        healthRoutineWrap.hidden = false;
-        healthRoutineList.innerHTML = "";
-        routine.slice(0, 3).forEach((item) => {
-          const li = document.createElement("li");
-          li.textContent = item;
-          healthRoutineList.appendChild(li);
-        });
-      } else {
-        healthRoutineWrap.hidden = true;
-        healthRoutineList.innerHTML = "";
-      }
-    }

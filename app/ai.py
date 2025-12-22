@@ -921,7 +921,12 @@ def _normalize_health_brief(payload) -> dict:
         stat = str(payload.get("stat") or payload.get("flex") or payload.get("callout") or "").strip()
         routine_raw = payload.get("routine") or payload.get("micro_routine") or []
         if isinstance(routine_raw, str):
-            routine_items = [chunk.strip("-• ").strip() for chunk in routine_raw.split("\n") if chunk.strip()]
+            cleaned = _clean_json_text(routine_raw)
+            parsed = _extract_structured_json_block(cleaned)
+            if isinstance(parsed, list):
+                routine_items = [str(item).strip() for item in parsed if str(item).strip()]
+            else:
+                routine_items = [chunk.strip("-• ").strip() for chunk in routine_raw.split("\n") if chunk.strip()]
         elif isinstance(routine_raw, list):
             routine_items = [str(item).strip() for item in routine_raw if str(item).strip()]
         else:

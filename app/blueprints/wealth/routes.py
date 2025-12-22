@@ -160,7 +160,7 @@ def _schedule_ai_watchlist_refresh(mode: str, user_list: str, fallback: str, siz
     threading.Thread(target=_task, daemon=True).start()
 
 
-def _cached_ai_watchlist(mode: str, user_list: str, fallback: str, size: int):
+def _cached_ai_watchlist(mode: str, user_list: str, fallback: str, size: int, allow_default: bool = True):
     """Return cached AI watchlist data, triggering a refresh if stale."""
     cache = _AI_WATCHLIST_CACHE.get(mode)
     now = time.time()
@@ -182,7 +182,7 @@ def _cached_ai_watchlist(mode: str, user_list: str, fallback: str, size: int):
             cache.get("time"),
             cache.get("rationale", []),
         )
-    fallback_list = _normalize_watchlist(user_list) or _normalize_watchlist(fallback)
+    fallback_list = _normalize_watchlist(user_list) or (_normalize_watchlist(fallback) if allow_default else [])
     return (
         fallback_list[:size],
         "AI suggestion warming up. Try again shortly.",
@@ -211,13 +211,27 @@ def _watchlists_from_preferences(prefs) -> dict:
     swing_count = DESK_CONFIGS["swing"]["ticker_count"]
     long_count = DESK_CONFIGS["long"]["ticker_count"]
 
-    swing_ai, swing_ai_error, swing_ai_raw, swing_ai_time, swing_ai_rationale = _cached_ai_watchlist("swing", swing_raw, DEFAULT_SWING_LIST, size=swing_count)
-    long_ai, long_ai_error, long_ai_raw, long_ai_time, long_ai_rationale = _cached_ai_watchlist("long", long_raw, DEFAULT_LONG_LIST, size=long_count)
+    swing_ai, swing_ai_error, swing_ai_raw, swing_ai_time, swing_ai_rationale = _cached_ai_watchlist(
+        "swing",
+        swing_raw,
+        DEFAULT_SWING_LIST,
+        size=swing_count,
+        allow_default=has_swing_pref,
+    )
+    long_ai, long_ai_error, long_ai_raw, long_ai_time, long_ai_rationale = _cached_ai_watchlist(
+        "long",
+        long_raw,
+        DEFAULT_LONG_LIST,
+        size=long_count,
+        allow_default=has_long_pref,
+    )
 
     cached_swing = _AI_WATCHLIST_CACHE.get("swing", {}) or {}
     cached_long = _AI_WATCHLIST_CACHE.get("long", {}) or {}
     swing_input = swing_list if has_swing_pref else (cached_swing.get("tickers") or [])
     long_input = long_list if has_long_pref else (cached_long.get("tickers") or [])
+    swing_display = swing_list if has_swing_pref else (cached_swing.get("tickers") or [])
+    long_display = long_list if has_long_pref else (cached_long.get("tickers") or [])
 
     return {
         "options": tickers,
@@ -225,6 +239,8 @@ def _watchlists_from_preferences(prefs) -> dict:
         "long": long_list,
         "swing_input": swing_input,
         "long_input": long_input,
+        "swing_display": swing_display,
+        "long_display": long_display,
         "swing_ai": swing_ai,
         "long_ai": long_ai,
         "swing_ai_error": swing_ai_error,
@@ -837,8 +853,8 @@ def overview():
     capital_value, risk_pct_value, _ = _capital_and_risk_from_request()
 
     options_watchlist = tickers
-    swing_watchlist = swing_list or ai_swing_defaults
-    long_watchlist = long_list or ai_long_defaults
+    swing_watchlist = lists.get("swing_display", swing_list)
+    long_watchlist = lists.get("long_display", long_list)
 
     return render_template(
         "wealth/overview.html",

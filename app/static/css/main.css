@@ -2155,9 +2155,9 @@ textarea.form-control{ min-height:90px; }
   display:flex;
   flex-direction:column;
   gap:.65rem;
-  height:307px;
-  max-height:307px;
-  min-height:307px;
+  height:292px;
+  max-height:292px;
+  min-height:292px;
   overflow-y:auto;
   padding-right:.35rem;
   position:relative;
@@ -2189,9 +2189,9 @@ textarea.form-control{ min-height:90px; }
 }
 @media (max-width: 575.98px){
   .market-pulse-scroll{
-    height:277px;
-    max-height:277px;
-    min-height:277px;
+    height:263px;
+    max-height:263px;
+    min-height:263px;
   }
 }
 .market-pulse-scroll[data-scrollable="true"]::after{
@@ -2224,8 +2224,8 @@ textarea.form-control{ min-height:90px; }
   display:flex;
   flex-direction:column;
   gap:.65rem;
-  min-height:170px;
-  max-height:188px;
+  min-height:150px;
+  max-height:170px;
   overflow-y:auto;
   padding-right:.35rem;
   position:relative;

@@ -950,7 +950,7 @@ const initWatchlistForms = (root = document) => {
       const modeInput = form.querySelector("input[name='update_mode']");
       if (!modeInput) return;
       const isLong = form.dataset.watchlistMode === "long";
-      const modeLabel = isLong ? "long-term watchlist" : "swing watchlist";
+      const modeLabel = isLong ? "holdings" : "watchlist";
       event.preventDefault();
       const choice = await showWatchlistConfirm(modeLabel);
       if (choice === "cancel") {

@@ -1056,10 +1056,14 @@ def _perplexity_wealth_payload(
         {"role": "user", "content": user},
     ]
     raw = _perplexity_chat(messages, model=model, temperature=0.25, source="wealth_tone_payload")
+    cleaned = _clean_json_text(raw)
     try:
-        data = json.loads(_clean_json_text(raw))
+        data = json.loads(cleaned)
     except Exception as exc:
-        raise ValueError(f"Perplexity wealth payload not valid JSON: {exc}") from exc
+        data = _extract_structured_json_block(cleaned)
+        if not isinstance(data, dict):
+            raise ValueError(f"Perplexity wealth payload not valid JSON: {exc}") from exc
+        logger.warning("perplexity wealth payload recovered via structured JSON fallback")
     if not isinstance(data, dict):
         raise ValueError("Perplexity wealth payload must be a JSON object")
     return {
@@ -1242,10 +1246,18 @@ def _perplexity_levels_grid(tickers: List[str], model: str) -> list[dict]:
         {"role": "user", "content": user},
     ]
     raw = _perplexity_chat(messages, model=model, temperature=0.2, source="wealth_levels_grid")
+    cleaned = _clean_json_text(raw)
     try:
-        data = json.loads(_clean_json_text(raw))
+        data = json.loads(cleaned)
     except Exception as exc:
-        raise ValueError(f"Perplexity levels grid invalid JSON: {exc}") from exc
+        data = _extract_structured_json_block(cleaned)
+        if isinstance(data, dict):
+            levels = data.get("levels")
+            if isinstance(levels, list):
+                data = levels
+        if not isinstance(data, list):
+            raise ValueError(f"Perplexity levels grid invalid JSON: {exc}") from exc
+        logger.warning("perplexity levels grid recovered via structured JSON fallback")
     if not isinstance(data, list):
         raise ValueError("Perplexity levels grid must return a JSON array")
     cleaned = []

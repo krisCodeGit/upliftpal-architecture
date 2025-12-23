@@ -2447,3 +2447,9 @@ textarea.form-control{ min-height:90px; }
 .section-title{
   font-size:clamp(1.35rem, 4vw, 1.65rem);
 }
+.advanced-features summary span{
+  transition:transform .2s ease;
+}
+.advanced-features[open] summary span{
+  transform:rotate(90deg);
+}

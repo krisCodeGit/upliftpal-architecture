@@ -295,7 +295,7 @@ def _chat(messages, *, model: str | None = None, temperature: float | None = 0.4
             continue
         tried.add(candidate)
         start = time.monotonic()
-        _ai_log_info("chat attempt model=%s source=%s snippet=\"%s\"", candidate, source or "unknown", snippet)
+        _ai_log_info("ext AI model attempt model=%s source=%s snippet=\"%s\"", candidate, source or "unknown", snippet)
         try:
             client = _client()
             kwargs = {"model": candidate, "messages": messages}
@@ -311,7 +311,7 @@ def _chat(messages, *, model: str | None = None, temperature: float | None = 0.4
             duration = time.monotonic() - start
             reply = res.choices[0].message.content
             _ai_log_info(
-                "chat success model=%s source=%s duration=%.2fs response=\"%s\"",
+                "ext AI model success model=%s source=%s duration=%.2fs response=\"%s\"",
                 candidate,
                 source or "unknown",
                 duration,
@@ -324,7 +324,13 @@ def _chat(messages, *, model: str | None = None, temperature: float | None = 0.4
             err_text = str(err).lower()
             invalid_model = "invalid model" in err_text or "model not found" in err_text
             transient = "502" in err_text or "gateway" in err_text or "timeout" in err_text
-            logger.warning("chat error model=%s source=%s duration=%.2fs error=%s", candidate, source or "unknown", duration, err)
+            logger.warning(
+                "ext AI model error model=%s source=%s duration=%.2fs error=%s",
+                candidate,
+                source or "unknown",
+                duration,
+                err,
+            )
             if hasattr(err, "response") and getattr(err, "response") is not None:
                 try:
                     resp = err.response
@@ -334,7 +340,12 @@ def _chat(messages, *, model: str | None = None, temperature: float | None = 0.4
                         body = resp.text[:1000]
                     except Exception:
                         body = ""
-                    logger.warning("chat error response status=%s source=%s body=%s", status, source or "unknown", body)
+                    logger.warning(
+                        "ext AI model error response status=%s source=%s body=%s",
+                        status,
+                        source or "unknown",
+                        body,
+                    )
                 except Exception:
                     pass
             # Try the next model if we have not exhausted options yet.

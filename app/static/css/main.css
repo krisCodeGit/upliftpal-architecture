@@ -1513,6 +1513,18 @@ textarea.form-control{ min-height:90px; }
   border-color:rgba(255,255,255,.08);
   background:linear-gradient(145deg, rgba(20,20,22,.98), rgba(10,10,12,.98));
 }
+.health-shell .card::before{
+  content:"";
+  position:absolute;
+  left:-1px;
+  top:18px;
+  bottom:18px;
+  width:3px;
+  border-radius:8px;
+  background:linear-gradient(180deg, rgba(247,165,63,.7), rgba(247,165,63,.12));
+  opacity:.45;
+  pointer-events:none;
+}
 .health-shell .card .card-body{
   position:relative;
   z-index:1;

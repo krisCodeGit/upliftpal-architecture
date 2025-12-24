@@ -94,8 +94,9 @@ def macros():
         weight = float(request.form.get("weight", "180"))
     except ValueError:
         weight = 180.0
-    goal = request.form.get("goal", "recomp") or "recomp"
-    weeks = request.form.get("weeks", "12")
+    prefs = current_user.preferences
+    goal = request.form.get("goal") or (prefs.health_goal if prefs and prefs.health_goal else "recomp")
+    weeks = request.form.get("weeks") or (str(prefs.projection_weeks) if prefs and prefs.projection_weeks else "12")
     try:
         weeks_value = int(weeks)
     except ValueError:
@@ -110,7 +111,6 @@ def macros():
     macros = macro_targets(weight, goal)
     ai_insight = analyze_macro_photo(goal, weight, photo_bytes, photo_mime) if photo_bytes else None
     insight = ai_insight or physique_insight(goal, bool(photo_bytes))
-    prefs = current_user.preferences
     if not prefs:
         prefs = Preference(user=current_user)
         db.session.add(prefs)

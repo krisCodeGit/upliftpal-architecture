@@ -56,6 +56,7 @@
   </div>
 </div>
 
+<div class="health-shell">
 <div class="row g-3 mt-1">
   <div class="col-lg-6">
     <div class="card h-100" id="macros">
@@ -79,30 +80,11 @@
           <form method="post" action="/health/macros" data-role="macro-form" enctype="multipart/form-data">
             <div class="row g-2">
               <div class="col-6">
-                <label class="form-label">Choose your goal</label>
-                <select name="goal" class="form-select input-visual" data-pref-field="health_goal">
-                  <option value="cut" {% if default_goal == 'cut' %}selected{% endif %}>Cut (Lean & Shredded)</option>
-                  <option value="bulk" {% if default_goal == 'bulk' %}selected{% endif %}>Lean Bulk (Muscle & Strength)</option>
-                  <option value="recomp" {% if default_goal == 'recomp' %}selected{% endif %}>Recomp (Mind & Body Balance)</option>
-                </select>
-              </div>
-              <div class="col-6">
-                <label class="form-label">Goal weight (lbs)</label>
+                <label class="form-label small text-muted">Goal weight (lbs)</label>
                 <input name="weight" class="form-control input-visual" value="{{ default_weight }}" placeholder="e.g., 175" data-pref-field="target_weight">
               </div>
-            </div>
-            <div class="row g-2 mt-1">
               <div class="col-6">
-                <label class="form-label">Timeline</label>
-                <select name="weeks" class="form-select input-visual" data-role="vision-weeks" data-pref-field="projection_weeks">
-                  <option value="4" {% if default_weeks == 4 %}selected{% endif %}>4 weeks</option>
-                  <option value="12" {% if default_weeks == 12 %}selected{% endif %}>12 weeks</option>
-                  <option value="16" {% if default_weeks == 16 %}selected{% endif %}>16 weeks</option>
-                  <option value="24" {% if default_weeks == 24 %}selected{% endif %}>24 weeks</option>
-                </select>
-              </div>
-              <div class="col-6">
-                <label class="form-label">Gender (optional)</label>
+                <label class="form-label small text-muted">Gender (optional)</label>
                 <select name="gender" class="form-select input-visual" data-role="vision-gender" data-pref-field="gender">
                   <option value="" {% if not default_gender %}selected{% endif %}>Prefer not to say</option>
                   <option value="female" {% if default_gender == 'female' %}selected{% endif %}>Female</option>
@@ -135,6 +117,25 @@
           <input type="file" name="reference_photo" id="referencePhoto" class="input-visually-hidden" accept="image/*">
           <label for="referencePhoto" class="btn btn-upload btn-glass text-amber">Snap or upload photo</label>
         </form>
+        <div class="row g-2 mt-3">
+          <div class="col-6">
+            <label class="form-label small text-muted">Goal</label>
+            <select name="goal" class="form-select input-visual" data-pref-field="health_goal">
+              <option value="cut" {% if default_goal == 'cut' %}selected{% endif %}>Cut (Lean & Shredded)</option>
+              <option value="bulk" {% if default_goal == 'bulk' %}selected{% endif %}>Lean Bulk (Muscle & Strength)</option>
+              <option value="recomp" {% if default_goal == 'recomp' %}selected{% endif %}>Recomp (Mind & Body Balance)</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label small text-muted">Timeline</label>
+            <select name="weeks" class="form-select input-visual" data-role="vision-weeks" data-pref-field="projection_weeks">
+              <option value="4" {% if default_weeks == 4 %}selected{% endif %}>4 weeks</option>
+              <option value="12" {% if default_weeks == 12 %}selected{% endif %}>12 weeks</option>
+              <option value="18" {% if default_weeks == 18 %}selected{% endif %}>18 weeks</option>
+              <option value="24" {% if default_weeks == 24 %}selected{% endif %}>24 weeks</option>
+            </select>
+          </div>
+        </div>
         <div class="pal-chat-spinner mt-2" data-role="vision-status" hidden>
           <div class="spinner-border spinner-border-sm" role="status"></div>
           <span>🟡 Analyzing your photo and projecting your future appearance…</span>
@@ -284,6 +285,7 @@
       </div>
     </div>
   </div>
+</div>
 </div>
 
 <script>

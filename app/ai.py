@@ -989,6 +989,17 @@ def _normalize_health_trend(trend) -> Optional[dict]:
 
 
 def _normalize_health_brief(payload) -> dict:
+    def _format_list_text(items: list[str]) -> str:
+        cleaned = [str(item).strip() for item in items if str(item).strip()]
+        if not cleaned:
+            return ""
+        if len(cleaned) == 1:
+            return cleaned[0]
+        sentence = ". ".join(cleaned)
+        if not sentence.endswith("."):
+            sentence += "."
+        return sentence
+
     if isinstance(payload, str):
         cleaned = _clean_json_text(payload)
         extracted = _extract_structured_json_block(cleaned)
@@ -997,10 +1008,14 @@ def _normalize_health_brief(payload) -> dict:
         else:
             payload = cleaned
     if isinstance(payload, list):
-        for block in payload:
-            if isinstance(block, dict):
-                payload = block
-                break
+        list_payload = [str(item).strip() for item in payload if str(item).strip()]
+        if list_payload:
+            payload = {"tip": _format_list_text(list_payload)}
+        else:
+            for block in payload:
+                if isinstance(block, dict):
+                    payload = block
+                    break
     if isinstance(payload, dict):
         tip = str(
             payload.get("tip")
@@ -1009,6 +1024,10 @@ def _normalize_health_brief(payload) -> dict:
             or payload.get("trend")
             or ""
         ).strip()
+        if tip.startswith("[") and tip.endswith("]"):
+            parsed_tip = _extract_structured_json_block(tip)
+            if isinstance(parsed_tip, list):
+                tip = _format_list_text(parsed_tip)
         trend = _normalize_health_trend(payload.get("trend") or payload.get("headline"))
         extra = str(payload.get("extra") or payload.get("bonus") or payload.get("action") or "").strip()
         stat = str(payload.get("stat") or payload.get("flex") or payload.get("callout") or "").strip()

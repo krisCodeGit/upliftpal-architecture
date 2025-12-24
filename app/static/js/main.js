@@ -1192,6 +1192,14 @@ const hydrateVision = () => {
       renderStatus(`<span class="microcopy">${defaultVisionMessage}</span>`);
       return;
     }
+    const visionPanel = document.querySelector("[data-role='vision-panel']");
+    const visionToggle = document.querySelector("[data-role='vision-toggle']");
+    if (visionPanel && visionPanel.classList.contains("collapsed")) {
+      visionPanel.classList.remove("collapsed");
+      if (visionToggle) {
+        setToggleButtonVisual(visionToggle, false);
+      }
+    }
     if (form.dataset.visionBusy === "true") return;
     form.dataset.visionBusy = "true";
     renderAnalyzing();
@@ -1266,6 +1274,8 @@ const hydrateVision = () => {
 const hydrateMealPreview = () => {
   const form = document.querySelector("[data-role='meal-form']");
   const input = form ? form.querySelector("#mealImage") : null;
+  const panel = document.querySelector("[data-role='meal-panel']");
+  const toggle = document.querySelector("[data-role='meal-toggle']");
   const wrapper = document.querySelector("[data-role='meal-upload-preview']");
   const img = wrapper ? wrapper.querySelector("img") : null;
   if (!form || !input || !wrapper || !img) return;
@@ -1286,6 +1296,12 @@ const hydrateMealPreview = () => {
     if (!file) {
       reset();
       return;
+    }
+    if (panel && panel.classList.contains("collapsed")) {
+      panel.classList.remove("collapsed");
+      if (toggle) {
+        setToggleButtonVisual(toggle, false);
+      }
     }
     show(file);
   });
@@ -1773,10 +1789,20 @@ const bootstrapApp = () => {
   if (workoutToggle && workoutPanel) {
     bindPanelToggle(workoutToggle, workoutPanel);
   }
+  const visionToggle = document.querySelector("[data-role='vision-toggle']");
+  const visionPanel = document.querySelector("[data-role='vision-panel']");
+  if (visionToggle && visionPanel) {
+    bindPanelToggle(visionToggle, visionPanel);
+  }
   const previewToggle = document.querySelector("[data-role='preview-toggle']");
   const previewPanel = document.querySelector("[data-role='coach-panel'][data-type='preview']");
   if (previewToggle && previewPanel) {
     bindPanelToggle(previewToggle, previewPanel);
+  }
+  const mealToggle = document.querySelector("[data-role='meal-toggle']");
+  const mealPanel = document.querySelector("[data-role='meal-panel']");
+  if (mealToggle && mealPanel) {
+    bindPanelToggle(mealToggle, mealPanel);
   }
   initPreferenceAutosave();
 };

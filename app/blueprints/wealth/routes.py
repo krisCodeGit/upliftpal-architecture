@@ -482,6 +482,14 @@ def _options_section_context(tickers, swing_list, long_list, capital_value, risk
     elif not options_levels:
         options_levels = []
 
+    if sonar_enabled and tone_payload:
+        if not entries_source and not sentiment_notice:
+            sentiment_notice = "Live tape is sparse — showing partial Sonar data."
+        if not zero_dte_blocks and not setup_notice:
+            setup_notice = "0DTE setups pending — showing partial Sonar data."
+        if not options_levels and not levels_notice:
+            levels_notice = "Levels unavailable — showing partial Sonar data."
+
     sentiment_entries = sentiment.get("entries", [])
     sentiment_map = {entry.get("ticker", "").upper(): entry for entry in sentiment_entries}
 

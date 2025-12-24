@@ -7,7 +7,6 @@
   <div class="alert alert-info alert-dismissible fade show onboarding-banner onboarding-banner--compact" id="wealthOnboarding" style="display: none;">
     <div class="d-flex align-items-start">
       <div class="flex-grow-1">
-        <p class="mb-0 onboarding-banner__copy">Investments for long-term growth, Swings for multi-day trades, 0DTE for same-day options.</p>
         <p class="mb-0 mt-1 microcopy text-muted">New to finance or have advanced questions? Use Pal live chat at the bottom of the Dashboard.</p>
       </div>
       <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close" onclick="dismissOnboarding()"></button>
@@ -19,6 +18,7 @@
     <div class="section-header">
       <div>
         <h2 class="mb-0 section-title">Investments</h2>
+        <p class="text-muted small mb-0">For long-term growth</p>
         <p class="text-muted small mb-0">Holdings: {{ long_watchlist.replace(',', ' · ') }}</p>
       </div>
       <div class="d-flex gap-2 align-items-center">
@@ -110,6 +110,7 @@
     <div class="section-header">
       <div>
         <h3 class="mb-0 section-title">Swings</h3>
+        <p class="text-muted small mb-0">For short-term (days) trades</p>
         <p class="text-muted small mb-0">Watch: {{ swing_watchlist.replace(',', ' · ') }}</p>
       </div>
       <div class="d-flex gap-2 align-items-center">

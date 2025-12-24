@@ -1038,7 +1038,8 @@ def _perplexity_wealth_payload(
         "Respond ONLY with compact JSON exactly matching this schema: "
         f"{schema} "
         "All prices/levels must be realistic for today’s U.S. market session (use current quotes, not historical). "
-        "If you cannot confidently confirm a ticker's current price, omit it from the levels/setups. "
+        "If you cannot confidently confirm a ticker's current price, omit it from levels; keep other sections populated. "
+        "If you cannot verify any levels, return an empty levels array but still return summary/tape/setups. "
         "summary = exactly two sentences (<70 words) stating risk-on/off/chop plus catalysts—no bracketed citations. "
         "Highlight lead sectors, laggards, and ticker-specific catalysts. "
         "tape = up to six tickers with bias (bullish/bearish/neutral), 0-100 score, and a <=20 word catalyst note. "
@@ -1065,18 +1066,46 @@ def _perplexity_wealth_payload(
     ]
     raw = _perplexity_chat(messages, model=model, temperature=0.25, source="wealth_tone_payload")
     cleaned = _clean_json_text(raw)
+    def _try_parse_payload(text: str):
+        if not text:
+            return None
+        sanitized = re.sub(r",\s*([}\]])", r"\1", text)
+        for candidate in (text, sanitized):
+            try:
+                return json.loads(candidate)
+            except Exception:
+                continue
+        last_end = max(text.rfind("}"), text.rfind("]"))
+        if last_end > 0:
+            snippet = text[: last_end + 1]
+            snippet = re.sub(r",\s*([}\]])", r"\1", snippet)
+            try:
+                return json.loads(snippet)
+            except Exception:
+                pass
+        return None
     try:
-        data = json.loads(cleaned)
+        data = _try_parse_payload(cleaned)
+        if data is None:
+            raise ValueError("primary parse failed")
     except Exception as exc:
         snippet = (cleaned or raw or "")[:240]
         logger.warning("perplexity wealth payload parse failed; trying fallback snippet=%r", snippet)
-        data = _extract_structured_json_block(cleaned)
+        data = _extract_structured_json_block(cleaned) or _extract_structured_json_block(raw or "")
         if not isinstance(data, dict):
             logger.warning("perplexity wealth payload fallback failed; snippet=%r", snippet)
             raise ValueError(f"Perplexity wealth payload not valid JSON: {exc}") from exc
         logger.warning("perplexity wealth payload recovered via structured JSON fallback")
     if not isinstance(data, dict):
         raise ValueError("Perplexity wealth payload must be a JSON object")
+    data.setdefault("summary", "")
+    data.setdefault("tape", data.get("entries") or [])
+    data.setdefault("setups", [])
+    data.setdefault("levels", [])
+    data.setdefault("swing_briefs", [])
+    data.setdefault("swing_sizing", [])
+    data.setdefault("long_outlook", [])
+    data.setdefault("long_updates", [])
     return {
         "summary": (data.get("summary") or "").strip(),
         "entries": data.get("tape") or data.get("entries") or [],
@@ -1244,7 +1273,8 @@ def _perplexity_levels_grid(tickers: List[str], model: str) -> list[dict]:
     user = (
         f"Tickers: {', '.join(focus)}. Today is {as_of}. Provide JSON exactly matching {schema}. "
         "Confirm each ticker's current U.S. trading price from sources published within the past 24 hours. "
-        "Only include a ticker if you can confidently verify its spot price. "
+        "Only include a ticker if you can confidently verify its spot price; otherwise omit it. "
+        "If you cannot verify any tickers, return an empty JSON array. "
         "Each field must be a number rounded to one decimal place. "
         "ph/pl = intraday or most recent swing high/low; r1/s1 = nearest resistance/support; "
         "vwap = today's VWAP. Ensure ph, pl, r1, s1, and vwap are all within ±15% of the verified spot price."
@@ -1258,16 +1288,42 @@ def _perplexity_levels_grid(tickers: List[str], model: str) -> list[dict]:
     ]
     raw = _perplexity_chat(messages, model=model, temperature=0.2, source="wealth_levels_grid")
     cleaned = _clean_json_text(raw)
+    def _try_parse_levels(text: str):
+        if not text:
+            return None
+        sanitized = re.sub(r",\s*([}\]])", r"\1", text)
+        for candidate in (text, sanitized):
+            try:
+                return json.loads(candidate)
+            except Exception:
+                continue
+        last_end = max(text.rfind("}"), text.rfind("]"))
+        if last_end > 0:
+            snippet = text[: last_end + 1]
+            snippet = re.sub(r",\s*([}\]])", r"\1", snippet)
+            try:
+                return json.loads(snippet)
+            except Exception:
+                pass
+        return None
     try:
-        data = json.loads(cleaned)
+        data = _try_parse_levels(cleaned)
+        if data is None:
+            raise ValueError("primary parse failed")
     except Exception as exc:
         snippet = (cleaned or raw or "")[:240]
         logger.warning("perplexity levels grid parse failed; trying fallback snippet=%r", snippet)
-        data = _extract_structured_json_block(cleaned)
+        data = _extract_structured_json_block(cleaned) or _extract_structured_json_block(raw or "")
         if isinstance(data, dict):
             levels = data.get("levels")
             if isinstance(levels, list):
                 data = levels
+            elif isinstance(levels, dict):
+                data = [
+                    {"ticker": k, **(v or {})}
+                    for k, v in levels.items()
+                    if isinstance(v, dict)
+                ]
         if not isinstance(data, list):
             logger.warning("perplexity levels grid fallback failed; snippet=%r", snippet)
             raise ValueError(f"Perplexity levels grid invalid JSON: {exc}") from exc

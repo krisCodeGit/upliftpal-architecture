@@ -127,7 +127,8 @@ def _perplexity_chat(messages: list[dict], *, model: str | None = None, temperat
     first_payload = {**common_payload, "search_recency_filter": "day"}
 
     def _dispatch(payload: dict) -> dict:
-        logger.info("perplexity request model=%s source=%s", payload.get("model"), source or "unknown")
+        if _ai_logging_enabled():
+            _ai_log_info("perplexity request model=%s source=%s", payload.get("model"), source or "unknown")
         response = httpx.post(PERPLEXITY_API_URL, headers=_perplexity_headers(), json=payload, timeout=45)
         try:
             response.raise_for_status()
@@ -161,10 +162,14 @@ def _ai_logging_enabled() -> bool:
     value = os.getenv("AI_LOGGING_ENABLED", "").strip().lower()
     return value in {"1", "true", "yes", "on"}
 
+def _ai_log_info(message: str, *args) -> None:
+    if _ai_logging_enabled():
+        logger.info(message, *args)
+
 def _perplexity_market_context(source: str | None = None) -> dict:
     configured_model = (os.getenv("FIN_NEWS_SCRAPER_AI_MODEL") or "").strip()
     if not configured_model:
-        logger.info("perplexity market context skipped; FIN_NEWS_SCRAPER_AI_MODEL not set")
+        _ai_log_info("perplexity market context skipped; FIN_NEWS_SCRAPER_AI_MODEL not set")
         return {}
     as_of = datetime.now(ET_ZONE)
     schema = '{"pulse":"Two-sentence, high-impact intraday summary.","topLong":["TICKER: catalyst"],"topShort":["TICKER: catalyst"]}'
@@ -290,7 +295,7 @@ def _chat(messages, *, model: str | None = None, temperature: float | None = 0.4
             continue
         tried.add(candidate)
         start = time.monotonic()
-        logger.info("chat attempt model=%s source=%s snippet=\"%s\"", candidate, source or "unknown", snippet)
+        _ai_log_info("chat attempt model=%s source=%s snippet=\"%s\"", candidate, source or "unknown", snippet)
         try:
             client = _client()
             kwargs = {"model": candidate, "messages": messages}
@@ -305,7 +310,7 @@ def _chat(messages, *, model: str | None = None, temperature: float | None = 0.4
             res = client.chat.completions.create(**kwargs)
             duration = time.monotonic() - start
             reply = res.choices[0].message.content
-            logger.info(
+            _ai_log_info(
                 "chat success model=%s source=%s duration=%.2fs response=\"%s\"",
                 candidate,
                 source or "unknown",
@@ -659,7 +664,7 @@ def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_ratio
         raw = _perplexity_watchlist_with_rationale(mode, base_tickers)
         tickers, rationale = _parse_watchlist_rationale(raw or "", count)
         if _ai_logging_enabled():
-            logger.info(
+            _ai_log_info(
                 "watchlist rationale parsed mode=%s tickers=%s chars=%s",
                 mode,
                 len(tickers),
@@ -725,7 +730,7 @@ def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_ratio
         config = DESK_CONFIGS["swing" if mode == "swing" else "long"]
         count = config["ticker_count"]
         parsed = _parse_ticker_list(suggestion or "", count)
-        logger.info(
+        _ai_log_info(
             "watchlist parsed mode=%s tickers=%s chars=%s",
             mode,
             len(parsed),
@@ -1180,7 +1185,7 @@ def _perplexity_wealth_payload(
     if not isinstance(data, dict):
         raise ValueError("Perplexity wealth payload must be a JSON object")
     if _ai_logging_enabled():
-        logger.info(
+        _ai_log_info(
             "perplexity wealth payload parsed via %s chars=%s",
             parse_method or "unknown",
             len(cleaned or raw or ""),
@@ -1342,11 +1347,11 @@ def market_tone_and_setups(
         return payload
     fallback_payload = _OPTIONS_DESK_LAST_GOOD.get(key)
     if fallback_payload:
-        logger.info("using last good wealth payload key=%s", key)
+        _ai_log_info("using last good wealth payload key=%s", key)
         return fallback_payload
     fallback_payload = _fallback_wealth_payload()
     if fallback_payload:
-        logger.info("using OpenAI wealth fallback payload")
+        _ai_log_info("using OpenAI wealth fallback payload")
         return fallback_payload
     return None
 
@@ -1476,7 +1481,7 @@ def _perplexity_levels_grid(tickers: List[str], model: str) -> list[dict]:
         logger.warning("perplexity levels grid recovered via structured JSON fallback")
         parse_method = "structured_fallback"
     if _ai_logging_enabled():
-        logger.info(
+        _ai_log_info(
             "perplexity levels grid parsed via %s chars=%s",
             parse_method or "unknown",
             len(cleaned or raw or ""),
@@ -1527,7 +1532,7 @@ def market_levels_snapshot(tickers: List[str]) -> Optional[list]:
         return payload
     backup = _LEVELS_LAST_GOOD.get(key)
     if backup:
-        logger.info("using last good levels payload key=%s", key)
+        _ai_log_info("using last good levels payload key=%s", key)
         return backup
     return None
 
@@ -1608,13 +1613,13 @@ def daily_wealth_brief(source: str | None = None) -> dict:
         summary = normalized_note.get("summary") or ""
         if summary and not _looks_like_refusal(summary):
             if _ai_logging_enabled():
-                logger.info("dashboard wealth source=Sonar source_tag=%s", source or "dashboard_wealth")
+                _ai_log_info("dashboard wealth source=Sonar source_tag=%s", source or "dashboard_wealth")
             return normalized_note, True
         # Do not cache the fallback so each dashboard load retries Perplexity until it recovers.
         logger.warning("sonar fallback source=%s reason=market_context_refusal", source or "dashboard_wealth")
         fallback_note = _fallback_market_brief()
         if _ai_logging_enabled():
-            logger.info("dashboard wealth source=OpenAI source_tag=%s", source or "dashboard_wealth")
+            _ai_log_info("dashboard wealth source=OpenAI source_tag=%s", source or "dashboard_wealth")
         return fallback_note, False
     return _cached_brief("wealth_brief", _generate)
 
@@ -1785,14 +1790,14 @@ def _normalize_image_size(model: str, desired: str | None) -> str:
     }
     allowed_sizes = allowed.get(model)
     if allowed_sizes and normalized not in allowed_sizes:
-        logger.info("image size=%s unsupported for model=%s; using 1024x1024", normalized, model)
+        _ai_log_info("image size=%s unsupported for model=%s; using 1024x1024", normalized, model)
         return "1024x1024"
     return normalized
 
 def _generate_image(prompt: str, reference_photo: bytes | None = None) -> Optional[str]:
     requested_size = os.getenv("IMAGE_EDIT_SIZE", "512x512")
     #Kris added temporary logging to debug image generation
-    logger.info(
+    _ai_log_info(
         "image config provider=%s model=%s size=%s",
         _image_edit_provider(),
         os.getenv("OPENAI_IMAGE_EDIT_MODEL"),
@@ -1801,7 +1806,7 @@ def _generate_image(prompt: str, reference_photo: bytes | None = None) -> Option
     display_dim = _size_to_max_dimension(requested_size)
     candidates = list(_image_model_candidates())
     if not candidates:
-        logger.info("image generation skipped; OPENAI_IMAGE_EDIT_MODEL not configured")
+        _ai_log_info("image generation skipped; OPENAI_IMAGE_EDIT_MODEL not configured")
         return None
     client = _client()
     last_error: Exception | None = None
@@ -1814,7 +1819,7 @@ def _generate_image(prompt: str, reference_photo: bytes | None = None) -> Option
             response = None
             use_reference = bool(reference_photo) and _model_supports_edit(model)
             if bool(reference_photo) and not use_reference:
-                logger.info("image model=%s lacks edit support; using prompt-only render", model)
+                _ai_log_info("image model=%s lacks edit support; using prompt-only render", model)
             if use_reference:
                 try:
                     max_dim = server_dim
@@ -1832,7 +1837,7 @@ def _generate_image(prompt: str, reference_photo: bytes | None = None) -> Option
                 except Exception as err:
                     err_text = str(err).lower()
                     if "response_format" in err_text or "unknown parameter" in err_text:
-                        logger.info("image model=%s does not support response_format, retrying", model)
+                        _ai_log_info("image model=%s does not support response_format, retrying", model)
                         response = client.images.generate(**params)
                     else:
                         raise
@@ -2180,7 +2185,7 @@ def _generate_keyai_body_render(
                 model=model,
             )
         if render:
-            logger.info("KeyAI render success provider=%s model=%s", provider, model)
+            _ai_log_info("KeyAI render success provider=%s model=%s", provider, model)
             return render, None
         last_error = error or f"{provider} render unavailable"
         logger.warning(
@@ -2219,7 +2224,7 @@ def generate_body_render(
         base_prompt += " The client " + " and ".join(context_bits) + "."
     prompt = base_prompt
     providers = _image_provider_sequence()
-    logger.info(
+    _ai_log_info(
         "body render request goal=%s level=%s weeks=%s providers=%s with_reference=%s",
         goal,
         level,
@@ -2229,7 +2234,7 @@ def generate_body_render(
     )
     if not providers:
         configured = _image_edit_provider() or "auto"
-        logger.info("No image edit providers configured (IMAGE_EDIT_PROVIDER=%s); returning text preview", configured)
+        _ai_log_info("No image edit providers configured (IMAGE_EDIT_PROVIDER=%s); returning text preview", configured)
         return None, None
     keyai_reason: Optional[str] = None
     openai_reason: Optional[str] = None
@@ -2249,7 +2254,7 @@ def generate_body_render(
                 render = None
                 keyai_error = str(exc)
             if render:
-                logger.info("KeyAI body render success goal=%s level=%s weeks=%s", goal, level, weeks)
+                _ai_log_info("KeyAI body render success goal=%s level=%s weeks=%s", goal, level, weeks)
                 return render, None
             keyai_reason = keyai_error or "KeyAI render unavailable"
             logger.warning(
@@ -2261,7 +2266,7 @@ def generate_body_render(
             )
             continue
         if provider == "openai":
-            logger.info(
+            _ai_log_info(
                 "OpenAI body render attempt goal=%s level=%s weeks=%s reference=%s",
                 goal,
                 level,
@@ -2272,7 +2277,7 @@ def generate_body_render(
             if render:
                 if keyai_reason:
                     return render, f"{keyai_reason}. Showing OpenAI fallback preview."
-                logger.info("OpenAI body render success goal=%s level=%s weeks=%s", goal, level, weeks)
+                _ai_log_info("OpenAI body render success goal=%s level=%s weeks=%s", goal, level, weeks)
                 return render, None
             openai_reason = "OpenAI render unavailable"
             logger.warning(

@@ -1068,8 +1068,11 @@ def _perplexity_wealth_payload(
     try:
         data = json.loads(cleaned)
     except Exception as exc:
+        snippet = (cleaned or raw or "")[:240]
+        logger.warning("perplexity wealth payload parse failed; trying fallback snippet=%r", snippet)
         data = _extract_structured_json_block(cleaned)
         if not isinstance(data, dict):
+            logger.warning("perplexity wealth payload fallback failed; snippet=%r", snippet)
             raise ValueError(f"Perplexity wealth payload not valid JSON: {exc}") from exc
         logger.warning("perplexity wealth payload recovered via structured JSON fallback")
     if not isinstance(data, dict):
@@ -1258,12 +1261,15 @@ def _perplexity_levels_grid(tickers: List[str], model: str) -> list[dict]:
     try:
         data = json.loads(cleaned)
     except Exception as exc:
+        snippet = (cleaned or raw or "")[:240]
+        logger.warning("perplexity levels grid parse failed; trying fallback snippet=%r", snippet)
         data = _extract_structured_json_block(cleaned)
         if isinstance(data, dict):
             levels = data.get("levels")
             if isinstance(levels, list):
                 data = levels
         if not isinstance(data, list):
+            logger.warning("perplexity levels grid fallback failed; snippet=%r", snippet)
             raise ValueError(f"Perplexity levels grid invalid JSON: {exc}") from exc
         logger.warning("perplexity levels grid recovered via structured JSON fallback")
     if not isinstance(data, list):

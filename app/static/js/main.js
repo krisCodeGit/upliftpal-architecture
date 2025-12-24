@@ -1177,12 +1177,7 @@ const hydrateVision = () => {
   };
   const renderAnalyzing = () => {
     if (status) status.hidden = false;
-    renderStatus(`
-      <div class="pal-chat-spinner">
-        <div class="spinner-border spinner-border-sm" role="status"></div>
-        <span>🟡 Analyzing your photo and projecting your future appearance…</span>
-      </div>
-    `);
+    renderStatus("");
   };
   const renderError = (message) => {
     const fallback =

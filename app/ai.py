@@ -157,6 +157,10 @@ def _perplexity_chat(messages: list[dict], *, model: str | None = None, temperat
             raise
     return _perplexity_extract_text(body)
 
+def _ai_logging_enabled() -> bool:
+    value = os.getenv("AI_LOGGING_ENABLED", "").strip().lower()
+    return value in {"1", "true", "yes", "on"}
+
 def _perplexity_market_context(source: str | None = None) -> dict:
     configured_model = (os.getenv("FIN_NEWS_SCRAPER_AI_MODEL") or "").strip()
     if not configured_model:
@@ -1066,38 +1070,104 @@ def _perplexity_wealth_payload(
     ]
     raw = _perplexity_chat(messages, model=model, temperature=0.25, source="wealth_tone_payload")
     cleaned = _clean_json_text(raw)
+    def _repair_json_text(text: str) -> str:
+        if not text:
+            return text
+        stack = []
+        in_string = False
+        escape = False
+        last_quote_index = None
+        for idx, char in enumerate(text):
+            if in_string:
+                if escape:
+                    escape = False
+                elif char == "\\":
+                    escape = True
+                elif char == '"':
+                    in_string = False
+                    last_quote_index = idx
+                continue
+            if char == '"':
+                in_string = True
+                last_quote_index = idx
+                continue
+            if char in "{[":
+                stack.append(char)
+                continue
+            if char in "}]" and stack:
+                stack.pop()
+        repaired = text
+        if in_string and last_quote_index is not None:
+            repaired = repaired[: last_quote_index + 1]
+        if stack:
+            closers = "".join("}" if opener == "{" else "]" for opener in reversed(stack))
+            repaired += closers
+        return repaired
+
     def _try_parse_payload(text: str):
         if not text:
-            return None
+            return None, None
         sanitized = re.sub(r",\s*([}\]])", r"\1", text)
-        for candidate in (text, sanitized):
+        repaired = _repair_json_text(text)
+        repaired_sanitized = re.sub(r",\s*([}\]])", r"\1", repaired)
+        for candidate, label in (
+            (text, "json"),
+            (sanitized, "json_sanitized"),
+            (repaired, "json_repaired"),
+            (repaired_sanitized, "json_repaired_sanitized"),
+        ):
             try:
-                return json.loads(candidate)
+                return json.loads(candidate), label
             except Exception:
                 continue
         last_end = max(text.rfind("}"), text.rfind("]"))
         if last_end > 0:
             snippet = text[: last_end + 1]
-            snippet = re.sub(r",\s*([}\]])", r"\1", snippet)
-            try:
-                return json.loads(snippet)
-            except Exception:
-                pass
-        return None
+            for candidate, label in (
+                (snippet, "json_truncated"),
+                (_repair_json_text(snippet), "json_truncated_repaired"),
+            ):
+                candidate = re.sub(r",\s*([}\]])", r"\1", candidate)
+                try:
+                    return json.loads(candidate), label
+                except Exception:
+                    pass
+        return None, None
     try:
-        data = _try_parse_payload(cleaned)
+        data, parse_method = _try_parse_payload(cleaned)
         if data is None:
             raise ValueError("primary parse failed")
     except Exception as exc:
-        snippet = (cleaned or raw or "")[:240]
-        logger.warning("perplexity wealth payload parse failed; trying fallback snippet=%r", snippet)
+        raw_text = cleaned or raw or ""
+        snippet = raw_text[:1200]
+        if _ai_logging_enabled():
+            logger.warning(
+                "perplexity wealth payload parse failed; trying fallback chars=%s snippet=%r",
+                len(raw_text),
+                snippet,
+            )
+        else:
+            logger.warning(
+                "perplexity wealth payload parse failed; trying fallback chars=%s",
+                len(raw_text),
+            )
         data = _extract_structured_json_block(cleaned) or _extract_structured_json_block(raw or "")
         if not isinstance(data, dict):
-            logger.warning("perplexity wealth payload fallback failed; snippet=%r", snippet)
+            if _ai_logging_enabled():
+                logger.warning("perplexity wealth payload fallback failed; snippet=%r", snippet)
+            else:
+                logger.warning("perplexity wealth payload fallback failed")
             raise ValueError(f"Perplexity wealth payload not valid JSON: {exc}") from exc
         logger.warning("perplexity wealth payload recovered via structured JSON fallback")
+        parse_method = "structured_fallback"
     if not isinstance(data, dict):
         raise ValueError("Perplexity wealth payload must be a JSON object")
+    if _ai_logging_enabled():
+        logger.info(
+            "perplexity wealth payload parsed via %s chars=%s",
+            parse_method or "unknown",
+            len(cleaned or raw or ""),
+        )
     data.setdefault("summary", "")
     data.setdefault("tape", data.get("entries") or [])
     data.setdefault("setups", [])
@@ -1288,31 +1358,87 @@ def _perplexity_levels_grid(tickers: List[str], model: str) -> list[dict]:
     ]
     raw = _perplexity_chat(messages, model=model, temperature=0.2, source="wealth_levels_grid")
     cleaned = _clean_json_text(raw)
+    def _repair_json_text(text: str) -> str:
+        if not text:
+            return text
+        stack = []
+        in_string = False
+        escape = False
+        last_quote_index = None
+        for idx, char in enumerate(text):
+            if in_string:
+                if escape:
+                    escape = False
+                elif char == "\\":
+                    escape = True
+                elif char == '"':
+                    in_string = False
+                    last_quote_index = idx
+                continue
+            if char == '"':
+                in_string = True
+                last_quote_index = idx
+                continue
+            if char in "{[":
+                stack.append(char)
+                continue
+            if char in "}]" and stack:
+                stack.pop()
+        repaired = text
+        if in_string and last_quote_index is not None:
+            repaired = repaired[: last_quote_index + 1]
+        if stack:
+            closers = "".join("}" if opener == "{" else "]" for opener in reversed(stack))
+            repaired += closers
+        return repaired
+
     def _try_parse_levels(text: str):
         if not text:
-            return None
+            return None, None
         sanitized = re.sub(r",\s*([}\]])", r"\1", text)
-        for candidate in (text, sanitized):
+        repaired = _repair_json_text(text)
+        repaired_sanitized = re.sub(r",\s*([}\]])", r"\1", repaired)
+        for candidate, label in (
+            (text, "json"),
+            (sanitized, "json_sanitized"),
+            (repaired, "json_repaired"),
+            (repaired_sanitized, "json_repaired_sanitized"),
+        ):
             try:
-                return json.loads(candidate)
+                return json.loads(candidate), label
             except Exception:
                 continue
         last_end = max(text.rfind("}"), text.rfind("]"))
         if last_end > 0:
             snippet = text[: last_end + 1]
-            snippet = re.sub(r",\s*([}\]])", r"\1", snippet)
-            try:
-                return json.loads(snippet)
-            except Exception:
-                pass
-        return None
+            for candidate, label in (
+                (snippet, "json_truncated"),
+                (_repair_json_text(snippet), "json_truncated_repaired"),
+            ):
+                candidate = re.sub(r",\s*([}\]])", r"\1", candidate)
+                try:
+                    return json.loads(candidate), label
+                except Exception:
+                    pass
+        return None, None
     try:
-        data = _try_parse_levels(cleaned)
+        data, parse_method = _try_parse_levels(cleaned)
         if data is None:
             raise ValueError("primary parse failed")
     except Exception as exc:
-        snippet = (cleaned or raw or "")[:240]
-        logger.warning("perplexity levels grid parse failed; trying fallback snippet=%r", snippet)
+        raw_text = cleaned or raw or ""
+        snippet = raw_text[:1200]
+        if _ai_logging_enabled():
+            logger.warning(
+                "perplexity levels grid parse failed; trying fallback chars=%s snippet=%r",
+                len(raw_text),
+                snippet,
+            )
+        else:
+            logger.warning(
+                "perplexity levels grid parse failed; trying fallback chars=%s",
+                len(raw_text),
+            )
         data = _extract_structured_json_block(cleaned) or _extract_structured_json_block(raw or "")
         if isinstance(data, dict):
             levels = data.get("levels")
@@ -1325,9 +1451,19 @@ def _perplexity_levels_grid(tickers: List[str], model: str) -> list[dict]:
                     if isinstance(v, dict)
                 ]
         if not isinstance(data, list):
-            logger.warning("perplexity levels grid fallback failed; snippet=%r", snippet)
+            if _ai_logging_enabled():
+                logger.warning("perplexity levels grid fallback failed; snippet=%r", snippet)
+            else:
+                logger.warning("perplexity levels grid fallback failed")
             raise ValueError(f"Perplexity levels grid invalid JSON: {exc}") from exc
         logger.warning("perplexity levels grid recovered via structured JSON fallback")
+        parse_method = "structured_fallback"
+    if _ai_logging_enabled():
+        logger.info(
+            "perplexity levels grid parsed via %s chars=%s",
+            parse_method or "unknown",
+            len(cleaned or raw or ""),
+        )
     if not isinstance(data, list):
         raise ValueError("Perplexity levels grid must return a JSON array")
     cleaned = []

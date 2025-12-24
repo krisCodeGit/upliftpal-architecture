@@ -1,76 +1,13 @@
-2025-12-24 14:01:51,317 INFO [upliftpal] AI logging enabled. Writing to /home/ubuntu/upliftpal-mvp/logs/app.log
-2025-12-24 14:01:51,338 INFO [upliftpal] AI logging enabled. Writing to /home/ubuntu/upliftpal-mvp/logs/app.log
-2025-12-24 14:01:51,344 INFO [upliftpal] AI logging enabled. Writing to /home/ubuntu/upliftpal-mvp/logs/app.log
-2025-12-24 14:01:59,824 INFO [upliftpal.health] AI call start func=generate_workout args=('bulk', 'intermediate', 30)
-2025-12-24 14:01:59,825 INFO [upliftpal.ai] chat attempt model=gpt-4o-mini source=unknown snippet="Create a 30-minute workout for goal=bulk, level=intermediate. Allow light equipment (bands/dumbbells). Format as 6-9 concise lines with short section labels (Wa"
-2025-12-24 14:01:59,851 INFO [upliftpal.health] AI call start func=generate_mind_reset args=('energy', 5)
-2025-12-24 14:01:59,852 INFO [upliftpal.ai] chat attempt model=gpt-4o-mini source=unknown snippet="Create a 5-minute Mind Reset exercise focused on energy boost and mental activation. Target: busy professionals at their desk (no equipment needed, office-frien"
-2025-12-24 14:02:05,661 INFO [upliftpal.ai] chat success model=gpt-4o-mini source=unknown duration=5.81s response="### ☀️ 5-Minute Mind Reset  🌬️ **Deep Breathing**   Close your eyes and take a deep breath in through your nose for a count of 4. Hold for 4 seconds, then exhale slowly through your mouth for a count "
-2025-12-24 14:02:05,661 INFO [upliftpal.health] AI call success func=generate_mind_reset
-2025-12-24 14:02:05,781 INFO [upliftpal.ai] chat success model=gpt-4o-mini source=unknown duration=5.96s response="**30-Minute Bulk Workout 💪**  **Warmup (5 min) 🔥**   - Jumping Jacks: 1 min   - Arm Circles: 1 min (30s forward, 30s backward)   - Bodyweight Squats: 1 min   - Dynamic Lunges: 1 min   - High Knees: 1 "
-2025-12-24 14:02:05,781 INFO [upliftpal.health] AI call success func=generate_workout
-2025-12-24 14:03:57,662 INFO [upliftpal.ai] perplexity request model=sonar source=unknown
-2025-12-24 14:04:00,626 INFO [upliftpal.ai] chat attempt model=gpt-4o-mini source=unknown snippet="Return JSON exactly matching {"tip":"One short micro-action users can try now.","extra":"One hype or clever bonus action line.","stat":"A surprising or screensh"
-2025-12-24 14:04:00,786 INFO [upliftpal.ai] chat attempt model=gpt-4o-mini source=dashboard_health snippet="Return JSON exactly matching {"tip":"One short micro-action users can try now.","extra":"One hype or clever bonus action line.","stat":"A surprising or screensh"
-2025-12-24 14:04:04,130 INFO [upliftpal.ai] chat success model=gpt-4o-mini source=unknown duration=3.50s response="```json {   "tip": "Try a 5-minute mobility snack right now—grab a wall and stretch out your hips! Your body will thank you.",   "extra": "Unlock those tight hips and boost your energy instantly!",   "
-2025-12-24 14:04:05,141 INFO [upliftpal.ai] chat success model=gpt-4o-mini source=dashboard_health duration=4.35s response="```json {   "tip": "Try a 5-minute mobility snack: stand up, reach for the sky, and then touch your toes. Repeat 3 times!",   "extra": "Your body will thank you—let’s keep it loose!",   "stat": "Just "
-2025-12-24 14:04:20,057 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_watchlist_swing
-2025-12-24 14:04:20,057 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_watchlist_long_rationale
-2025-12-24 14:04:23,145 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_tone_payload
-2025-12-24 14:04:27,171 WARNING [upliftpal.ai] perplexity wealth payload parse failed; trying fallback snippet='{\n  "summary": "Risk-on chop with semis leading on AI capex hype, financials lagging amid rate fears. NVDA MSFT dominate flows, TSLA mixed on analyst splits, holiday thin volume caps upside.",\n  "tape": [\n    {"ticker": "NVDA", "bias": "bul'
-2025-12-24 14:04:27,171 WARNING [upliftpal.ai] perplexity wealth payload fallback failed; snippet='{\n  "summary": "Risk-on chop with semis leading on AI capex hype, financials lagging amid rate fears. NVDA MSFT dominate flows, TSLA mixed on analyst splits, holiday thin volume caps upside.",\n  "tape": [\n    {"ticker": "NVDA", "bias": "bul'
-2025-12-24 14:04:27,171 WARNING [upliftpal.ai] perplexity wealth payload failed: Perplexity wealth payload not valid JSON: Unterminated string starting at: line 13 column 58 (char 1205)
-2025-12-24 14:04:27,171 INFO [upliftpal.ai] chat attempt model=gpt-4o-mini source=unknown snippet="Today is Wednesday, December 24, 2025 at 09:04 AM ET. Return JSON exactly matching {"summary":"Two-sentence actionable intraday read.","levels":{"SPY":{"upside""
-2025-12-24 14:04:30,228 INFO [upliftpal.ai] chat success model=gpt-4o-mini source=unknown duration=3.06s response="```json {   "summary": "U.S. markets are currently showing strength in tech stocks, driven by positive earnings reports from major players. The overall sentiment is buoyed by strong consumer spending "
-2025-12-24 14:04:30,229 INFO [upliftpal.ai] using OpenAI wealth fallback payload
-2025-12-24 14:04:30,229 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_levels_grid
-2025-12-24 14:04:55,279 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_watchlist_swing
-2025-12-24 14:04:57,240 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_tone_payload
-2025-12-24 14:05:01,599 WARNING [upliftpal.ai] perplexity wealth payload parse failed; trying fallback snippet='{"summary":"Risk-on chop with semis leading on AI capex hype, financials lagging amid rate fears. NVDA MSFT firm, TSLA mixed on analyst splits, SPY QQQ grinding higher.","tape":[{"ticker":"NVDA","bias":"bullish","score":78,"note":"AI leader'
-2025-12-24 14:05:01,600 WARNING [upliftpal.ai] perplexity wealth payload fallback failed; snippet='{"summary":"Risk-on chop with semis leading on AI capex hype, financials lagging amid rate fears. NVDA MSFT firm, TSLA mixed on analyst splits, SPY QQQ grinding higher.","tape":[{"ticker":"NVDA","bias":"bullish","score":78,"note":"AI leader'
-2025-12-24 14:05:01,600 WARNING [upliftpal.ai] perplexity wealth payload failed: Perplexity wealth payload not valid JSON: Unterminated string starting at: line 1 column 1306 (char 1305)
-2025-12-24 14:05:01,600 INFO [upliftpal.ai] chat attempt model=gpt-4o-mini source=unknown snippet="Today is Wednesday, December 24, 2025 at 09:05 AM ET. Return JSON exactly matching {"summary":"Two-sentence actionable intraday read.","levels":{"SPY":{"upside""
-2025-12-24 14:05:05,043 INFO [upliftpal.ai] chat success model=gpt-4o-mini source=unknown duration=3.44s response="```json {   "summary": "U.S. markets are opening slightly higher as investors react positively to stronger-than-expected retail sales data. However, caution remains as traders await key inflation repo"
-2025-12-24 14:05:05,043 INFO [upliftpal.ai] using OpenAI wealth fallback payload
-2025-12-24 14:05:17,879 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_watchlist_swing
-2025-12-24 14:05:17,879 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_watchlist_long_rationale
-2025-12-24 14:05:22,692 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_watchlist_long_rationale
-2025-12-24 14:05:24,997 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_tone_payload
-2025-12-24 14:05:28,778 WARNING [upliftpal.ai] perplexity wealth payload parse failed; trying fallback snippet='{\n  "summary": "Risk-on chop into holiday thin volume with GDP beat fueling semis lead. SPY holds firm above VWAP, laggards in energy; NVDA, MSFT catalysts on AI flows.",\n  "tape": [\n    {"ticker": "SPY", "bias": "bullish", "score": 74, "no'
-2025-12-24 14:05:28,778 WARNING [upliftpal.ai] perplexity wealth payload fallback failed; snippet='{\n  "summary": "Risk-on chop into holiday thin volume with GDP beat fueling semis lead. SPY holds firm above VWAP, laggards in energy; NVDA, MSFT catalysts on AI flows.",\n  "tape": [\n    {"ticker": "SPY", "bias": "bullish", "score": 74, "no'
-2025-12-24 14:05:28,778 WARNING [upliftpal.ai] perplexity wealth payload failed: Perplexity wealth payload not valid JSON: Expecting ',' delimiter: line 13 column 181 (char 1198)
-2025-12-24 14:05:28,778 INFO [upliftpal.ai] chat attempt model=gpt-4o-mini source=unknown snippet="Today is Wednesday, December 24, 2025 at 09:05 AM ET. Return JSON exactly matching {"summary":"Two-sentence actionable intraday read.","levels":{"SPY":{"upside""
-2025-12-24 14:05:32,899 INFO [upliftpal.ai] chat success model=gpt-4o-mini source=unknown duration=4.12s response="```json {   "summary": "U.S. markets are showing a bullish trend in early trading, driven by strong retail sales data released yesterday. Increased buying interest in tech stocks is contributing to th"
-2025-12-24 14:05:32,899 INFO [upliftpal.ai] using OpenAI wealth fallback payload
-2025-12-24 14:05:36,477 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_watchlist_swing
-2025-12-24 14:05:36,478 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_watchlist_long_rationale
-2025-12-24 14:06:44,213 INFO [upliftpal.health] AI call start func=generate_mind_reset args=('energy', 5)
-2025-12-24 14:06:44,214 INFO [upliftpal.ai] chat attempt model=gpt-4o-mini source=unknown snippet="Create a 5-minute Mind Reset exercise focused on energy boost and mental activation. Target: busy professionals at their desk (no equipment needed, office-frien"
-2025-12-24 14:06:44,214 INFO [upliftpal.health] AI call start func=generate_workout args=('bulk', 'intermediate', 30)
-2025-12-24 14:06:44,214 INFO [upliftpal.ai] chat attempt model=gpt-4o-mini source=unknown snippet="Create a 30-minute workout for goal=bulk, level=intermediate. Allow light equipment (bands/dumbbells). Format as 6-9 concise lines with short section labels (Wa"
-2025-12-24 14:06:49,732 INFO [upliftpal.ai] chat success model=gpt-4o-mini source=unknown duration=5.52s response="**🏋️‍♂️ 30-Minute Bulk Workout**  **Warmup (5 min)**   - Jumping Jacks: 1 min   - Arm Circles: 1 min   - Bodyweight Squats: 1 min   - Lunges: 1 min   - High Knees: 1 min    **Main (20 min)**   *Circui"
-2025-12-24 14:06:49,732 INFO [upliftpal.health] AI call success func=generate_workout
-2025-12-24 14:06:51,445 INFO [upliftpal.ai] chat success model=gpt-4o-mini source=unknown duration=7.23s response="### 🌟 5-Minute Mind Reset  🧘‍♂️ **Deep Breathing**   Sit up straight and take a deep breath in through your nose for a count of 4.   Hold for a count of 4, then exhale slowly through your mouth for a "
-2025-12-24 14:06:51,445 INFO [upliftpal.health] AI call success func=generate_mind_reset
-2025-12-24 14:25:45,883 INFO [upliftpal.health] AI call start func=generate_workout args=('bulk', 'intermediate', 30)
-2025-12-24 14:25:45,883 INFO [upliftpal.ai] chat attempt model=gpt-4o-mini source=unknown snippet="Create a 30-minute workout for goal=bulk, level=intermediate. Allow light equipment (bands/dumbbells). Format as 6-9 concise lines with short section labels (Wa"
-2025-12-24 14:25:45,889 INFO [upliftpal.health] AI call start func=generate_mind_reset args=('energy', 5)
-2025-12-24 14:25:45,889 INFO [upliftpal.ai] chat attempt model=gpt-4o-mini source=unknown snippet="Create a 5-minute Mind Reset exercise focused on energy boost and mental activation. Target: busy professionals at their desk (no equipment needed, office-frien"
-2025-12-24 14:25:51,503 INFO [upliftpal.ai] chat success model=gpt-4o-mini source=unknown duration=5.62s response="**💪 30-Minute Bulk Workout**  **🔄 Warmup (5 mins)**   - Jumping Jacks: 1 min   - Arm Circles: 1 min   - Bodyweight Squats: 1 min   - Dynamic Lunges: 1 min   - High Knees: 1 min    **🏋️ Main (20 mins)*"
-2025-12-24 14:25:51,503 INFO [upliftpal.health] AI call success func=generate_workout
-2025-12-24 14:25:52,383 INFO [upliftpal.ai] chat success model=gpt-4o-mini source=unknown duration=6.49s response="### ☀️ 5-Minute Mind Reset  🧘‍♂️ **Deep Breathing**   Close your eyes and take a deep breath in through your nose for a count of 4, hold for 4, then exhale slowly through your mouth for a count of 6. "
-2025-12-24 14:25:52,383 INFO [upliftpal.health] AI call success func=generate_mind_reset
-2025-12-24 14:51:45,356 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_watchlist_swing
-2025-12-24 14:52:14,999 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_watchlist_swing
-2025-12-24 14:52:14,999 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_tone_payload
-2025-12-24 14:52:20,093 WARNING [upliftpal.ai] perplexity wealth payload parse failed; trying fallback snippet='{"summary":"Risk-on flows dominate with holiday thin volume and strong GDP print. Tech leads semis higher, energy lags; NVDA TSLA catalyst on AI semis rotation.","tape":[{"ticker":"SPY","bias":"bullish","score":78,"note":"Structurally bulli'
-2025-12-24 14:52:20,093 WARNING [upliftpal.ai] perplexity wealth payload fallback failed; snippet='{"summary":"Risk-on flows dominate with holiday thin volume and strong GDP print. Tech leads semis higher, energy lags; NVDA TSLA catalyst on AI semis rotation.","tape":[{"ticker":"SPY","bias":"bullish","score":78,"note":"Structurally bulli'
-2025-12-24 14:52:20,093 WARNING [upliftpal.ai] perplexity wealth payload failed: Perplexity wealth payload not valid JSON: Unterminated string starting at: line 1 column 1301 (char 1300)
-2025-12-24 14:52:20,093 INFO [upliftpal.ai] chat attempt model=gpt-4o-mini source=unknown snippet="Today is Wednesday, December 24, 2025 at 09:52 AM ET. Return JSON exactly matching {"summary":"Two-sentence actionable intraday read.","levels":{"SPY":{"upside""
-2025-12-24 14:52:24,200 INFO [upliftpal.ai] chat success model=gpt-4o-mini source=unknown duration=4.11s response="```json {   "summary": "U.S. markets are showing a bullish trend this morning, driven by strong retail earnings and positive consumer sentiment data. However, caution is warranted as volatility remain"
-2025-12-24 14:52:24,200 INFO [upliftpal.ai] using OpenAI wealth fallback payload
-2025-12-24 14:52:24,200 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_levels_grid
-2025-12-24 14:52:27,465 WARNING [upliftpal.ai] perplexity levels grid parse failed; trying fallback snippet="I can't produce the requested JSON because I cannot confidently verify real-time spot prices for all requested tickers from the provided search results within the last 24 hours. The prompt requires confirming each ticker's current U.S. trad"
-2025-12-24 14:52:27,465 WARNING [upliftpal.ai] perplexity levels grid fallback failed; snippet="I can't produce the requested JSON because I cannot confidently verify real-time spot prices for all requested tickers from the provided search results within the last 24 hours. The prompt requires confirming each ticker's current U.S. trad"
-2025-12-24 14:52:27,465 WARNING [upliftpal.ai] perplexity levels grid failed: Perplexity levels grid invalid JSON: Expecting value: line 1 column 1 (char 0)
-2025-12-24 14:52:27,465 INFO [upliftpal.ai] using last good levels payload key=NVDA,TSLA,MSFT,SPY,QQQ
+2025-12-24 15:05:50,596 INFO [upliftpal] AI logging enabled. Writing to /home/ubuntu/upliftpal-mvp/logs/app.log
+2025-12-24 15:05:50,598 INFO [upliftpal] AI logging enabled. Writing to /home/ubuntu/upliftpal-mvp/logs/app.log
+2025-12-24 15:05:50,602 INFO [upliftpal] AI logging enabled. Writing to /home/ubuntu/upliftpal-mvp/logs/app.log
+2025-12-24 15:06:02,202 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_watchlist_swing
+2025-12-24 15:06:02,203 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_watchlist_long_rationale
+2025-12-24 15:06:40,063 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_tone_payload
+2025-12-24 15:06:47,991 WARNING [upliftpal.ai] perplexity wealth payload parse failed; trying fallback snippet='{"summary":"Risk-on tape this morning with semiconductors and mega-cap AI names leading; energy and regional banks lag amid softer crude and muted rate headlines. Primary catalysts: strong tape flows into NVDA/MSFT/QQQ and holiday-thin liqu'
+2025-12-24 15:06:47,992 WARNING [upliftpal.ai] perplexity wealth payload fallback failed; snippet='{"summary":"Risk-on tape this morning with semiconductors and mega-cap AI names leading; energy and regional banks lag amid softer crude and muted rate headlines. Primary catalysts: strong tape flows into NVDA/MSFT/QQQ and holiday-thin liqu'
+2025-12-24 15:06:47,992 WARNING [upliftpal.ai] perplexity wealth payload failed: Perplexity wealth payload not valid JSON: primary parse failed
+2025-12-24 15:06:47,992 INFO [upliftpal.ai] chat attempt model=gpt-4o-mini source=unknown snippet="Today is Wednesday, December 24, 2025 at 10:06 AM ET. Return JSON exactly matching {"summary":"Two-sentence actionable intraday read.","levels":{"SPY":{"upside""
+2025-12-24 15:06:51,701 INFO [upliftpal.ai] chat success model=gpt-4o-mini source=unknown duration=3.71s response="```json {   "summary": "U.S. markets are trending upward this morning, driven by positive earnings reports from key tech companies. Strong buying interest in consumer discretionary stocks is supportin"
+2025-12-24 15:06:51,701 INFO [upliftpal.ai] using OpenAI wealth fallback payload
+2025-12-24 15:06:51,701 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_levels_grid

@@ -670,6 +670,8 @@ def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_ratio
                 len(tickers),
                 len(raw or ""),
             )
+            if raw and tickers:
+                _ai_log_info("watchlist source=Sonar mode=%s rationale=true", mode)
         if raw and not tickers:
             logger.warning("watchlist parse filtered_all source=wealth_watchlist_%s_rationale", mode)
         if not tickers:
@@ -688,12 +690,15 @@ def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_ratio
                 for ticker in tickers[:count]
             ]
             raw = suggestion
+            if _ai_logging_enabled() and tickers:
+                _ai_log_info("watchlist source=Sonar mode=%s rationale=fallback", mode)
         payload = {"tickers": tickers[:count], "rationale": rationale[:count], "raw": raw}
         _WATCHLIST_CACHE[key] = (now, payload)
         return payload
     suggestion = _perplexity_watchlist(mode, base_tickers)
     if not suggestion:
         logger.warning("sonar fallback source=wealth_watchlist_%s reason=no_sonar_response", mode)
+        used_openai = True
         focus = ", ".join(t.upper() for t in base_tickers[:8])
         system = (
             "You are a portfolio assistant generating a concise list of liquid US equities/ETFs. "
@@ -725,6 +730,8 @@ def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_ratio
             frequency_penalty=config["frequency_penalty"],
             source=f"wealth_watchlist_{mode}_openai_fallback",
         )
+    else:
+        used_openai = False
     _WATCHLIST_CACHE[key] = (now, suggestion)
     if _ai_logging_enabled():
         config = DESK_CONFIGS["swing" if mode == "swing" else "long"]
@@ -735,6 +742,11 @@ def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_ratio
             mode,
             len(parsed),
             len(suggestion or ""),
+        )
+        _ai_log_info(
+            "watchlist source=%s mode=%s",
+            "OpenAI" if used_openai else "Sonar",
+            mode,
         )
     return suggestion
 
@@ -1344,14 +1356,16 @@ def market_tone_and_setups(
     if payload:
         _OPTIONS_DESK_CACHE[key] = (now, payload)
         _OPTIONS_DESK_LAST_GOOD[key] = payload
+        if _ai_logging_enabled():
+            _ai_log_info("wealth options source=Sonar key=%s", key)
         return payload
     fallback_payload = _OPTIONS_DESK_LAST_GOOD.get(key)
     if fallback_payload:
-        _ai_log_info("using last good wealth payload key=%s", key)
+        _ai_log_info("wealth options source=Cache key=%s", key)
         return fallback_payload
     fallback_payload = _fallback_wealth_payload()
     if fallback_payload:
-        _ai_log_info("using OpenAI wealth fallback payload")
+        _ai_log_info("wealth options source=OpenAI key=%s", key)
         return fallback_payload
     return None
 
@@ -1529,10 +1543,12 @@ def market_levels_snapshot(tickers: List[str]) -> Optional[list]:
     if payload:
         _LEVELS_CACHE[key] = (now, payload)
         _LEVELS_LAST_GOOD[key] = payload
+        if _ai_logging_enabled():
+            _ai_log_info("wealth levels source=Sonar key=%s", key)
         return payload
     backup = _LEVELS_LAST_GOOD.get(key)
     if backup:
-        _ai_log_info("using last good levels payload key=%s", key)
+        _ai_log_info("wealth levels source=Cache key=%s", key)
         return backup
     return None
 

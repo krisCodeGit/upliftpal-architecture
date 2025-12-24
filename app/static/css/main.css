@@ -1188,20 +1188,55 @@ textarea.form-control{ min-height:90px; }
   display:inline-flex;
   align-items:center;
   gap:.35rem;
-  animation:sectionRefreshSpin 1s linear infinite;
 }
 @keyframes sectionRefreshSpin{
   to{ transform:rotate(360deg); }
 }
-.wealth-shell .ai-refresh-spinner{
-  display:none;
-  width:.85rem;
-  height:.85rem;
-  color:#c46e16;
+.refresh-logo,
+.ai-refresh-logo{
+  width:1.6rem;
+  height:1.6rem;
+  border-radius:0;
+  background-image:url("../img/upliftpal_logo_icon.jpg");
+  background-size:cover;
+  background-position:center;
+  opacity:1;
+  display:inline-block;
+  flex-shrink:0;
+  position:relative;
+}
+.refresh-logo::before,
+.ai-refresh-logo::before{
+  content:"";
+  position:absolute;
+  inset:.15rem;
+  border-radius:50%;
+  border:2px solid rgba(247,165,63,.45);
+  border-top-color:rgba(247,165,63,.95);
+  opacity:.9;
+}
+.wealth-shell .ai-refresh-logo{
+  display:inline-block;
+}
+.wealth-shell .ai-refresh-wrap.is-loading .ai-refresh-logo{
   animation:aiRefreshSpin 1s linear infinite;
 }
-.wealth-shell .ai-refresh-wrap.is-loading .ai-refresh-spinner{
-  display:inline-block;
+.wealth-shell .section-refresh-link{
+  display:inline-flex;
+  align-items:center;
+  gap:.35rem;
+}
+.wealth-shell .section-refresh-link.is-loading .refresh-logo{
+  animation:sectionRefreshSpin 1s linear infinite;
+}
+
+.refresh-button{
+  display:inline-flex;
+  align-items:center;
+  gap:.5rem;
+}
+.refresh-button.is-loading .refresh-logo{
+  animation:sectionRefreshSpin 1s linear infinite;
 }
 .wealth-shell .ai-refresh-wrap.is-loading .ai-refresh-link{
   opacity:.7;
@@ -1666,6 +1701,9 @@ textarea.form-control{ min-height:90px; }
   align-items:center;
   gap:.5rem;
   color:var(--muted);
+}
+.pal-chat-spinner .refresh-logo{
+  animation:aiRefreshSpin 1s linear infinite;
 }
 
 .visually-hidden{

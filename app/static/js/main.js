@@ -186,6 +186,8 @@ const attachForms = () => {
   if (macroForm) {
     macroForm.addEventListener("submit", async (event) => {
       event.preventDefault();
+      const submitBtn = macroForm.querySelector(".refresh-button");
+      if (submitBtn) submitBtn.classList.add("is-loading");
       const fd = new FormData(macroForm);
       const res = await fetch(macroForm.action, { method: "POST", body: fd });
       let data = {};
@@ -198,6 +200,7 @@ const attachForms = () => {
         if (macroTarget) {
           macroTarget.innerHTML = `<span class="microcopy text-warning">${data.error || "Unable to refresh macros right now."}</span>`;
         }
+        if (submitBtn) submitBtn.classList.remove("is-loading");
         return;
       }
       renderMacroResult(macroTarget, data);
@@ -205,6 +208,7 @@ const attachForms = () => {
       if (insight) {
         insight.textContent = data.insight || "";
       }
+      if (submitBtn) submitBtn.classList.remove("is-loading");
     });
   }
 
@@ -749,7 +753,8 @@ const initSectionLoaders = () => {
           <p class="microcopy mb-0 text-muted d-flex align-items-center gap-2">
             <span>Syncing module...</span>
             <button type="button" class="btn btn-link btn-sm p-0 section-refresh-link" data-role="section-refresh">
-              🔄 Refresh
+              <span class="refresh-logo" aria-hidden="true"></span>
+              Refresh
             </button>
           </p>
         `;
@@ -1361,7 +1366,7 @@ const initPalChat = () => {
   const renderStatus = (text) => {
     output.innerHTML = `
       <div class="pal-chat-spinner">
-        <div class="spinner-border spinner-border-sm" role="status"></div>
+        <span class="refresh-logo" aria-hidden="true"></span>
         <span>${text}</span>
       </div>`;
   };

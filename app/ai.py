@@ -658,6 +658,13 @@ def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_ratio
         count = config["ticker_count"]
         raw = _perplexity_watchlist_with_rationale(mode, base_tickers)
         tickers, rationale = _parse_watchlist_rationale(raw or "", count)
+        if _ai_logging_enabled():
+            logger.info(
+                "watchlist rationale parsed mode=%s tickers=%s chars=%s",
+                mode,
+                len(tickers),
+                len(raw or ""),
+            )
         if raw and not tickers:
             logger.warning("watchlist parse filtered_all source=wealth_watchlist_%s_rationale", mode)
         if not tickers:
@@ -714,6 +721,16 @@ def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_ratio
             source=f"wealth_watchlist_{mode}_openai_fallback",
         )
     _WATCHLIST_CACHE[key] = (now, suggestion)
+    if _ai_logging_enabled():
+        config = DESK_CONFIGS["swing" if mode == "swing" else "long"]
+        count = config["ticker_count"]
+        parsed = _parse_ticker_list(suggestion or "", count)
+        logger.info(
+            "watchlist parsed mode=%s tickers=%s chars=%s",
+            mode,
+            len(parsed),
+            len(suggestion or ""),
+        )
     return suggestion
 
 def generate_workout(goal: str, level: str, minutes: int = 30) -> str:
@@ -1590,10 +1607,15 @@ def daily_wealth_brief(source: str | None = None) -> dict:
         normalized_note = _normalize_market_pulse(sonar_note)
         summary = normalized_note.get("summary") or ""
         if summary and not _looks_like_refusal(summary):
+            if _ai_logging_enabled():
+                logger.info("dashboard wealth source=Sonar source_tag=%s", source or "dashboard_wealth")
             return normalized_note, True
         # Do not cache the fallback so each dashboard load retries Perplexity until it recovers.
         logger.warning("sonar fallback source=%s reason=market_context_refusal", source or "dashboard_wealth")
-        return _fallback_market_brief(), False
+        fallback_note = _fallback_market_brief()
+        if _ai_logging_enabled():
+            logger.info("dashboard wealth source=OpenAI source_tag=%s", source or "dashboard_wealth")
+        return fallback_note, False
     return _cached_brief("wealth_brief", _generate)
 
 def daily_health_brief(source: str | None = None) -> dict:

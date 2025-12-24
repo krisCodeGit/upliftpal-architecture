@@ -6,6 +6,7 @@ import json
 import re
 import ast
 import base64
+from typing import Optional
 import logging
 import time
 from datetime import datetime
@@ -711,9 +712,16 @@ def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_ratio
     _WATCHLIST_CACHE[key] = (now, suggestion)
     return suggestion
 
-def generate_workout(goal: str, level: str) -> str:
+def generate_workout(goal: str, level: str, minutes: int = 30) -> str:
     system = "You are a certified trainer creating safe, efficient workouts."
-    user = f"Create a 30–40 minute workout for goal={goal}, level={level}. Include warmup, main sets, cooldown."
+    duration = max(int(minutes or 30), 5)
+    equipment_note = "Use bodyweight only; no equipment." if duration <= 15 else "Allow light equipment (bands/dumbbells)."
+    user = (
+        f"Create a {duration}-minute workout for goal={goal}, level={level}. "
+        f"{equipment_note} "
+        "Format as 6-9 concise lines with short section labels (Warmup, Main, Finisher, Cooldown). "
+        "Use lightweight emoji for visual cues and keep it crisp."
+    )
     return complete(system, user)
 
 def analyze_meal(description: str, photo: Optional[bytes] = None, photo_mime: Optional[str] = None) -> str:
@@ -1308,11 +1316,22 @@ def market_levels_snapshot(tickers: List[str]) -> Optional[list]:
         return backup
     return None
 
-def transformation_preview(goal: str, level: str, weeks: int = 8) -> str:
+def transformation_preview(
+    goal: str,
+    level: str,
+    weeks: int = 8,
+    target_weight: Optional[float] = None,
+    gender: Optional[str] = None,
+) -> str:
     system = "You are a transformation coach. Speak with encouragement and clarity."
+    goal_label = goal.replace("_", " ").strip()
+    weight_line = f"Target weight: {target_weight:.0f} lbs." if target_weight else "Target weight: keep it flexible."
+    gender_line = f"Gender: {gender}." if gender else "Gender: not specified."
     user = (
-        f"Draft a visual body transformation preview for someone focused on {goal} at a {level} fitness level over {weeks} weeks. "
-        "Mention physique cues, energy, and measurable changes."
+        "Write a concise body transformation preview with 5-7 short lines. "
+        "Each line starts with a lightweight emoji. "
+        f"Context: goal={goal_label}, timeline={weeks} weeks. {weight_line} {gender_line} "
+        "Mention physique cues, energy, and a simple consistency cue. Keep it punchy."
     )
     return complete(system, user, temperature=0.5)
 
@@ -1962,7 +1981,6 @@ def generate_body_render(
     gender: str | None = None,
 ) -> Tuple[Optional[str], Optional[str]]:
     goal_desc = goal or "recomp"
-    level_desc = level or "intermediate"
     context_bits: List[str] = []
     gender_normalized = (gender or "").strip().lower()
     if gender_normalized == "female":
@@ -1972,7 +1990,7 @@ def generate_body_render(
     elif gender_normalized == "nonbinary":
         context_bits.append("identifies as non-binary and wants an androgynous presentation")
     base_prompt = (
-        f"Illustrate a realistic fitness transformation after {weeks} weeks for someone targeting {goal_desc} at a {level_desc} level. "
+        f"Illustrate a realistic fitness transformation after {weeks} weeks for someone targeting {goal_desc}. "
         "Flattering lighting, highlight posture improvements and healthier tone. "
         "Enhance the subject's existing body type rather than replacing it—keep their facial structure, proportions, clothing vibe, and skin tone consistent with the supplied reference photo (if reference photo is included). "
         "If the reference presents as feminine, emphasise a graceful, pretty, toned look with feminine curves and bust; if masculine, enhance a handsome, masculine build. Do not change gender."
@@ -2047,3 +2065,37 @@ def generate_body_render(
     if keyai_reason and openai_reason:
         fallback_message = f"{keyai_reason}. {openai_reason}."
     return None, fallback_message
+
+
+def generate_mind_reset(focus: str, duration: int = 5) -> str:
+    """Generate personalized Mind Reset exercises for busy professionals.
+    
+    Args:
+        focus: One of 'stress', 'energy', 'clarity', 'calm'
+        duration: Time available in minutes (2, 5, or 10)
+    
+    Returns:
+        Formatted exercise instructions
+    """
+    system = "You are a mindfulness coach creating practical mental clarity exercises for busy professionals."
+    
+    focus_prompts = {
+        "stress": "stress relief and tension release",
+        "energy": "energy boost and mental activation",
+        "clarity": "mental clarity and focus enhancement",
+        "calm": "calm and balance restoration"
+    }
+    
+    focus_goal = focus_prompts.get(focus, "mental reset")
+    duration_mins = max(int(duration or 5), 2)
+
+    user = (
+        f"Create a {duration_mins}-minute Mind Reset exercise focused on {focus_goal}. "
+        "Target: busy professionals at their desk (no equipment needed, office-friendly). "
+        "Start with a one-line title that includes a light emoji. "
+        "Then give 4-6 short steps, each on its own line, starting with an emoji + 2-3 word label. "
+        "Include breathing techniques, mental exercises, or light desk-friendly movements. "
+        "Keep it professional, practical, and instantly actionable."
+    )
+    
+    return complete(system, user)

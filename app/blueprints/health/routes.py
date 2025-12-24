@@ -1,11 +1,13 @@
 """Health blueprint routes leveraging Agentic AI for coaching and visualization."""
 
 import logging
+from typing import Optional
 from flask import render_template, request, jsonify
 from flask_login import login_required, current_user
 from . import health_bp
 from .services import macro_targets, hydration_tip, physique_insight
 from app.ai import (
+    generate_mind_reset,
     generate_workout,
     analyze_meal,
     analyze_macro_photo,
@@ -29,13 +31,41 @@ VISION_CUES = {
     "recomp": "balanced tone, confident posture, and steady energy",
 }
 
+def _normalize_fitness_level(value: str) -> str:
+    normalized = (value or "").strip().lower()
+    if normalized in {"low", "beginner", "novice"}:
+        return "beginner"
+    if normalized in {"mid", "medium", "intermediate"}:
+        return "intermediate"
+    if normalized in {"high", "advanced", "athlete"}:
+        return "advanced"
+    return "intermediate"
+
+def _workout_minutes(value: Optional[str]) -> int:
+    raw = (value or "").strip().lower()
+    if raw in {"5", "05", "5m", "5min"}:
+        return 5
+    if raw in {"15", "15m", "15min"}:
+        return 15
+    if raw in {"30", "30+", "30plus", "30min", "30m"}:
+        return 30
+    try:
+        minutes = int(raw)
+        return minutes if minutes > 0 else 30
+    except ValueError:
+        return 30
+
 @health_bp.route("/")
 @login_required
 def overview():
     prefs = current_user.preferences
     goal = (prefs.health_goal if prefs and prefs.health_goal else "recomp")
-    level = (prefs.fitness_level if prefs and prefs.fitness_level else "intermediate")
+    level = _normalize_fitness_level(prefs.fitness_level if prefs and prefs.fitness_level else "intermediate")
     default_weight = (prefs.target_weight if prefs and prefs.target_weight else 180)
+    if prefs and (prefs.projection_weeks is None or prefs.projection_weeks != 12):
+        prefs.projection_weeks = 12
+        db.session.add(prefs)
+        db.session.commit()
     default_weeks = (prefs.projection_weeks if prefs and prefs.projection_weeks else 12)
     default_gender = (prefs.gender if prefs and prefs.gender else "")
     macro_defaults = macro_targets(default_weight, goal)
@@ -138,6 +168,11 @@ def save_preferences():
         if (prefs.gender or "") != normalized:
             prefs.gender = normalized
             changed = True
+    elif field == "fitness_level":
+        normalized = _normalize_fitness_level(value)
+        if prefs.fitness_level != normalized:
+            prefs.fitness_level = normalized
+            changed = True
     else:
         return {"status": "ignored"}, 400
     if changed:
@@ -167,14 +202,33 @@ def meal():
 def _goal_level():
     prefs = current_user.preferences
     goal = request.args.get("goal") or (prefs.health_goal if prefs and prefs.health_goal else "recomp")
-    level = request.args.get("level") or (prefs.fitness_level if prefs and prefs.fitness_level else "intermediate")
+    level_raw = request.args.get("level") or (prefs.fitness_level if prefs and prefs.fitness_level else "intermediate")
+    level = _normalize_fitness_level(level_raw)
     return goal, level
+
+def _coach_context():
+    prefs = current_user.preferences
+    goal = request.args.get("goal") or (prefs.health_goal if prefs and prefs.health_goal else "recomp")
+    level_raw = request.args.get("level") or (prefs.fitness_level if prefs and prefs.fitness_level else "intermediate")
+    level = _normalize_fitness_level(level_raw)
+    weeks_raw = request.args.get("weeks") or (prefs.projection_weeks if prefs and prefs.projection_weeks else 12)
+    try:
+        weeks_value = int(weeks_raw)
+    except (TypeError, ValueError):
+        weeks_value = 12
+    weight_raw = request.args.get("weight") or (prefs.target_weight if prefs and prefs.target_weight else None)
+    try:
+        weight_value = float(weight_raw) if weight_raw is not None else None
+    except (TypeError, ValueError):
+        weight_value = None
+    gender = request.args.get("gender") or (prefs.gender if prefs and prefs.gender else "")
+    return goal, level, weeks_value, weight_value, gender
 
 def _vision_summary(goal: str, level: str, weeks: int) -> str:
     label = GOAL_LABELS.get(goal, goal.title())
     cues = VISION_CUES.get(goal, "better muscle tone and recovery")
     return (
-        f"{weeks}-week {label} projection for an {level} athlete: Expect {cues}. "
+        f"{weeks}-week {label} projection: Expect {cues}. "
         "Stay consistent with macros, training, and recovery to match the render."
     )
 
@@ -191,23 +245,25 @@ def _safe_ai(callable_obj, *args):
 @health_bp.route("/ai/coach")
 @login_required
 def coach():
-    goal, level = _goal_level()
+    goal, level, weeks_value, weight_value, gender = _coach_context()
+    minutes = _workout_minutes(request.args.get("minutes"))
     return {
-        "workout": _safe_ai(generate_workout, goal, level),
-        "preview": _safe_ai(transformation_preview, goal, level),
+        "workout": _safe_ai(generate_workout, goal, level, minutes),
+        "preview": _safe_ai(transformation_preview, goal, level, weeks_value, weight_value, gender),
     }
 
 @health_bp.route("/ai/workout")
 @login_required
 def coach_workout():
     goal, level = _goal_level()
-    return {"workout": _safe_ai(generate_workout, goal, level)}
+    minutes = _workout_minutes(request.args.get("minutes"))
+    return {"workout": _safe_ai(generate_workout, goal, level, minutes)}
 
 @health_bp.route("/ai/preview")
 @login_required
 def coach_preview():
-    goal, level = _goal_level()
-    return {"preview": _safe_ai(transformation_preview, goal, level)}
+    goal, level, weeks_value, weight_value, gender = _coach_context()
+    return {"preview": _safe_ai(transformation_preview, goal, level, weeks_value, weight_value, gender)}
 
 @health_bp.route("/vision", methods=["POST"])
 @login_required
@@ -265,3 +321,16 @@ def vision():
     if notice:
         response["notice"] = notice
     return response
+
+@health_bp.route("/ai/mind_reset")
+@login_required
+def mind_reset():
+    """Generate personalized Mind Reset exercises."""
+    focus = request.args.get("focus", "energy")  # stress/energy/clarity/calm
+    duration = request.args.get("duration", "5")  # 2/5/10 minutes
+    try:
+        duration_int = int(duration)
+    except (TypeError, ValueError):
+        duration_int = 5
+    from app.ai import generate_mind_reset
+    return {"exercise": _safe_ai(generate_mind_reset, focus, duration_int)}

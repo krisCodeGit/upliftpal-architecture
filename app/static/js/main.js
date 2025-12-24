@@ -1038,6 +1038,31 @@ const hydrateCoachPanels = () => {
   const previewEndpoint = section.dataset.coachPreview;
   const combinedEndpoint = section.dataset.coachEndpoint;
   const useSplit = Boolean(workoutEndpoint && previewEndpoint);
+  const goalField = document.querySelector("[data-pref-field='health_goal']");
+  const weightField = document.querySelector("[data-pref-field='target_weight']");
+  const weeksField = document.querySelector("[data-role='vision-weeks']");
+  const genderField = document.querySelector("[data-role='vision-gender']");
+  const workoutLevelField = section.querySelector("[data-role='workout-level']");
+  const workoutDurationField = section.querySelector("[data-role='workout-duration']");
+
+  const buildEndpoint = (endpoint, params) => {
+    if (!endpoint) return endpoint;
+    const url = new URL(endpoint, window.location.origin);
+    Object.entries(params || {}).forEach(([key, value]) => {
+      if (value === undefined || value === null || value === "") return;
+      url.searchParams.set(key, value);
+    });
+    return url.toString();
+  };
+
+  const coachParams = () => ({
+    goal: goalField?.value || section.dataset.goal,
+    level: workoutLevelField?.value || section.dataset.level,
+    weeks: weeksField?.value || section.dataset.weeks,
+    weight: weightField?.value || section.dataset.weight,
+    gender: genderField?.value || section.dataset.gender,
+    minutes: workoutDurationField?.value,
+  });
 
   const setLoading = (panel, state) => {
     if (!panel) return;
@@ -1054,11 +1079,11 @@ const hydrateCoachPanels = () => {
     setPanelText(panel, text || "[Awaiting coach]");
   };
 
-  const loadSingle = async (panel, endpoint, key) => {
+  const loadSingle = async (panel, endpoint, key, params) => {
     if (!panel || !endpoint) return;
     setLoading(panel, true);
     try {
-      const data = await fetchJSON(endpoint);
+      const data = await fetchJSON(buildEndpoint(endpoint, params));
       updatePanel(panel, data[key]);
     } catch (error) {
       showError(panel, error);
@@ -1068,15 +1093,33 @@ const hydrateCoachPanels = () => {
   };
 
   if (useSplit) {
-    loadSingle(workoutPanel, workoutEndpoint, "workout");
-    loadSingle(previewPanel, previewEndpoint, "preview");
+    const params = coachParams();
+    loadSingle(workoutPanel, workoutEndpoint, "workout", params);
+    loadSingle(previewPanel, previewEndpoint, "preview", params);
+    if (workoutLevelField) {
+      workoutLevelField.addEventListener("change", () => {
+        loadSingle(workoutPanel, workoutEndpoint, "workout", coachParams());
+      });
+    }
+    if (workoutDurationField) {
+      workoutDurationField.addEventListener("change", () => {
+        loadSingle(workoutPanel, workoutEndpoint, "workout", coachParams());
+      });
+    }
+    [goalField, weightField, weeksField, genderField].forEach((field) => {
+      if (!field) return;
+      const eventName = field.tagName === "INPUT" ? "blur" : "change";
+      field.addEventListener(eventName, () => {
+        loadSingle(previewPanel, previewEndpoint, "preview", coachParams());
+      });
+    });
     return;
   }
 
   if (!combinedEndpoint) return;
   setLoading(workoutPanel, true);
   setLoading(previewPanel, true);
-  fetchJSON(combinedEndpoint)
+  fetchJSON(buildEndpoint(combinedEndpoint, coachParams()))
     .then((data) => {
       updatePanel(workoutPanel, data.workout);
       updatePanel(previewPanel, data.preview);
@@ -1098,6 +1141,8 @@ const hydrateVision = () => {
   const fileInput = form.querySelector("#referencePhoto");
   const weeksSelect = document.querySelector("[data-role='vision-weeks']");
   const genderSelect = document.querySelector("[data-role='vision-gender']");
+  const status = document.querySelector("[data-role='vision-status']");
+  const defaultVisionMessage = "See your 4–24 week transformation in seconds.";
   const previewWrapper = document.querySelector("[data-role='vision-upload-preview']");
   const previewImg = previewWrapper ? previewWrapper.querySelector("img") : null;
   const generatedWrapper = document.querySelector("[data-role='vision-generated']");
@@ -1131,24 +1176,25 @@ const hydrateVision = () => {
     target.innerHTML = html;
   };
   const renderAnalyzing = () => {
+    if (status) status.hidden = false;
     renderStatus(`
       <div class="pal-chat-spinner">
         <div class="spinner-border spinner-border-sm" role="status"></div>
-        <span>Analyzing your photo and projecting your future appearance…</span>
+        <span>🟡 Analyzing your photo and projecting your future appearance…</span>
       </div>
     `);
   };
   const renderError = (message) => {
     const fallback =
       "Pal is having trouble with this photo. Please try a different, well-lit shot under 10MB or retry in a bit.";
+    if (status) status.hidden = true;
     renderStatus(`<span class="microcopy text-warning">${message || fallback}</span>`);
   };
   const submitVision = async () => {
     const file = fileInput && fileInput.files && fileInput.files[0];
     if (!file) {
-      renderStatus(
-        `<span class="microcopy">Your future self appears right here in seconds—Pal starts processing as soon as your photo loads.</span>`
-      );
+      if (status) status.hidden = true;
+      renderStatus(`<span class="microcopy">${defaultVisionMessage}</span>`);
       return;
     }
     if (form.dataset.visionBusy === "true") return;
@@ -1186,8 +1232,10 @@ const hydrateVision = () => {
       } else {
         html += `<p class="microcopy mb-0">Pal is dialing in your plan.</p>`;
       }
+      if (status) status.hidden = true;
       renderStatus(html);
     } catch (error) {
+      if (status) status.hidden = true;
       renderError(`[AI delay] ${error.message}`);
     } finally {
       form.dataset.visionBusy = "false";
@@ -1199,9 +1247,8 @@ const hydrateVision = () => {
       if (!file) {
         resetPreview();
         setGenerated(null);
-        renderStatus(
-          `<span class="microcopy">Your future self appears right here in seconds—Pal starts processing as soon as your photo loads.</span>`
-        );
+        if (status) status.hidden = true;
+        renderStatus(`<span class="microcopy">${defaultVisionMessage}</span>`);
         return;
       }
       showPreview(file);
@@ -1636,6 +1683,70 @@ const hydrateDashboardCards = () => {
   }
 };
 
+const hydrateMindReset = () => {
+  const mindToggle = document.querySelector("[data-role='mind-toggle']");
+  const mindPanel = document.querySelector("[data-role='mind-panel']");
+  const mindFocusField = document.querySelector("[data-role='mind-focus']");
+  const mindDurationField = document.querySelector("[data-role='mind-duration']");
+  
+  if (!mindPanel || !mindFocusField || !mindDurationField) return;
+  
+  // Bind toggle button
+  if (mindToggle) {
+    bindPanelToggle(mindToggle, mindPanel);
+  }
+  
+  const buildEndpoint = (params) => {
+    const url = new URL("/health/ai/mind_reset", window.location.origin);
+    Object.entries(params || {}).forEach(([key, value]) => {
+      if (value === undefined || value === null || value === "") return;
+      url.searchParams.set(key, value);
+    });
+    return url.toString();
+  };
+  
+  const mindParams = () => ({
+    focus: mindFocusField?.value || "energy",
+    duration: mindDurationField?.value || "5"
+  });
+  
+  const setLoading = (state) => {
+    mindPanel.classList.toggle("is-loading", state);
+  };
+  
+  const showError = (error) => {
+    mindPanel.innerHTML = `<span class="microcopy">[AI delay] ${error.message}</span>`;
+  };
+  
+  const updatePanel = (text) => {
+    setPanelText(mindPanel, text || "[Awaiting mind reset]");
+  };
+  
+  const loadMindReset = async () => {
+    setLoading(true);
+    try {
+      const data = await fetchJSON(buildEndpoint(mindParams()));
+      updatePanel(data.exercise);
+    } catch (error) {
+      showError(error);
+    } finally {
+      setLoading(false);
+    }
+  };
+  
+  // Auto-load on page load
+  loadMindReset();
+  
+  // Auto-submit on dropdown change
+  if (mindFocusField) {
+    mindFocusField.addEventListener("change", loadMindReset);
+  }
+  if (mindDurationField) {
+    mindDurationField.addEventListener("change", loadMindReset);
+  }
+};
+
+
 const bootstrapApp = () => {
   attachForms();
   initIdeasBoard();
@@ -1645,6 +1756,7 @@ const bootstrapApp = () => {
   hydrateCoachPanels();
   hydrateVision();
   hydrateMealPreview();
+  hydrateMindReset();
   hydrateMacroPreview();
   hydrateDashboardCards();
   initHowItWorksVideo();

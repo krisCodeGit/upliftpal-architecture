@@ -1,0 +1,46 @@
+2025-12-23 19:44:42,439 INFO [upliftpal] AI logging enabled. Writing to /home/ubuntu/upliftpal-mvp/logs/app.log
+2025-12-23 19:44:42,486 INFO [upliftpal] AI logging enabled. Writing to /home/ubuntu/upliftpal-mvp/logs/app.log
+2025-12-23 19:44:42,528 INFO [upliftpal] AI logging enabled. Writing to /home/ubuntu/upliftpal-mvp/logs/app.log
+2025-12-23 19:45:00,948 INFO [upliftpal.ai] perplexity request model=sonar source=unknown
+2025-12-23 19:45:03,855 INFO [upliftpal.ai] chat attempt model=gpt-4o-mini source=unknown snippet="Return JSON exactly matching {"tip":"One short micro-action users can try now.","extra":"One hype or clever bonus action line.","stat":"A surprising or screensh"
+2025-12-23 19:45:04,103 INFO [upliftpal.ai] chat attempt model=gpt-4o-mini source=dashboard_health snippet="Return JSON exactly matching {"tip":"One short micro-action users can try now.","extra":"One hype or clever bonus action line.","stat":"A surprising or screensh"
+2025-12-23 19:45:08,259 INFO [upliftpal.ai] chat success model=gpt-4o-mini source=dashboard_health duration=4.16s response="```json {   "tip": "Try a 5-minute breathwork session when you wake up to boost focus and energy.",   "extra": "Breathe in good vibes, exhale the rest!",   "stat": "Breathwork can increase focus by up"
+2025-12-23 19:45:10,569 INFO [upliftpal.ai] chat success model=gpt-4o-mini source=unknown duration=6.71s response="```json {   "tip": "Try a 5-minute mobility snack: focus on hip openers and thoracic twists to boost energy and flexibility now.",   "extra": "Unlock your inner yogi in just 5 minutes!",   "stat": "Mo"
+2025-12-23 19:45:10,569 WARNING [upliftpal.ai] health brief JSON parse failed: Extra data: line 17 column 1 (char 757)
+2025-12-23 19:45:57,992 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_watchlist_swing
+2025-12-23 19:45:57,992 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_watchlist_long_rationale
+2025-12-23 19:46:03,603 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_watchlist_swing
+2025-12-23 19:46:03,603 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_watchlist_long_rationale
+2025-12-23 19:46:03,604 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_tone_payload
+2025-12-23 19:46:08,136 WARNING [upliftpal.ai] perplexity wealth payload failed: Perplexity wealth payload not valid JSON: Unterminated string starting at: line 1 column 1272 (char 1271)
+2025-12-23 19:46:08,136 INFO [upliftpal.ai] chat attempt model=gpt-4o-mini source=unknown snippet="Today is Tuesday, December 23, 2025 at 02:46 PM ET. Return JSON exactly matching {"summary":"Two-sentence actionable intraday read.","levels":{"SPY":{"upside":""
+2025-12-23 19:46:10,933 INFO [upliftpal.ai] chat success model=gpt-4o-mini source=unknown duration=2.80s response="```json {   "summary": "U.S. equities are experiencing a bullish trend as investors react positively to strong consumer sentiment data released earlier today. Tech stocks are leading the rally, driven"
+2025-12-23 19:46:10,933 INFO [upliftpal.ai] using OpenAI wealth fallback payload
+2025-12-23 19:46:10,933 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_levels_grid
+2025-12-23 19:50:45,150 INFO [upliftpal.ai] perplexity request model=sonar source=unknown
+2025-12-23 19:50:50,731 INFO [upliftpal.ai] chat attempt model=gpt-4o-mini source=unknown snippet="Return JSON exactly matching {"tip":"One short micro-action users can try now.","extra":"One hype or clever bonus action line.","stat":"A surprising or screensh"
+2025-12-23 19:50:50,928 INFO [upliftpal.ai] chat attempt model=gpt-4o-mini source=dashboard_health snippet="Return JSON exactly matching {"tip":"One short micro-action users can try now.","extra":"One hype or clever bonus action line.","stat":"A surprising or screensh"
+2025-12-23 19:50:54,301 INFO [upliftpal.ai] chat success model=gpt-4o-mini source=unknown duration=3.57s response="```json {   "tip": "Try a 5-minute mobility snack during your next break—think dynamic stretches that wake up your body.",   "extra": "Your body will thank you later—trust me!",   "stat": "Just 5 minu"
+2025-12-23 19:50:56,165 INFO [upliftpal.ai] chat success model=gpt-4o-mini source=dashboard_health duration=5.24s response="```json {   "tip": "Try a 5-minute mobility snack—think dynamic stretches while your coffee brews. Get that blood pumping!",   "extra": "Your body will thank you—let's get limber!",   "stat": "Just 5 "
+2025-12-23 21:23:04,052 INFO [upliftpal.ai] perplexity request model=sonar source=unknown
+2025-12-23 21:23:06,761 INFO [upliftpal.ai] chat attempt model=gpt-4o-mini source=unknown snippet="Return JSON exactly matching {"tip":"One short micro-action users can try now.","extra":"One hype or clever bonus action line.","stat":"A surprising or screensh"
+2025-12-23 21:23:06,960 INFO [upliftpal.ai] chat attempt model=gpt-4o-mini source=dashboard_health snippet="Return JSON exactly matching {"tip":"One short micro-action users can try now.","extra":"One hype or clever bonus action line.","stat":"A surprising or screensh"
+2025-12-23 21:23:10,942 INFO [upliftpal.ai] chat success model=gpt-4o-mini source=dashboard_health duration=3.98s response="```json {   "tip": "Try a 5-minute mobility snack right now—just grab a wall and stretch those hip flexors! Your body will thank you.",   "extra": "Get that instant relief and feel like a superhero!","
+2025-12-23 21:23:12,523 INFO [upliftpal.ai] chat success model=gpt-4o-mini source=unknown duration=5.76s response="```json {   "tip": "Try a 5-minute mobility snack to break up your day—think hip openers and spinal twists. Your body will thank you!",   "extra": "Mobility today = flexibility tomorrow! Let’s go!",  "
+2025-12-23 23:00:41,099 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_watchlist_swing
+2025-12-23 23:00:41,100 INFO [upliftpal.ai] perplexity request model=sonar source=wealth_watchlist_long_rationale
+2025-12-23 23:02:12,307 INFO [upliftpal.ai] perplexity request model=sonar source=unknown
+2025-12-23 23:02:15,450 INFO [upliftpal.ai] chat attempt model=gpt-4o-mini source=unknown snippet="Return JSON exactly matching {"tip":"One short micro-action users can try now.","extra":"One hype or clever bonus action line.","stat":"A surprising or screensh"
+2025-12-23 23:02:15,590 INFO [upliftpal.ai] perplexity request model=sonar source=dashboard_wealth
+2025-12-23 23:02:15,591 INFO [upliftpal.ai] chat attempt model=gpt-4o-mini source=dashboard_health snippet="Return JSON exactly matching {"tip":"One short micro-action users can try now.","extra":"One hype or clever bonus action line.","stat":"A surprising or screensh"
+2025-12-23 23:02:19,425 INFO [upliftpal.ai] chat success model=gpt-4o-mini source=unknown duration=3.98s response="```json {   "tip": "Try a 5-minute mobility snack right now! Hit a few deep squats and shoulder rolls to reset your body.",   "extra": "Get that instant groove back, no gym required!",   "stat": "Just"
+2025-12-23 23:02:20,070 INFO [upliftpal.ai] chat success model=gpt-4o-mini source=dashboard_health duration=4.48s response="```json {   "tip": "Try a 5-minute mobility snack right now! Stand up, reach for the sky, then touch your toes. Repeat for a quick reset.",   "extra": "Get that instant energy boost and keep moving!","
+2025-12-23 23:02:53,605 INFO [upliftpal.ai] perplexity request model=sonar source=pal_chat
+2025-12-23 23:04:06,536 INFO [upliftpal.health] AI call start func=generate_workout args=('recomp', 'intermediate')
+2025-12-23 23:04:06,536 INFO [upliftpal.ai] chat attempt model=gpt-4o-mini source=unknown snippet="Create a 30–40 minute workout for goal=recomp, level=intermediate. Include warmup, main sets, cooldown."
+2025-12-23 23:04:06,573 INFO [upliftpal.health] AI call start func=transformation_preview args=('recomp', 'intermediate')
+2025-12-23 23:04:06,574 INFO [upliftpal.ai] chat attempt model=gpt-4o-mini source=unknown snippet="Draft a visual body transformation preview for someone focused on recomp at a intermediate fitness level over 8 weeks. Mention physique cues, energy, and measur"
+2025-12-23 23:04:22,274 INFO [upliftpal.ai] chat success model=gpt-4o-mini source=unknown duration=15.74s response="### 30-40 Minute Recomp Workout for Intermediate Level  **Goal:** Body recomposition (fat loss while maintaining or gaining muscle)  **Equipment Needed:** Dumbbells, resistance bands, or a barbell (op"
+2025-12-23 23:04:22,275 INFO [upliftpal.health] AI call success func=generate_workout
+2025-12-23 23:04:22,677 INFO [upliftpal.ai] chat success model=gpt-4o-mini source=unknown duration=16.10s response="### 8-Week Body Transformation Preview: Recomposition Journey  **Overview:** Over the next 8 weeks, you will embark on an exciting body recomposition journey. This program is designed for those at an "
+2025-12-23 23:04:22,677 INFO [upliftpal.health] AI call success func=transformation_preview

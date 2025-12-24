@@ -2,16 +2,20 @@
 {% extends "base.html" %}
 {% block content %}
 {% set health_prompts = [
-  "Hi NAME, snap your meal before you dig in—Pal will tell you if it hits your goal (and still tastes 10/10).",
-  "Hey NAME, grab a quick pic of dinner so Pal can remix it toward your goal without killing flavor.",
-  "Yo NAME, log one meal photo today and Pal will keep macros + recovery cues dialed in.",
-  "Hi NAME, snap a workout or macro shot so Pal can tighten the plan while you live life.",
-  "Hey NAME, take a 3-second snap before the first bite—Pal balances taste and fat-loss for you.",
-  "Hi NAME, quick 📸 + 10 seconds of notes keeps Pal steering macros while you chase plays.",
-  "Yo NAME, snap-before-you-snack 🔥 so Pal can tell if it fuels the goal or needs a swap.",
-  "Hi NAME, pause for 3 breaths 🧘 then capture the meal—mindful snaps keep Pal aligned with you.",
-  "Hey NAME, drop a beach-level chill pic 🏝️ of lunch so Pal knows when to add calm carbs vs. hustle fuel.",
-  "Hi NAME, bedtime macro snap + a note on sleep 🛌 keeps Pal syncing recovery with the next day's plan."
+  "Hi NAME, snap your meal for instant macro analysis—Pal keeps you on track without the grind.",
+  "Hey NAME, quick meal photo before you eat—Pal tells you if it hits your goal.",
+  "Hi NAME, capture your meal and Pal will break down the macros in seconds.",
+  "Hey NAME, snap your workout or meal so Pal can keep your plan dialed in.",
+  "Hi NAME, take a quick photo before the first bite—Pal balances nutrition and results.",
+  "Hey NAME, meal photo + quick notes keeps Pal steering your progress while you live life.",
+  "Hi NAME, snap your meal so Pal can tell if it fuels your goal or needs adjustment.",
+  "Hey NAME, capture your meal—mindful tracking keeps Pal aligned with your targets.",
+  "Hi NAME, quick lunch photo so Pal knows when to adjust macros for energy vs. recovery.",
+  "Hey NAME, bedtime meal note + sleep quality keeps Pal syncing recovery with tomorrow's plan.",
+  "Hi NAME, 7-8 hours of sleep improves recovery by 30%—Pal tracks your nutrition to maximize rest.",
+  "Hey NAME, high stress? Snap your meal—proper nutrition stabilizes cortisol and energy.",
+  "Hi NAME, mental clarity starts with your plate—Pal ensures every meal supports focus and performance.",
+  "Hey NAME, sleep quality drives tomorrow's workout—fuel your recovery with the right macros today."
 ] %}
 {% set health_message = (health_prompts | random).replace('NAME', current_user.username or 'friend') %}
 {% macro metric_grid(data) -%}
@@ -37,7 +41,7 @@
 
 <div class="page-heading">
   <div>
-    <p class="eyebrow eyebrow-normal text-muted mb-2">Health · Daily playbook</p>
+    <p class="eyebrow eyebrow-normal text-muted mb-2">Mind & Body · Daily playbook</p>
     <p class="pal-hand-note mb-0">{{ health_message }}</p>
   </div>
 </div>
@@ -46,7 +50,7 @@
   <div class="d-flex align-items-start">
     <div class="flex-grow-1">
       <p class="mb-0">For a quick start, check the 1-minute FAQ in the top right.</p>
-      <p class="mb-0 mt-1 microcopy text-muted">New to fitness or have advanced questions? Use Pal live chat at the bottom of the Dashboard.</p>
+      <p class="mb-0 mt-1 microcopy text-muted">New to fitness or training for performance? Pal live chat guides beginners and answers advanced questions.</p>
     </div>
     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close" onclick="dismissHealthOnboarding()"></button>
   </div>
@@ -58,46 +62,46 @@
       <div class="card-body">
         <div class="d-flex justify-content-between align-items-center mb-2">
           <div>
-            <p class="eyebrow mb-1">Nutrition</p>
-            <h5 class="card-title card-title-white mb-0">Macro Targets</h5>
+            <h5 class="card-title card-title-white mb-0">Nutrition</h5>
+            <p class="microcopy text-muted mb-0">Instant macro targets for your goal</p>
           </div>
           <button class="btn btn-liquid" type="button"
                   data-role="macro-toggle"
-                  data-collapsed-label="Show macro targets"
-                  data-expanded-label="Hide macro targets"
+                  data-collapsed-label="Show nutrition"
+                  data-expanded-label="Hide nutrition"
                   data-collapsed-icon="&#x21B5;"
                   data-expanded-icon="&#x21B5;">
-            <span class="visually-hidden">Show macro targets</span>
+            <span class="visually-hidden">Show nutrition</span>
             <span aria-hidden="true">&#x21B5;</span>
           </button>
         </div>
         <div class="macro-panel collapsed" data-role="macro-panel">
           <form method="post" action="/health/macros" data-role="macro-form" enctype="multipart/form-data">
             <div class="row g-2">
-              <div class="col-sm-4">
-                <label class="form-label">Enter your goal weight (lbs)</label>
-                <input name="weight" class="form-control input-visual" value="{{ default_weight }}" placeholder="e.g., 175" data-pref-field="target_weight">
-              </div>
-              <div class="col-sm-4">
+              <div class="col-6">
                 <label class="form-label">Choose your goal</label>
                 <select name="goal" class="form-select input-visual" data-pref-field="health_goal">
-                  <option value="cut" {% if default_goal == 'cut' %}selected{% endif %}>6-Pack & Lean</option>
-                  <option value="bulk" {% if default_goal == 'bulk' %}selected{% endif %}>6-Pack & Bulk</option>
-                  <option value="recomp" {% if default_goal == 'recomp' %}selected{% endif %}>Mind & Body Harmony</option>
+                  <option value="cut" {% if default_goal == 'cut' %}selected{% endif %}>Cut (Lean & Shredded)</option>
+                  <option value="bulk" {% if default_goal == 'bulk' %}selected{% endif %}>Lean Bulk (Muscle & Strength)</option>
+                  <option value="recomp" {% if default_goal == 'recomp' %}selected{% endif %}>Recomp (Mind & Body Balance)</option>
                 </select>
               </div>
-              <div class="col-sm-4">
-                <label class="form-label">Projection timeline</label>
+              <div class="col-6">
+                <label class="form-label">Goal weight (lbs)</label>
+                <input name="weight" class="form-control input-visual" value="{{ default_weight }}" placeholder="e.g., 175" data-pref-field="target_weight">
+              </div>
+            </div>
+            <div class="row g-2 mt-1">
+              <div class="col-6">
+                <label class="form-label">Timeline</label>
                 <select name="weeks" class="form-select input-visual" data-role="vision-weeks" data-pref-field="projection_weeks">
-                  <option value="8" {% if default_weeks == 8 %}selected{% endif %}>8 weeks</option>
+                  <option value="4" {% if default_weeks == 4 %}selected{% endif %}>4 weeks</option>
                   <option value="12" {% if default_weeks == 12 %}selected{% endif %}>12 weeks</option>
                   <option value="16" {% if default_weeks == 16 %}selected{% endif %}>16 weeks</option>
                   <option value="24" {% if default_weeks == 24 %}selected{% endif %}>24 weeks</option>
                 </select>
               </div>
-            </div>
-            <div class="row g-2 mt-1">
-              <div class="col-sm-4">
+              <div class="col-6">
                 <label class="form-label">Gender (optional)</label>
                 <select name="gender" class="form-select input-visual" data-role="vision-gender" data-pref-field="gender">
                   <option value="" {% if not default_gender %}selected{% endif %}>Prefer not to say</option>
@@ -126,15 +130,15 @@
   <div class="col-lg-6">
     <div class="card h-100" id="vision">
       <div class="card-body">
-        <p class="eyebrow mb-1">Visualize</p>
-        <h5 class="card-title card-title-white mb-3">See your future appearance</h5>
-        <p class="microcopy">Snap or upload a clear, well-lit photo and Pal will auto-generate your projected look.</p>
-        <form method="post" action="{{ url_for('health.vision') }}" data-role="vision-form" enctype="multipart/form-data" class="row g-3 align-items-end">
-          <div class="col-sm-12">
-            <input type="file" name="reference_photo" id="referencePhoto" class="input-visually-hidden" accept="image/*">
-            <label for="referencePhoto" class="btn btn-upload btn-glass text-amber w-100">Snap or upload photo</label>
-          </div>
+        <h5 class="card-title card-title-white mb-2">Future-Self Vision</h5>
+        <form method="post" action="{{ url_for('health.vision') }}" data-role="vision-form" enctype="multipart/form-data">
+          <input type="file" name="reference_photo" id="referencePhoto" class="input-visually-hidden" accept="image/*">
+          <label for="referencePhoto" class="btn btn-upload btn-glass text-amber">Snap or upload photo</label>
         </form>
+        <div class="pal-chat-spinner mt-2" data-role="vision-status" hidden>
+          <div class="spinner-border spinner-border-sm" role="status"></div>
+          <span>🟡 Analyzing your photo and projecting your future appearance…</span>
+        </div>
         <div class="mt-3" data-role="vision-generated" hidden>
           <p class="microcopy mb-2">Pal's projection:</p>
           <div class="ai-image ai-image--thumb">
@@ -142,7 +146,7 @@
           </div>
         </div>
         <div id="visionResult" class="ai-output ai-text reading-panel mt-3">
-          <span class="microcopy">Your future self appears right here in seconds—Pal starts processing as soon as your photo loads.</span>
+          <span class="microcopy">See your 4–24 week transformation in seconds.</span>
         </div>
         <div class="mt-3" data-role="vision-upload-preview" hidden>
           <p class="microcopy mb-2">Your upload:</p>
@@ -159,13 +163,12 @@
   <div class="col-12">
     <div class="card h-100">
       <div class="card-body">
-        <p class="eyebrow mb-1">Meal Lab</p>
-        <h5 class="card-title card-title-white mb-3">Instant Analysis</h5>
+        <h5 class="card-title card-title-white mb-2">Meal Lab</h5>
+        <p class="microcopy text-muted mb-3">Snap or describe your meal for nutritional info, in seconds</p>
         <form method="post" action="/health/meal" data-role="meal-form" enctype="multipart/form-data">
           <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
             <input type="file" name="meal_image" id="mealImage" class="input-visually-hidden" accept="image/*">
             <label for="mealImage" class="btn btn-upload btn-glass text-white">Snap meal photo</label>
-            <span class="microcopy mb-0">Upload a quick snap or describe it below (max 10MB).</span>
           </div>
           <div class="mt-2" data-role="meal-status"></div>
           <div class="mt-3">
@@ -188,26 +191,49 @@
 </div>
 
 <div class="row g-3 mt-1"
-     data-coach-endpoint="{{ url_for('health.coach') }}?goal={{ goal_value }}&level={{ level_value }}"
-     data-coach-workout="{{ url_for('health.coach_workout') }}?goal={{ goal_value }}&level={{ level_value }}"
-     data-coach-preview="{{ url_for('health.coach_preview') }}?goal={{ goal_value }}&level={{ level_value }}">
+     data-coach-endpoint="{{ url_for('health.coach') }}"
+     data-coach-workout="{{ url_for('health.coach_workout') }}"
+     data-coach-preview="{{ url_for('health.coach_preview') }}"
+     data-goal="{{ goal_value }}"
+     data-level="{{ level_value }}"
+     data-weeks="{{ default_weeks }}"
+     data-weight="{{ default_weight }}"
+     data-gender="{{ default_gender }}">
   <div class="col-lg-6">
     <div class="card h-100" id="workout">
       <div class="card-body">
         <div class="d-flex justify-content-between align-items-center mb-2">
           <div>
-            <p class="eyebrow mb-1">Training</p>
             <h5 class="card-title card-title-white mb-0">Today's Workout</h5>
+            <p class="microcopy text-muted mb-0">Adaptive plans that fit your schedule</p>
           </div>
           <button class="btn btn-liquid" type="button"
                   data-role="workout-toggle"
-                  data-collapsed-label="Show today's workout"
-                  data-expanded-label="Hide today's workout"
+                  data-collapsed-label="Show workout"
+                  data-expanded-label="Hide workout"
                   data-collapsed-icon="&#x21B5;"
                   data-expanded-icon="&#x21B5;">
-            <span class="visually-hidden">Show today's workout</span>
+            <span class="visually-hidden">Show workout</span>
             <span aria-hidden="true">&#x21B5;</span>
           </button>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label">Fitness level</label>
+            <select class="form-select input-visual" data-role="workout-level" data-pref-field="fitness_level">
+              <option value="low" {% if level_value in ['beginner', 'low'] %}selected{% endif %}>Low</option>
+              <option value="mid" {% if level_value in ['intermediate', 'mid'] %}selected{% endif %}>Mid</option>
+              <option value="high" {% if level_value in ['advanced', 'high'] %}selected{% endif %}>High</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label">Time to train</label>
+            <select class="form-select input-visual" data-role="workout-duration">
+              <option value="5">5 min</option>
+              <option value="15">15 min</option>
+              <option value="30" selected>30+ min</option>
+            </select>
+          </div>
         </div>
         <div class="ai-output ai-text reading-panel collapsed" data-role="coach-panel" data-type="workout">
           <span class="microcopy">Agents crafting your sets...</span>
@@ -216,25 +242,44 @@
     </div>
   </div>
   <div class="col-lg-6">
-    <div class="card h-100">
+    <div class="card h-100" id="mindReset">
       <div class="card-body">
         <div class="d-flex justify-content-between align-items-center mb-2">
           <div>
-            <p class="eyebrow mb-1">Preview</p>
-            <h5 class="card-title card-title-white mb-0">Body Transformation</h5>
+            <h5 class="card-title card-title-white mb-0">Mind Reset</h5>
+            <p class="microcopy text-muted mb-0">Quick mental clarity exercises, in seconds</p>
           </div>
           <button class="btn btn-liquid" type="button"
-                  data-role="preview-toggle"
-                  data-collapsed-label="Show body transformation preview"
-                  data-expanded-label="Hide body transformation preview"
+                  data-role="mind-toggle"
+                  data-collapsed-label="Show mind reset"
+                  data-expanded-label="Hide mind reset"
                   data-collapsed-icon="&#x21B5;"
                   data-expanded-icon="&#x21B5;">
-            <span class="visually-hidden">Show body transformation preview</span>
+            <span class="visually-hidden">Show mind reset</span>
             <span aria-hidden="true">&#x21B5;</span>
           </button>
         </div>
-        <div class="ai-output ai-text reading-panel collapsed" data-role="coach-panel" data-type="preview">
-          <span class="microcopy">Rendering your 8-week projection...</span>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label">Focus need</label>
+            <select class="form-select input-visual" data-role="mind-focus">
+              <option value="stress">Stress relief</option>
+              <option value="energy" selected>Energy boost</option>
+              <option value="clarity">Mental clarity</option>
+              <option value="calm">Calm & balance</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label">Time available</label>
+            <select class="form-select input-visual" data-role="mind-duration">
+              <option value="2">2 min</option>
+              <option value="5" selected>5 min</option>
+              <option value="10">10 min</option>
+            </select>
+          </div>
+        </div>
+        <div class="ai-output ai-text reading-panel collapsed" data-role="mind-panel">
+          <span class="microcopy">Generating your personalized mind reset...</span>
         </div>
       </div>
     </div>

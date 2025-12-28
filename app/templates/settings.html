@@ -13,6 +13,11 @@
           <span class="badge settings-premium__badge">
             Premium{% if premium_status_label %} · {{ premium_status_label }}{% endif %}
           </span>
+          {% if current_user.subscription and current_user.subscription.stripe_sub_id %}
+            <a href="{{ url_for('payments.portal') }}" class="badge settings-premium__badge settings-premium__badge--cta">
+              Manage billing →
+            </a>
+          {% endif %}
         {% else %}
           <a href="{{ url_for('settings.settings_home') }}#upgrade" class="badge settings-premium__badge settings-premium__badge--cta">
             Go Premium →
@@ -196,7 +201,10 @@
 
         <div class="settings-upgrade__actions">
           <a class="btn btn-primary btn-lg" href="{{ url_for('payments.checkout', price_id=premium_default_price_id) }}">
-            Go Premium
+            30-Day Premium
+          </a>
+          <a class="btn btn-outline-light btn-lg" href="{{ url_for('payments.checkout', price_id=recurring_price_id) }}">
+            Monthly · Easy cancel
           </a>
           <p class="microcopy text-muted mb-0">Secure checkout powered by Stripe. Cancel anytime.</p>
         </div>

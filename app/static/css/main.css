@@ -2539,6 +2539,8 @@ textarea.form-control{ min-height:90px; }
   display:flex;
   justify-content:flex-end;
   flex:0 0 auto;
+  gap:.6rem;
+  flex-wrap:wrap;
 }
 .settings-premium__badge{
   display:inline-flex;

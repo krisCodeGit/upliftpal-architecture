@@ -70,6 +70,25 @@ def cancel():
     return render_template("payments/cancel.html")
 
 
+@payments_bp.route("/portal")
+@login_required
+def portal():
+    subscription = current_user.subscription
+    if not subscription or not subscription.stripe_customer_id:
+        flash("No billing profile found yet. Please contact support if this looks wrong.", "warning")
+        return redirect(url_for("settings.settings_home"))
+    try:
+        session = stripe.billing_portal.Session.create(
+            customer=subscription.stripe_customer_id,
+            return_url=request.url_root.rstrip("/") + url_for("settings.settings_home"),
+        )
+    except Exception as exc:
+        current_app.logger.error("Stripe billing portal session failed customer=%s error=%s", subscription.stripe_customer_id, exc)
+        flash("Unable to open billing portal right now. Please try again shortly.", "warning")
+        return redirect(url_for("settings.settings_home"))
+    return redirect(session.url, code=303)
+
+
 def _parse_user_id(value):
     if not value:
         return None

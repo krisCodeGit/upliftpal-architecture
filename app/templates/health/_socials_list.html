@@ -71,20 +71,23 @@
   <div class="row g-3">
     {% for event in events %}
       {% set count = socials_counts.get(event.id, {'going':0,'interested':0}) %}
+      {% set event_category = event.category or "other" %}
+      {% set event_level = event.level or "any" %}
+      {% set event_time = event.starts_at.strftime('%a %b %d, %I:%M%p').replace(' 0',' ').replace('AM','am').replace('PM','pm') if event.starts_at else "Time TBD" %}
       <div class="col-lg-6">
         <div class="card h-100">
           <div class="card-body">
             <div class="d-flex justify-content-between align-items-start gap-2">
               <div>
                 <h6 class="mb-1">{{ event.title }}</h6>
-                <p class="microcopy text-muted mb-0">{{ event.starts_at.strftime('%a %b %d, %I:%M%p').replace(' 0',' ').replace('AM','am').replace('PM','pm') }}</p>
+                <p class="microcopy text-muted mb-0">{{ event_time }}</p>
                 <p class="microcopy text-muted mb-0">{{ event.city or 'Virtual' }}{% if event.venue %} · {{ event.venue }}{% endif %}</p>
               </div>
-              <span class="badge bg-light text-dark">{{ event.level.title() }}</span>
+              <span class="badge bg-light text-dark">{{ event_level.title() }}</span>
             </div>
             <p class="microcopy mt-2 mb-2">{{ event.description or "Community meetup to stay consistent." }}</p>
             <div class="d-flex flex-wrap gap-2 mb-2">
-              <span class="badge bg-secondary">{{ category_labels.get(event.category, event.category.replace('_',' ').title()) }}</span>
+              <span class="badge bg-secondary">{{ category_labels.get(event_category, event_category.replace('_',' ').title()) }}</span>
               <span class="badge bg-info text-dark">{{ "Official" if event.is_official else "Member-hosted" }}</span>
             </div>
             <div class="d-flex flex-wrap gap-2 align-items-center">

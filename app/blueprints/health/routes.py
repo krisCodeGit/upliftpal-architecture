@@ -491,8 +491,8 @@ def socials_list():
     return render_template(
         "health/socials_list.html",
         events=events,
-        counts=counts,
-        rsvp_map=rsvp_map,
+        socials_counts=counts,
+        socials_rsvp_map=rsvp_map,
         range_label=range_label,
         filters=_parse_event_filters(),
         socials_filter_active=filter_active,

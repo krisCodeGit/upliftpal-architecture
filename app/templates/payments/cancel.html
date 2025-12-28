@@ -1,6 +1,42 @@
 <!-- Messaging when someone bails mid-checkout -->
 {% extends "base.html" %}
 {% block content %}
-<h3>Checkout canceled</h3>
-<p>No worries—your account remains on the free plan.</p>
+<div class="row justify-content-center">
+  <div class="col-lg-6">
+    <div class="card shadow-sm mt-5">
+      <div class="card-body text-center py-5">
+        <div class="mb-4">
+          <div class="bg-secondary bg-opacity-10 rounded-circle d-inline-flex align-items-center justify-content-center" style="width: 80px; height: 80px;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" fill="currentColor" class="text-secondary" viewBox="0 0 16 16">
+              <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/>
+              <path d="M4.646 4.646a.5.5 0 0 1 .708 0L8 7.293l2.646-2.647a.5.5 0 0 1 .708.708L8.707 8l2.647 2.646a.5.5 0 0 1-.708.708L8 8.707l-2.646 2.647a.5.5 0 0 1-.708-.708L7.293 8 4.646 5.354a.5.5 0 0 1 0-.708z"/>
+            </svg>
+          </div>
+        </div>
+
+        <h1 class="h3 mb-3">Checkout Canceled</h1>
+
+        <p class="text-muted mb-4">
+          No problem—you can upgrade anytime. Your account remains on the free plan.
+        </p>
+
+        <div class="bg-light rounded p-3 mb-4">
+          <p class="microcopy mb-2"><strong>What you still get for free:</strong></p>
+          <p class="microcopy text-muted mb-0">
+            Daily market briefs, health guidance, and access to your personalized dashboard.
+          </p>
+        </div>
+
+        <div class="d-flex gap-2 justify-content-center flex-wrap">
+          <a href="{{ url_for('dashboard') }}" class="btn btn-primary btn-lg px-4">Go to Dashboard</a>
+          <a href="{{ url_for('settings.settings_home') }}#upgrade" class="btn btn-outline-secondary btn-lg px-4">View upgrade options</a>
+        </div>
+
+        <p class="microcopy text-muted mt-4 mb-0">
+          Questions? <a href="{{ url_for('index') }}#about">Contact support</a>
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
 {% endblock %}

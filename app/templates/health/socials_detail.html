@@ -6,7 +6,11 @@
     <p class="eyebrow eyebrow-normal text-muted mb-2">Health · Socials</p>
     <h3 class="mb-1">{{ event.title }}</h3>
     <p class="microcopy text-muted mb-0">
-      {{ event.starts_at.strftime('%a %b %d, %I:%M%p').replace(' 0',' ').replace('AM','am').replace('PM','pm') }}
+      {% if event.starts_at %}
+        {{ event.starts_at.strftime('%a %b %d, %I:%M%p').replace(' 0',' ').replace('AM','am').replace('PM','pm') }}
+      {% else %}
+        Time TBD
+      {% endif %}
       {% if event.ends_at %}
         — {{ event.ends_at.strftime('%I:%M%p').replace(' 0',' ').replace('AM','am').replace('PM','pm') }}
       {% endif %}
@@ -18,8 +22,10 @@
 <div class="card mb-3">
   <div class="card-body">
     <div class="d-flex flex-wrap gap-2 mb-2">
-      <span class="badge bg-secondary">{{ socials_category_labels.get(event.category, event.category.replace('_',' ').title()) }}</span>
-      <span class="badge bg-light text-dark">{{ event.level.title() }}</span>
+      {% set event_category = event.category or "other" %}
+      {% set event_level = event.level or "any" %}
+      <span class="badge bg-secondary">{{ socials_category_labels.get(event_category, event_category.replace('_',' ').title()) }}</span>
+      <span class="badge bg-light text-dark">{{ event_level.title() }}</span>
       <span class="badge bg-info text-dark">{{ "Official" if event.is_official else "Member-hosted" }}</span>
     </div>
     <p class="mb-2">{{ event.description or "Community meetup to stay consistent." }}</p>

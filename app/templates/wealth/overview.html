@@ -3,22 +3,55 @@
 {% block content %}
 <div class="wealth-shell">
 
-  <!-- Onboarding Banner (First-Time Guidance) -->
-  <div class="alert alert-info alert-dismissible fade show onboarding-banner onboarding-banner--compact" id="wealthOnboarding" style="display: none;">
-    <div class="d-flex align-items-start">
-      <div class="flex-grow-1 pe-4">
-        <p class="mb-0 microcopy text-muted">New to Finance or have questions? Pal live chat is in Dashboard page. FAQ is top-right.</p>
+  {% if first_visit_wealth %}
+  <div class="card mb-3">
+    <div class="card-body">
+      <h6 class="mb-1">Wealth, without the noise.</h6>
+      <p class="text-muted mb-2">Start with a quick overview, or explore freely.</p>
+      <div class="d-flex gap-2 flex-wrap">
+        <a class="btn btn-primary btn-sm" href="{{ url_for('first_look') }}">First Look</a>
+        <a class="btn btn-outline-secondary btn-sm" href="/dashboard#pal-chat">Ask Pal</a>
       </div>
-      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close" onclick="dismissOnboarding()"></button>
     </div>
   </div>
+  {% endif %}
 
   <!-- Desk 1: Investments (Long-Term) -->
+  {% if wealth_profile == "foundation" %}
+  <section class="section-block" id="foundationSection">
+    <div class="section-header">
+      <div>
+        <h2 class="mb-0 section-title">Foundations</h2>
+        <p class="text-muted small mb-0">A calm starting point for new investors</p>
+      </div>
+    </div>
+    <div class="section-body">
+      <div class="card border-0 shadow-sm">
+        <div class="card-body">
+          <p class="eyebrow mb-2 text-muted text-uppercase small">Start here</p>
+          <ol class="mb-3">
+            <li>Pick 1-3 long-term holdings you understand.</li>
+            <li>Set a weekly auto-buy amount you can stick to.</li>
+            <li>Check your dashboard snapshot once a day, not all day.</li>
+          </ol>
+          <p class="microcopy text-muted mb-0">Want more? Switch to Market Operator in Settings anytime.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
   <section class="section-block collapsed" id="longSection">
     <div class="section-header">
       <div>
         <h2 class="mb-0 section-title">Investments</h2>
-        <p class="text-muted small mb-0">For long-term growth</p>
+        <p class="text-muted small mb-0">
+          {% if wealth_profile == "foundation" %}
+            Start with long-term growth
+          {% else %}
+            For long-term growth
+          {% endif %}
+        </p>
         <p class="text-muted small mb-0">Holdings: {{ long_watchlist.replace(',', ' · ') }}</p>
       </div>
       <div class="d-flex gap-2 align-items-center">
@@ -80,7 +113,7 @@
               <p class="small text-muted mb-1 ai-suggests-rationale" data-role="ai-rationale" data-mode="long">
                 {% if long_ai_rationale %}
                   {% for item in long_ai_rationale %}
-                    <strong>{{ item.ticker }}</strong> — {{ item.reason }}{% if not loop.last %} · {% endif %}
+                    <strong>{{ item.ticker }}</strong> -- {{ item.reason }}{% if not loop.last %} · {% endif %}
                   {% endfor %}
                 {% else %}
                   Rationale pending; refresh for latest.
@@ -98,13 +131,14 @@
         </div>
       </form>
 
-      <div class="lazy-fragment" data-role="section-loader" data-endpoint="{{ url_for('wealth.section_fragment', section_id='long', capital=capital_value, risk_pct=risk_pct_value) }}">
+      <div class="lazy-fragment" data-role="section-loader" data-cache-ttl-ms="{{ long_cache_ttl_ms }}" data-endpoint="{{ url_for('wealth.section_fragment', section_id='long', capital=capital_value, risk_pct=risk_pct_value) }}">
         <p class="microcopy mb-0 text-muted">Expand to load your holdings and AI recommendations.</p>
       </div>
 
     </div>
   </section>
 
+  {% if wealth_profile != "foundation" %}
   <!-- Desk 2: Swings -->
   <section class="section-block collapsed" id="swingSection">
     <div class="section-header">
@@ -176,7 +210,7 @@
         </div>
       </form>
 
-      <div class="lazy-fragment" data-role="section-loader" data-endpoint="{{ url_for('wealth.section_fragment', section_id='swing', capital=capital_value, risk_pct=risk_pct_value) }}">
+      <div class="lazy-fragment" data-role="section-loader" data-cache-ttl-ms="{{ swing_cache_ttl_ms }}" data-endpoint="{{ url_for('wealth.section_fragment', section_id='swing', capital=capital_value, risk_pct=risk_pct_value) }}">
         <p class="microcopy mb-0 text-muted">Expand to load swing positions and AI sizing.</p>
       </div>
 
@@ -204,11 +238,12 @@
       </div>
     </div>
     <div class="section-body collapsed" id="optionsBody">
-      <div class="lazy-fragment" data-role="section-loader" data-preload="true" data-preload-delay="600" data-endpoint="{{ url_for('wealth.section_fragment', section_id='options', capital=capital_value, risk_pct=risk_pct_value) }}">
+      <div class="lazy-fragment" data-role="section-loader" data-preload="true" data-preload-delay="600" data-cache-ttl-ms="{{ options_cache_ttl_ms }}" data-endpoint="{{ url_for('wealth.section_fragment', section_id='options', capital=capital_value, risk_pct=risk_pct_value) }}">
         <p class="microcopy mb-0 text-muted">Expand to load AI 0DTE setups.</p>
       </div>
     </div>
   </section>
+  {% endif %}
 </div>
 
 <!-- Help Modal (reusable for all desks) -->
@@ -227,18 +262,6 @@
 </div>
 
 <script>
-// Onboarding banner logic
-(function() {
-  const hasSeenOnboarding = localStorage.getItem('wealthOnboardingSeen');
-  if (!hasSeenOnboarding) {
-    document.getElementById('wealthOnboarding').style.display = 'block';
-  }
-})();
-
-function dismissOnboarding() {
-  localStorage.setItem('wealthOnboardingSeen', 'true');
-}
-
 // Help modal population
 const helpModal = document.getElementById('helpModal');
 if (helpModal) {

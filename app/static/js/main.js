@@ -657,9 +657,18 @@ const initStickyCTA = () => {
   });
 };
 
-const SECTION_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes to mirror backend caching
+const DEFAULT_SECTION_CACHE_TTL_MS = 10 * 60 * 1000; // fallback if no per-section value
 
-const readSectionCache = (key) => {
+const getSectionCacheTtlMs = (container) => {
+  if (!container) return DEFAULT_SECTION_CACHE_TTL_MS;
+  const raw = container.dataset.cacheTtlMs;
+  if (!raw) return DEFAULT_SECTION_CACHE_TTL_MS;
+  const ttl = parseInt(raw, 10);
+  if (Number.isNaN(ttl)) return DEFAULT_SECTION_CACHE_TTL_MS;
+  return ttl;
+};
+
+const readSectionCache = (key, ttlMs) => {
   if (!key || typeof window === "undefined" || !window.sessionStorage) return null;
   try {
     const raw = sessionStorage.getItem(key);
@@ -667,7 +676,11 @@ const readSectionCache = (key) => {
     const payload = JSON.parse(raw);
     if (!payload || typeof payload !== "object") return null;
     if (!payload.html || !payload.timestamp) return null;
-    if (Date.now() - payload.timestamp > SECTION_CACHE_TTL_MS) {
+    if (ttlMs <= 0) {
+      sessionStorage.removeItem(key);
+      return null;
+    }
+    if (Date.now() - payload.timestamp > ttlMs) {
       sessionStorage.removeItem(key);
       return null;
     }
@@ -735,7 +748,7 @@ const initSectionLoaders = () => {
     const endpoint = container.dataset.endpoint;
     if (!endpoint) return;
     const cacheKey = `section:${endpoint}`;
-    const cachedHtml = readSectionCache(cacheKey);
+    const cachedHtml = readSectionCache(cacheKey, getSectionCacheTtlMs(container));
     if (cachedHtml) {
       container.innerHTML = cachedHtml;
       container.dataset.hasWarmCache = "true";
@@ -751,7 +764,7 @@ const initSectionLoaders = () => {
       } else {
         container.innerHTML = `
           <p class="microcopy mb-0 text-muted d-flex align-items-center gap-2">
-            <span>Syncing module...</span>
+            <span>Syncing desk...</span>
             <button type="button" class="btn btn-link btn-sm p-0 section-refresh-link" data-role="section-refresh">
               <span class="refresh-logo" aria-hidden="true"></span>
               Refresh
@@ -1363,6 +1376,10 @@ const initPalChat = () => {
   const renderReply = (html) => {
     output.innerHTML = `<div class="ai-output small">${html}</div>`;
   };
+  const renderReplyText = (text) => {
+    const safe = (text || "").replace(/\n/g, "<br>");
+    renderReply(safe);
+  };
   const renderStatus = (text) => {
     output.innerHTML = `
       <div class="pal-chat-spinner">
@@ -1372,6 +1389,32 @@ const initPalChat = () => {
   };
   const renderIdle = () => {
     output.innerHTML = `<p class="microcopy mb-0">Your conversation with Pal will appear here.</p>`;
+  };
+  const submitVoiceFile = async (file) => {
+    if (!file) return;
+    const formData = new FormData();
+    formData.append("audio", file, file.name || "pal-voice.webm");
+    renderStatus("Transcribing…");
+    try {
+      const res = await fetch("/chat/voice", {
+        method: "POST",
+        credentials: "same-origin",
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        renderReply((data && data.error) || "Transcription failed.");
+        return;
+      }
+      if (data && data.text) {
+        textarea.value = data.text;
+        renderStatus("Transcribed. Tap Send to ask Pal.");
+      } else {
+        renderReply((data && data.error) || "No speech detected.");
+      }
+    } catch (error) {
+      renderReply(`[Network issue] ${error.message}`);
+    }
   };
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -1389,7 +1432,7 @@ const initPalChat = () => {
     } catch (err) {
       timezone = null;
     }
-    const payload = { message, timezone };
+    const payload = { message, timezone, stream: true };
     try {
       const res = await fetch("/chat", {
         method: "POST",
@@ -1398,17 +1441,56 @@ const initPalChat = () => {
         body: JSON.stringify(payload),
       });
       const contentType = res.headers.get("content-type") || "";
-      let data = {};
-      if (contentType.includes("application/json")) {
-        data = await res.json();
-      }
       if (res.redirected || res.status === 401) {
         renderReply("Session expired. Please log back in.");
         return;
       }
       if (!res.ok) {
+        let data = {};
+        if (contentType.includes("application/json")) {
+          data = await res.json();
+        }
         renderReply((data && data.error) || "Pal is offline right now.");
         return;
+      }
+      if (contentType.includes("text/event-stream") && res.body) {
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let reply = "";
+        renderReplyText("");
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const parts = buffer.split("\n\n");
+          buffer = parts.pop() || "";
+          parts.forEach((part) => {
+            const line = part.trim();
+            if (!line.startsWith("data:")) return;
+            const raw = line.slice(5).trim();
+            if (!raw) return;
+            let payload = null;
+            try {
+              payload = JSON.parse(raw);
+            } catch (err) {
+              return;
+            }
+            if (payload.error) {
+              renderReply(payload.error);
+              return;
+            }
+            if (payload.token) {
+              reply += payload.token;
+              renderReplyText(reply);
+            }
+          });
+        }
+        return;
+      }
+      let data = {};
+      if (contentType.includes("application/json")) {
+        data = await res.json();
       }
       renderReply((data && data.reply) || "[No reply]");
     } catch (error) {
@@ -1418,18 +1500,154 @@ const initPalChat = () => {
   if (voiceBtn) {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      voiceBtn.disabled = true;
-      voiceBtn.innerHTML = "🎤";
+      const supportsGetUserMedia =
+        navigator.mediaDevices &&
+        navigator.mediaDevices.getUserMedia;
+      if (!supportsGetUserMedia) {
+        voiceBtn.disabled = true;
+        voiceBtn.innerHTML = "🎤";
+        return;
+      }
+      let recorder = null;
+      let recording = false;
+      let stream = null;
+      let audioContext = null;
+      let processor = null;
+      let sourceNode = null;
+      const samples = [];
+      const stopStream = () => {
+        if (stream) {
+          stream.getTracks().forEach((track) => track.stop());
+          stream = null;
+        }
+        if (processor) {
+          processor.disconnect();
+          processor = null;
+        }
+        if (sourceNode) {
+          sourceNode.disconnect();
+          sourceNode = null;
+        }
+        if (audioContext) {
+          audioContext.close();
+          audioContext = null;
+        }
+      };
+      const reset = () => {
+        recording = false;
+        if (recorder && recorder.state !== "inactive") {
+          recorder.stop();
+        }
+        voiceBtn.innerHTML = voiceBtn.dataset.originalLabel || "🎤";
+        voiceBtn.classList.remove("is-listening");
+        stopStream();
+        if (!textarea.value.trim()) {
+          textarea.placeholder = basePrompt;
+          renderIdle();
+        } else {
+          textarea.placeholder = "Tap Send to ask Pal…";
+        }
+      };
+      const encodeWav = (rawSamples, sampleRate) => {
+        const buffer = new ArrayBuffer(44 + rawSamples.length * 2);
+        const view = new DataView(buffer);
+        const writeString = (offset, string) => {
+          for (let i = 0; i < string.length; i++) {
+            view.setUint8(offset + i, string.charCodeAt(i));
+          }
+        };
+        writeString(0, "RIFF");
+        view.setUint32(4, 36 + rawSamples.length * 2, true);
+        writeString(8, "WAVE");
+        writeString(12, "fmt ");
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeString(36, "data");
+        view.setUint32(40, rawSamples.length * 2, true);
+        let offset = 44;
+        for (let i = 0; i < rawSamples.length; i++) {
+          const s = Math.max(-1, Math.min(1, rawSamples[i]));
+          view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+          offset += 2;
+        }
+        return new Blob([view], { type: "audio/wav" });
+      };
+      const startWebAudio = async () => {
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        sourceNode = audioContext.createMediaStreamSource(stream);
+        processor = audioContext.createScriptProcessor(4096, 1, 1);
+        processor.onaudioprocess = (event) => {
+          const input = event.inputBuffer.getChannelData(0);
+          samples.push(new Float32Array(input));
+        };
+        sourceNode.connect(processor);
+        processor.connect(audioContext.destination);
+      };
+      voiceBtn.addEventListener("click", async () => {
+        if (recording) {
+          if (recorder) recorder.stop();
+          else {
+            const flat = samples.reduce((acc, chunk) => acc + chunk.length, 0);
+            const merged = new Float32Array(flat);
+            let offset = 0;
+            samples.forEach((chunk) => {
+              merged.set(chunk, offset);
+              offset += chunk.length;
+            });
+            const wav = encodeWav(merged, audioContext ? audioContext.sampleRate : 44100);
+            const file = new File([wav], "pal-voice.wav", { type: "audio/wav" });
+            submitVoiceFile(file).finally(reset);
+          }
+          return;
+        }
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        } catch (err) {
+          renderReply("Mic permission denied. Please allow microphone access.");
+          reset();
+          return;
+        }
+        voiceBtn.classList.add("is-listening");
+        voiceBtn.dataset.originalLabel = voiceBtn.innerHTML;
+        voiceBtn.innerHTML = "⏹️";
+        textarea.placeholder = "Recording…";
+        renderStatus("Recording… tap again to stop.");
+        recording = true;
+        if (window.MediaRecorder) {
+          recorder = new MediaRecorder(stream);
+          const chunks = [];
+          recorder.addEventListener("dataavailable", (event) => {
+            if (event.data && event.data.size > 0) {
+              chunks.push(event.data);
+            }
+          });
+          recorder.addEventListener("stop", async () => {
+            const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+            const extension = blob.type.includes("mp4") ? "mp4" : "webm";
+            const file = new File([blob], `pal-voice.${extension}`, { type: blob.type });
+            submitVoiceFile(file).finally(reset);
+          });
+          recorder.start();
+        } else {
+          samples.length = 0;
+          startWebAudio();
+        }
+      });
     } else {
       let recognizer = null;
       let listening = false;
-        const setIdleState = () => {
-          voiceBtn.classList.remove("is-listening");
-          if (!textarea.value.trim()) {
-            textarea.placeholder = basePrompt;
-            renderIdle();
-          } else {
-            textarea.placeholder = "Tap Send to ask Pal…";
+      const setIdleState = () => {
+        voiceBtn.classList.remove("is-listening");
+        if (!textarea.value.trim()) {
+          textarea.placeholder = basePrompt;
+          renderIdle();
+        } else {
+          textarea.placeholder = "Tap Send to ask Pal…";
         }
       };
       voiceBtn.addEventListener("click", () => {
@@ -1467,10 +1685,16 @@ const initPalChat = () => {
 
 const hydrateDashboardCards = () => {
   const wealthSummaryEl = document.querySelector("[data-role='wealth-brief']");
+  const wealthHeadlineEl = document.querySelector("[data-role='wealth-headline']");
+  const wealthWhatEl = document.querySelector("[data-role='wealth-what']");
+  const wealthWhyEl = document.querySelector("[data-role='wealth-why']");
+  const wealthStepEl = document.querySelector("[data-role='wealth-step']");
+  const wealthLearnEl = document.querySelector("[data-role='wealth-learn']");
   const pulseListsWrap = document.querySelector("[data-role='pulse-watchlists']");
   const longListEl = document.querySelector("[data-role='pulse-list'][data-type='long']");
   const shortListEl = document.querySelector("[data-role='pulse-list'][data-type='short']");
   const pulseScrollEl = document.querySelector("[data-role='market-pulse']");
+  const wealthUpdatedEl = document.querySelector("[data-role='dashboard-wealth-updated']");
   const healthTipEl = document.querySelector("[data-role='health-tip']");
   const healthScrollEl = document.querySelector("[data-role='health-scroll']");
   const healthExtraEl = document.querySelector("[data-role='health-extra']");
@@ -1482,7 +1706,8 @@ const hydrateDashboardCards = () => {
   const healthTrendText = document.querySelector("[data-role='health-trend-text']");
   const healthTrendBonus = document.querySelector("[data-role='health-trend-bonus']");
   const healthTrendColor = document.querySelector("[data-role='health-trend-color']");
-  if (!wealthSummaryEl && !healthTipEl) return;
+  const healthUpdatedEl = document.querySelector("[data-role='dashboard-health-updated']");
+  if (!wealthSummaryEl && !wealthHeadlineEl && !healthTipEl) return;
 
   const renderWatchList = (listEl, items) => {
     if (!listEl) return false;
@@ -1528,11 +1753,28 @@ const hydrateDashboardCards = () => {
     pulseScrollEl.dataset.scrollEnd = atBottom ? "true" : "false";
   };
 
-  const renderMarketPulse = (payload) => {
-    if (!wealthSummaryEl) return;
-    const fallback = wealthSummaryEl.dataset.fallback || "Priming Pal’s market pulse…";
-    const summary = (payload && payload.summary) || fallback;
-    wealthSummaryEl.textContent = summary;
+  const renderMarketPulse = (payload, updatedAt) => {
+    if (!wealthSummaryEl && !wealthHeadlineEl) return;
+    if (wealthHeadlineEl) {
+      const fallback = wealthHeadlineEl.dataset.fallback || "Building your Wealth Snapshot…";
+      wealthHeadlineEl.textContent = (payload && payload.headline) || fallback;
+      if (wealthWhatEl) wealthWhatEl.textContent = (payload && payload.what_happened) || "";
+      if (wealthWhyEl) wealthWhyEl.textContent = (payload && payload.why_it_matters) || "";
+      if (wealthStepEl) wealthStepEl.textContent = (payload && payload.today_step) || "";
+      if (wealthLearnEl) wealthLearnEl.textContent = (payload && payload.learn) || "";
+    } else if (wealthSummaryEl) {
+      const fallback = wealthSummaryEl.dataset.fallback || "Priming Pal’s market pulse…";
+      const summary = (payload && payload.summary) || fallback;
+      wealthSummaryEl.textContent = summary;
+    }
+    if (wealthUpdatedEl && updatedAt) {
+      wealthUpdatedEl.textContent = `Updated ${updatedAt}`;
+    }
+    if (wealthHeadlineEl) {
+      if (pulseListsWrap) pulseListsWrap.hidden = true;
+      requestAnimationFrame(() => updatePulseScrollState());
+      return;
+    }
     const hasLong = renderWatchList(longListEl, payload?.long_watch || []);
     const hasShort = renderWatchList(shortListEl, payload?.short_watch || []);
     if (pulseListsWrap) {
@@ -1587,11 +1829,14 @@ const hydrateDashboardCards = () => {
     window.addEventListener("resize", () => updateHealthScrollState());
   }
 
-  const renderHealthBrief = (payload) => {
+  const renderHealthBrief = (payload, updatedAt) => {
     if (!healthTipEl) return;
     const fallback = healthTipEl.dataset.fallback || "Loading your momentum cue…";
     const tip = (payload && payload.tip) || fallback;
     healthTipEl.textContent = tip;
+    if (healthUpdatedEl && updatedAt) {
+      healthUpdatedEl.textContent = `Updated ${updatedAt}`;
+    }
     if (healthExtraEl) {
       const extra = (payload && payload.extra) || "";
       if (extra) {
@@ -1658,7 +1903,7 @@ const hydrateDashboardCards = () => {
     requestAnimationFrame(() => updateHealthScrollState());
   };
 
-  if (wealthSummaryEl) {
+  if (wealthSummaryEl || wealthHeadlineEl) {
     fetch("/dashboard/cards/wealth", {
       headers: { "X-Requested-With": "XMLHttpRequest" },
       credentials: "same-origin",
@@ -1671,7 +1916,7 @@ const hydrateDashboardCards = () => {
         return data;
       })
       .then((data) => {
-        renderMarketPulse(data.wealth_brief || null);
+        renderMarketPulse(data.wealth_brief || null, data.wealth_updated_at || data.updated_at);
       })
       .catch((error) => {
         renderMarketPulse({ summary: `[Dashboard delay] ${error.message}` });
@@ -1691,7 +1936,7 @@ const hydrateDashboardCards = () => {
         return data;
       })
       .then((data) => {
-        renderHealthBrief(data.health_brief || null);
+        renderHealthBrief(data.health_brief || null, data.health_updated_at || data.updated_at);
       })
       .catch((error) => {
         renderHealthBrief({ tip: `[Dashboard delay] ${error.message}` });
@@ -1762,6 +2007,87 @@ const hydrateMindReset = () => {
   }
 };
 
+const warmDashboardCards = () => {
+  const body = document.body;
+  if (!body || body.dataset.authenticated !== "true") return;
+  if (body.dataset.path === "/dashboard") return;
+  if (!window.sessionStorage) return;
+  try {
+    const key = "dashboardWarm:v1";
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, "1");
+    const headers = { "X-Requested-With": "XMLHttpRequest" };
+    fetch("/dashboard/cards/wealth", { headers, credentials: "same-origin" }).catch(() => {});
+    fetch("/dashboard/cards/health", { headers, credentials: "same-origin" }).catch(() => {});
+  } catch (error) {
+    // Best effort: skip warming in restricted storage modes.
+  }
+};
+
+const initEventRsvp = () => {
+  const buttons = document.querySelectorAll("[data-role='event-rsvp']");
+  if (!buttons.length) return;
+  buttons.forEach((btn) => {
+    if (btn.dataset.rsvpInit === "true") return;
+    btn.dataset.rsvpInit = "true";
+    btn.addEventListener("click", async () => {
+      const eventId = btn.dataset.eventId;
+      const status = btn.dataset.status;
+      if (!eventId || !status) return;
+      const original = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "Saving...";
+      try {
+        const res = await fetch(`/api/events/${eventId}/rsvp`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ status }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "RSVP failed");
+        }
+        const goingEl = document.querySelector(`[data-role='event-going-count'][data-event-id='${eventId}']`);
+        const interestedEl = document.querySelector(`[data-role='event-interested-count'][data-event-id='${eventId}']`);
+        const statusEl = document.querySelector(`[data-role='event-rsvp-status'][data-event-id='${eventId}']`);
+        if (goingEl && typeof data.going_count === "number") goingEl.textContent = data.going_count;
+        if (interestedEl && typeof data.interested_count === "number") interestedEl.textContent = data.interested_count;
+        if (statusEl) statusEl.textContent = data.status ? `You marked: ${data.status}` : "";
+      } catch (error) {
+        console.warn("RSVP failed", error);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = original;
+      }
+    });
+  });
+};
+
+const initEventShare = () => {
+  const buttons = document.querySelectorAll("[data-role='event-copy-link']");
+  if (!buttons.length) return;
+  buttons.forEach((btn) => {
+    if (btn.dataset.copyInit === "true") return;
+    btn.dataset.copyInit = "true";
+    btn.addEventListener("click", async () => {
+      const url = window.location.href;
+      const original = btn.textContent;
+      try {
+        await navigator.clipboard.writeText(url);
+        btn.textContent = "Copied!";
+      } catch (error) {
+        console.warn("Copy failed", error);
+        btn.textContent = "Copy failed";
+      } finally {
+        setTimeout(() => {
+          btn.textContent = original;
+        }, 1200);
+      }
+    });
+  });
+};
+
 
 const bootstrapApp = () => {
   attachForms();
@@ -1775,6 +2101,7 @@ const bootstrapApp = () => {
   hydrateMindReset();
   hydrateMacroPreview();
   hydrateDashboardCards();
+  warmDashboardCards();
   initHowItWorksVideo();
   cycleHeroFeed();
   rotateQuotes();
@@ -1784,6 +2111,8 @@ const bootstrapApp = () => {
   initSectionLoaders();
   initWealthControls();
   initPalChat();
+  initEventRsvp();
+  initEventShare();
   const macroToggle = document.querySelector("[data-role='macro-toggle']");
   const macroPanel = document.querySelector("[data-role='macro-panel']");
   if (macroToggle && macroPanel) {

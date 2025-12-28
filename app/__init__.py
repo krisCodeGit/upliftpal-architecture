@@ -7,13 +7,15 @@ import logging
 import logging.handlers
 import logging.config
 import threading
+import time
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from datetime import datetime, timedelta
+from typing import Optional
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from zoneinfo import ZoneInfo
-from flask import Flask, request, jsonify, session
+from flask import Flask, request, jsonify, session, Response, stream_with_context, redirect, url_for, make_response
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager, login_required
 from dotenv import load_dotenv
@@ -25,6 +27,8 @@ db = SQLAlchemy()
 login_manager = LoginManager()
 login_manager.login_view = "auth.login"
 ET_ZONE = ZoneInfo("America/New_York")
+_PAL_CHAT_HISTORY: dict[str, list[dict[str, str]]] = {}
+_PAL_CHAT_LOCK = threading.Lock()
 
 def _configure_logging(app: Flask):
     flag = os.getenv("AI_LOGGING_ENABLED", "").lower()
@@ -92,6 +96,141 @@ def _configure_sqlite_performance(app: Flask):
         event.listen(engine, "connect", _set_sqlite_pragmas)
         engine._upliftpal_sqlite_pragmas = True
 
+def _ensure_preference_schema(app: Flask) -> None:
+    uri = app.config.get("SQLALCHEMY_DATABASE_URI", "") or ""
+    if not uri.startswith("sqlite"):
+        return
+    with app.app_context():
+        engine = db.engine
+        conn = engine.raw_connection()
+        try:
+            cursor = conn.cursor()
+            cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='preference'")
+            if not cursor.fetchone():
+                return
+            cursor.execute("PRAGMA table_info(preference)")
+            columns = {row[1] for row in cursor.fetchall()}
+            if "wealth_profile" not in columns:
+                cursor.execute(
+                    "ALTER TABLE preference ADD COLUMN wealth_profile VARCHAR(32) DEFAULT 'foundation'"
+                )
+                conn.commit()
+        except Exception as exc:  # pragma: no cover - best-effort upgrade
+            app.logger.warning("preference schema check failed: %s", exc)
+        finally:
+            try:
+                cursor.close()
+            except Exception:
+                pass
+            conn.close()
+
+def _ensure_event_schema(app: Flask) -> None:
+    uri = app.config.get("SQLALCHEMY_DATABASE_URI", "") or ""
+    if not uri.startswith("sqlite"):
+        return
+    with app.app_context():
+        engine = db.engine
+        conn = engine.raw_connection()
+        try:
+            cursor = conn.cursor()
+            cursor.execute("CREATE TABLE IF NOT EXISTS events ("
+                           "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                           "creator_user_id INTEGER NOT NULL,"
+                           "is_official INTEGER DEFAULT 0,"
+                           "status VARCHAR(16) DEFAULT 'pending',"
+                           "title VARCHAR(200) NOT NULL,"
+                           "starts_at DATETIME NOT NULL,"
+                           "ends_at DATETIME,"
+                           "type VARCHAR(16) DEFAULT 'in_person',"
+                           "city VARCHAR(120) DEFAULT '',"
+                           "venue VARCHAR(200) DEFAULT '',"
+                           "lat REAL,"
+                           "lng REAL,"
+                           "category VARCHAR(24) DEFAULT 'other',"
+                           "level VARCHAR(24) DEFAULT 'any',"
+                           "capacity INTEGER,"
+                           "description TEXT,"
+                           "external_url VARCHAR(400),"
+                           "cover_image_url VARCHAR(400),"
+                           "created_at DATETIME NOT NULL,"
+                           "updated_at DATETIME NOT NULL,"
+                           "FOREIGN KEY(creator_user_id) REFERENCES user(id)"
+                           ")")
+            cursor.execute("CREATE TABLE IF NOT EXISTS event_rsvps ("
+                           "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                           "event_id INTEGER NOT NULL,"
+                           "user_id INTEGER NOT NULL,"
+                           "status VARCHAR(16) DEFAULT 'going',"
+                           "created_at DATETIME NOT NULL,"
+                           "FOREIGN KEY(event_id) REFERENCES events(id),"
+                           "FOREIGN KEY(user_id) REFERENCES user(id),"
+                           "UNIQUE(event_id, user_id)"
+                           ")")
+            cursor.execute("CREATE TABLE IF NOT EXISTS event_reports ("
+                           "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                           "event_id INTEGER NOT NULL,"
+                           "reporter_user_id INTEGER NOT NULL,"
+                           "reason VARCHAR(120) DEFAULT '',"
+                           "notes TEXT,"
+                           "created_at DATETIME NOT NULL,"
+                           "resolved_at DATETIME,"
+                           "status VARCHAR(16) DEFAULT 'open',"
+                           "FOREIGN KEY(event_id) REFERENCES events(id),"
+                           "FOREIGN KEY(reporter_user_id) REFERENCES user(id)"
+                           ")")
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_events_starts_at ON events (starts_at)")
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_events_city_starts_at ON events (city, starts_at)")
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_events_status_starts_at ON events (status, starts_at)")
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_event_rsvps_event_id ON event_rsvps (event_id)")
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_event_rsvps_user_id ON event_rsvps (user_id)")
+            conn.commit()
+        except Exception as exc:  # pragma: no cover - best-effort upgrade
+            app.logger.warning("event schema check failed: %s", exc)
+        finally:
+            try:
+                cursor.close()
+            except Exception:
+                pass
+            conn.close()
+
+def _ensure_user_schema(app: Flask) -> None:
+    uri = app.config.get("SQLALCHEMY_DATABASE_URI", "") or ""
+    if not uri.startswith("sqlite"):
+        return
+    with app.app_context():
+        engine = db.engine
+        conn = engine.raw_connection()
+        try:
+            cursor = conn.cursor()
+            cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='user'")
+            if not cursor.fetchone():
+                return
+            cursor.execute("PRAGMA table_info(user)")
+            columns = {row[1] for row in cursor.fetchall()}
+            if "first_login_at" not in columns:
+                cursor.execute("ALTER TABLE user ADD COLUMN first_login_at DATETIME")
+            if "last_login_at" not in columns:
+                cursor.execute("ALTER TABLE user ADD COLUMN last_login_at DATETIME")
+            if "has_seen_first_look" not in columns:
+                cursor.execute("ALTER TABLE user ADD COLUMN has_seen_first_look BOOLEAN DEFAULT 0")
+            if "page_interaction_count" not in columns:
+                cursor.execute("ALTER TABLE user ADD COLUMN page_interaction_count INTEGER DEFAULT 0")
+            if "last_interaction_at" not in columns:
+                cursor.execute("ALTER TABLE user ADD COLUMN last_interaction_at DATETIME")
+            if "visited_wealth_at" not in columns:
+                cursor.execute("ALTER TABLE user ADD COLUMN visited_wealth_at DATETIME")
+            if "visited_health_at" not in columns:
+                cursor.execute("ALTER TABLE user ADD COLUMN visited_health_at DATETIME")
+            conn.commit()
+        except Exception as exc:  # pragma: no cover - best-effort upgrade
+            app.logger.warning("user schema check failed: %s", exc)
+        finally:
+            try:
+                cursor.close()
+            except Exception:
+                pass
+            conn.close()
+
 def create_app(test_config=None):
     load_dotenv()
     app = Flask(__name__, template_folder="templates", static_folder="static")
@@ -104,16 +243,25 @@ def create_app(test_config=None):
 
     _configure_logging(app)
     _configure_sqlite_performance(app)
+    _ensure_preference_schema(app)
+    _ensure_event_schema(app)
+    _ensure_user_schema(app)
 
     from app.blueprints.auth.routes import auth_bp
     from app.blueprints.wealth.routes import wealth_bp
     from app.blueprints.health.routes import health_bp
     from app.blueprints.payments.routes import payments_bp
+    from app.blueprints.onboarding.routes import onboarding_bp
+    from app.blueprints.settings.routes import settings_bp
+    from app.blueprints.events.routes import events_api_bp
 
     app.register_blueprint(auth_bp, url_prefix="/auth")
     app.register_blueprint(wealth_bp, url_prefix="/wealth")
     app.register_blueprint(health_bp, url_prefix="/health")
     app.register_blueprint(payments_bp, url_prefix="/pay")
+    app.register_blueprint(onboarding_bp, url_prefix="/onboarding")
+    app.register_blueprint(settings_bp)
+    app.register_blueprint(events_api_bp, url_prefix="/api")
 
     @app.context_processor
     def inject_template_globals():
@@ -121,6 +269,7 @@ def create_app(test_config=None):
             "recurring_price_id": app.config.get("RECURRING_PRICE_ID", ""),
             "premium_default_price_id": app.config.get("PREMIUM_PRICE_ID", ""),
             "asset_version": app.config.get("ASSET_VERSION", "1"),
+            "wealth_profile_enabled": True,
         }
 
     @app.errorhandler(RequestEntityTooLarge)
@@ -140,20 +289,74 @@ def create_app(test_config=None):
             response.expires = datetime.utcnow() + timedelta(seconds=max_age)
         return response
 
-    _dashboard_prefetch_state = {"running": False}
+    @app.before_request
+    def track_page_interactions():
+        from flask_login import current_user
+        if not current_user.is_authenticated:
+            return None
+        if request.method != "GET":
+            return None
+        if request.path.startswith("/static") or request.path.startswith("/api") or request.path.startswith("/auth"):
+            return None
+        if request.accept_mimetypes.best != "text/html":
+            return None
+        now = datetime.utcnow()
+        changed = False
+        if current_user.first_login_at:
+            hours_since = (now - current_user.first_login_at).total_seconds() / 3600.0
+            if hours_since <= 48:
+                current_user.page_interaction_count = (current_user.page_interaction_count or 0) + 1
+                changed = True
+        if current_user.last_interaction_at is None or (now - current_user.last_interaction_at).total_seconds() > 30:
+            current_user.last_interaction_at = now
+            changed = True
+        if changed:
+            db.session.commit()
+        return None
 
     def _normalize_pulse(payload):
         if isinstance(payload, dict):
             summary = (payload.get("summary") or "").strip()
+            headline = (payload.get("headline") or "").strip()
+            what_happened = (payload.get("what_happened") or "").strip()
+            why_it_matters = (payload.get("why_it_matters") or "").strip()
+            today_step = (payload.get("today_step") or "").strip()
+            learn = (payload.get("learn") or "").strip()
             long_watch = payload.get("long_watch") or []
             short_watch = payload.get("short_watch") or []
             return {
                 "summary": summary,
+                "headline": headline,
+                "what_happened": what_happened,
+                "why_it_matters": why_it_matters,
+                "today_step": today_step,
+                "learn": learn,
                 "long_watch": long_watch,
                 "short_watch": short_watch,
             }
         summary = str(payload or "").strip()
-        return {"summary": summary, "long_watch": [], "short_watch": []}
+        return {
+            "summary": summary,
+            "headline": "",
+            "what_happened": "",
+            "why_it_matters": "",
+            "today_step": "",
+            "learn": "",
+            "long_watch": [],
+            "short_watch": [],
+        }
+
+    def _normalize_ticker_string(raw: str) -> str:
+        return ",".join([t.strip().upper() for t in (raw or "").split(",") if t.strip()])
+
+    def _wealth_brief_tickers(prefs) -> str:
+        default_focus = "NVDA,TSLA,MSFT,SPY,QQQ"
+        raw = default_focus
+        if prefs and prefs.wealth_focus:
+            raw = prefs.wealth_focus
+        normalized = _normalize_ticker_string(raw)
+        default_normalized = _normalize_ticker_string(default_focus)
+        return "" if normalized == default_normalized else normalized
 
     def _clean_jsonish_text(block: str) -> str:
         text = block.strip()
@@ -227,39 +430,43 @@ def create_app(test_config=None):
         tip = str(payload or "").strip()
         return {"tip": tip, "extra": "", "stat": "", "routine": [], "trend": None}
 
-    def _kick_dashboard_prefetch(*, include_wealth: bool = False, include_health: bool = False):
-        if not include_wealth and not include_health:
-            return
-        if _dashboard_prefetch_state["running"]:
-            return
-        _dashboard_prefetch_state["running"] = True
+    def _format_dashboard_timestamp(dt: datetime) -> str:
+        return (
+            dt.strftime("%a %b %d, %I:%M%p %Z")
+            .replace(" 0", " ")
+            .replace("AM", "am")
+            .replace("PM", "pm")
+        )
 
-        def _task():
-            from app.ai import daily_wealth_brief, daily_health_brief
-            try:
-                with app.app_context():
-                    if include_wealth:
-                        try:
-                            daily_wealth_brief()
-                        except Exception as exc:
-                            app.logger.warning("dashboard wealth prefetch failed: %s", exc)
-                    if include_health:
-                        try:
-                            daily_health_brief()
-                        except Exception as exc:
-                            app.logger.warning("dashboard health prefetch failed: %s", exc)
-            finally:
-                _dashboard_prefetch_state["running"] = False
-
-        threading.Thread(target=_task, daemon=True).start()
+    def _format_cached_timestamp(epoch_seconds: Optional[float]) -> str:
+        if not epoch_seconds:
+            return _format_dashboard_timestamp(datetime.now(ET_ZONE))
+        return _format_dashboard_timestamp(datetime.fromtimestamp(epoch_seconds, ET_ZONE))
 
     @app.route("/")
     def index():
-        from flask import render_template
-        return render_template("index.html")
+        from flask import render_template, request
+
+        # Check for returning user
+        asset_version = app.config.get('ASSET_VERSION', '1.0.0')
+        returning_user = request.cookies.get('upliftpal_returning') == 'true'
+        last_seen_version = request.cookies.get('homepage_version')
+
+        # Show returning CTA only if they've seen this homepage version before
+        show_returning_cta = returning_user and (last_seen_version == asset_version)
+
+        resp = make_response(render_template(
+            "index.html",
+            show_returning_cta=show_returning_cta
+        ))
+
+        # Update their homepage version tracking if they're a returning user
+        if returning_user:
+            resp.set_cookie('homepage_version', asset_version, max_age=31536000)  # 1 year
+
+        return resp
 
     @app.route("/about")
-    @login_required
     def about_page():
         from flask import render_template
         return render_template("about.html")
@@ -268,26 +475,97 @@ def create_app(test_config=None):
     def dashboard():
         from flask_login import current_user
         from flask import render_template, redirect, url_for
-        from app.ai import cached_daily_wealth_brief, cached_daily_health_brief
+        from app.ai import (
+            cached_daily_wealth_brief,
+            cached_daily_health_brief,
+            cached_brief_timestamp,
+            wealth_brief_cache_key,
+            health_brief_cache_key,
+        )
+        from app.models import Event
         if not current_user.is_authenticated:
             return redirect(url_for("auth.login"))
-        wealth_snapshot = cached_daily_wealth_brief()
+        prefs = current_user.preferences
+        wealth_profile = "foundation"
+        if prefs and prefs.wealth_profile:
+            wealth_profile = prefs.wealth_profile
+        wealth_profile = wealth_profile.strip().lower()
+        if wealth_profile not in {"foundation", "operator"}:
+            wealth_profile = "foundation"
+        wealth_tickers = _wealth_brief_tickers(prefs)
+        health_goal = (prefs.health_goal if prefs else "recomp") or "recomp"
+        fitness_level = (prefs.fitness_level if prefs else "intermediate") or "intermediate"
+        now = datetime.now(ET_ZONE)
+        wealth_snapshot = cached_daily_wealth_brief(wealth_profile, wealth_tickers)
+        wealth_cached_at = cached_brief_timestamp(wealth_brief_cache_key(wealth_profile, wealth_tickers))
         if wealth_snapshot is None:
             from app.ai import daily_wealth_brief
-            wealth_snapshot = daily_wealth_brief()
+            wealth_snapshot = daily_wealth_brief(wealth_profile, wealth_tickers)
+            wealth_cached_at = time.time()
         wealth_snapshot = _normalize_pulse(wealth_snapshot)
-        health_snapshot = cached_daily_health_brief()
+        health_snapshot = cached_daily_health_brief(health_goal, fitness_level)
+        health_cached_at = cached_brief_timestamp(health_brief_cache_key(health_goal, fitness_level))
         if health_snapshot is None:
-            _kick_dashboard_prefetch(include_health=True)
             health_snapshot = _normalize_health("")
+            health_cached_at = time.time()
         else:
             health_snapshot = _normalize_health(health_snapshot)
+        now_utc = datetime.utcnow()
+        week_end = now_utc + timedelta(days=7)
+        social_event = (
+            Event.query.filter(
+                Event.status == "published",
+                Event.starts_at >= now_utc,
+                Event.starts_at <= week_end,
+            )
+            .order_by(Event.starts_at.asc())
+            .first()
+        )
+        social_count = (
+            Event.query.filter(
+                Event.status == "published",
+                Event.starts_at >= now_utc,
+                Event.starts_at <= week_end,
+            ).count()
+        )
+        first_login_at = current_user.first_login_at
+        hours_since_login = None
+        if first_login_at:
+            hours_since_login = (now_utc - first_login_at).total_seconds() / 3600.0
+        show_first_look_overlay = bool(session.get("first_look_prompt")) and not current_user.has_seen_first_look
+        resurface_first_look = False
+        if first_login_at and not current_user.has_seen_first_look:
+            if hours_since_login is not None and hours_since_login >= 24:
+                if current_user.visited_wealth_at is None or current_user.visited_health_at is None:
+                    resurface_first_look = True
+            if hours_since_login is not None and hours_since_login >= 48:
+                if (current_user.page_interaction_count or 0) < 2:
+                    resurface_first_look = True
+        show_first_session_banner = bool(
+            first_login_at
+            and hours_since_login is not None
+            and 24 <= hours_since_login <= 72
+            and not current_user.has_seen_first_look
+        )
+        show_returning_banner = bool(first_login_at and hours_since_login is not None and 24 < hours_since_login <= 72)
+        show_resurface_banner = resurface_first_look and not show_first_look_overlay
+        show_dashboard_empty_state = bool(show_first_look_overlay)
         return render_template(
             "dashboard.html",
             user=current_user,
             wealth_brief=wealth_snapshot,
             health_brief=health_snapshot,
-            current_time=datetime.now(ET_ZONE),
+            current_time=now,
+            wealth_updated_at=_format_cached_timestamp(wealth_cached_at),
+            health_updated_at=_format_cached_timestamp(health_cached_at),
+            wealth_profile=wealth_profile,
+            health_social_event=social_event,
+            health_social_count=social_count,
+            show_first_look_overlay=show_first_look_overlay,
+            show_first_session_banner=show_first_session_banner or show_resurface_banner,
+            show_returning_banner=show_returning_banner and not show_first_session_banner,
+            show_dashboard_empty_state=show_dashboard_empty_state,
+            has_seen_first_look=current_user.has_seen_first_look,
         )
 
     @app.route("/faq/pal-onboarding")
@@ -297,38 +575,121 @@ def create_app(test_config=None):
 
         return render_template("faq_pal_onboarding.html")
 
+    @app.route("/faq")
+    def public_faq():
+        from flask import render_template
+
+        return render_template("faq_public.html")
+
+    @app.route("/first-look")
+    @login_required
+    def first_look():
+        from flask_login import current_user
+        if current_user.has_seen_first_look:
+            return redirect(url_for("pal_onboarding_faq"))
+        session["first_look_prompt"] = True
+        return redirect(url_for("dashboard"))
+
+    @app.route("/api/first-look", methods=["POST"])
+    @login_required
+    def first_look_ack():
+        from flask_login import current_user
+        current_user.has_seen_first_look = True
+        db.session.commit()
+        session.pop("first_look_prompt", None)
+        return jsonify({"status": "ok"})
+
     @app.route("/dashboard/cards")
     @login_required
     def dashboard_cards():
-        from app.ai import daily_wealth_brief, daily_health_brief
+        from flask_login import current_user
+        from app.ai import (
+            daily_wealth_brief,
+            daily_health_brief,
+            cached_brief_timestamp,
+            wealth_brief_cache_key,
+            health_brief_cache_key,
+        )
+        prefs = current_user.preferences
+        wealth_profile = "foundation"
+        if prefs and prefs.wealth_profile:
+            wealth_profile = prefs.wealth_profile
+        wealth_profile = wealth_profile.strip().lower()
+        if wealth_profile not in {"foundation", "operator"}:
+            wealth_profile = "foundation"
+        wealth_tickers = _wealth_brief_tickers(prefs)
+        health_goal = (prefs.health_goal if prefs else "recomp") or "recomp"
+        fitness_level = (prefs.fitness_level if prefs else "intermediate") or "intermediate"
+        wealth_before = cached_brief_timestamp(wealth_brief_cache_key(wealth_profile, wealth_tickers))
+        health_before = cached_brief_timestamp(health_brief_cache_key(health_goal, fitness_level))
         with ThreadPoolExecutor(max_workers=2) as executor:
-            wealth_future = executor.submit(daily_wealth_brief, "dashboard_cards")
-            health_future = executor.submit(daily_health_brief, "dashboard_cards")
+            wealth_future = executor.submit(daily_wealth_brief, wealth_profile, wealth_tickers, "dashboard_cards")
+            health_future = executor.submit(daily_health_brief, health_goal, fitness_level, "dashboard_cards")
             wealth_brief = wealth_future.result()
             health_brief = health_future.result()
+        wealth_after = cached_brief_timestamp(wealth_brief_cache_key(wealth_profile, wealth_tickers)) or wealth_before
+        health_after = cached_brief_timestamp(health_brief_cache_key(health_goal, fitness_level)) or health_before
+        updated_at = _format_dashboard_timestamp(datetime.now(ET_ZONE))
         return jsonify(
             {
                 "wealth_brief": _normalize_pulse(wealth_brief),
                 "health_brief": _normalize_health(health_brief),
+                "updated_at": updated_at,
+                "wealth_updated_at": _format_cached_timestamp(wealth_after),
+                "health_updated_at": _format_cached_timestamp(health_after),
             }
         )
 
     @app.route("/dashboard/cards/wealth")
     @login_required
     def dashboard_card_wealth():
-        from app.ai import daily_wealth_brief
-        return jsonify({"wealth_brief": _normalize_pulse(daily_wealth_brief("dashboard_wealth"))})
+        from flask_login import current_user
+        from app.ai import daily_wealth_brief, cached_brief_timestamp, wealth_brief_cache_key
+        prefs = current_user.preferences
+        wealth_profile = "foundation"
+        if prefs and prefs.wealth_profile:
+            wealth_profile = prefs.wealth_profile
+        wealth_profile = wealth_profile.strip().lower()
+        if wealth_profile not in {"foundation", "operator"}:
+            wealth_profile = "foundation"
+        wealth_tickers = _wealth_brief_tickers(prefs)
+        before = cached_brief_timestamp(wealth_brief_cache_key(wealth_profile, wealth_tickers))
+        updated_at = _format_dashboard_timestamp(datetime.now(ET_ZONE))
+        return jsonify(
+            {
+                "wealth_brief": _normalize_pulse(daily_wealth_brief(wealth_profile, wealth_tickers, "dashboard_wealth")),
+                "updated_at": updated_at,
+                "wealth_updated_at": _format_cached_timestamp(
+                    cached_brief_timestamp(wealth_brief_cache_key(wealth_profile, wealth_tickers)) or before
+                ),
+            }
+        )
 
     @app.route("/dashboard/cards/health")
     @login_required
     def dashboard_card_health():
-        from app.ai import daily_health_brief
-        return jsonify({"health_brief": _normalize_health(daily_health_brief("dashboard_health"))})
+        from flask_login import current_user
+        from app.ai import daily_health_brief, cached_brief_timestamp, health_brief_cache_key
+        prefs = current_user.preferences
+        health_goal = (prefs.health_goal if prefs else "recomp") or "recomp"
+        fitness_level = (prefs.fitness_level if prefs else "intermediate") or "intermediate"
+        before = cached_brief_timestamp(health_brief_cache_key(health_goal, fitness_level))
+        updated_at = _format_dashboard_timestamp(datetime.now(ET_ZONE))
+        return jsonify(
+            {
+                "health_brief": _normalize_health(daily_health_brief(health_goal, fitness_level, "dashboard_health")),
+                "updated_at": updated_at,
+                "health_updated_at": _format_cached_timestamp(
+                    cached_brief_timestamp(health_brief_cache_key(health_goal, fitness_level)) or before
+                ),
+            }
+        )
 
     @app.route("/chat", methods=["POST"])
     @login_required
     def pal_chat():
-        from app.ai import chat_messages
+        from app.pal import pal_ai_guru_chat, pal_ai_guru_chat_stream
+        from app.pal.classifier import needs_retrieval
         from flask_login import current_user
         payload = request.get_json(silent=True) or {}
         message = (payload.get("message") or "").strip()
@@ -345,9 +706,12 @@ def create_app(test_config=None):
                 user_clock_line = f"Member local time ({tz_name}): {user_clock}"
             except ZoneInfoNotFoundError:
                 user_clock_line = ""
-        system = (
+        market_rules = (
             "Financial market / data rules: When the user asks for ANY ticker (e.g., “NVDA”), price, level, volume, after-hours move, trade context, or market status, you MUST retrieve the freshest real-time data or closest to real-time as of today. Include extended-hours data (pre-market or after-hours) when outside regular trading hours. Always state the timestamp. If the member’s timezone is known, state the timestamp in that timezone; otherwise use US/Eastern (EST). Focus on major U.S. equities/ETFs unless the user specifies otherwise. "
-            "You are UpliftPal — an upbeat, energetic AI co-pilot inside the UpliftPal app. You specialize in U.S. equities & ETF trading (including 0DTE, options, swings), long-term investing, and fitness/recovery/sleep/nutrition/mindset coaching. "
+        )
+        system = (
+            ("Financial market / data rules: Use live retrieval only when the question is explicitly about markets. " if not needs_retrieval(message) else market_rules)
+            + "You are UpliftPal — an upbeat, energetic AI co-pilot inside the UpliftPal app. You specialize in U.S. equities & ETF trading (including 0DTE, options, swings), long-term investing, and fitness/recovery/sleep/nutrition/mindset coaching. "
             "Members use the app for Money moves (Wealth building) and Wellness wins (Health building); three zones of the app: Wealth Page (market tone, levels, long-term portfolios, swing setups, 0DTE clarity), Health Page (mind/body snapshots, workouts, macros, recovery cues), and Pal Chat (real-time support, fast answers, tactical next steps). "
             "Voice & Style: warm, plain-English, no jargon walls. Action-biased: give levels, reps, steps, mini-routines, triggers, rituals. Fitness tone = upbeat, supportive. Trading tone = crisp, disciplined, grounded in today’s tape. "
             "If asked how to use the app, reference the UpliftPal 3-step rhythm: (1) Visualize the goal — ask the user to read FAQ on upliftpal.com, (2) Review the plan (Wealth lane or Health routine), (3) Use Pal for real-time support. "
@@ -363,7 +727,11 @@ def create_app(test_config=None):
         )
         context_limit = int(app.config.get("CHAT_CONTEXT_MESSAGES", 0) or 0)
         history_messages: list[dict[str, str]] = []
-        history_state = session.get("pal_chat_history", [])
+        history_state: list[dict[str, str]] = []
+        with _PAL_CHAT_LOCK:
+            history_state = list(_PAL_CHAT_HISTORY.get(str(current_user.id), []))
+        if not history_state:
+            history_state = session.get("pal_chat_history", [])
         if context_limit > 0 and isinstance(history_state, list):
             trimmed = history_state[-context_limit:]
             identity = current_user.username or current_user.email
@@ -378,16 +746,92 @@ def create_app(test_config=None):
                 if assistant_text:
                     history_messages.append({"role": "assistant", "content": assistant_text})
         messages = [{"role": "system", "content": system}, *history_messages, {"role": "user", "content": combined}]
+        def _update_history(reply_text: str, *, persist_session: bool) -> None:
+            if context_limit > 0:
+                updated_history = list(history_state or [])
+                updated_history.append({"user": message, "assistant": reply_text})
+                with _PAL_CHAT_LOCK:
+                    _PAL_CHAT_HISTORY[str(current_user.id)] = updated_history[-context_limit:]
+                if persist_session:
+                    session["pal_chat_history"] = updated_history[-context_limit:]
+            else:
+                with _PAL_CHAT_LOCK:
+                    _PAL_CHAT_HISTORY.pop(str(current_user.id), None)
+                if persist_session:
+                    session.pop("pal_chat_history", None)
+
+        stream = bool(payload.get("stream"))
+        if stream:
+            def generate():
+                reply_chunks: list[str] = []
+                try:
+                    for chunk in pal_ai_guru_chat_stream(
+                        messages,
+                        user_id=str(current_user.id),
+                        surface="dashboard_pal",
+                        temperature=0.5,
+                        source="pal_chat",
+                    ):
+                        if chunk:
+                            reply_chunks.append(chunk)
+                            yield f"data: {json.dumps({'token': chunk})}\n\n"
+                    full_reply = "".join(reply_chunks)
+                    if not full_reply:
+                        fallback_reply = pal_ai_guru_chat(
+                            messages,
+                            user_id=str(current_user.id),
+                            surface="dashboard_pal",
+                            temperature=0.5,
+                            source="pal_chat",
+                        )
+                        if fallback_reply:
+                            full_reply = fallback_reply
+                            yield f"data: {json.dumps({'token': fallback_reply})}\n\n"
+                    _update_history(full_reply, persist_session=False)
+                    yield "data: {\"done\": true}\n\n"
+                except Exception as exc:
+                    yield f"data: {json.dumps({'error': f'AI delay: {exc}'})}\n\n"
+            headers = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+            return Response(stream_with_context(generate()), mimetype="text/event-stream", headers=headers)
+
         try:
-            reply = chat_messages(messages, temperature=0.5, source="pal_chat")
+            reply = pal_ai_guru_chat(
+                messages,
+                user_id=str(current_user.id),
+                surface="dashboard_pal",
+                temperature=0.5,
+                source="pal_chat",
+            )
         except Exception as exc:
             return jsonify({"error": f"AI delay: {exc}"}), 500
-        if context_limit > 0:
-            updated_history = list(history_state or [])
-            updated_history.append({"user": message, "assistant": reply})
-            session["pal_chat_history"] = updated_history[-context_limit:]
-        else:
-            session.pop("pal_chat_history", None)
+        _update_history(reply, persist_session=True)
         return jsonify({"reply": reply})
+
+    @app.route("/chat/voice", methods=["POST"])
+    @login_required
+    def pal_chat_voice():
+        from app.ai import transcribe_audio
+        file = request.files.get("audio")
+        if not file or not file.filename:
+            return jsonify({"error": "No audio received."}), 400
+        try:
+            audio_bytes = file.read()
+        except Exception:
+            return jsonify({"error": "Could not read audio."}), 400
+        try:
+            text = transcribe_audio(audio_bytes, file.filename, file.mimetype)
+        except Exception as exc:
+            return jsonify({"error": f"Transcription failed: {exc}"}), 500
+        if not text:
+            return jsonify({"error": "No speech detected."}), 200
+        return jsonify({"text": text})
+
+    if app.config.get("EVENTS_PRUNE_ON_STARTUP"):
+        try:
+            from app.events import prune_old_events
+            with app.app_context():
+                prune_old_events()
+        except Exception as exc:  # pragma: no cover
+            app.logger.warning("event prune on startup failed: %s", exc)
 
     return app

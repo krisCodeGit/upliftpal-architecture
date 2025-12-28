@@ -6,6 +6,7 @@ import random
 import re
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor, TimeoutError
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 from typing import Optional
@@ -33,17 +34,34 @@ DEFAULT_WATCHLIST = "NVDA,TSLA,SPX"  # 3 tickers for Options (0DTE)
 DEFAULT_SWING_LIST = "SMCI,LLY,AVGO,XLE,XLF"  # 5 tickers for Swings
 DEFAULT_LONG_LIST = "VTI,VOO,XLK,LLY,MSFT"  # 5 tickers for Long-Term
 ALT_POOL = ["SMH", "XBI", "IWM", "TLT", "GLD", "USO", "XLK", "XLC", "XLP", "XLI", "ARKK"]
-AI_WATCHLIST_TTL_SECONDS = 1800  # cache AI suggestions for 30 minutes
+AI_WATCHLIST_TTL_SECONDS = 1800  # fallback TTL when env is unset/invalid
 _AI_WATCHLIST_CACHE: dict[str, dict] = {}
 _AI_WATCHLIST_REFRESHING: set[str] = set()
 ET_ZONE = ZoneInfo("America/New_York")
 
+def _env_int(name: str, default: int) -> int:
+    raw = os.getenv(name, "").strip()
+    if raw == "":
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        return default
 
-def _sonar_enabled() -> bool:
-    provider = (os.getenv("WEALTH_PAGE_FEED_PROVIDER") or "").strip().lower()
-    if provider != "sonar":
-        return False
-    return bool(os.getenv("FIN_NEWS_SCRAPER_AI_MODEL", "").strip())
+
+def _perplexity_enabled() -> bool:
+    provider = (os.getenv("WEALTH_MODEL_PROVIDER") or "").strip().lower()
+    return provider in {"perplexity", "sonar"}
+
+def _resolve_wealth_profile(prefs) -> str:
+    profile = (prefs.wealth_profile if prefs and prefs.wealth_profile else "foundation").strip().lower()
+    if profile not in {"foundation", "operator"}:
+        return "foundation"
+    return profile
+
+def _is_premium_user() -> bool:
+    subscription = current_user.subscription
+    return bool(subscription and subscription.is_premium)
 
 
 def _format_et_timestamp(dt: Optional[datetime] = None) -> str:
@@ -207,12 +225,13 @@ def _cached_ai_watchlist(mode: str, user_list: str, fallback: str, size: int, al
     cache = _AI_WATCHLIST_CACHE.get(mode)
     now = time.time()
 
-    # Use desk-specific cache TTL from ai.DESK_CONFIGS
-    from app.ai import DESK_CONFIGS
-    desk_config = DESK_CONFIGS.get(mode, {})
-    cache_ttl = desk_config.get("cache_ttl", AI_WATCHLIST_TTL_SECONDS)
+    from app.ai import watchlist_cache_ttl
+    cache_ttl = watchlist_cache_ttl(mode) or AI_WATCHLIST_TTL_SECONDS
 
-    stale = cache is None or (now - cache.get("timestamp", 0)) > cache_ttl
+    if cache_ttl == 0:
+        return _ai_watchlist_suggestion(mode, user_list, fallback, size, force=True)
+
+    stale = cache_ttl == 0 or cache is None or (now - cache.get("timestamp", 0)) > cache_ttl
     if stale and mode not in _AI_WATCHLIST_REFRESHING:
         _AI_WATCHLIST_REFRESHING.add(mode)
         _schedule_ai_watchlist_refresh(mode, user_list, fallback, size)
@@ -346,9 +365,7 @@ def _capital_and_risk_from_request():
 
 
 def _options_section_context(tickers, swing_list, long_list, capital_value, risk_fraction):
-    tone_payload = market_tone_and_setups(tickers[:12], swing_list[:8], long_list[:8], capital_value, risk_fraction)
-    live_levels = market_levels_snapshot(tickers[:12])
-    sonar_enabled = _sonar_enabled()
+    sonar_enabled = _perplexity_enabled()
     now = datetime.now(ET_ZONE)
     is_weekday = now.weekday() < 5
     is_market_open = (
@@ -365,6 +382,33 @@ def _options_section_context(tickers, swing_list, long_list, capital_value, risk
             now.hour < 20 or (now.hour == 20 and now.minute == 0)
         )
         is_extended_hours = pre_market or after_market
+    options_cache_ttl = _env_int(
+        "OPTIONS_DESK_CACHE" if is_market_open else "OPTIONS_DESK_CACHE_AFTER_HOURS",
+        60 if is_market_open else 300,
+    )
+    live_levels = market_levels_snapshot(tickers[:12], cache_ttl=options_cache_ttl)
+    options_notice = None
+    tone_payload = None
+    tone_payload_timed_out = False
+    executor = ThreadPoolExecutor(max_workers=1)
+    future = executor.submit(
+        market_tone_and_setups,
+        tickers[:12],
+        swing_list[:8],
+        long_list[:8],
+        capital_value,
+        risk_fraction,
+        cache_ttl=options_cache_ttl,
+    )
+    try:
+        tone_payload = future.result(timeout=4.0)
+    except TimeoutError:
+        options_notice = "Live tape is syncing; key levels are ready below."
+        tone_payload_timed_out = True
+    except Exception:
+        tone_payload = None
+    finally:
+        executor.shutdown(wait=False)
     entries_source = None
     sentiment_notice = None
     setup_notice = None
@@ -425,7 +469,7 @@ def _options_section_context(tickers, swing_list, long_list, capital_value, risk
         zero_dte_blocks = [block for block in tone_payload.get("setups", []) if isinstance(block, dict)]
     elif not sonar_enabled:
         sentiment = market_sentiment_snapshot(tickers[:12])
-        ai_summary = summarize_market_sentiment(tickers[:12])
+        ai_summary = summarize_market_sentiment(tickers[:12], cache_ttl=options_cache_ttl)
         if ai_summary and not ai_summary.startswith("[AI error"):
             sentiment["summary"] = ai_summary
         zero_dte_blocks = []
@@ -439,7 +483,11 @@ def _options_section_context(tickers, swing_list, long_list, capital_value, risk
             print(f"[Wealth] zero_dte generation failed: {exc}")
             zero_dte_blocks = []
     else:
-        sentiment_notice = "Live tape feed unavailable — showing backup tone."
+        sentiment_notice = (
+            "Live tape is syncing — showing backup tone."
+            if tone_payload_timed_out
+            else "Live tape feed unavailable — showing backup tone."
+        )
         sentiment = {
             "summary": "AI tape read warming up. Refresh shortly.",
             "entries": [],
@@ -545,6 +593,7 @@ def _options_section_context(tickers, swing_list, long_list, capital_value, risk
     options_setups = [_build_options_setup(level) for level in options_levels[:6]]
     pump_dump_signals = [_pump_dump(level) for level in options_levels[:6]]
 
+    options_notice_final = options_notice or setup_notice
     return {
         "sentiment": sentiment,
         "sentiment_notice": sentiment_notice,
@@ -552,7 +601,7 @@ def _options_section_context(tickers, swing_list, long_list, capital_value, risk
         "levels": options_levels,
         "levels_notice": levels_notice,
         "options_setups": options_setups,
-        "options_notice": setup_notice,
+        "options_notice": options_notice_final,
         "pump_dump_signals": pump_dump_signals,
         "watchlist_value": ",".join(tickers),
         "is_market_open": is_market_open,
@@ -562,7 +611,7 @@ def _options_section_context(tickers, swing_list, long_list, capital_value, risk
 
 def _swing_section_context(options_list, swing_list, long_list, capital_value, risk_fraction):
     tone_payload = market_tone_and_setups(options_list[:12], swing_list[:10], long_list[:8], capital_value, risk_fraction)
-    sonar_enabled = _sonar_enabled()
+    sonar_enabled = _perplexity_enabled()
     swing_notice = None
     trackers = hedge_congress_activity()
     if tone_payload:
@@ -644,7 +693,7 @@ def _swing_section_context(options_list, swing_list, long_list, capital_value, r
 
 def _long_section_context(options_list, swing_list, long_list, capital_value, risk_fraction):
     tone_payload = market_tone_and_setups(options_list[:12], swing_list[:8], long_list[:10], capital_value, risk_fraction)
-    sonar_enabled = _sonar_enabled()
+    sonar_enabled = _perplexity_enabled()
     long_notice = None
     trackers = hedge_congress_activity()
 
@@ -834,6 +883,12 @@ def _long_section_context(options_list, swing_list, long_list, capital_value, ri
 @login_required
 def overview():
     prefs = current_user.preferences
+    wealth_profile = _resolve_wealth_profile(prefs)
+    now = datetime.utcnow()
+    first_visit_wealth = current_user.visited_wealth_at is None
+    if first_visit_wealth:
+        current_user.visited_wealth_at = now
+        db.session.commit()
     if request.method == "POST":
         form_id = request.form.get("form_id", "options")
         query_args = {}
@@ -864,6 +919,12 @@ def overview():
                 swing_input = request.form.get("swing_watchlist", "")
             swing_form = _normalize_watchlist(swing_input)
             if swing_form:
+                if len(swing_form) > 5:
+                    if _is_premium_user():
+                        flash("Tip: For best performance, keep this list to ~6 tickers. Larger lists may load slower.", "info")
+                    else:
+                        flash("Free tier is limited to 5 tickers on the Swing desk.", "warning")
+                        return redirect(url_for("wealth.overview"))
                 if prefs is None:
                     prefs = Preference(user=current_user)
                 prefs.swing_watchlist = ",".join(swing_form)
@@ -878,6 +939,12 @@ def overview():
                 long_input = request.form.get("long_watchlist", "")
             long_form = _normalize_watchlist(long_input)
             if long_form:
+                if len(long_form) > 6:
+                    if _is_premium_user():
+                        flash("Tip: For best performance, keep this list to ~8 tickers. Larger lists may load slower.", "info")
+                    else:
+                        flash("Free tier is limited to 6 tickers on the Long-term desk.", "warning")
+                        return redirect(url_for("wealth.overview"))
                 if prefs is None:
                     prefs = Preference(user=current_user)
                 prefs.long_watchlist = ",".join(long_form)
@@ -902,6 +969,20 @@ def overview():
 
     capital_value, risk_pct_value, _ = _capital_and_risk_from_request()
 
+    now = datetime.now(ET_ZONE)
+    is_weekday = now.weekday() < 5
+    is_market_open = (
+        is_weekday
+        and (now.hour > 9 or (now.hour == 9 and now.minute >= 30))
+        and (now.hour < 16 or (now.hour == 16 and now.minute == 0))
+    )
+    options_cache_ttl = _env_int(
+        "OPTIONS_DESK_CACHE" if is_market_open else "OPTIONS_DESK_CACHE_AFTER_HOURS",
+        60 if is_market_open else 300,
+    )
+    swing_cache_ttl = _env_int("SWING_DESK_CACHE", 1800)
+    long_cache_ttl = _env_int("INVESTMENT_DESK_CACHE", 3600)
+
     options_watchlist = tickers
     swing_watchlist = lists.get("swing_display", swing_list)
     long_watchlist = lists.get("long_display", long_list)
@@ -913,6 +994,9 @@ def overview():
         options_watchlist=", ".join(options_watchlist[:10]),
         swing_watchlist=", ".join(swing_watchlist[:10]),
         long_watchlist=", ".join(long_watchlist[:10]),
+        options_cache_ttl_ms=options_cache_ttl * 1000,
+        swing_cache_ttl_ms=swing_cache_ttl * 1000,
+        long_cache_ttl_ms=long_cache_ttl * 1000,
         watchlist_value=",".join(tickers),
     swing_watchlist_value=",".join(lists.get("swing_input", swing_list)),
     long_watchlist_value=",".join(lists.get("long_input", long_list)),
@@ -925,6 +1009,8 @@ def overview():
         swing_ai_time=swing_ai_time,
         long_ai_time=long_ai_time,
         long_ai_rationale=long_ai_rationale,
+        wealth_profile=wealth_profile,
+        first_visit_wealth=first_visit_wealth,
     )
 
 
@@ -932,6 +1018,15 @@ def overview():
 @login_required
 def section_fragment(section_id):
     prefs = current_user.preferences
+    wealth_profile = _resolve_wealth_profile(prefs)
+    if wealth_profile == "foundation" and section_id in {"options", "swing"}:
+        if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+            return (
+                "<p class=\"microcopy text-muted\">This desk is hidden for Foundation Builder. "
+                "Switch profiles in Settings to unlock advanced desks.</p>"
+            )
+        flash("That desk is hidden for Foundation Builder. Switching you to Investments.", "info")
+        return redirect(url_for("wealth.overview"))
     lists = _watchlists_from_preferences(prefs)
     capital_value, _, risk_fraction = _capital_and_risk_from_request()
 

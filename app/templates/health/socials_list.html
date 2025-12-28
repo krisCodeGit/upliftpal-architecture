@@ -1,0 +1,16 @@
+<!-- Socials list -->
+{% extends "base.html" %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow eyebrow-normal text-muted mb-2">Health · Socials</p>
+    <h3 class="mb-1">Fitness Socials</h3>
+    <p class="microcopy text-muted mb-0">Find events near you this week.</p>
+  </div>
+</div>
+
+{% set events = events %}
+{% set filters = filters %}
+{% set show_socials_header = False %}
+{% include "health/_socials_list.html" with context %}
+{% endblock %}

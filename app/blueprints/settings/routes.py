@@ -1,0 +1,200 @@
+"""Settings routes for profile updates."""
+
+from flask import render_template, request, redirect, url_for, flash
+from flask_login import login_required, current_user
+
+from app import db
+from app.audit import log_audit_event
+from app.models import Preference, User
+from . import settings_bp
+
+
+@settings_bp.route("/settings", methods=["GET"])
+@login_required
+def settings_home():
+    prefs = current_user.preferences
+    if prefs is None:
+        prefs = Preference(user=current_user)
+        db.session.add(prefs)
+        db.session.commit()
+
+    # Wealth profile
+    current_value = (prefs.wealth_profile or "foundation").strip().lower()
+    if current_value not in {"foundation", "operator"}:
+        current_value = "foundation"
+
+    # Health preferences
+    health_goal = prefs.health_goal or "recomp"
+    target_weight = prefs.target_weight or 180.0
+    gender = prefs.gender or ""
+    fitness_level = prefs.fitness_level or "intermediate"
+    projection_weeks = prefs.projection_weeks or 12
+
+    # Subscription status
+    subscription = current_user.subscription
+    is_premium = subscription and subscription.is_premium
+
+    return render_template(
+        "settings.html",
+        current_profile=current_value,
+        health_goal=health_goal,
+        target_weight=target_weight,
+        gender=gender,
+        fitness_level=fitness_level,
+        projection_weeks=projection_weeks,
+        is_premium=is_premium,
+    )
+
+
+@settings_bp.route("/settings/profile", methods=["POST"])
+@login_required
+def update_profile():
+    username = (request.form.get("username") or "").strip()
+
+    if not username:
+        flash("Username is required.", "warning")
+        return redirect(url_for("settings.settings_home"))
+
+    # Check if username is taken by another user
+    if username != current_user.username:
+        existing_user = User.query.filter_by(username=username).first()
+        if existing_user:
+            flash("Username already taken.", "warning")
+            return redirect(url_for("settings.settings_home"))
+
+    # Update user profile
+    current_user.username = username
+    db.session.commit()
+
+    log_audit_event(
+        "user.profile.updated",
+        user=current_user,
+        metadata={"username": username, "source": "settings"},
+    )
+    flash("Profile updated.", "success")
+    return redirect(url_for("settings.settings_home"))
+
+
+@settings_bp.route("/settings/password", methods=["POST"])
+@login_required
+def change_password():
+    current_password = request.form.get("current_password", "")
+    new_password = request.form.get("new_password", "")
+    confirm_password = request.form.get("confirm_password", "")
+
+    if not current_password or not new_password or not confirm_password:
+        flash("All password fields are required.", "warning")
+        return redirect(url_for("settings.settings_home"))
+
+    if not current_user.check_password(current_password):
+        flash("Current password is incorrect.", "warning")
+        return redirect(url_for("settings.settings_home"))
+
+    if new_password != confirm_password:
+        flash("New passwords do not match.", "warning")
+        return redirect(url_for("settings.settings_home"))
+
+    if len(new_password) < 8:
+        flash("Password must be at least 8 characters.", "warning")
+        return redirect(url_for("settings.settings_home"))
+
+    current_user.set_password(new_password)
+    db.session.commit()
+
+    log_audit_event(
+        "user.password.changed",
+        user=current_user,
+        metadata={"source": "settings"},
+    )
+    flash("Password changed successfully.", "success")
+    return redirect(url_for("settings.settings_home"))
+
+
+@settings_bp.route("/settings/wealth-profile", methods=["POST"])
+@login_required
+def update_wealth_profile():
+    selection = (request.form.get("wealth_profile") or "").strip().lower()
+    if selection not in {"foundation", "operator"}:
+        flash("Pick a valid profile option.", "warning")
+        return redirect(url_for("settings.settings_home"))
+
+    prefs = current_user.preferences
+    if prefs is None:
+        prefs = Preference(user=current_user)
+    prefs.wealth_profile = selection
+    db.session.add(prefs)
+    db.session.commit()
+    log_audit_event(
+        "user.profile.updated",
+        user=current_user,
+        metadata={"wealth_profile": selection, "source": "settings"},
+    )
+    flash("Wealth profile updated.", "success")
+    return redirect(url_for("settings.settings_home"))
+
+
+@settings_bp.route("/settings/health-preferences", methods=["POST"])
+@login_required
+def update_health_preferences():
+    health_goal = (request.form.get("health_goal") or "recomp").strip().lower()
+    target_weight_raw = request.form.get("target_weight", "")
+    gender = (request.form.get("gender") or "").strip().lower()
+    fitness_level = (request.form.get("fitness_level") or "intermediate").strip().lower()
+    projection_weeks_raw = request.form.get("projection_weeks", "12")
+
+    # Validate health goal
+    if health_goal not in {"cut", "recomp", "bulk"}:
+        flash("Invalid health goal.", "warning")
+        return redirect(url_for("settings.settings_home"))
+
+    # Validate target weight
+    try:
+        target_weight = float(target_weight_raw)
+        if target_weight <= 0:
+            raise ValueError("Weight must be positive")
+    except (ValueError, TypeError):
+        flash("Invalid target weight.", "warning")
+        return redirect(url_for("settings.settings_home"))
+
+    # Validate fitness level
+    if fitness_level not in {"beginner", "intermediate", "advanced"}:
+        flash("Invalid fitness level.", "warning")
+        return redirect(url_for("settings.settings_home"))
+
+    # Validate projection weeks
+    try:
+        projection_weeks = int(projection_weeks_raw)
+        if projection_weeks not in {4, 8, 12, 16, 24}:
+            raise ValueError("Invalid projection weeks")
+    except (ValueError, TypeError):
+        flash("Invalid projection weeks.", "warning")
+        return redirect(url_for("settings.settings_home"))
+
+    # Update preferences
+    prefs = current_user.preferences
+    if prefs is None:
+        prefs = Preference(user=current_user)
+
+    prefs.health_goal = health_goal
+    prefs.target_weight = target_weight
+    prefs.gender = gender
+    prefs.fitness_level = fitness_level
+    prefs.projection_weeks = projection_weeks
+
+    db.session.add(prefs)
+    db.session.commit()
+
+    log_audit_event(
+        "user.health.updated",
+        user=current_user,
+        metadata={
+            "health_goal": health_goal,
+            "target_weight": target_weight,
+            "gender": gender,
+            "fitness_level": fitness_level,
+            "projection_weeks": projection_weeks,
+            "source": "settings",
+        },
+    )
+    flash("Health preferences updated.", "success")
+    return redirect(url_for("settings.settings_home"))

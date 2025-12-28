@@ -16,17 +16,28 @@
       >
     </div>
     <p class="hero-tagline mt-3">Your AI pal for money moves and wellness wins.</p>
-    <p class="hero-subcopy">“Wall Street gut checks with on-call coaching, so you can chase plays, stay strong, and still live your life - lowkey AI support, 24/7. No nerdy dashboards, no grind.”</p>
+    <p class="hero-subcopy">Build wealth. Build health. One calm companion.</p>
     {% if current_user.is_authenticated %}
-      <p class="microcopy mt-3">Signed in as {{ current_user.username }}.</p>
       <div class="cta-row hero-cta hero-cta-auth">
-        <a href="/dashboard" class="btn btn-primary btn-glass btn-lg px-4 pulse-cta text-amber">Go to Dashboard</a>
-        <a href="/auth/logout" class="btn btn-ghost btn-glass btn-lg px-4">Logout</a>
+        <div>
+          <a href="/dashboard" class="btn btn-primary btn-glass btn-lg px-4 pulse-cta text-amber">Go to my Dashboard</a>
+          <p class="microcopy text-muted mt-2 mb-0">Signed in as {{ current_user.username }}. <a href="/auth/logout">Log out</a></p>
+        </div>
+      </div>
+    {% elif show_returning_cta %}
+      <div class="cta-row hero-cta hero-cta-returning">
+        <div>
+          <a href="{{ url_for('auth.login') }}" class="btn btn-primary btn-glass btn-lg px-4 pulse-cta text-amber">Welcome back — Log in</a>
+          <p class="microcopy text-muted mt-2 mb-0">New user? <a href="{{ url_for('auth.register') }}">Start free</a></p>
+        </div>
       </div>
     {% else %}
       <div class="cta-row hero-cta hero-cta-guest">
-        <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-glass btn-lg px-4 pulse-cta text-amber">Start my free 30-day trial</a>
-        <a href="#how-it-works" class="btn btn-outline-primary btn-glass btn-lg px-4 delayed-fade text-white">See how it works ↓</a>
+        <div>
+          <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-glass btn-lg px-4 pulse-cta text-amber">Start free</a>
+          <p class="microcopy text-muted mt-2 mb-0">No commitment. Simple guidance, with deeper power ready when you are.</p>
+        </div>
+        <a href="#how-it-works-start" class="btn btn-link px-3 text-muted">See how it works →</a>
       </div>
     {% endif %}
   </div>
@@ -34,10 +45,67 @@
 </section>
 
 <div class="home-shell">
-  <p class="section-label text-center text-muted mb-1">How it works</p>
+  <section class="home-intro mt-3 mb-4" id="how-it-works-start">
+    <p class="section-label text-center text-muted mb-1">How it works</p>
+    <div class="card border-0 shadow-sm">
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-md-4">
+            <p class="eyebrow text-muted text-uppercase small mb-1">Step 1</p>
+            <h3 class="h6 mb-1">Set your direction</h3>
+            <p class="microcopy text-muted mb-0">Pick a Wealth + Health focus so Pal keeps you steady.</p>
+          </div>
+          <div class="col-md-4">
+            <p class="eyebrow text-muted text-uppercase small mb-1">Step 2</p>
+            <h3 class="h6 mb-1">Read the snapshot</h3>
+            <p class="microcopy text-muted mb-0">Get a calm, daily brief with one clear next step.</p>
+          </div>
+          <div class="col-md-4">
+            <p class="eyebrow text-muted text-uppercase small mb-1">Step 3</p>
+            <h3 class="h6 mb-1">Ask Pal anything</h3>
+            <p class="microcopy text-muted mb-0">Use chat for fast clarity when the day gets noisy.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="home-accordions mb-4">
+    <div class="row g-3">
+      <div class="col-md-6">
+        <details class="card border-0 shadow-sm h-100" open>
+          <summary class="card-body fw-semibold">New to investing?</summary>
+          <div class="card-body pt-0">
+            <p class="microcopy text-muted">Start simple—learn the basics in plain English, no jargon.</p>
+            <ul class="microcopy mb-0">
+              <li>Daily market snapshots without jargon</li>
+              <li>Long-term investing focus</li>
+              <li>Small, steady steps you can repeat</li>
+            </ul>
+          </div>
+        </details>
+      </div>
+      <div class="col-md-6">
+        <details class="card border-0 shadow-sm h-100">
+          <summary class="card-body fw-semibold">Active in markets?</summary>
+          <div class="card-body pt-0">
+            <p class="microcopy text-muted">Switch to Market Operator for desks, levels, and setups.</p>
+            <ul class="microcopy mb-0">
+              <li>Live pulse and watchlists</li>
+              <li>Swings and options desks</li>
+              <li>Position sizing and execution cues</li>
+            </ul>
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <p class="microcopy text-center text-muted mb-1">↓ A quick look (60 seconds)</p>
+  <p class="section-label text-center text-muted mb-1">See it in action</p>
   <section id="how-it-works" class="howitworks-section">
     <div class="howitworks-video-card">
-      <p class="microcopy text-center text-muted mb-2">New to investing or fitness? Pal live chat in your Dashboard guides beginners and answers advanced questions.</p>
+      <p class="microcopy text-center text-muted mb-2">See Pal in action—guiding beginners and answering advanced questions in real-time.</p>
       <div class="howitworks-video-frame mt-3">
         <video
           id="video-wealth"
@@ -77,11 +145,10 @@
 
             <!-- Beginner-friendly benefits -->
             <div class="mt-3 mb-3">
-              <p class="mb-2">✓ <strong>5-second market snapshot</strong> cuts through hours of noise</p>
-              <p class="mb-2">✓ <strong>3-sentence daily briefs</strong> in plain English—no jargon</p>
-              <p class="mb-2">✓ <strong>AI suggests what to buy, when to sell, and why</strong></p>
-              <p class="mb-2">✓ <strong>Automatic risk sizing and exits</strong> built in</p>
-              <p class="mb-2">✓ <strong>Works for stocks, ETFs, and options</strong></p>
+              <p class="mb-2">✓ <strong>5-second daily brief</strong> cuts through hours of market noise</p>
+              <p class="mb-2">✓ <strong>AI tells you what to buy, when to sell, and why</strong>—plain English</p>
+              <p class="mb-2">✓ <strong>Automatic risk sizing and exits</strong> protect your downside</p>
+              <p class="mb-2">✓ <strong>No finance background needed</strong>—start simple, go advanced when ready</p>
             </div>
 
             <details class="advanced-features mb-3" style="cursor: pointer;">
@@ -105,8 +172,8 @@
             <a href="{{ url_for('auth.login', next=url_for('dashboard')) }}" class="btn btn-outline-primary btn-glass w-100 btn-pill-lg card-btn">Grow my wealth</a>
 
             <div class="card-footer mt-3">
-              <p>💡 No finance background needed—Pal explains everything</p>
-              <p>🎯 Start simple, go advanced when you're ready</p>
+              <p>💡 Beginner-friendly daily briefs, pro-grade tools when ready</p>
+              <p>🎯 One platform that grows with your skill level</p>
             </div>
           </div>
         </div>
@@ -123,11 +190,11 @@
 
             <!-- Beginner-friendly benefits -->
             <div class="mt-3 mb-3">
-              <p class="mb-2">✓ <strong>See your future physique</strong> from 4 weeks up to 24 weeks</p>
-              <p class="mb-2">✓ <strong>Know exactly what to expect</strong> before you start</p>
-              <p class="mb-2">✓ <strong>Daily trending Mind & Body insights</strong>—micro workouts, latest research</p>
+              <p class="mb-2">✓ <strong>See your future physique first</strong> (4–24 weeks)—know what to expect before you start</p>
               <p class="mb-2">✓ <strong>Snap your meal, get instant macros</strong>—zero manual logging</p>
+              <p class="mb-2">✓ <strong>Daily Mind & Body insights</strong>—micro workouts, latest research</p>
               <p class="mb-2">✓ <strong>Adaptive plans</strong> that adjust when life gets busy</p>
+              <p class="mb-2">✓ <strong>Join social fitness events</strong> for accountability—in person or virtual</p>
             </div>
 
             <details class="advanced-features mb-3" style="cursor: pointer;">
@@ -151,14 +218,16 @@
 
             <div class="card-footer mt-3">
               <p>💡 No fitness background needed—Pal guides you step-by-step</p>
-              <p>🎯 Strong body, strong decisions—both moving together</p>
+              <p>🎯 Strong mind & body, strong financial decisions</p>
             </div>
           </div>
         </div>
       </article>
     </div>
-    <div class="section-divider text-center mt-4">Two engines. One Pal. Wealth + Health moving in the same direction.</div>
+    <div class="section-divider text-center mt-4">Two engines. One calm companion. Wealth + Health in sync.</div>
   </section>
+
+  <p class="text-muted mt-4 mb-4">Clear money moves. Consistent wellness wins. No noise, no grind—just your AI pal when you need it.</p>
 
   <section id="about" class="about-teaser mt-5">
     <p class="eyebrow mb-2 text-muted text-uppercase">Behind UpliftPal</p>
@@ -174,7 +243,7 @@
   </footer>
 </div>
 
-<div class="sticky-premium" data-role="sticky-premium">
+<div class="sticky-premium" data-role="sticky-premium" id="upgrade">
   <p class="section-label text-center text-muted mb-2">Upgrade</p>
   <div>
     <strong>Unlock real-time 0DTE AI + body previews</strong>

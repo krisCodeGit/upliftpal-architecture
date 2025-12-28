@@ -1,8 +1,11 @@
 """Health blueprint routes leveraging Agentic AI for coaching and visualization."""
 
 import logging
+import time
+import uuid
+from datetime import datetime, timedelta
 from typing import Optional
-from flask import render_template, request, jsonify
+from flask import render_template, request, jsonify, redirect, url_for, flash, current_app
 from flask_login import login_required, current_user
 from . import health_bp
 from .services import macro_targets, hydration_tip, physique_insight
@@ -15,7 +18,8 @@ from app.ai import (
     generate_body_render,
 )
 from app import db
-from app.models import Preference
+from app.models import Preference, Event, EventRSVP, EventReport, User
+from app.audit import log_audit_event
 
 logger = logging.getLogger("upliftpal.health")
 
@@ -30,6 +34,101 @@ VISION_CUES = {
     "bulk": "fuller shoulders, thicker legs, and more visible muscle density",
     "recomp": "balanced tone, confident posture, and steady energy",
 }
+
+SOCIAL_CATEGORIES = ["hiit", "mind_body", "run", "walk", "yoga", "lift", "other"]
+SOCIAL_CATEGORY_LABELS = {
+    "hiit": "HIIT",
+    "mind_body": "Mind & Body",
+    "run": "Run",
+    "walk": "Walk",
+    "yoga": "Yoga",
+    "lift": "Lift",
+    "other": "Other",
+}
+
+
+def _filters_active() -> bool:
+    return any(
+        [
+            (request.args.get("city") or "").strip(),
+            (request.args.get("category") or "").strip(),
+            (request.args.get("level") or "").strip(),
+            (request.args.get("beginner") or "").strip(),
+            (request.args.get("range") or "").strip(),
+        ]
+    )
+SOCIAL_LEVELS = ["any", "beginner", "intermediate", "advanced"]
+SOCIAL_TYPES = ["in_person", "virtual"]
+
+def _is_admin() -> bool:
+    allowed = current_app.config.get("ADMIN_EMAILS", []) or []
+    email = (current_user.email or "").strip().lower()
+    return bool(email and email in allowed)
+
+def _socials_create_access() -> tuple[bool, str]:
+    if _is_admin():
+        return True, "admin"
+    subscription = current_user.subscription
+    if subscription and subscription.is_premium:
+        return True, "premium"
+    return False, "premium_required"
+
+def _event_status_allowed(event: Event) -> bool:
+    if event.status == "published":
+        return True
+    return _is_admin() or event.creator_user_id == current_user.id
+
+def _event_counts(event_ids: list[int]) -> dict[int, dict[str, int]]:
+    if not event_ids:
+        return {}
+    rows = (
+        db.session.query(EventRSVP.event_id, EventRSVP.status, db.func.count(EventRSVP.id))
+        .filter(EventRSVP.event_id.in_(event_ids), EventRSVP.status != "cancelled")
+        .group_by(EventRSVP.event_id, EventRSVP.status)
+        .all()
+    )
+    counts: dict[int, dict[str, int]] = {event_id: {"going": 0, "interested": 0} for event_id in event_ids}
+    for event_id, status, count in rows:
+        bucket = counts.setdefault(event_id, {"going": 0, "interested": 0})
+        if status == "going":
+            bucket["going"] = int(count)
+        elif status == "interested":
+            bucket["interested"] = int(count)
+    return counts
+
+def _event_query_base():
+    return Event.query.filter(Event.status == "published")
+
+def _parse_event_filters():
+    city = (request.args.get("city") or "").strip()
+    category = (request.args.get("category") or "").strip().lower()
+    level = (request.args.get("level") or "").strip().lower()
+    beginner_only = (request.args.get("beginner") or "").strip().lower() in {"1", "true", "yes", "on"}
+    return city, category, level, beginner_only
+
+def _apply_event_filters(query):
+    city, category, level, beginner_only = _parse_event_filters()
+    if city:
+        query = query.filter(Event.city.ilike(f"%{city}%"))
+    if category in SOCIAL_CATEGORIES:
+        query = query.filter(Event.category == category)
+    if level in SOCIAL_LEVELS:
+        query = query.filter(Event.level == level)
+    if beginner_only:
+        query = query.filter(Event.level.in_(["any", "beginner"]))
+    return query
+
+def _upcoming_week_query():
+    now = datetime.utcnow()
+    week_end = now + timedelta(days=7)
+    query = _event_query_base().filter(Event.starts_at >= now, Event.starts_at <= week_end)
+    return _apply_event_filters(query)
+
+def _rsvp_for_user(event_id: int) -> Optional[EventRSVP]:
+    return EventRSVP.query.filter_by(event_id=event_id, user_id=current_user.id).first()
+
+def _format_event_dt(value: datetime) -> str:
+    return value.strftime("%a %b %d, %I:%M%p").replace(" 0", " ").replace("AM", "am").replace("PM", "pm")
 
 def _normalize_fitness_level(value: str) -> str:
     normalized = (value or "").strip().lower()
@@ -59,6 +158,11 @@ def _workout_minutes(value: Optional[str]) -> int:
 @login_required
 def overview():
     prefs = current_user.preferences
+    now = datetime.utcnow()
+    first_visit_health = current_user.visited_health_at is None
+    if first_visit_health:
+        current_user.visited_health_at = now
+        db.session.commit()
     goal = (prefs.health_goal if prefs and prefs.health_goal else "recomp")
     level = _normalize_fitness_level(prefs.fitness_level if prefs and prefs.fitness_level else "intermediate")
     default_weight = (prefs.target_weight if prefs and prefs.target_weight else 180)
@@ -72,6 +176,20 @@ def overview():
     hydration = hydration_tip(goal)
     insight = physique_insight(goal, False)
     goal_label = GOAL_LABELS.get(goal, goal.title())
+    filter_active = _filters_active()
+    events_query = _upcoming_week_query().order_by(Event.starts_at.asc())
+    if filter_active:
+        events_query = _apply_event_filters(events_query)
+    events_total = events_query.count()
+    events = events_query.limit(12 if filter_active else 5).all()
+    event_ids = [event.id for event in events]
+    counts = _event_counts(event_ids)
+    rsvps = (
+        EventRSVP.query.filter(EventRSVP.event_id.in_(event_ids), EventRSVP.user_id == current_user.id).all()
+        if event_ids
+        else []
+    )
+    rsvp_map = {rsvp.event_id: rsvp.status for rsvp in rsvps}
     return render_template(
         "health/overview.html",
         prefs=prefs,
@@ -85,6 +203,16 @@ def overview():
         goal_value=goal,
         level_value=level,
         goal_label=goal_label,
+        socials_events=events,
+        socials_counts=counts,
+        socials_rsvp_map=rsvp_map,
+        socials_filters=_parse_event_filters(),
+        socials_filter_active=filter_active,
+        socials_events_total=events_total,
+        socials_categories=SOCIAL_CATEGORIES,
+        socials_category_labels=SOCIAL_CATEGORY_LABELS,
+        first_visit_health=first_visit_health,
+        has_seen_first_look=current_user.has_seen_first_look,
     )
 
 @health_bp.route("/macros", methods=["POST"])
@@ -233,13 +361,17 @@ def _vision_summary(goal: str, level: str, weeks: int) -> str:
     )
 
 def _safe_ai(callable_obj, *args):
-    logger.info("AI call start func=%s args=%s", callable_obj.__name__, args)
+    req_id = f"health_{uuid.uuid4().hex[:8]}"
+    started = time.monotonic()
+    logger.info("AI call start func=%s args=%s req_id=%s", callable_obj.__name__, args, req_id)
     try:
         result = callable_obj(*args)
-        logger.info("AI call success func=%s", callable_obj.__name__)
+        duration_ms = int((time.monotonic() - started) * 1000)
+        logger.info("AI call success func=%s duration_ms=%s req_id=%s", callable_obj.__name__, duration_ms, req_id)
         return result
     except Exception as exc:
-        logger.exception("AI call failed func=%s", callable_obj.__name__)
+        duration_ms = int((time.monotonic() - started) * 1000)
+        logger.exception("AI call failed func=%s duration_ms=%s req_id=%s", callable_obj.__name__, duration_ms, req_id)
         return f"[AI error: {exc}]"
 
 @health_bp.route("/ai/coach")
@@ -334,3 +466,262 @@ def mind_reset():
         duration_int = 5
     from app.ai import generate_mind_reset
     return {"exercise": _safe_ai(generate_mind_reset, focus, duration_int)}
+
+
+@health_bp.route("/socials")
+@login_required
+def socials_list():
+    range_label = (request.args.get("range") or "week").strip().lower()
+    filter_active = _filters_active()
+    now = datetime.utcnow()
+    days = 7 if range_label == "week" else 30 if range_label == "month" else 7
+    end = now + timedelta(days=days)
+    query = _event_query_base().filter(Event.starts_at >= now, Event.starts_at <= end)
+    query = _apply_event_filters(query)
+    events_total = query.count()
+    events_query = query.order_by(Event.starts_at.asc())
+    events = events_query.all() if filter_active else events_query.limit(5).all()
+    counts = _event_counts([event.id for event in events])
+    rsvps = (
+        EventRSVP.query.filter(EventRSVP.event_id.in_([event.id for event in events]), EventRSVP.user_id == current_user.id).all()
+        if events
+        else []
+    )
+    rsvp_map = {rsvp.event_id: rsvp.status for rsvp in rsvps}
+    return render_template(
+        "health/socials_list.html",
+        events=events,
+        counts=counts,
+        rsvp_map=rsvp_map,
+        range_label=range_label,
+        filters=_parse_event_filters(),
+        socials_filter_active=filter_active,
+        socials_events_total=events_total,
+        socials_categories=SOCIAL_CATEGORIES,
+        socials_category_labels=SOCIAL_CATEGORY_LABELS,
+    )
+
+
+@health_bp.route("/socials/<int:event_id>")
+@login_required
+def socials_detail(event_id: int):
+    event = Event.query.get_or_404(event_id)
+    if not _event_status_allowed(event):
+        return ("Not found", 404)
+    counts = _event_counts([event.id]).get(event.id, {"going": 0, "interested": 0})
+    rsvp = _rsvp_for_user(event.id)
+    attendees = (
+        db.session.query(EventRSVP, User)
+        .join(User, User.id == EventRSVP.user_id)
+        .filter(EventRSVP.event_id == event.id, EventRSVP.status == "going")
+        .order_by(EventRSVP.created_at.asc())
+        .limit(12)
+        .all()
+    )
+    attendee_labels = []
+    for rsvp_row, user in attendees:
+        name = (user.username or user.email or "").strip()
+        if not name:
+            continue
+        parts = name.split()
+        if len(parts) == 1:
+            attendee_labels.append(parts[0])
+        else:
+            attendee_labels.append(f"{parts[0]} {parts[1][0].upper()}.")
+    return render_template(
+        "health/socials_detail.html",
+        event=event,
+        counts=counts,
+        rsvp_status=rsvp.status if rsvp else "",
+        attendee_labels=attendee_labels,
+        socials_category_labels=SOCIAL_CATEGORY_LABELS,
+    )
+
+
+@health_bp.route("/socials/<int:event_id>/report", methods=["POST"])
+@login_required
+def socials_report(event_id: int):
+    event = Event.query.get_or_404(event_id)
+    if event.status != "published":
+        return redirect(url_for("health.socials_list"))
+    reason = (request.form.get("reason") or "other").strip()
+    notes = (request.form.get("notes") or "").strip()
+    report = EventReport(
+        event_id=event.id,
+        reporter_user_id=current_user.id,
+        reason=reason,
+        notes=notes,
+    )
+    db.session.add(report)
+    db.session.commit()
+    log_audit_event(
+        "event.reported",
+        user=current_user,
+        metadata={"event_id": event.id, "reason": reason},
+    )
+    flash("Thanks for reporting. We will review this event.", "success")
+    return redirect(url_for("health.socials_detail", event_id=event.id))
+
+
+@health_bp.route("/socials/create", methods=["GET", "POST"])
+@login_required
+def socials_create():
+    can_create, access_reason = _socials_create_access()
+    if request.method == "POST":
+        if not can_create:
+            flash("Socials creation is for premium members right now.", "warning")
+            return redirect(url_for("health.socials_create"))
+        title = (request.form.get("title") or "").strip()
+        start_raw = (request.form.get("starts_at") or "").strip()
+        end_raw = (request.form.get("ends_at") or "").strip()
+        event_type = (request.form.get("type") or "in_person").strip().lower()
+        city = (request.form.get("city") or "").strip()
+        venue = (request.form.get("venue") or "").strip()
+        category = (request.form.get("category") or "other").strip().lower()
+        level = (request.form.get("level") or "any").strip().lower()
+        capacity_raw = (request.form.get("capacity") or "").strip()
+        description = (request.form.get("description") or "").strip()
+        external_url = (request.form.get("external_url") or "").strip()
+        cover_image_url = (request.form.get("cover_image_url") or "").strip()
+
+        if not title or not start_raw:
+            flash("Title and start time are required.", "warning")
+            return redirect(url_for("health.socials_create"))
+        try:
+            starts_at = datetime.fromisoformat(start_raw)
+        except ValueError:
+            flash("Invalid start time format.", "warning")
+            return redirect(url_for("health.socials_create"))
+        ends_at = None
+        if end_raw:
+            try:
+                ends_at = datetime.fromisoformat(end_raw)
+            except ValueError:
+                flash("Invalid end time format.", "warning")
+                return redirect(url_for("health.socials_create"))
+        if starts_at <= datetime.utcnow():
+            flash("Please choose a future start time.", "warning")
+            return redirect(url_for("health.socials_create"))
+        if event_type not in SOCIAL_TYPES:
+            event_type = "in_person"
+        if category not in SOCIAL_CATEGORIES:
+            category = "other"
+        if level not in SOCIAL_LEVELS:
+            level = "any"
+        capacity = None
+        if capacity_raw:
+            try:
+                capacity = int(capacity_raw)
+            except ValueError:
+                flash("Capacity must be a number.", "warning")
+                return redirect(url_for("health.socials_create"))
+
+        if _is_admin():
+            is_official = True
+            status = "published"
+        else:
+            subscription = current_user.subscription
+            if not subscription or not subscription.is_premium:
+                flash("Socials creation is for premium members right now.", "warning")
+                return redirect(url_for("health.socials_list"))
+            recent_cutoff = datetime.utcnow() - timedelta(days=7)
+            recent_count = (
+                Event.query.filter(Event.creator_user_id == current_user.id, Event.created_at >= recent_cutoff)
+                .count()
+            )
+            if recent_count >= 2:
+                flash("You have reached the weekly event limit. Try again next week.", "warning")
+                return redirect(url_for("health.socials_list"))
+            approved_count = Event.query.filter(
+                Event.creator_user_id == current_user.id, Event.status == "published"
+            ).count()
+            is_official = False
+            status = "published" if approved_count >= 2 else "pending"
+
+        event = Event(
+            creator_user_id=current_user.id,
+            is_official=is_official,
+            status=status,
+            title=title,
+            starts_at=starts_at,
+            ends_at=ends_at,
+            type=event_type,
+            city=city,
+            venue=venue,
+            category=category,
+            level=level,
+            capacity=capacity,
+            description=description,
+            external_url=external_url,
+            cover_image_url=cover_image_url,
+            created_at=datetime.utcnow(),
+            updated_at=datetime.utcnow(),
+        )
+        db.session.add(event)
+        db.session.commit()
+        log_audit_event(
+            "event.created",
+            user=current_user,
+            metadata={"event_id": event.id, "status": event.status, "is_official": event.is_official},
+        )
+        if status == "pending":
+            flash("Event submitted for review. We will notify you soon.", "success")
+            return redirect(url_for("health.socials_list"))
+        flash("Event published.", "success")
+        return redirect(url_for("health.socials_detail", event_id=event.id))
+
+    return render_template(
+        "health/socials_create.html",
+        categories=SOCIAL_CATEGORIES,
+        levels=SOCIAL_LEVELS,
+        types=SOCIAL_TYPES,
+        is_admin=_is_admin(),
+        can_create=can_create,
+        access_reason=access_reason,
+        category_labels=SOCIAL_CATEGORY_LABELS,
+    )
+
+
+@health_bp.route("/socials/admin")
+@login_required
+def socials_admin():
+    if not _is_admin():
+        flash("Admin access required.", "warning")
+        return redirect(url_for("health.socials_list"))
+    pending_events = Event.query.filter(Event.status == "pending").order_by(Event.created_at.asc()).all()
+    return render_template("health/socials_admin.html", pending_events=pending_events)
+
+
+@health_bp.route("/socials/admin/<int:event_id>/<action>", methods=["POST"])
+@login_required
+def socials_admin_action(event_id: int, action: str):
+    if not _is_admin():
+        flash("Admin access required.", "warning")
+        return redirect(url_for("health.socials_list"))
+    event = Event.query.get_or_404(event_id)
+    action = (action or "").strip().lower()
+    if action == "approve":
+        event.status = "published"
+        db.session.commit()
+        log_audit_event("event.approved", user=current_user, metadata={"event_id": event.id})
+        flash("Event approved.", "success")
+    elif action == "reject":
+        event.status = "rejected"
+        db.session.commit()
+        log_audit_event("event.rejected", user=current_user, metadata={"event_id": event.id})
+        flash("Event rejected.", "info")
+    elif action == "cancel":
+        event.status = "cancelled"
+        db.session.commit()
+        log_audit_event("event.cancelled", user=current_user, metadata={"event_id": event.id})
+        flash("Event cancelled.", "info")
+    elif action == "delete":
+        EventRSVP.query.filter_by(event_id=event.id).delete(synchronize_session=False)
+        EventReport.query.filter_by(event_id=event.id).delete(synchronize_session=False)
+        db.session.delete(event)
+        db.session.commit()
+        log_audit_event("event.deleted", user=current_user, metadata={"event_id": event_id})
+        flash("Event deleted.", "warning")
+    else:
+        flash("Unknown action.", "warning")
+    return redirect(url_for("health.socials_admin"))

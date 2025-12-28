@@ -7,7 +7,7 @@ from typing import Optional
 from urllib.parse import urlparse
 
 import httpx
-from flask import render_template, request, redirect, url_for, flash, current_app
+from flask import render_template, request, redirect, url_for, flash, current_app, session, make_response
 from flask_login import login_user, logout_user, login_required, current_user
 from werkzeug.security import check_password_hash as verify_hash, generate_password_hash
 
@@ -220,6 +220,12 @@ def login():
                 next_page=next_page,
             )
         login_user(u)
+        now = datetime.utcnow()
+        if u.first_login_at is None:
+            u.first_login_at = now
+            session["first_look_prompt"] = True
+        u.last_login_at = now
+        db.session.commit()
         ip_address = request.headers.get("X-Forwarded-For", request.remote_addr)
         log_audit_event(
             "login.success",
@@ -229,9 +235,21 @@ def login():
                 "user_agent": request.headers.get("User-Agent", ""),
             },
         )
-        if next_page and urlparse(next_page).netloc == "":
-            return redirect(next_page)
-        return redirect(url_for("dashboard"))
+
+        # Determine redirect target
+        if u.first_login_at == now:
+            redirect_target = url_for("onboarding.profile_picker")
+        elif next_page and urlparse(next_page).netloc == "":
+            redirect_target = next_page
+        else:
+            redirect_target = url_for("dashboard")
+
+        # Set returning user cookie and homepage version
+        resp = make_response(redirect(redirect_target))
+        resp.set_cookie('upliftpal_returning', 'true', max_age=31536000)  # 1 year
+        asset_version = current_app.config.get('ASSET_VERSION', '1.0.0')
+        resp.set_cookie('homepage_version', asset_version, max_age=31536000)  # 1 year
+        return resp
     return render_template("auth/login.html", form=form, next_page=next_page)
 
 @auth_bp.route("/forgot", methods=["GET", "POST"])
@@ -273,8 +291,20 @@ def verify_email():
         return redirect(url_for("auth.login"))
     _complete_email_verification(challenge)
     login_user(challenge.user)
+    now = datetime.utcnow()
+    if challenge.user.first_login_at is None:
+        challenge.user.first_login_at = now
+        session["first_look_prompt"] = True
+    challenge.user.last_login_at = now
+    db.session.commit()
     flash("Your email has been verified. Welcome to UpliftPal!", "success")
-    return redirect(url_for("dashboard"))
+
+    # Set returning user cookie and homepage version
+    resp = make_response(redirect(url_for("onboarding.profile_picker")))
+    resp.set_cookie('upliftpal_returning', 'true', max_age=31536000)  # 1 year
+    asset_version = current_app.config.get('ASSET_VERSION', '1.0.0')
+    resp.set_cookie('homepage_version', asset_version, max_age=31536000)  # 1 year
+    return resp
 
 @auth_bp.route("/verify-email/code", methods=["GET", "POST"])
 def verify_email_code():
@@ -307,8 +337,20 @@ def verify_email_code():
             return redirect(url_for("auth.verify_email_code"))
         _complete_email_verification(challenge)
         login_user(user)
+        now = datetime.utcnow()
+        if user.first_login_at is None:
+            user.first_login_at = now
+            session["first_look_prompt"] = True
+        user.last_login_at = now
+        db.session.commit()
         flash("Your email is verified.", "success")
-        return redirect(url_for("dashboard"))
+
+        # Set returning user cookie and homepage version
+        resp = make_response(redirect(url_for("onboarding.profile_picker")))
+        resp.set_cookie('upliftpal_returning', 'true', max_age=31536000)  # 1 year
+        asset_version = current_app.config.get('ASSET_VERSION', '1.0.0')
+        resp.set_cookie('homepage_version', asset_version, max_age=31536000)  # 1 year
+        return resp
     return render_template("auth/verify_email_code.html", form=form)
 
 @auth_bp.route("/change-password", methods=["GET", "POST"])

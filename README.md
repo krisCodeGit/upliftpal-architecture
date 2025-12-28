@@ -15,6 +15,15 @@ flask --app app run --debug
 
 Set `CHAT_CONTEXT_MESSAGES` in `.env` to control how many back-and-forth turns (default `0`, i.e., off) the dashboard chat keeps per member session. Any positive number turns on lightweight memory; keep it at `0` (or leave it undefined) to minimize token usage. The last N turns live in the signed Flask session so every worker sees the same context without extra infrastructure; clearing cookies or logging out resets the memory.
 
+### Cache tuning
+
+Cache TTLs live in `.env` and are expressed in seconds. Set a value to `0` to disable caching for that area.
+
+- `OPTIONS_DESK_CACHE` / `OPTIONS_DESK_CACHE_AFTER_HOURS`: options desk (0DTE) payload + levels.
+- `SWING_DESK_CACHE`: swing watchlist suggestions and desk payloads.
+- `INVESTMENT_DESK_CACHE`: long-term watchlist suggestions and desk payloads.
+- `DASHBOARD_WEALTH_CARD_CACHE` / `DASHBOARD_HEALTH_CARD_CACHE`: dashboard cards.
+
 ### Customer support playbooks
 
 Reference onboarding copy for Pal lives in `docs/customer_support/pal_onboarding_playbook.md`. Update that doc whenever we tweak the 3-step experience so the dashboard FAQ + system prompts stay in sync.

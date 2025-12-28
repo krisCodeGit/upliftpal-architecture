@@ -561,9 +561,11 @@ pre{
 .hero-subcopy{
   max-width:600px;
   width:min(92%, 600px);
-  color:rgba(255,255,255,.88);
-  font-size:1.05rem;
-  line-height:1.4;
+  color:rgba(255,255,255,.92);
+  font-family:'Caveat', cursive;
+  font-size:1.5rem;
+  font-weight:700;
+  line-height:1.35;
   font-style:normal;
   margin:0 auto;
   margin-top:.35rem;
@@ -634,6 +636,10 @@ pre{
 }
 .hero-cta.hero-cta-guest{
   gap:1.1rem;
+}
+.hero-cta.hero-cta-auth,
+.hero-cta.hero-cta-returning{
+  margin-bottom:5rem;
 }
 .hero-cta a{
   width:100%;
@@ -1990,7 +1996,7 @@ textarea.form-control{ min-height:90px; }
     white-space:normal;
   }
   .hero-subcopy{
-    font-size:1rem;
+    font-size:1.3rem;
   }
   .hero-logo-shell img{
     max-width:60vw;
@@ -2096,7 +2102,7 @@ textarea.form-control{ min-height:90px; }
     font-size:1.2rem;
   }
   .hero-subcopy{
-    font-size:.95rem;
+    font-size:1.2rem;
   }
   .hero-ticker .ticker{
     font-size:.9rem;

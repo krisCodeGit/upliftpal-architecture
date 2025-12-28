@@ -1,4 +1,4 @@
-# Wealth Page V2 – Trader-Grade, Beginner-Friendly Spec (Final)
+# Wealth Page – Trader-Grade, Beginner-Friendly Spec (Final)
 
 > **Perspective used:** Written from the mindset of a top U.S. equities & ETF trader (options 0DTE, swings, long-term investing) who also knows how to teach beginners without overwhelming them. 
 >
@@ -283,7 +283,7 @@ This section is included so Claude Code (and future engineers) understand which 
 
 A) Real-time / near-real-time market context (no streaming)
 
-Perplexity Sonar (defined in .env file, WEALTH_PAGE_FEED_PROVIDER=sonar) 
+Perplexity Sonar (defined in .env file, WEALTH_MODEL_PROVIDER=perplexity)
 	•	Best for: near-real-time retrieval of price context, market status, pre/after-hours moves, and “what’s happening today.”
 	•	Use-case in V2: power the desk snapshots without requiring a paid streaming market data feed.
 	•	Output should be structured (JSON) where possible so templates can render deterministically.

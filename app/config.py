@@ -28,6 +28,15 @@ class Config:
     CHAT_CONTEXT_MESSAGES = int((os.getenv("CHAT_CONTEXT_MESSAGES") or "0").strip() or "0")
     AUDIT_LOGGING_ENABLED = (os.getenv("AUDIT", "").strip().lower() in {"1", "true", "yes", "on"})
     AUDIT_MAX_EVENTS_PER_ACTION = int(os.getenv("AUDIT_MAX_EVENTS", "3"))
+    UPLIFTPAL_WEALTH_PROFILE_ENABLED = True
+    ADMIN_EMAILS = [
+        email.strip().lower()
+        for email in (os.getenv("ADMIN_EMAILS", "") or "").split(",")
+        if email.strip()
+    ]
+    EVENTS_PRUNE_DAYS = int(os.getenv("EVENTS_PRUNE_DAYS", "60"))
+    EVENTS_PRUNE_OFFICIAL_DAYS = int(os.getenv("EVENTS_PRUNE_OFFICIAL_DAYS", "180"))
+    EVENTS_PRUNE_ON_STARTUP = (os.getenv("EVENTS_PRUNE_ON_STARTUP", "").strip().lower() not in {"0", "false", "no", "off"})
 
     MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_BYTES", "10485760"))
     MAX_CONTENT_LENGTH = MAX_UPLOAD_BYTES

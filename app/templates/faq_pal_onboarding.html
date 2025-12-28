@@ -1,337 +1,60 @@
 {% extends "base.html" %}
 {% block content %}
-<section id="faq" class="faq-wrapper">
-  <style>
-    .faq-wrapper {
-      max-width: 720px;
-      margin: 0 auto;
-      padding: 24px 16px 40px;
-      color: #f5f5f5;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", sans-serif;
-    }
+<section class="mx-auto" style="max-width: 680px;">
+  <h1 class="h3 mb-3">Getting started</h1>
+  <p class="text-muted mb-5">Five things to help you feel at home.</p>
 
-    .faq-title {
-      font-size: 20px;
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: #f6a321;
-      margin-bottom: 8px;
-    }
-
-    .faq-nav {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      margin-bottom: 24px;
-    }
-
-    .faq-nav-item {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 10px 14px;
-      border-radius: 999px;
-      border: 1px solid rgba(144, 202, 249, 0.4);
-      background: radial-gradient(circle at top left, #042326 0, #050609 60%);
-      color: #9bd1ff;
-      font-size: 14px;
-      text-decoration: none;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    .faq-nav-index {
-      font-variant-numeric: tabular-nums;
-      opacity: 0.7;
-    }
-
-    .faq-nav-label {
-      flex: 1;
-    }
-
-    .faq-nav-item.active {
-      border-color: #f6a321;
-      color: #f6a321;
-      box-shadow: 0 0 18px rgba(246, 163, 33, 0.25);
-    }
-
-    .faq-section-block {
-      margin-bottom: 32px;
-      padding-top: 12px;
-    }
-
-    .faq-section-block + .faq-section-block {
-      border-top: 1px solid rgba(255, 255, 255, 0.06);
-      padding-top: 24px;
-    }
-
-    .faq-question {
-      font-size: 20px;
-      font-weight: 600;
-      margin-bottom: 8px;
-      scroll-margin-top: 88px;
-    }
-
-    .faq-one-liner {
-      font-size: 14px;
-      color: rgba(255, 255, 255, 0.72);
-      margin-bottom: 8px;
-    }
-
-    .faq-body {
-      font-size: 14px;
-      line-height: 1.5;
-    }
-
-    .faq-body p {
-      margin: 8px 0;
-    }
-
-    .faq-body ul {
-      margin: 8px 0 8px 18px;
-      padding: 0;
-    }
-
-    .faq-body li {
-      margin: 4px 0;
-    }
-
-    .faq-hr {
-      width: 72px;
-      height: 1px;
-      background: rgba(255, 255, 255, 0.12);
-      margin: 24px auto;
-    }
-
-    a.faq-inline-link {
-      color: #9bd1ff;
-      text-decoration: underline;
-      text-decoration-thickness: 1px;
-      text-underline-offset: 2px;
-    }
-
-    html {
-      scroll-behavior: smooth;
-    }
-
-    @media (min-width: 768px) {
-      .faq-wrapper {
-        padding: 40px 24px 56px;
-      }
-
-      .faq-question {
-        font-size: 22px;
-      }
-
-      .faq-body {
-        font-size: 15px;
-      }
-
-      .faq-nav {
-        flex-direction: row;
-        flex-wrap: wrap;
-      }
-
-      .faq-nav-item {
-        flex: 1 1 calc(50% - 8px);
-      }
-    }
-  </style>
-
-  <div class="faq-header">
-    <div class="faq-title">FAQ</div>
+  <div class="mb-5 pb-3" style="border-bottom: 1px solid rgba(0,0,0,0.08);">
+    <h2 class="h5 mb-2">What should I do first?</h2>
+    <p class="text-muted mb-2">Open the Dashboard each day for your 5-second brief (real-time) on latest in Wealth and Health. Open Wealth or Health lanes for execution.</p>
+    <p class="text-muted mb-0">Ask Pal a question anytime to make the next step feel easier.</p>
   </div>
 
-  <nav class="faq-nav" aria-label="UpliftPal FAQ navigation">
-    <a href="#faq-dashboard" class="faq-nav-item">
-      <span class="faq-nav-index">01</span>
-      <span class="faq-nav-label">What is the purpose of the UpliftPal Dashboard?</span>
-    </a>
-    <a href="#faq-dashboard-how" class="faq-nav-item">
-      <span class="faq-nav-index">02</span>
-      <span class="faq-nav-label">How does the UpliftPal Dashboard work?</span>
-    </a>
-    <a href="#faq-wealth" class="faq-nav-item">
-      <span class="faq-nav-index">03</span>
-      <span class="faq-nav-label">What is the business use case for Wealth?</span>
-    </a>
-    <a href="#faq-health" class="faq-nav-item">
-      <span class="faq-nav-index">04</span>
-      <span class="faq-nav-label">What is the business use case for Health?</span>
-    </a>
-    <a href="#faq-get-started" class="faq-nav-item">
-      <span class="faq-nav-index">05</span>
-      <span class="faq-nav-label">How do I get started with UpliftPal?</span>
-    </a>
-    <a href="#faq-new-to-markets" class="faq-nav-item">
-      <span class="faq-nav-index">06</span>
-      <span class="faq-nav-label">I’m new to financial markets (or focus more on real estate). Can UpliftPal still help me?</span>
-    </a>
-    <a href="#faq-mission" class="faq-nav-item">
-      <span class="faq-nav-index">07</span>
-      <span class="faq-nav-label">What is UpliftPal’s mission?</span>
-    </a>
-  </nav>
+  <div class="mb-5 pb-3" style="border-bottom: 1px solid rgba(0,0,0,0.08);">
+    <h2 class="h5 mb-2">How does Wealth work?</h2>
+    <p class="text-muted mb-2">The Wealth page adapts to your experience.</p>
+    <p class="text-muted mb-2"><strong>Wealth Foundation</strong> - Long-term building, plain-English guidance (great for beginners)</p>
+    <p class="text-muted mb-2"><strong>Market Pulse</strong> - Real-time market context for active participants</p>
+    <p class="text-muted mb-0">Switch between modes anytime in Settings → Profile.</p>
+    <details class="mt-3" style="padding-left: 1rem; border-left: 2px solid rgba(0,0,0,0.1);">
+      <summary class="microcopy text-muted" style="cursor: pointer;">Getting started with Wealth</summary>
+      <p class="text-muted mt-2 mb-0">Add your first watchlist or holdings (stocks/ETFs), then hit Refresh for AI suggestions. Or ask Pal for a starter list of 5 stocks/ETFs to begin.</p>
+    </details>
+  </div>
 
-  <section id="faq-dashboard" class="faq-section-block">
-    <h2 class="faq-question">What is the purpose of the UpliftPal Dashboard?</h2>
-    <p class="faq-one-liner">The Dashboard gives you a 5-second read on Wealth, Health, and Pal so you know exactly what matters today.</p>
-    <div class="faq-body">
-      <p>The Dashboard is the heart of UpliftPal’s vision. It unifies <strong>Wealth</strong>, <strong>Health</strong>, and <strong>Pal</strong> into a single, ultra-fast, 5-second snapshot that replaces hours of noise with immediate clarity. It’s designed to give everyday professionals the same clarity institutional desks rely on — without terminals or noise.</p>
-      <ul>
-        <li><strong>Wealth</strong> – a 3-sentence, near real-time snapshot of the financial markets: momentum, tone, and key risks or opportunities.</li>
-        <li><strong>Health</strong> – a 2-second read on your daily health trend: how your habits, energy, and consistency are moving.</li>
-        <li><strong>Pal (Live)</strong> – a full-time AI companion that explains markets, breaks down trades, analyzes meals, designs workouts, and guides you through the app.</li>
-      </ul>
-      <p>You know where the world is, where <em>you</em> are, and what to do next – in seconds.</p>
-      <p>This is how the Dashboard expresses UpliftPal’s mission:<br><strong>Clarity</strong> – one simple, actionable view.<br><strong>Speed</strong> – insights returned in seconds.<br><strong>Time</strong> – less dashboard grind, more living your life.</p>
-    </div>
-  </section>
+  <div class="mb-5 pb-3" style="border-bottom: 1px solid rgba(0,0,0,0.08);">
+    <h2 class="h5 mb-2">How does Health work?</h2>
+    <p class="text-muted mb-2">Health insights fit your schedule - workouts, nutrition checks, Mind Reset exercises, and future-body projections.</p>
+    <p class="text-muted mb-0">Optional Fitness Socials (in-person or virtual events) help with accountability.</p>
+    <details class="mt-3" style="padding-left: 1rem; border-left: 2px solid rgba(0,0,0,0.1);">
+      <summary class="microcopy text-muted" style="cursor: pointer;">Getting started with Health</summary>
+      <p class="text-muted mt-2 mb-0">Get 2-min Mind Reset exercises or 5-min micro workouts (no equipment needed). Snap a meal photo for instant nutrition checks, or see your future physique. In Socials, browse events or host your own.</p>
+    </details>
+  </div>
 
-  <div class="faq-hr"></div>
+  <div class="mb-5 pb-3" style="border-bottom: 1px solid rgba(0,0,0,0.08);">
+    <h2 class="h5 mb-2">How do I use Pal?</h2>
+    <p class="text-muted mb-2">Pal is live at the bottom of Dashboard page, providing you with real-time answers to your questions.</p>
+    <p class="text-muted mb-0"><strong>Examples:</strong> "What would be a great investment right now?" or "Is NVDA a smart buy right now?"</p>
+  </div>
 
-  <section id="faq-dashboard-how" class="faq-section-block">
-    <h2 class="faq-question">How does the UpliftPal Dashboard work?</h2>
-    <p class="faq-one-liner">It layers live market, health, and Pal guidance into one glanceable control center.</p>
-    <div class="faq-body">
-      <p>The Dashboard constantly pulls fresh signals from each engine, then compresses them into a story you can act on quickly:</p>
-      <ul>
-        <li><strong>Wealth data streams</strong> highlight tone, momentum, and flow shifts across your watchlist and major indices.</li>
-        <li><strong>Health telemetry</strong> summarizes habit streaks, energy cues, and future-self progress so you know how you’re trending.</li>
-        <li><strong>Pal context</strong> keeps a conversation open for follow-up questions, deeper explanations, or instant adjustments.</li>
-      </ul>
-      <p>The result is a 5-second read that updates throughout the day, making it easy to decide what deserves your attention right now.</p>
-    </div>
-  </section>
+  <div class="mb-4">
+    <h2 class="h5 mb-2">Can I change things later?</h2>
+    <p class="text-muted mb-2">Yes - all your preferences are in one place in <strong>Settings</strong> (top right menu).</p>
+    <details class="mt-3" style="padding-left: 1rem; border-left: 2px solid rgba(0,0,0,0.1);">
+      <summary class="microcopy text-muted" style="cursor: pointer;">What can I change in Settings?</summary>
+      <div class="text-muted mt-2">
+        <p class="mb-2"><strong>Profile:</strong> Change username or password</p>
+        <p class="mb-2"><strong>Wealth:</strong> Switch between Foundation Builder (long-term approach) and Market Operator (real-time decision making)</p>
+        <p class="mb-2"><strong>Health:</strong> Update target weight, goal, gender, fitness level, and projection weeks</p>
+        <p class="mb-0"><strong>Feature requests:</strong> Visit the Contact section in the Behind UpliftPal page (top right menu) to share ideas or request customizations.</p>
+      </div>
+    </details>
+  </div>
 
-  <div class="faq-hr"></div>
-
-  <section id="faq-wealth" class="faq-section-block">
-    <h2 class="faq-question">What is the business use case for Wealth?</h2>
-    <p class="faq-one-liner">UpliftPal Wealth delivers institutional-grade clarity to professionals and driven individuals.</p>
-    <div class="faq-body">
-      <p>UpliftPal Wealth focuses on financial markets first because the demand for high-clarity, high-speed financial intelligence is exploding across all professionals – not just traders.</p>
-      <h3 style="margin-top:12px;margin-bottom:4px;font-weight:600;font-size:16px;">Retail participation is surging</h3>
-      <p>Major financial publications, including <em>The Wall Street Journal</em>, report that retail trading activity has increased by roughly <strong>50% year-over-year</strong>. Everyday investors now move markets in ways that used to be dominated exclusively by institutions.</p>
-      <p>Institutional desks use AI models, tensor-flow pipelines, and internal research teams. Most professionals and retail investors rely on scattered news, social feeds, and manual chart scanning. UpliftPal Wealth closes this gap.</p>
-      <h3 style="margin-top:12px;margin-bottom:4px;font-weight:600;font-size:16px;">What UpliftPal Wealth delivers</h3>
-      <ul>
-        <li>A 3-sentence, near real-time market snapshot on the Dashboard.</li>
-        <li>High-signal, low-noise insights on tone, momentum, and macro structure.</li>
-        <li>AI-generated scenarios, opportunities, and portfolio implications.</li>
-        <li>A live AI Pal that can explain any move, level, or thesis in plain language.</li>
-        <li>Downloadable Pine scripts that bring desk-quality signals into TradingView.</li>
-      </ul>
-      <h3 style="margin-top:12px;margin-bottom:4px;font-weight:600;font-size:16px;">Deep support for traders (initial vertical)</h3>
-      <ul>
-        <li><strong>ODTE Options</strong> – market tone, whale/flow insights, pump/dump risk, and Pine scripts for TradingView.</li>
-        <li><strong>Swing Trades</strong> – inflection levels, catalyst mapping, sector rotation and liquidity insights.</li>
-        <li><strong>Long-Term Portfolios</strong> – monitoring of earnings, macro shifts, and regulatory risks, plus AI-generated picklists and suggestions to improve existing positions.</li>
-      </ul>
-      <p>UpliftPal starts with markets because the need is immediate – but the Wealth pillar is designed to support any driven professional who makes financial decisions.</p>
-    </div>
-  </section>
-
-  <div class="faq-hr"></div>
-
-  <section id="faq-health" class="faq-section-block">
-    <h2 class="faq-question">What is the business use case for Health?</h2>
-    <p class="faq-one-liner">UpliftPal Health optimizes your Mind & Body so your decisions improve everywhere else.</p>
-    <div class="faq-body">
-      <p>UpliftPal Health is for any driven person, regardless of financial background. It does not require any market or investing knowledge. Where Wealth optimizes your financial decisions, Health optimizes <strong>you</strong>.</p>
-      <p>Strong body, strong decisions. UpliftPal keeps both moving in the same direction.</p>
-      <h3 style="margin-top:12px;margin-bottom:4px;font-weight:600;font-size:16px;">What sets UpliftPal Health apart</h3>
-      <ul>
-        <li><strong>Future-Self Visualization</strong> – see a realistic projection of your future physique (4–24 weeks out) aligned with your goals.</li>
-        <li><strong>Instant Meal Intelligence</strong> – snap your meal, get instant macros—zero manual logging.</li>
-        <li><strong>Trending Mind & Body Insights</strong> – daily micro workouts and latest research curated for busy lifestyles.</li>
-        <li><strong>Adaptive Training Plans</strong> – workouts that adjust when life gets busy, built around the physique and performance you want.</li>
-        <li><strong>Always-On AI Coaching</strong> – daily tweaks, substitutions, motivation, and course corrections designed to improve success rates by 50%+.</li>
-      </ul>
-      <p>UpliftPal Health removes friction from planning meals, designing workouts, and interpreting progress so professionals can stay healthy without making it a second full-time job.</p>
-    </div>
-  </section>
-
-  <div class="faq-hr"></div>
-
-  <section id="faq-get-started" class="faq-section-block">
-    <h2 class="faq-question">How do I get started with UpliftPal?</h2>
-    <p class="faq-one-liner">UpliftPal flows are simple and guided – here’s the quickest way to begin.</p>
-    <div class="faq-body">
-      <h3 style="margin-top:8px;margin-bottom:4px;font-weight:600;font-size:16px;">Step 1: Start at the Dashboard</h3>
-      <p>When you log in, you’ll land on the Dashboard, showing your Wealth snapshot, Health trend, and the Pal chat docked and ready.</p>
-      <h3 style="margin-top:12px;margin-bottom:4px;font-weight:600;font-size:16px;">Step 2: Choose your focus for today</h3>
-      <ul>
-        <li>If today is a markets &amp; money day – tap <strong>Wealth</strong>.</li>
-        <li>If today is a Mind &amp; Body day – tap <strong>Health</strong>.</li>
-        <li>If you're not sure, ask <strong>Pal</strong>: <em>"What should I focus on today to move forward fastest?"</em></li>
-      </ul>
-      <h3 style="margin-top:12px;margin-bottom:4px;font-weight:600;font-size:16px;">Step 3: Go deeper into your lane</h3>
-      <p><strong>Health flow:</strong> see your future physique, snap meals for instant macros, get trending Mind &amp; Body insights, follow your adaptive training plan, and use Pal for tweaks or substitutions.</p>
-      <p><strong>Wealth flow:</strong> pick your lane (Long-Term, Swing, ODTE), review briefs, levels, and setups, download Pine scripts where available, and use Pal for market tone and risk checks.</p>
-      <h3 style="margin-top:12px;margin-bottom:4px;font-weight:600;font-size:16px;">Step 4: Use Pal (Live) as your co-pilot</h3>
-      <p>Try prompts like:</p>
-      <ul>
-        <li>“Summarize what’s happening in markets today in 3 sentences.”</li>
-        <li>“Break down the macros in this meal.”</li>
-        <li>“Design a 4-day workout split for fat loss and strength.”</li>
-        <li>“Explain my UpliftPal Dashboard like I’m 12.”</li>
-      </ul>
-    </div>
-  </section>
-
-  <div class="faq-hr"></div>
-
-  <section id="faq-new-to-markets" class="faq-section-block">
-    <h2 class="faq-question">I’m new to financial markets (or focus more on real estate). Can UpliftPal still help me?</h2>
-    <p class="faq-one-liner">Yes. UpliftPal is built for all driven people — not just traders or market professionals.</p>
-    <div class="faq-body">
-      <p>If you’re new to financial markets, or if your primary wealth lane is real estate, business building, or personal finance, just open Pal in the Dashboard and ask. Pal will explain concepts in plain language, guide you step-by-step, and help you build confidence without overwhelm.</p>
-      <p>UpliftPal’s current Wealth engine already supports trading, long-term investing (stocks/ETFs), and portfolio implications. Future versions will include expanded desks for additional wealth paths — including real estate and personal finance systems.</p>
-      <p>Until then, Pal will meet you where you are and walk you through anything you need.</p>
-    </div>
-  </section>
-
-  <div class="faq-hr"></div>
-
-  <section id="faq-mission" class="faq-section-block">
-    <h2 class="faq-question">What is UpliftPal’s mission?</h2>
-    <p class="faq-one-liner">UpliftPal exists to help driven people make smarter decisions with less noise.</p>
-    <div class="faq-body">
-      <p>UpliftPal focuses on three things:</p>
-      <ul>
-        <li><strong>Clarity</strong> – simple, actionable views of what to do next.</li>
-        <li><strong>Speed</strong> – strategies and insights returned in seconds.</li>
-        <li><strong>Time</strong> – less dashboard grind, more living your life.</li>
-      </ul>
-      <p>Wealth and Health are two expressions of the same idea: giving people a clearer tomorrow, faster, with less friction. One Pal, one plan – Wealth + Health moving in the same direction.</p>
-    </div>
-  </section>
+  <div class="mt-5 pt-4 text-center" style="border-top: 1px solid rgba(0,0,0,0.08);">
+    <p class="text-muted microcopy mb-2">Need more help?</p>
+    <a class="btn btn-outline-secondary btn-sm" href="#pal-chat">Ask Pal</a>
+  </div>
 </section>
-
-<script>
-  (function () {
-    const sections = document.querySelectorAll(".faq-section-block");
-    const navItems = document.querySelectorAll(".faq-nav-item");
-
-    const activate = (id) => {
-      navItems.forEach((item) => {
-        item.classList.toggle("active", item.getAttribute("href") === "#" + id);
-      });
-    };
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            activate(entry.target.id);
-          }
-        });
-      },
-      { rootMargin: "-40% 0px -50% 0px", threshold: 0.1 }
-    );
-
-    sections.forEach((sec) => observer.observe(sec));
-  })();
-</script>
 {% endblock %}

@@ -12,10 +12,19 @@ class User(db.Model, UserMixin):
     email = db.Column(db.String(120), unique=True, nullable=False)
     password_hash = db.Column(db.String(256), nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    first_login_at = db.Column(db.DateTime)
+    last_login_at = db.Column(db.DateTime)
+    has_seen_first_look = db.Column(db.Boolean, default=False)
+    page_interaction_count = db.Column(db.Integer, default=0)
+    last_interaction_at = db.Column(db.DateTime)
+    visited_wealth_at = db.Column(db.DateTime)
+    visited_health_at = db.Column(db.DateTime)
     preferences = db.relationship("Preference", backref="user", uselist=False)
     subscription = db.relationship("Subscription", backref="user", uselist=False)
     verification_status = db.relationship("EmailVerificationStatus", backref="user", uselist=False)
     audit_events = db.relationship("AuditEvent", backref="user", lazy=True)
+    events = db.relationship("Event", backref="creator", lazy=True)
+    event_rsvps = db.relationship("EventRSVP", backref="member", lazy=True)
 
     def set_password(self, password):
         # Explicitly use pbkdf2 since macOS system Python lacks hashlib.scrypt
@@ -32,9 +41,10 @@ class User(db.Model, UserMixin):
 class Preference(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("user.id"))
-    wealth_focus = db.Column(db.String(128), default="NVDA,TSLA,MSFT,SPY,QQQ")
-    swing_watchlist = db.Column(db.String(128), default="SMCI,LLY,AVGO,XLE,XLF")
-    long_watchlist = db.Column(db.String(128), default="VTI,VOO,XLK,LLY,MSFT")
+    wealth_focus = db.Column(db.String(128), default="")
+    swing_watchlist = db.Column(db.String(128), default="")
+    long_watchlist = db.Column(db.String(128), default="")
+    wealth_profile = db.Column(db.String(32), default="foundation")
     health_goal = db.Column(db.String(128), default="recomp")
     fitness_level = db.Column(db.String(64), default="intermediate")
     target_weight = db.Column(db.Float, default=180.0)
@@ -78,6 +88,70 @@ class AuditEvent(db.Model):
     action = db.Column(db.String(64), nullable=False)
     details = db.Column(db.JSON, default=dict)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+
+class Event(db.Model):
+    __tablename__ = "events"
+
+    id = db.Column(db.Integer, primary_key=True)
+    creator_user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    is_official = db.Column(db.Boolean, default=False)
+    status = db.Column(db.String(16), default="pending")
+    title = db.Column(db.String(200), nullable=False)
+    starts_at = db.Column(db.DateTime, nullable=False)
+    ends_at = db.Column(db.DateTime)
+    type = db.Column(db.String(16), default="in_person")
+    city = db.Column(db.String(120), default="")
+    venue = db.Column(db.String(200), default="")
+    lat = db.Column(db.Float)
+    lng = db.Column(db.Float)
+    category = db.Column(db.String(24), default="other")
+    level = db.Column(db.String(24), default="any")
+    capacity = db.Column(db.Integer)
+    description = db.Column(db.Text)
+    external_url = db.Column(db.String(400))
+    cover_image_url = db.Column(db.String(400))
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    __table_args__ = (
+        db.Index("idx_events_starts_at", "starts_at"),
+        db.Index("idx_events_city_starts_at", "city", "starts_at"),
+        db.Index("idx_events_status_starts_at", "status", "starts_at"),
+    )
+
+
+class EventRSVP(db.Model):
+    __tablename__ = "event_rsvps"
+
+    id = db.Column(db.Integer, primary_key=True)
+    event_id = db.Column(db.Integer, db.ForeignKey("events.id"), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    status = db.Column(db.String(16), default="going")
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+    event = db.relationship("Event", backref=db.backref("rsvps", lazy=True))
+
+    __table_args__ = (
+        db.Index("idx_event_rsvps_event_id", "event_id"),
+        db.Index("idx_event_rsvps_user_id", "user_id"),
+        db.UniqueConstraint("event_id", "user_id", name="uq_event_rsvp"),
+    )
+
+
+class EventReport(db.Model):
+    __tablename__ = "event_reports"
+
+    id = db.Column(db.Integer, primary_key=True)
+    event_id = db.Column(db.Integer, db.ForeignKey("events.id"), nullable=False)
+    reporter_user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    reason = db.Column(db.String(120), default="")
+    notes = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    resolved_at = db.Column(db.DateTime)
+    status = db.Column(db.String(16), default="open")
+
+    event = db.relationship("Event", backref=db.backref("reports", lazy=True))
 
 @login_manager.user_loader
 def load_user(user_id):

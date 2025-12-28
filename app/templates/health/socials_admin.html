@@ -1,0 +1,43 @@
+<!-- Socials admin moderation -->
+{% extends "base.html" %}
+{% block content %}
+<div class="page-heading mb-3">
+  <div>
+    <p class="eyebrow eyebrow-normal text-muted mb-2">Health · Socials</p>
+    <h3 class="mb-1">Moderate events</h3>
+    <p class="microcopy text-muted mb-0">Approve or reject pending member-hosted events.</p>
+  </div>
+</div>
+
+{% if pending_events %}
+  <div class="row g-3">
+    {% for event in pending_events %}
+      <div class="col-lg-6">
+        <div class="card h-100">
+          <div class="card-body">
+            <h6 class="mb-1">{{ event.title }}</h6>
+            <p class="microcopy text-muted mb-1">{{ event.starts_at.strftime('%a %b %d, %I:%M%p').replace(' 0',' ').replace('AM','am').replace('PM','pm') }}</p>
+            <p class="microcopy text-muted mb-2">{{ event.city or 'Virtual' }}{% if event.venue %} · {{ event.venue }}{% endif %}</p>
+            <p class="microcopy mb-2">{{ event.description or "No description provided." }}</p>
+            <div class="d-flex flex-wrap gap-2">
+              <form method="post" action="{{ url_for('health.socials_admin_action', event_id=event.id, action='approve') }}">
+                <button class="btn btn-success btn-sm" type="submit">Approve</button>
+              </form>
+              <form method="post" action="{{ url_for('health.socials_admin_action', event_id=event.id, action='reject') }}">
+                <button class="btn btn-outline-secondary btn-sm" type="submit">Reject</button>
+              </form>
+              <form method="post" action="{{ url_for('health.socials_admin_action', event_id=event.id, action='delete') }}">
+                <button class="btn btn-outline-danger btn-sm" type="submit">Delete</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="alert alert-light border">
+    <p class="mb-0 microcopy text-muted">No pending events right now.</p>
+  </div>
+{% endif %}
+{% endblock %}

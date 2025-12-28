@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
+{% if current_user.is_authenticated %}
 <section class="about-wrapper" id="about">
   <style>
     .about-wrapper {
@@ -142,134 +143,42 @@
   </style>
 
   <article class="about-card about-card--accent">
-    <div class="about-section-label">About UpliftPal</div>
-    <h1 class="about-heading">Wall Street–grade clarity plus on-call coaching.</h1>
-    <p class="about-subheading">One Pal, two engines — Wealth + Health working together in a single daily system.</p>
+    <h1 class="about-heading">Behind UpliftPal</h1>
     <div class="about-body">
       <p>
-        UpliftPal is your AI Pal for smart money moves and sustainable health wins. It sits quietly behind your day, giving you
-        instant reads, fast guidance, and high-confidence support — so you can make better financial choices, stay strong, and still live your life.
+        People are overloaded with noise. UpliftPal distills it into exactly what matters with smart money moves and sustainable health wins. It sits quietly behind your day, giving you instant reads, fast guidance, and high-confidence support - so you can make better financial choices, stay strong, and still live your life.
       </p>
-      <p>People are overloaded with noise. UpliftPal distills it into exactly what matters.</p>
-      <p>Born at the intersection of Wall Street tech and high-performance coaching, UpliftPal combines Wall Street precision with athlete-grade accountability.</p>
-    </div>
-  </article>
-
-  <article class="about-card" id="control-center">
-    <h2 class="about-heading">The 5-second control center</h2>
-    <div class="about-body">
-      <p>At login, you land on the UpliftPal Dashboard — a 5-second, real-time read of everything that matters:</p>
-      <ul>
-        <li><strong>Wealth:</strong> a 3-sentence institutional-style briefing on financial markets.</li>
-        <li><strong>Health:</strong> a 2-second read on your Mind & Body, habits, and daily readiness.</li>
-        <li><strong>Pal:</strong> an AI teammate for on-call explanations, coaching, and execution help.</li>
-      </ul>
-      <p>One page. Three signals. Instant clarity. UpliftPal reduces hours of noise into seconds of high-value insight.</p>
-    </div>
-  </article>
-
-  <div class="about-divider"></div>
-
-  <article class="about-card" id="wealth-lane">
-    <h2 class="about-heading">Why Wealth is our first deep lane</h2>
-    <div class="about-body">
       <p>
-        Financial markets are changing fast — and so is who moves them. <em>The Wall Street Journal</em> reports retail activity has surged nearly
-        <strong>50% year-over-year — reshaping flows once dominated by institutions.</strong>
-        Founders, operators, real estate professionals, and everyday decision-makers now need hedge-fund clarity without terminals or noise.
+        Financial markets are changing fast - and so is who moves them. Major financial publications reports retail activity has surged nearly 50% year-over-year - reshaping flows once dominated by institutions. Individuals, and everyday decision-makers now need wallstreet clarity without terminals or noise. UpliftPal delivers institutional-grade guidance to everyone.
       </p>
-      <p>UpliftPal delivers institutional-grade guidance to everyone:</p>
-      <ul>
-        <li><strong>ODTE Alpha Engine</strong> for fast, decisive trading setups.</li>
-        <li><strong>Flow, tone, and momentum briefings</strong> in plain language.</li>
-        <li><strong>Portfolio implications and picklists</strong> updated by AI.</li>
-        <li><strong>Downloadable Pine scripts</strong> to bring desk-quality signals into TradingView.</li>
-      </ul>
-      <p>Clarity, speed, confidence — without the grind. This is why Wealth became our first deep lane.</p>
-    </div>
-  </article>
-
-  <article class="about-card" id="health-lane">
-    <h2 class="about-heading">Why Health matters just as much</h2>
-    <div class="about-body">
       <p>
-        Your Mind & Body power your decision-making. Your habits influence your outcomes. UpliftPal gives you a realistic 4–24 week future-self preview, instant meal macros,
-        trending Mind & Body insights, and adaptive training plans — all backed by a full-time coach (Pal) designed to improve success rates by over 50%.
+        Why Health matters just as much - Your Mind & Body power your decision-making. UpliftPal gives you a realistic 4-24 week future-self preview, instant meal macros, trending Mind & Body insights, and adaptive training plans - all backed by a full-time coach (Pal) designed to improve success rates by over 50%.
       </p>
-      <p>Wealth improves your future. Health improves you. UpliftPal brings both into alignment — so your decisions and your body move in the same direction.</p>
     </div>
   </article>
-
-  <article class="about-card" id="mission">
-    <h2 class="about-heading">Our Mission</h2>
-    <div class="about-body">
-      <p>Help driven people make smarter decisions with less noise.</p>
-      <p>UpliftPal focuses on three things:</p>
-      <ul>
-        <li><strong>Clarity</strong> – simple, actionable views of what to do next.</li>
-        <li><strong>Speed</strong> – strategies and insights returned in seconds.</li>
-        <li><strong>Time</strong> – less dashboard grind, more living your life.</li>
-      </ul>
-      <p>Wealth and Health are two expressions of the same idea: giving people a clearer tomorrow, faster, with less friction.</p>
-    </div>
-  </article>
-
-  <div class="about-divider"></div>
 
   <article class="about-card" id="founder">
     <img src="{{ url_for('static', filename='img/about-kris.jpg') }}" alt="Kris Rajesh" class="about-avatar" loading="lazy" decoding="async">
     <div class="about-section-label">Founder</div>
     <h3 class="about-name">Kris Rajesh</h3>
     <div class="about-body">
-      <p>
-        Kris Rajesh spent years shipping trading technology at JPMorgan, Credit Suisse, and UBS, working across front-to-back investment banking platforms.
-        Along the way he built an AI Pal for himself to balance the pace of Wall Street with daily HIIT training.
-      </p>
-      <p>
-        Time quickly became his most important asset. The Pal helped him hit targets in both wealth and health without wasting it. That personal system became the blueprint for UpliftPal.
-      </p>
-      <p>Kris brings:</p>
-      <ul>
-        <li>Execution discipline from trading and production management.</li>
-        <li>A long-running commitment to fitness, including being a Fitness America finalist.</li>
-      </ul>
-      <p>This mix of financial precision and athlete discipline is the foundation of UpliftPal: simple, decisive, and built to help you move forward.</p>
-      <p>Kris designed UpliftPal to give everyone the clarity tools usually reserved for elite professionals.</p>
-      <p>His mission: make high-performance living — in wealth and health — accessible to anyone willing to put in the work.</p>
+      <p>Kris built UpliftPal to make high-performance living - in wealth and health - accessible to anyone willing to put in the work.</p>
     </div>
   </article>
 
-  <article class="about-card" id="core-team">
-    <img src="{{ url_for('static', filename='img/about-austin.jpg') }}" alt="Austin Head" class="about-avatar" loading="lazy" decoding="async">
-    <div class="about-section-label">Core Team</div>
-    <h3 class="about-name">Austin Head</h3>
-    <div class="about-role">2× Guinness World Records Holder, Fitness Instructor</div>
-    <div class="about-body">
-      <p>
-        Austin brings high-performance energy and real-world coaching experience to UpliftPal’s health side. As a two-time Guinness World Records holder and fitness instructor,
-        he understands how to drive big results while keeping the process sustainable and realistic.
-      </p>
-      <p>Austin is an inspiration to many, and his Mind &amp; Body workshops are highly regarded by New Yorkers.</p>
-    </div>
-  </article>
-
-  <article class="about-card" id="advisors">
-    <img src="{{ url_for('static', filename='img/about-chai.jpg') }}" alt="Chai Kolavennu" class="about-avatar" loading="lazy" decoding="async">
-    <div class="about-section-label">Advisors</div>
-    <h3 class="about-name">Chai Kolavennu</h3>
-    <div class="about-role">Investment Banking Senior Leader, Head of Collateral Management &amp; Regulatory Technology</div>
-    <div class="about-body">
-      <p>
-        Chai is a senior leader in investment banking technology with deep experience at Bank of America, Credit Suisse, and Wells Fargo across capital markets and regulatory platforms.
-        He brings a rigorous view of risk, controls, and large-scale financial systems.
-      </p>
-      <p>As an advisor to UpliftPal, Chai supports:</p>
-      <ul>
-        <li>How we think about risk and capital efficiency in trading workflows.</li>
-        <li>The design of resilient, institution-grade foundations.</li>
-        <li>Translating complex market structure into a clean, everyday experience.</li>
-      </ul>
-      <p>Chai helps ensure UpliftPal’s Wealth engine meets the same standards used by institutional desks.</p>
+  <article class="about-card" id="team-advisors">
+    <div class="about-section-label">Core Team & Advisors</div>
+    <div class="row g-3">
+      <div class="col-md-6">
+        <img src="{{ url_for('static', filename='img/about-austin.jpg') }}" alt="Austin Head" class="about-avatar" loading="lazy" decoding="async">
+        <h3 class="about-name">Austin Head</h3>
+        <div class="about-role">2x Guinness World Records Holder, Fitness Instructor</div>
+      </div>
+      <div class="col-md-6">
+        <img src="{{ url_for('static', filename='img/about-chai.jpg') }}" alt="Chai Kolavennu" class="about-avatar" loading="lazy" decoding="async">
+        <h3 class="about-name">Chai Kolavennu</h3>
+        <div class="about-role">Investment Banking Senior Leader, Head of Collateral Management & Regulatory Technology</div>
+      </div>
     </div>
   </article>
 
@@ -286,4 +195,31 @@
     </div>
   </article>
 </section>
+{% else %}
+<section class="mx-auto" style="max-width: 760px;">
+  <div class="mb-4">
+    <h1 class="h3 mb-3">About UpliftPal</h1>
+    <p>UpliftPal is an adaptive AI companion designed to help people make better daily decisions - financially and physically.</p>
+    <p>It was created by people who have lived in high-pressure markets and performance environments, and wanted something calmer, clearer, and more human.</p>
+    <p>UpliftPal meets you where you are - and evolves as you do.</p>
+  </div>
+
+  <div class="card mb-4" style="border-left: 3px solid #f6a321;">
+    <div class="card-body">
+      <h2 class="h5 mb-3">Want to meet the team behind UpliftPal?</h2>
+      <p class="mb-3">Sign up free to meet our founder, core team, and advisors—including <strong>2× Guinness World Record holder Austin Head</strong> and the <strong>Wall Street technologists</strong> building your AI companion.</p>
+      <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-glass text-amber">Start free — no commitment</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-body">
+      <h2 class="h5 mb-3">Contact</h2>
+      <p class="mb-2">Have a question or need help?<br>We read every message.</p>
+      <p class="text-muted mb-3 small">Pal can answer most things instantly - and we are here if you need a human.</p>
+      <p class="mb-2"><a href="mailto:support@upliftpal.com">support@upliftpal.com</a></p>
+    </div>
+  </div>
+</section>
+{% endif %}
 {% endblock %}

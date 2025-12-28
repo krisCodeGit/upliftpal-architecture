@@ -6,6 +6,7 @@ import json
 import re
 import ast
 import base64
+import uuid
 from typing import Optional
 import logging
 import time
@@ -17,6 +18,9 @@ from zoneinfo import ZoneInfo
 import httpx
 from PIL import Image
 from openai import OpenAI
+
+from app.llm import router
+from app.llm.providers import ProviderError
 
 logger = logging.getLogger("upliftpal.ai")
 
@@ -69,12 +73,29 @@ DESK_CONFIGS = {
 }
 
 def _wealth_feed_provider() -> str:
-    return (os.getenv("WEALTH_PAGE_FEED_PROVIDER") or "").strip().lower()
+    return (os.getenv("WEALTH_MODEL_PROVIDER") or "").strip().lower()
+
+def _env_int(name: str, default: int) -> int:
+    raw = os.getenv(name, "").strip()
+    if raw == "":
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        return default
+
+def _dashboard_wealth_provider() -> str:
+    return (os.getenv("DASHBOARD_WEALTH_CARD_FEED_PROVIDER") or "").strip().lower()
+
+def _dashboard_health_provider() -> str:
+    return (os.getenv("DASHBOARD_HEALTH_CARD_FEED_PROVIDER") or "").strip().lower()
+
+def _perplexity_default_model() -> str:
+    return (os.getenv("CHAT_DEFAULT_MODEL") or "sonar").strip() or "sonar"
 
 def _sonar_configured_for_wealth() -> bool:
-    if _wealth_feed_provider() != "sonar":
-        return False
-    return bool(os.getenv("FIN_NEWS_SCRAPER_AI_MODEL", "").strip())
+    provider = _wealth_feed_provider()
+    return provider in {"perplexity", "sonar"}
 
 
 class KeyAIAuthError(RuntimeError):
@@ -105,17 +126,25 @@ def _perplexity_extract_text(payload: dict) -> str:
         content = str(content)
     return content.strip()
 
-def _perplexity_chat(messages: list[dict], *, model: str | None = None, temperature: float = 0.2, source: str | None = None) -> str:
+def _perplexity_chat(
+    messages: list[dict],
+    *,
+    model: str | None = None,
+    temperature: float = 0.2,
+    source: str | None = None,
+    request_id: str | None = None,
+) -> str:
     if not messages:
         return ""
-    if _wealth_feed_provider() == "sonar":
+    if _wealth_feed_provider() in {"sonar", "perplexity"}:
+        # Wealth feeds are explicit retrieval-backed providers; do not smart-route.
         has_rules = any(
             (msg.get("role") == "system" and "Financial market / data rules" in str(msg.get("content", "")))
             for msg in messages
         )
         if not has_rules:
             messages = [{"role": "system", "content": FINANCIAL_MARKET_RULES}] + list(messages)
-    selected_model = (model or os.getenv("FIN_NEWS_SCRAPER_AI_MODEL", "sonar")).strip() or "sonar"
+    selected_model = (model or _perplexity_default_model()).strip() or "sonar"
     common_payload = {
         "model": selected_model,
         "messages": messages,
@@ -128,7 +157,12 @@ def _perplexity_chat(messages: list[dict], *, model: str | None = None, temperat
 
     def _dispatch(payload: dict) -> dict:
         if _ai_logging_enabled():
-            _ai_log_info("perplexity request model=%s source=%s", payload.get("model"), source or "unknown")
+            _ai_log_info(
+                "perplexity request model=%s source=%s req_id=%s",
+                payload.get("model"),
+                source or "unknown",
+                request_id or "n/a",
+            )
         response = httpx.post(PERPLEXITY_API_URL, headers=_perplexity_headers(), json=payload, timeout=45)
         try:
             response.raise_for_status()
@@ -166,11 +200,64 @@ def _ai_log_info(message: str, *args) -> None:
     if _ai_logging_enabled():
         logger.info(message, *args)
 
-def _perplexity_market_context(source: str | None = None) -> dict:
-    configured_model = (os.getenv("FIN_NEWS_SCRAPER_AI_MODEL") or "").strip()
-    if not configured_model:
-        _ai_log_info("perplexity market context skipped; FIN_NEWS_SCRAPER_AI_MODEL not set")
+def _new_request_id(prefix: str) -> str:
+    return f"{prefix}_{uuid.uuid4().hex[:8]}"
+
+def _watchlist_cache_ttl(mode: str) -> int:
+    if mode == "long":
+        return _env_int("INVESTMENT_DESK_CACHE", DESK_CONFIGS["long"]["cache_ttl"])
+    return _env_int("SWING_DESK_CACHE", DESK_CONFIGS["swing"]["cache_ttl"])
+
+def watchlist_cache_ttl(mode: str) -> int:
+    return _watchlist_cache_ttl(mode)
+
+def _options_cache_ttl_default() -> int:
+    return _env_int("OPTIONS_DESK_CACHE", DESK_CONFIGS["options"]["cache_ttl"])
+
+def _levels_cache_ttl_default() -> int:
+    return _env_int("OPTIONS_DESK_CACHE", DESK_CONFIGS["options"]["cache_ttl"])
+
+_BRIEF_TTL_DEFAULT = 1800  # 30 minutes
+
+def _brief_cache_ttl(key: str) -> int:
+    base = (key or "").split(":", 1)[0]
+    if base == "wealth_brief":
+        return _env_int("DASHBOARD_WEALTH_CARD_CACHE", _BRIEF_TTL_DEFAULT)
+    if base == "health_brief":
+        return _env_int("DASHBOARD_HEALTH_CARD_CACHE", _BRIEF_TTL_DEFAULT)
+    return _BRIEF_TTL_DEFAULT
+
+def _normalize_ticker_key(tickers: str) -> str:
+    cleaned = ",".join([t.strip().upper() for t in (tickers or "").split(",") if t.strip()])
+    return cleaned or "default"
+
+def wealth_brief_cache_key(wealth_profile: str, tickers: str) -> str:
+    profile_key = (wealth_profile or "foundation").strip().lower() or "foundation"
+    return f"wealth_brief:{profile_key}:{_normalize_ticker_key(tickers)}"
+
+def health_brief_cache_key(health_goal: str, fitness_level: str) -> str:
+    goal_key = (health_goal or "recomp").strip().lower() or "recomp"
+    level_key = (fitness_level or "intermediate").strip().lower() or "intermediate"
+    return f"health_brief:{goal_key}:{level_key}"
+
+def cached_brief_timestamp(key: str) -> Optional[float]:
+    cached = _BRIEF_CACHE.get(key)
+    if not cached:
+        return None
+    ttl = _brief_cache_ttl(key)
+    if ttl <= 0:
+        return None
+    cached_at, _ = cached
+    if (time.time() - cached_at) >= ttl:
+        _BRIEF_CACHE.pop(key, None)
+        return None
+    return cached_at
+
+def _perplexity_market_context(source: str | None = None, request_id: str | None = None) -> dict:
+    if _dashboard_wealth_provider() not in {"perplexity", "sonar"}:
+        _ai_log_info("perplexity market context skipped; dashboard wealth provider not perplexity")
         return {}
+    configured_model = _perplexity_default_model()
     as_of = datetime.now(ET_ZONE)
     schema = '{"pulse":"Two-sentence, high-impact intraday summary.","topLong":["TICKER: catalyst"],"topShort":["TICKER: catalyst"]}'
     system_prompt = (
@@ -191,7 +278,7 @@ def _perplexity_market_context(source: str | None = None) -> dict:
         {"role": "system", "content": system_prompt},
         {"role": "user", "content": user_prompt},
     ]
-    raw = _perplexity_chat(messages, model=configured_model, source=source)
+    raw = _perplexity_chat(messages, model=configured_model, source=source, request_id=request_id)
     text = _clean_json_text(raw)
     try:
         data = json.loads(text)
@@ -365,8 +452,8 @@ def complete(system: str, user: str, model: str | None = None, temperature: floa
 
 
 def chat_messages(messages: list[dict], temperature: float = 0.5, source: str | None = None) -> str:
-    provider = (os.getenv("CHAT_MODEL_PROVIDER") or "").strip().lower()
-    chat_model = (os.getenv("CHAT_AI_MODEL") or "").strip()
+    provider = (os.getenv("CHAT_DEFAULT_PROVIDER") or "").strip().lower()
+    chat_model = (os.getenv("CHAT_DEFAULT_MODEL") or "").strip()
     if provider == "perplexity":
         try:
             return _perplexity_chat(messages, model=chat_model or None, temperature=temperature, source=source)
@@ -382,6 +469,60 @@ def chat_reply(system: str, user: str, temperature: float = 0.5, source: str | N
         {"role": "user", "content": user},
     ]
     return chat_messages(messages, temperature=temperature, source=source)
+
+
+def _health_chat(messages: list[dict], *, temperature: float = 0.5, source: str | None = None) -> str:
+    provider = (os.getenv("HEALTH_MODEL_PROVIDER") or "").strip().lower()
+    fallback = None
+    model = None
+    if provider == "gemini":
+        model = (os.getenv("GEMINI_MODEL") or "gemini-3-flash-preview").strip()
+        fallback = {"provider": "openai", "model": os.getenv("OPENAI_MODEL", "gpt-4o-mini")}
+    elif provider:
+        model = os.getenv("OPENAI_MODEL", "gpt-4o-mini") if provider == "openai" else None
+        if provider != "openai":
+            fallback = {"provider": "openai", "model": os.getenv("OPENAI_MODEL", "gpt-4o-mini")}
+    else:
+        provider = "openai"
+        model = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+    try:
+        return router.chat(messages, provider, model, temperature=temperature, source=source, fallback=fallback)
+    except ProviderError:
+        if fallback:
+            return router.chat(
+                messages,
+                fallback.get("provider"),
+                fallback.get("model"),
+                temperature=temperature,
+                source=source,
+            )
+        raise
+
+
+def health_complete(system: str, user: str, *, temperature: float = 0.5, source: str | None = None) -> str:
+    messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+    return _health_chat(messages, temperature=temperature, source=source)
+
+
+def transcribe_audio(audio_bytes: bytes, filename: str, mime_type: str | None = None) -> str:
+    if not audio_bytes:
+        return ""
+    model = (os.getenv("OPENAI_TRANSCRIBE_MODEL") or "whisper-1").strip() or "whisper-1"
+    client = _client()
+    audio_buffer = BytesIO(audio_bytes)
+    audio_buffer.name = filename or "audio.wav"
+    try:
+        response = client.audio.transcriptions.create(
+            model=model,
+            file=audio_buffer,
+            response_format="text",
+        )
+    except Exception as exc:
+        raise RuntimeError(f"Transcription failed: {exc}") from exc
+    if isinstance(response, str):
+        return response.strip()
+    text = getattr(response, "text", "") or ""
+    return str(text).strip()
 
 #Kris added this for A+ 0DTE setups and Pump/Dump tags
 def generate_zero_dte_setups(tickers: List[str]) -> str:
@@ -464,16 +605,15 @@ PUMP vs DUMP
     )
 
 _WATCHLIST_CACHE: dict[str, tuple[float, object]] = {}
-_WATCHLIST_TTL = 900
 
 def _watchlist_cache_key(mode: str, base_tickers: List[str]) -> str:
     normalized = ",".join(_focus_list(base_tickers, limit=8, default=["SPY", "QQQ"]))
     return f"{mode}:{normalized}"
 
-def _perplexity_watchlist(mode: str, base_tickers: List[str]) -> Optional[str]:
+def _perplexity_watchlist(mode: str, base_tickers: List[str], request_id: str | None = None) -> Optional[str]:
     if not _sonar_configured_for_wealth():
         return None
-    model = os.getenv("FIN_NEWS_SCRAPER_AI_MODEL").strip()
+    model = _perplexity_default_model()
     focus = ", ".join(_focus_list(base_tickers, limit=8, default=["SPY", "QQQ"]))
     if mode == "swing":
         count = DESK_CONFIGS["swing"]["ticker_count"]
@@ -498,15 +638,15 @@ def _perplexity_watchlist(mode: str, base_tickers: List[str]) -> Optional[str]:
         },
         {"role": "user", "content": f"Base list: {focus}. {ask} Only output tickers separated by commas."},
     ]
-    raw = _perplexity_chat(messages, model=model, temperature=0.2, source=f"wealth_watchlist_{mode}")
+    raw = _perplexity_chat(messages, model=model, temperature=0.2, source=f"wealth_watchlist_{mode}", request_id=request_id)
     if "," not in raw and " " in raw:
         raw = raw.replace(" ", ",")
     return ",".join([token.strip().upper() for token in raw.split(",") if token.strip()])
 
-def _perplexity_watchlist_with_rationale(mode: str, base_tickers: List[str]) -> Optional[str]:
+def _perplexity_watchlist_with_rationale(mode: str, base_tickers: List[str], request_id: str | None = None) -> Optional[str]:
     if not _sonar_configured_for_wealth():
         return None
-    model = os.getenv("FIN_NEWS_SCRAPER_AI_MODEL").strip()
+    model = _perplexity_default_model()
     focus = ", ".join(_focus_list(base_tickers, limit=8, default=["SPY", "QQQ"]))
     if mode == "swing":
         count = DESK_CONFIGS["swing"]["ticker_count"]
@@ -538,7 +678,13 @@ def _perplexity_watchlist_with_rationale(mode: str, base_tickers: List[str]) -> 
             ),
         },
     ]
-    return _perplexity_chat(messages, model=model, temperature=0.2, source=f"wealth_watchlist_{mode}_rationale")
+    return _perplexity_chat(
+        messages,
+        model=model,
+        temperature=0.2,
+        source=f"wealth_watchlist_{mode}_rationale",
+        request_id=request_id,
+    )
 
 
 _TICKER_STOPWORDS = {
@@ -662,17 +808,22 @@ def _parse_ticker_list(raw: str, size: int) -> list[str]:
 def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_rationale: bool = False, force: bool = False):
     """Ask AI for a compact, theme-specific watchlist."""
     mode = mode.lower()
+    req_id = _new_request_id("watchlist")
     key = _watchlist_cache_key(mode, base_tickers)
+    cache_ttl = _watchlist_cache_ttl(mode)
     if with_rationale:
         key = f"{key}:rationale"
     now = time.time()
     cached = _WATCHLIST_CACHE.get(key)
-    if not force and cached and (now - cached[0]) < _WATCHLIST_TTL:
+    if cache_ttl > 0 and not force and cached and (now - cached[0]) < cache_ttl:
+        if _ai_logging_enabled():
+            _ai_log_info("watchlist cache hit mode=%s req_id=%s", mode, req_id)
         return cached[1]
+    started = time.monotonic()
     if with_rationale:
         config = DESK_CONFIGS["swing" if mode == "swing" else "long"]
         count = config["ticker_count"]
-        raw = _perplexity_watchlist_with_rationale(mode, base_tickers)
+        raw = _perplexity_watchlist_with_rationale(mode, base_tickers, request_id=req_id)
         tickers, rationale = _parse_watchlist_rationale(raw or "", count)
         if _ai_logging_enabled():
             _ai_log_info(
@@ -682,11 +833,11 @@ def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_ratio
                 len(raw or ""),
             )
             if raw and tickers:
-                _ai_log_info("watchlist source=Sonar mode=%s rationale=true", mode)
+                _ai_log_info("watchlist source=Sonar mode=%s rationale=true req_id=%s", mode, req_id)
         if raw and not tickers:
             logger.warning("watchlist parse filtered_all source=wealth_watchlist_%s_rationale", mode)
         if not tickers:
-            suggestion = _perplexity_watchlist(mode, base_tickers) or ""
+            suggestion = _perplexity_watchlist(mode, base_tickers, request_id=req_id) or ""
             if not suggestion:
                 logger.warning("sonar fallback source=wealth_watchlist_%s_rationale reason=no_sonar_response", mode)
                 suggestion = generate_watchlist_suggestion(mode, base_tickers, with_rationale=False, force=force) or ""
@@ -702,11 +853,15 @@ def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_ratio
             ]
             raw = suggestion
             if _ai_logging_enabled() and tickers:
-                _ai_log_info("watchlist source=Sonar mode=%s rationale=fallback", mode)
+                _ai_log_info("watchlist source=Sonar mode=%s rationale=fallback req_id=%s", mode, req_id)
         payload = {"tickers": tickers[:count], "rationale": rationale[:count], "raw": raw}
-        _WATCHLIST_CACHE[key] = (now, payload)
+        if cache_ttl > 0:
+            _WATCHLIST_CACHE[key] = (now, payload)
+        if _ai_logging_enabled():
+            duration_ms = int((time.monotonic() - started) * 1000)
+            _ai_log_info("watchlist duration_ms=%s mode=%s req_id=%s", duration_ms, mode, req_id)
         return payload
-    suggestion = _perplexity_watchlist(mode, base_tickers)
+    suggestion = _perplexity_watchlist(mode, base_tickers, request_id=req_id)
     if not suggestion:
         logger.warning("sonar fallback source=wealth_watchlist_%s reason=no_sonar_response", mode)
         used_openai = True
@@ -743,7 +898,8 @@ def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_ratio
         )
     else:
         used_openai = False
-    _WATCHLIST_CACHE[key] = (now, suggestion)
+    if cache_ttl > 0:
+        _WATCHLIST_CACHE[key] = (now, suggestion)
     if _ai_logging_enabled():
         config = DESK_CONFIGS["swing" if mode == "swing" else "long"]
         count = config["ticker_count"]
@@ -755,10 +911,13 @@ def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_ratio
             len(suggestion or ""),
         )
         _ai_log_info(
-            "watchlist source=%s mode=%s",
+            "watchlist source=%s mode=%s req_id=%s",
             "OpenAI" if used_openai else "Sonar",
             mode,
+            req_id,
         )
+        duration_ms = int((time.monotonic() - started) * 1000)
+        _ai_log_info("watchlist duration_ms=%s mode=%s req_id=%s", duration_ms, mode, req_id)
     return suggestion
 
 def generate_workout(goal: str, level: str, minutes: int = 30) -> str:
@@ -771,14 +930,14 @@ def generate_workout(goal: str, level: str, minutes: int = 30) -> str:
         "Format as 6-9 concise lines with short section labels (Warmup, Main, Finisher, Cooldown). "
         "Use lightweight emoji for visual cues and keep it crisp."
     )
-    return complete(system, user)
+    return health_complete(system, user, source="health_workout")
 
 def analyze_meal(description: str, photo: Optional[bytes] = None, photo_mime: Optional[str] = None) -> str:
     system = "Estimate macros (protein, carbs, fats) and calories."
     user_text = f"Estimate macros and calories for: {description}. Output in a small table."
 
     if not photo:
-        return complete(system, user_text)
+        return health_complete(system, user_text, source="health_meal_text")
 
     model = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
     image_b64 = base64.b64encode(photo).decode("utf-8")
@@ -828,13 +987,10 @@ def analyze_macro_photo(goal: str, weight_lbs: float, photo: Optional[bytes], ph
         return None
 
 _MARKET_TONE_CACHE: dict[str, tuple[float, str]] = {}
-_MARKET_TONE_TTL = 900  # 15 minutes
 _OPTIONS_DESK_CACHE: dict[str, tuple[float, dict]] = {}
-_OPTIONS_DESK_TTL = 300  # 5 minutes (upper bound of 1-5 min spec for 0DTE time-sensitivity)
 _OPTIONS_DESK_LAST_GOOD: dict[str, dict] = {}
 _LEVELS_CACHE: dict[str, tuple[float, list]] = {}
 _LEVELS_LAST_GOOD: dict[str, list] = {}
-_LEVELS_TTL = 300  # 5 minutes (matches OPTIONS_DESK_TTL)
 
 def _tone_cache_key(tickers: List[str]) -> str:
     cleaned: list[str] = []
@@ -847,9 +1003,9 @@ def _tone_cache_key(tickers: List[str]) -> str:
     return ",".join(cleaned)
 
 def _perplexity_market_tone(tickers: List[str]) -> str:
-    configured_model = (os.getenv("FIN_NEWS_SCRAPER_AI_MODEL") or "").strip()
-    if not configured_model:
+    if not _sonar_configured_for_wealth():
         return ""
+    configured_model = _perplexity_default_model()
     focus = ", ".join(tickers[:8]) or "SPX, QQQ"
     system = (
         "You are an intraday U.S. equities strategist. "
@@ -876,11 +1032,12 @@ def _openai_market_tone(tickers: List[str]) -> str:
     user = f"Symbols: {focus}. Deliver the tape read."
     return complete(system, user, temperature=0.2, source="wealth_market_tone_openai")
 
-def summarize_market_sentiment(tickers: List[str]) -> str:
+def summarize_market_sentiment(tickers: List[str], cache_ttl: int | None = None) -> str:
     key = _tone_cache_key(tickers)
     now = time.time()
     cached = _MARKET_TONE_CACHE.get(key)
-    if cached and (now - cached[0]) < _MARKET_TONE_TTL:
+    effective_ttl = _options_cache_ttl_default() if cache_ttl is None else cache_ttl
+    if effective_ttl > 0 and cached and (now - cached[0]) < effective_ttl:
         return cached[1]
     summary = ""
     try:
@@ -891,7 +1048,8 @@ def summarize_market_sentiment(tickers: List[str]) -> str:
     if not summary:
         logger.warning("sonar fallback source=wealth_market_tone reason=empty_summary")
         summary = _openai_market_tone(tickers)
-    _MARKET_TONE_CACHE[key] = (now, summary)
+    if effective_ttl > 0:
+        _MARKET_TONE_CACHE[key] = (now, summary)
     return summary
 
 def _clean_json_text(raw: str) -> str:
@@ -978,6 +1136,33 @@ def _normalize_market_pulse(payload) -> dict:
         "summary": summary,
         "long_watch": long_watch,
         "short_watch": short_watch,
+    }
+
+
+def _normalize_foundation_wealth_brief(payload) -> dict:
+    if isinstance(payload, dict):
+        headline = str(payload.get("headline") or "").strip()
+        what_happened = str(payload.get("what_happened") or payload.get("whatHappened") or "").strip()
+        why_it_matters = str(payload.get("why_it_matters") or payload.get("whyItMatters") or "").strip()
+        today_step = str(payload.get("today_step") or payload.get("todayStep") or "").strip()
+        learn = str(payload.get("learn") or payload.get("micro_concept") or "").strip()
+    else:
+        headline = ""
+        what_happened = ""
+        why_it_matters = ""
+        today_step = ""
+        learn = ""
+    summary_parts = [part for part in [headline, what_happened, why_it_matters, today_step] if part]
+    summary = " ".join(summary_parts).strip()
+    return {
+        "headline": headline,
+        "what_happened": what_happened,
+        "why_it_matters": why_it_matters,
+        "today_step": today_step,
+        "learn": learn,
+        "summary": summary,
+        "long_watch": [],
+        "short_watch": [],
     }
 
 
@@ -1078,6 +1263,7 @@ def _perplexity_wealth_payload(
     capital: float,
     risk_pct: float,
     model: str,
+    request_id: str | None = None,
 ) -> dict:
     options_focus = _focus_list(options, limit=8, default=["SPY", "QQQ"])
     swing_focus = _focus_list(swing, limit=6, default=options_focus)
@@ -1132,7 +1318,13 @@ def _perplexity_wealth_payload(
         },
         {"role": "user", "content": user},
     ]
-    raw = _perplexity_chat(messages, model=model, temperature=0.25, source="wealth_tone_payload")
+    raw = _perplexity_chat(
+        messages,
+        model=model,
+        temperature=0.25,
+        source="wealth_tone_payload",
+        request_id=request_id,
+    )
     cleaned = _clean_json_text(raw)
     def _repair_json_text(text: str) -> str:
         if not text:
@@ -1356,11 +1548,12 @@ def market_tone_and_setups(
     long_list: List[str] | None = None,
     capital: float | None = None,
     risk_fraction: float | None = None,
+    cache_ttl: int | None = None,
 ) -> Optional[dict]:
     """Fetch combined market tape + swing/long intel from Perplexity (cached)."""
     if not _sonar_configured_for_wealth():
         return None
-    model = os.getenv("FIN_NEWS_SCRAPER_AI_MODEL").strip()
+    model = _perplexity_default_model()
     swing = swing or []
     long_list = long_list or []
     capital_value = capital or 25000.0
@@ -1368,8 +1561,13 @@ def market_tone_and_setups(
     key = _wealth_cache_key(options, swing, long_list, capital_value, risk_pct_value)
     now = time.time()
     cached = _OPTIONS_DESK_CACHE.get(key)
-    if cached and (now - cached[0]) < _OPTIONS_DESK_TTL:
+    effective_ttl = _options_cache_ttl_default() if cache_ttl is None else cache_ttl
+    if effective_ttl > 0 and cached and (now - cached[0]) < effective_ttl:
+        if _ai_logging_enabled():
+            _ai_log_info("wealth options cache hit key=%s req_id=%s", key, _new_request_id("wealth"))
         return cached[1]
+    req_id = _new_request_id("wealth")
+    started = time.monotonic()
     payload: Optional[dict] = None
     try:
         payload = _perplexity_wealth_payload(
@@ -1379,30 +1577,33 @@ def market_tone_and_setups(
             capital=capital_value,
             risk_pct=risk_pct_value,
             model=model,
+            request_id=req_id,
         )
     except Exception as exc:
         logger.warning("perplexity wealth payload failed: %s", exc)
         payload = None
     if payload:
-        _OPTIONS_DESK_CACHE[key] = (now, payload)
+        if effective_ttl > 0:
+            _OPTIONS_DESK_CACHE[key] = (now, payload)
         _OPTIONS_DESK_LAST_GOOD[key] = payload
         if _ai_logging_enabled():
-            _ai_log_info("wealth options source=Sonar key=%s", key)
+            duration_ms = int((time.monotonic() - started) * 1000)
+            _ai_log_info("wealth options source=Sonar key=%s duration_ms=%s req_id=%s", key, duration_ms, req_id)
         return payload
     fallback_payload = _OPTIONS_DESK_LAST_GOOD.get(key)
     if fallback_payload:
-        _ai_log_info("wealth options source=Cache key=%s", key)
+        _ai_log_info("wealth options source=Cache key=%s req_id=%s", key, req_id)
         return fallback_payload
     fallback_payload = _fallback_wealth_payload()
     if fallback_payload:
-        _ai_log_info("wealth options source=OpenAI key=%s", key)
+        _ai_log_info("wealth options source=OpenAI key=%s req_id=%s", key, req_id)
         return fallback_payload
     return None
 
 def _levels_cache_key(tickers: List[str]) -> str:
     return ",".join(_focus_list(tickers, limit=8, default=["SPY", "QQQ"]))
 
-def _perplexity_levels_grid(tickers: List[str], model: str) -> list[dict]:
+def _perplexity_levels_grid(tickers: List[str], model: str, request_id: str | None = None) -> list[dict]:
     focus = _focus_list(tickers, limit=8, default=["SPY", "QQQ"])
     as_of = datetime.now(ET_ZONE).strftime("%A, %B %d, %Y at %I:%M %p ET").lstrip("0")
     schema = '[{"ticker":"NVDA","price":181.5,"ph":186.0,"pl":174.2,"r1":192.0,"s1":170.0,"vwap":182.3}]'
@@ -1422,7 +1623,13 @@ def _perplexity_levels_grid(tickers: List[str], model: str) -> list[dict]:
         },
         {"role": "user", "content": user},
     ]
-    raw = _perplexity_chat(messages, model=model, temperature=0.2, source="wealth_levels_grid")
+    raw = _perplexity_chat(
+        messages,
+        model=model,
+        temperature=0.2,
+        source="wealth_levels_grid",
+        request_id=request_id,
+    )
     cleaned = _clean_json_text(raw)
     def _repair_json_text(text: str) -> str:
         if not text:
@@ -1555,30 +1762,37 @@ def _perplexity_levels_grid(tickers: List[str], model: str) -> list[dict]:
             continue
     return cleaned
 
-def market_levels_snapshot(tickers: List[str]) -> Optional[list]:
+def market_levels_snapshot(tickers: List[str], cache_ttl: int | None = None) -> Optional[list]:
     if not _sonar_configured_for_wealth():
         return None
-    model = os.getenv("FIN_NEWS_SCRAPER_AI_MODEL").strip()
+    model = _perplexity_default_model()
     key = _levels_cache_key(tickers)
     now = time.time()
     cached = _LEVELS_CACHE.get(key)
-    if cached and (now - cached[0]) < _LEVELS_TTL:
+    effective_ttl = _levels_cache_ttl_default() if cache_ttl is None else cache_ttl
+    if effective_ttl > 0 and cached and (now - cached[0]) < effective_ttl:
+        if _ai_logging_enabled():
+            _ai_log_info("wealth levels cache hit key=%s req_id=%s", key, _new_request_id("levels"))
         return cached[1]
+    req_id = _new_request_id("levels")
+    started = time.monotonic()
     payload: Optional[list] = None
     try:
-        payload = _perplexity_levels_grid(tickers, model)
+        payload = _perplexity_levels_grid(tickers, model, request_id=req_id)
     except Exception as exc:
         logger.warning("perplexity levels grid failed: %s", exc)
         payload = None
     if payload:
-        _LEVELS_CACHE[key] = (now, payload)
+        if effective_ttl > 0:
+            _LEVELS_CACHE[key] = (now, payload)
         _LEVELS_LAST_GOOD[key] = payload
         if _ai_logging_enabled():
-            _ai_log_info("wealth levels source=Sonar key=%s", key)
+            duration_ms = int((time.monotonic() - started) * 1000)
+            _ai_log_info("wealth levels source=Sonar key=%s duration_ms=%s req_id=%s", key, duration_ms, req_id)
         return payload
     backup = _LEVELS_LAST_GOOD.get(key)
     if backup:
-        _ai_log_info("wealth levels source=Cache key=%s", key)
+        _ai_log_info("wealth levels source=Cache key=%s req_id=%s", key, req_id)
         return backup
     return None
 
@@ -1599,17 +1813,18 @@ def transformation_preview(
         f"Context: goal={goal_label}, timeline={weeks} weeks. {weight_line} {gender_line} "
         "Mention physique cues, energy, and a simple consistency cue. Keep it punchy."
     )
-    return complete(system, user, temperature=0.5)
+    return health_complete(system, user, temperature=0.5, source="health_preview")
 
 _BRIEF_CACHE: dict[str, tuple[float, Any]] = {}
-_BRIEF_TTL = 1800  # 30 minutes
-
 def cached_brief_snapshot(key: str) -> Optional[Any]:
     cached = _BRIEF_CACHE.get(key)
     if not cached:
         return None
+    ttl = _brief_cache_ttl(key)
+    if ttl <= 0:
+        return None
     cached_at, value = cached
-    if (time.time() - cached_at) >= _BRIEF_TTL:
+    if (time.time() - cached_at) >= ttl:
         _BRIEF_CACHE.pop(key, None)
         return None
     return value
@@ -1617,18 +1832,25 @@ def cached_brief_snapshot(key: str) -> Optional[Any]:
 def _cached_brief(key: str, generator):
     snapshot = cached_brief_snapshot(key)
     if snapshot is not None:
+        if _ai_logging_enabled():
+            _ai_log_info("brief cache hit key=%s req_id=%s", key, _new_request_id("brief"))
         return snapshot
     result = generator()
     cacheable = True
     value = result
     if isinstance(result, tuple):
         value, cacheable = result
-    if cacheable:
+    ttl = _brief_cache_ttl(key)
+    if cacheable and ttl > 0:
         _BRIEF_CACHE[key] = (time.time(), value)
     return value
 
-def daily_wealth_brief(source: str | None = None) -> dict:
+def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = None) -> dict:
     """Simple-market digest for the dashboard."""
+    profile = (wealth_profile or "foundation").strip().lower() or "foundation"
+    tickers_value = (tickers or "").strip()
+    cache_key = wealth_brief_cache_key(profile, tickers_value)
+
     def _looks_like_refusal(note: str) -> bool:
         if not note:
             return True
@@ -1648,9 +1870,63 @@ def daily_wealth_brief(source: str | None = None) -> dict:
         return any(marker in lowered for marker in refusal_markers)
 
     def _generate():
+        req_id = _new_request_id("dash_wealth")
+        started = time.monotonic()
+        _ai_log_info(
+            "dashboard wealth start profile=%s tickers=%s source=%s req_id=%s",
+            profile,
+            tickers_value or "none",
+            source or "dashboard_wealth",
+            req_id,
+        )
+        if profile == "foundation":
+            schema = (
+                '{"headline":"Short headline.","what_happened":"1-2 sentences.","why_it_matters":"1 sentence.",'
+                '"today_step":"1 action.","learn":"1 micro concept."}'
+            )
+            system = (
+                "You are UpliftPal, a calm, plain-English wealth coach for first-time investors. "
+                "Use friendly language, no jargon walls, and no hype. Define any unavoidable term in one line. "
+                "Never mention options, swing trades, or leverage. Keep it short and actionable."
+            )
+            watchlist_line = (
+                f"User watchlist: {tickers_value}."
+                if tickers_value
+                else "User watchlist: none provided."
+            )
+            user = (
+                f"Return JSON exactly matching {schema}. "
+                "headline = 3-6 words. what_happened = 1-2 sentences about today's broad market mood. "
+                "why_it_matters = 1 sentence in plain English. today_step = one tiny action anyone can do today. "
+                "learn = one micro concept (define it in the same sentence). "
+                "Avoid tickers unless the watchlist below is clearly user-curated; if you must mention one, explain it. "
+                f"{watchlist_line}"
+            )
+            try:
+                raw = complete(system, user, temperature=0.45, source=source or "dashboard_wealth")
+            except Exception as exc:
+                return _normalize_foundation_wealth_brief({"headline": "[AI delay]", "why_it_matters": str(exc)}), False
+            text = _clean_json_text(raw)
+            try:
+                data = json.loads(text)
+            except Exception:
+                data = raw
+            normalized = _normalize_foundation_wealth_brief(data)
+            if normalized.get("headline") or normalized.get("summary"):
+                if _ai_logging_enabled():
+                    duration_ms = int((time.monotonic() - started) * 1000)
+                    _ai_log_info(
+                        "dashboard wealth source=OpenAI profile=%s duration_ms=%s req_id=%s",
+                        profile,
+                        duration_ms,
+                        req_id,
+                    )
+                return normalized, True
+            return _normalize_foundation_wealth_brief({"headline": "Wealth Snapshot", "today_step": "Check your spending plan."}), False
+
         sonar_note: dict | str = {}
         try:
-            sonar_note = _perplexity_market_context(source=source)
+            sonar_note = _perplexity_market_context(source=source, request_id=req_id)
         except Exception as exc:
             logger.warning("perplexity market context failed: %s", exc)
             logger.warning("sonar fallback source=%s reason=market_context_error", source or "dashboard_wealth")
@@ -1659,20 +1935,39 @@ def daily_wealth_brief(source: str | None = None) -> dict:
         summary = normalized_note.get("summary") or ""
         if summary and not _looks_like_refusal(summary):
             if _ai_logging_enabled():
-                _ai_log_info("dashboard wealth source=Sonar source_tag=%s", source or "dashboard_wealth")
+                duration_ms = int((time.monotonic() - started) * 1000)
+                _ai_log_info(
+                    "dashboard wealth source=Sonar profile=%s source_tag=%s duration_ms=%s req_id=%s",
+                    profile,
+                    source or "dashboard_wealth",
+                    duration_ms,
+                    req_id,
+                )
             return normalized_note, True
         # Do not cache the fallback so each dashboard load retries Perplexity until it recovers.
         logger.warning("sonar fallback source=%s reason=market_context_refusal", source or "dashboard_wealth")
         fallback_note = _fallback_market_brief()
         if _ai_logging_enabled():
-            _ai_log_info("dashboard wealth source=OpenAI source_tag=%s", source or "dashboard_wealth")
+            duration_ms = int((time.monotonic() - started) * 1000)
+            _ai_log_info(
+                "dashboard wealth source=OpenAI profile=%s source_tag=%s duration_ms=%s req_id=%s",
+                profile,
+                source or "dashboard_wealth",
+                duration_ms,
+                req_id,
+            )
         return fallback_note, False
-    return _cached_brief("wealth_brief", _generate)
+    return _cached_brief(cache_key, _generate)
 
-def daily_health_brief(source: str | None = None) -> dict:
+def daily_health_brief(health_goal: str, fitness_level: str, source: str | None = None) -> dict:
     """Quick mind-body spark plus a trending headline for the dashboard."""
+    goal_value = (health_goal or "recomp").strip()
+    level_value = (fitness_level or "intermediate").strip()
+    cache_key = health_brief_cache_key(goal_value, level_value)
 
     def _generate():
+        req_id = _new_request_id("dash_health")
+        started = time.monotonic()
         schema = '{"tip":"One short micro-action users can try now.","extra":"One hype or clever bonus action line.","stat":"A surprising or screenshot-worthy data fact.","routine":["Quick step 1","Quick step 2"],"trend":{"title":"A trending wellness headline","insight":"Why this matters in <=30 words.","bonus":"Social proof or celeb reference","color":"A 30-word sensory vibe builder describing the look/feel/mood"}}'
         system = (
             "You are a joyful, hype-yet-grounded high-performance coach for Gen Z and millennials. "
@@ -1683,6 +1978,9 @@ def daily_health_brief(source: str | None = None) -> dict:
         )
         user = (
             f"Return JSON exactly matching {schema}. "
+            f"User goal: {goal_value or 'recomp'}. Fitness level: {level_value or 'intermediate'}. "
+            "If the user is a beginner, keep actions simple, low-volume, and safe. "
+            "If advanced, include precise cues, higher intensity options, and nuanced recovery tips. "
             "tip = 1-2 sentences highlighting ONE micro action they can try now. "
             "extra = a hype or clever bonus action line (<=18 words). "
             "stat = a surprising or screenshot-worthy data fact (<=18 words). "
@@ -1696,7 +1994,10 @@ def daily_health_brief(source: str | None = None) -> dict:
             "Incorporate emerging trends like mobility snacks, circadian stacking, slow caffeine, micro-dopamine rituals, focus stacks, nutrition swaps, zone-2 hacks, mental pattern interrupts, breathwork for screen fatigue, or creator-popular tools."
         )
         try:
-            raw = complete(system, user, temperature=0.55, source=source)
+            if source == "dashboard_health" or _dashboard_health_provider() == "openai":
+                raw = complete(system, user, temperature=0.55, source=source)
+            else:
+                raw = health_complete(system, user, temperature=0.55, source=source or "dashboard_health")
         except Exception as exc:
             logger.warning("health brief request failed: %s", exc)
             return _fallback_health_brief(), False
@@ -1708,17 +2009,27 @@ def daily_health_brief(source: str | None = None) -> dict:
             data = raw
         normalized = _normalize_health_brief(data)
         if normalized.get("tip"):
+            if _ai_logging_enabled():
+                duration_ms = int((time.monotonic() - started) * 1000)
+                _ai_log_info(
+                    "dashboard health source=%s goal=%s level=%s duration_ms=%s req_id=%s",
+                    _dashboard_health_provider() or "unknown",
+                    goal_value or "recomp",
+                    level_value or "intermediate",
+                    duration_ms,
+                    req_id,
+                )
             return normalized, True
         # Do not cache fallback payload so we retry for richer data.
         return _fallback_health_brief(), False
 
-    return _cached_brief("health_brief", _generate)
+    return _cached_brief(cache_key, _generate)
 
-def cached_daily_wealth_brief() -> Optional[dict]:
-    return cached_brief_snapshot("wealth_brief")
+def cached_daily_wealth_brief(wealth_profile: str, tickers: str) -> Optional[dict]:
+    return cached_brief_snapshot(wealth_brief_cache_key(wealth_profile, tickers))
 
-def cached_daily_health_brief() -> Optional[dict]:
-    return cached_brief_snapshot("health_brief")
+def cached_daily_health_brief(health_goal: str, fitness_level: str) -> Optional[dict]:
+    return cached_brief_snapshot(health_brief_cache_key(health_goal, fitness_level))
 
 def _image_payload_to_b64(payload) -> Optional[str]:
     """Normalize OpenAI image payloads to a base64 string."""
@@ -2369,4 +2680,4 @@ def generate_mind_reset(focus: str, duration: int = 5) -> str:
         "Keep it professional, practical, and instantly actionable."
     )
     
-    return complete(system, user)
+    return health_complete(system, user, source="health_mind_reset")

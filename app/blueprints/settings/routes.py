@@ -1,5 +1,6 @@
 """Settings routes for profile updates."""
 
+import os
 from datetime import datetime
 
 from flask import render_template, request, redirect, url_for, flash
@@ -55,6 +56,8 @@ def settings_home():
         projection_weeks=projection_weeks,
         is_premium=is_premium,
         premium_status_label=premium_status_label,
+        premium_default_price_id=os.getenv("PREMIUM_PRICE_ID", ""),
+        recurring_price_id=os.getenv("RECURRING_PRICE_ID", ""),
     )
 
 

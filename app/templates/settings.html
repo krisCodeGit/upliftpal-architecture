@@ -170,43 +170,22 @@
     </div>
 
     {% if not is_premium %}
-    <div class="card shadow-sm settings-upgrade" id="upgrade">
+    <div class="card shadow-sm mb-3" id="upgrade">
       <div class="card-body">
-        <div class="settings-upgrade__header">
+        <div class="d-flex justify-content-between align-items-start mb-3">
           <div>
-            <p class="settings-upgrade__eyebrow">Premium access</p>
-            <h2 class="h4 mb-2">Unlock your full UpliftPal stack</h2>
-            <p class="text-muted mb-0">30-day premium access with advanced wealth tools, health planning, and VIP insights.</p>
+            <h2 class="h6 mb-1">Upgrade to Premium</h2>
+            <p class="microcopy text-muted mb-0">Unlock real-time wealth tools, body previews, and priority updates.</p>
           </div>
-          <div class="settings-upgrade__price">
-            <p class="settings-upgrade__amount">$5</p>
-            <p class="settings-upgrade__term">per 30 days</p>
-          </div>
+          <span class="badge bg-warning text-dark">$5 / 30 days</span>
         </div>
-
-        <div class="settings-upgrade__grid">
-          <div class="settings-upgrade__item">
-            <h3 class="h6 mb-1">Wealth operator tools</h3>
-            <p class="microcopy text-muted mb-0">Real-time setups, 0DTE insights, and smart alert flows.</p>
-          </div>
-          <div class="settings-upgrade__item">
-            <h3 class="h6 mb-1">Health optimizer</h3>
-            <p class="microcopy text-muted mb-0">Personalized body recomposition plans and progress previews.</p>
-          </div>
-          <div class="settings-upgrade__item">
-            <h3 class="h6 mb-1">Priority updates</h3>
-            <p class="microcopy text-muted mb-0">Premium drops, playbooks, and early feature access.</p>
-          </div>
-        </div>
-
-        <div class="settings-upgrade__actions">
-          <a class="btn btn-primary btn-lg" href="{{ url_for('payments.checkout', price_id=premium_default_price_id) }}">
-            30-Day Premium
+        <div class="d-flex gap-2 flex-wrap">
+          <a class="btn btn-primary" href="{{ url_for('payments.checkout', price_id=premium_default_price_id) }}">
+            Get 30 days
           </a>
-          <a class="btn btn-outline-light btn-lg" href="{{ url_for('payments.checkout', price_id=recurring_price_id) }}">
-            Monthly · Easy cancel
+          <a class="btn btn-outline-secondary" href="{{ url_for('payments.checkout', price_id=recurring_price_id) }}">
+            Auto-renew monthly
           </a>
-          <p class="microcopy text-muted mb-0">Secure checkout powered by Stripe. Cancel anytime.</p>
         </div>
       </div>
     </div>

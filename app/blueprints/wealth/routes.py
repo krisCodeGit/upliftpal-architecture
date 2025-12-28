@@ -61,7 +61,7 @@ def _resolve_wealth_profile(prefs) -> str:
 
 def _is_premium_user() -> bool:
     subscription = current_user.subscription
-    return bool(subscription and subscription.is_premium)
+    return bool(subscription and subscription.is_active())
 
 
 def _format_et_timestamp(dt: Optional[datetime] = None) -> str:

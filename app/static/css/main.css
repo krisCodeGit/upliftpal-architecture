@@ -2529,3 +2529,176 @@ textarea.form-control{ min-height:90px; }
 .advanced-features[open] summary span{
   transform:rotate(90deg);
 }
+.settings-hero{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:1rem;
+}
+.settings-premium{
+  display:flex;
+  justify-content:flex-end;
+  flex:0 0 auto;
+}
+.settings-premium__badge{
+  display:inline-flex;
+  align-items:center;
+  gap:.4rem;
+  padding:.45rem 1rem;
+  font-size:.78rem;
+  letter-spacing:.2em;
+  text-transform:uppercase;
+  border-radius:999px;
+  background:rgba(241, 177, 90, 0.16);
+  color:#f1b15a;
+  border:1px solid rgba(241, 177, 90, 0.4);
+}
+.settings-premium__badge--cta{
+  text-decoration:none;
+  background:linear-gradient(120deg, rgba(241, 177, 90, 0.25), rgba(255, 220, 170, 0.18));
+  box-shadow:0 12px 26px rgba(241, 177, 90, 0.25);
+  transition:transform .2s ease, box-shadow .2s ease;
+}
+.settings-premium__badge--cta:hover{
+  transform:translateY(-1px);
+  box-shadow:0 18px 30px rgba(241, 177, 90, 0.35);
+}
+@media (max-width:700px){
+  .settings-hero{
+    flex-direction:column;
+    align-items:flex-start;
+  }
+}
+.payment-success{
+  min-height:60vh;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:2rem 1rem;
+  background:radial-gradient(circle at top, rgba(241, 177, 90, 0.12), rgba(8, 8, 8, 0) 55%),
+    linear-gradient(180deg, rgba(18, 18, 18, 0.9), rgba(6, 6, 6, 0.98));
+  border-radius:24px;
+}
+.payment-success__card{
+  width:min(560px, 100%);
+  background:rgba(18, 18, 18, 0.78);
+  border:1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:0 24px 60px rgba(0, 0, 0, 0.45);
+  border-radius:24px;
+  padding:2.5rem 2.2rem;
+  text-align:center;
+}
+.payment-success__badge{
+  display:inline-flex;
+  align-items:center;
+  gap:.4rem;
+  padding:.35rem .9rem;
+  font-size:.78rem;
+  letter-spacing:.2em;
+  text-transform:uppercase;
+  border-radius:999px;
+  background:rgba(241, 177, 90, 0.16);
+  color:#f1b15a;
+  border:1px solid rgba(241, 177, 90, 0.35);
+}
+.payment-success__icon{
+  width:72px;
+  height:72px;
+  margin:1.5rem auto 1rem;
+  border-radius:20px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:linear-gradient(135deg, rgba(241, 177, 90, 0.25), rgba(255, 255, 255, 0.04));
+  color:#f7d39c;
+}
+.payment-success__icon svg{
+  width:40px;
+  height:40px;
+}
+.payment-success__title{
+  font-size:clamp(1.6rem, 4vw, 2.1rem);
+  font-weight:600;
+  margin-bottom:.5rem;
+}
+.payment-success__subtitle{
+  color:rgba(255, 255, 255, 0.65);
+  margin-bottom:1.8rem;
+}
+.payment-success__steps{
+  text-align:left;
+  display:grid;
+  gap:1rem;
+  margin-bottom:2rem;
+}
+.payment-success__step{
+  display:flex;
+  align-items:flex-start;
+  gap:.85rem;
+}
+.payment-success__dot{
+  width:12px;
+  height:12px;
+  border-radius:50%;
+  margin-top:.35rem;
+  background:rgba(255, 255, 255, 0.2);
+  box-shadow:0 0 0 0 rgba(241, 177, 90, 0.0);
+}
+.payment-success__dot--done{
+  background:#f1b15a;
+}
+.payment-success__dot--pulse{
+  background:#f1b15a;
+  animation:pulseGlow 1.6s infinite ease-in-out;
+}
+.payment-success__step-title{
+  font-weight:600;
+  margin:0 0 .2rem;
+}
+.payment-success__step-copy{
+  margin:0;
+  color:rgba(255, 255, 255, 0.6);
+  font-size:.95rem;
+}
+.payment-success__actions{
+  display:flex;
+  flex-wrap:wrap;
+  gap:.8rem;
+  justify-content:center;
+  margin-bottom:1.4rem;
+}
+.payment-success__actions .btn{
+  min-width:200px;
+}
+.payment-success__actions .btn-outline-light{
+  --bs-btn-color:#f4e6d5;
+  --bs-btn-border-color:rgba(244, 230, 213, 0.3);
+  --bs-btn-hover-color:#1b1b1b;
+  --bs-btn-hover-bg:#f4e6d5;
+  --bs-btn-hover-border-color:#f4e6d5;
+}
+.payment-success__support{
+  color:rgba(255, 255, 255, 0.55);
+  font-size:.9rem;
+  margin:0;
+}
+.payment-success__support a{
+  color:#f1b15a;
+}
+@keyframes pulseGlow{
+  0%{box-shadow:0 0 0 0 rgba(241, 177, 90, 0.5);}
+  70%{box-shadow:0 0 0 10px rgba(241, 177, 90, 0);}
+  100%{box-shadow:0 0 0 0 rgba(241, 177, 90, 0);}
+}
+@media (max-width:600px){
+  .payment-success{
+    border-radius:18px;
+    padding:1.5rem .75rem;
+  }
+  .payment-success__card{
+    padding:2rem 1.4rem;
+  }
+  .payment-success__actions .btn{
+    width:100%;
+  }
+}

@@ -69,7 +69,7 @@ def _socials_create_access() -> tuple[bool, str]:
     if _is_admin():
         return True, "admin"
     subscription = current_user.subscription
-    if subscription and subscription.is_premium:
+    if subscription and subscription.is_active():
         return True, "premium"
     return False, "premium_required"
 
@@ -621,7 +621,7 @@ def socials_create():
             status = "published"
         else:
             subscription = current_user.subscription
-            if not subscription or not subscription.is_premium:
+            if not subscription or not subscription.is_active():
                 flash("Socials creation is for premium members right now.", "warning")
                 return redirect(url_for("health.socials_list"))
             recent_cutoff = datetime.utcnow() - timedelta(days=7)

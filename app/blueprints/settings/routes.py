@@ -1,5 +1,7 @@
 """Settings routes for profile updates."""
 
+from datetime import datetime
+
 from flask import render_template, request, redirect, url_for, flash
 from flask_login import login_required, current_user
 
@@ -32,7 +34,16 @@ def settings_home():
 
     # Subscription status
     subscription = current_user.subscription
-    is_premium = subscription and subscription.is_premium
+    is_premium = subscription and subscription.is_active()
+    premium_status_label = None
+    if is_premium and subscription.current_period_end:
+        now = datetime.utcnow()
+        seconds_left = max(0, (subscription.current_period_end - now).total_seconds())
+        days_left = max(1, int(seconds_left // 86400 + (1 if seconds_left % 86400 else 0)))
+        if subscription.stripe_sub_id:
+            premium_status_label = f"Renews in {days_left} days"
+        else:
+            premium_status_label = f"{days_left} days left"
 
     return render_template(
         "settings.html",
@@ -43,6 +54,7 @@ def settings_home():
         fitness_level=fitness_level,
         projection_weeks=projection_weeks,
         is_premium=is_premium,
+        premium_status_label=premium_status_label,
     )
 
 

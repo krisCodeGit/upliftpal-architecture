@@ -1,7 +1,7 @@
 """Stripe checkout helpers for premium upgrades."""
 
 import os
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import stripe
 from flask import render_template, request, redirect, url_for, flash, current_app
@@ -10,6 +10,8 @@ from flask_login import login_required, current_user
 from app import db
 from app.models import User, Subscription
 from . import payments_bp
+
+ONE_TIME_PREMIUM_DAYS = 30
 
 @payments_bp.record_once
 def _stripe_setup(state):
@@ -60,7 +62,6 @@ def checkout():
 @payments_bp.route("/success")
 @login_required
 def success():
-    flash("If payment succeeded, premium will be activated shortly.", "success")
     return render_template("payments/success.html")
 
 @payments_bp.route("/cancel")
@@ -125,6 +126,10 @@ def _apply_subscription_update(subscription, is_premium=None, stripe_customer_id
     return changed
 
 
+def _one_time_period_end():
+    return datetime.utcnow() + timedelta(days=ONE_TIME_PREMIUM_DAYS)
+
+
 def _handle_checkout_completed(payload):
     user = _lookup_user_from_payload(payload)
     if not user:
@@ -133,13 +138,17 @@ def _handle_checkout_completed(payload):
     subscription = _get_subscription_for_user(user)
     stripe_customer_id = payload.get("customer")
     stripe_sub_id = payload.get("subscription")
-    if payload.get("mode") == "payment" and payload.get("payment_status") != "paid":
-        return False
+    period_end = None
+    if payload.get("mode") == "payment":
+        if payload.get("payment_status") != "paid":
+            return False
+        period_end = _one_time_period_end()
     return _apply_subscription_update(
         subscription,
         is_premium=True,
         stripe_customer_id=stripe_customer_id,
         stripe_sub_id=stripe_sub_id,
+        period_end=period_end,
     )
 
 
@@ -151,6 +160,29 @@ def _find_subscription_by_stripe_ids(customer_id=None, sub_id=None):
     if customer_id:
         return Subscription.query.filter_by(stripe_customer_id=customer_id).first()
     return None
+
+
+def _handle_payment_intent_succeeded(payload):
+    metadata = payload.get("metadata") or {}
+    user = None
+    user_id = _parse_user_id(metadata.get("user_id"))
+    if user_id:
+        user = User.query.get(user_id)
+    if not user:
+        receipt_email = payload.get("receipt_email")
+        if receipt_email:
+            user = User.query.filter_by(email=receipt_email).first()
+    if not user:
+        current_app.logger.warning("Stripe webhook: payment_intent missing user reference id=%s", payload.get("id"))
+        return False
+    subscription = _get_subscription_for_user(user)
+    stripe_customer_id = payload.get("customer")
+    return _apply_subscription_update(
+        subscription,
+        is_premium=True,
+        stripe_customer_id=stripe_customer_id,
+        period_end=_one_time_period_end(),
+    )
 
 
 def _handle_subscription_event(payload):
@@ -194,6 +226,10 @@ def webhook():
     handled = False
     if event_type == "checkout.session.completed":
         handled = _handle_checkout_completed(data_object)
+    elif event_type == "checkout.session.async_payment_succeeded":
+        handled = _handle_checkout_completed(data_object)
+    elif event_type == "payment_intent.succeeded":
+        handled = _handle_payment_intent_succeeded(data_object)
     elif event_type in {"customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted"}:
         handled = _handle_subscription_event(data_object)
 

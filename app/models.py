@@ -64,6 +64,14 @@ class Subscription(db.Model):
     stripe_sub_id = db.Column(db.String(128))
     current_period_end = db.Column(db.DateTime)
 
+    def is_active(self, now=None):
+        if not self.is_premium:
+            return False
+        if self.current_period_end is None:
+            return True
+        now = now or datetime.utcnow()
+        return self.current_period_end > now
+
 
 class EmailVerificationStatus(db.Model):
     __tablename__ = "email_verification_status"

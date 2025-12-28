@@ -36,7 +36,7 @@
     </div>
     <div class="d-flex gap-2 flex-wrap">
       {% if has_seen_first_look %}
-        <a class="btn btn-primary btn-sm" href="{{ url_for('pal_onboarding_faq') }}">Getting Started</a>
+        <a class="btn btn-primary btn-sm" href="{{ url_for('getting_started') }}">Getting Started</a>
       {% else %}
         <a class="btn btn-primary btn-sm" href="{{ url_for('first_look') }}">Take the tour (60 sec)</a>
       {% endif %}
@@ -204,7 +204,7 @@
                 · {{ health_social_event.city or 'Virtual' }}
               </p>
               <div class="d-flex gap-2 flex-wrap">
-                <a class="btn btn-outline-success btn-sm" href="{{ url_for('health.socials_detail', event_id=health_social_event.id) }}">RSVP</a>
+                <a class="btn btn-success btn-sm" href="{{ url_for('health.socials_detail', event_id=health_social_event.id) }}">RSVP</a>
                 <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('health.socials_list') }}">See Socials ({{ health_social_count }})</a>
               </div>
             </div>

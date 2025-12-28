@@ -466,10 +466,10 @@ def create_app(test_config=None):
 
         return resp
 
-    @app.route("/about")
-    def about_page():
+    @app.route("/behind-upliftpal")
+    def behind_upliftpal_page():
         from flask import render_template
-        return render_template("about.html")
+        return render_template("behind_upliftpal.html")
 
     @app.route("/dashboard")
     def dashboard():
@@ -568,12 +568,12 @@ def create_app(test_config=None):
             has_seen_first_look=current_user.has_seen_first_look,
         )
 
-    @app.route("/faq/pal-onboarding")
+    @app.route("/getting-started")
     @login_required
-    def pal_onboarding_faq():
+    def getting_started():
         from flask import render_template
 
-        return render_template("faq_pal_onboarding.html")
+        return render_template("getting_started.html")
 
     @app.route("/faq")
     def public_faq():
@@ -586,7 +586,7 @@ def create_app(test_config=None):
     def first_look():
         from flask_login import current_user
         if current_user.has_seen_first_look:
-            return redirect(url_for("pal_onboarding_faq"))
+            return redirect(url_for("getting_started"))
         session["first_look_prompt"] = True
         return redirect(url_for("dashboard"))
 

@@ -1,8 +1,14 @@
 """Stripe checkout helpers for premium upgrades."""
 
-import stripe, os
+import os
+from datetime import datetime
+
+import stripe
 from flask import render_template, request, redirect, url_for, flash, current_app
-from flask_login import login_required
+from flask_login import login_required, current_user
+
+from app import db
+from app.models import User, Subscription
 from . import payments_bp
 
 @payments_bp.record_once
@@ -25,12 +31,25 @@ def checkout():
         flash("Stripe price lookup failed. Please try again in a moment.", "danger")
         return redirect(url_for("dashboard"))
     mode = "subscription" if (price or {}).get("type") == "recurring" else "payment"
+    metadata = {"user_id": str(current_user.id)}
+    customer_email = current_user.email or None
+    session_kwargs = {
+        "mode": mode,
+        "line_items": [{"price": price_id, "quantity": 1}],
+        "client_reference_id": str(current_user.id),
+        "metadata": metadata,
+        "success_url": request.url_root.rstrip("/") + url_for("payments.success"),
+        "cancel_url": request.url_root.rstrip("/") + url_for("payments.cancel"),
+    }
+    if customer_email:
+        session_kwargs["customer_email"] = customer_email
+    if mode == "subscription":
+        session_kwargs["subscription_data"] = {"metadata": metadata}
+    else:
+        session_kwargs["payment_intent_data"] = {"metadata": metadata}
     try:
         session = stripe.checkout.Session.create(
-            mode=mode,
-            line_items=[{"price": price_id, "quantity": 1}],
-            success_url=request.url_root.rstrip("/") + url_for("payments.success"),
-            cancel_url=request.url_root.rstrip("/") + url_for("payments.cancel"),
+            **session_kwargs,
         )
     except Exception as exc:
         current_app.logger.error("Stripe checkout session failed mode=%s price=%s error=%s", mode, price_id, exc)
@@ -48,3 +67,136 @@ def success():
 @login_required
 def cancel():
     return render_template("payments/cancel.html")
+
+
+def _parse_user_id(value):
+    if not value:
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _lookup_user_from_payload(payload):
+    user_id = _parse_user_id(payload.get("client_reference_id"))
+    if not user_id:
+        user_id = _parse_user_id((payload.get("metadata") or {}).get("user_id"))
+    if not user_id:
+        customer_details = payload.get("customer_details") or {}
+        email = payload.get("customer_email") or customer_details.get("email")
+        if email:
+            user = User.query.filter_by(email=email).first()
+            return user
+        return None
+    return User.query.get(user_id)
+
+
+def _get_subscription_for_user(user, create_if_missing=True):
+    if not user:
+        return None
+    subscription = Subscription.query.filter_by(user_id=user.id).first()
+    if subscription or not create_if_missing:
+        return subscription
+    subscription = Subscription(user_id=user.id, is_premium=False)
+    db.session.add(subscription)
+    return subscription
+
+
+def _apply_subscription_update(subscription, is_premium=None, stripe_customer_id=None, stripe_sub_id=None, period_end=None):
+    if not subscription:
+        return False
+    changed = False
+    if is_premium is not None and subscription.is_premium != is_premium:
+        subscription.is_premium = is_premium
+        changed = True
+    if stripe_customer_id and subscription.stripe_customer_id != stripe_customer_id:
+        subscription.stripe_customer_id = stripe_customer_id
+        changed = True
+    if stripe_sub_id and subscription.stripe_sub_id != stripe_sub_id:
+        subscription.stripe_sub_id = stripe_sub_id
+        changed = True
+    if period_end is not None:
+        if isinstance(period_end, (int, float)):
+            period_end = datetime.utcfromtimestamp(period_end)
+        if subscription.current_period_end != period_end:
+            subscription.current_period_end = period_end
+            changed = True
+    return changed
+
+
+def _handle_checkout_completed(payload):
+    user = _lookup_user_from_payload(payload)
+    if not user:
+        current_app.logger.warning("Stripe webhook: checkout session missing user ref id=%s", payload.get("id"))
+        return False
+    subscription = _get_subscription_for_user(user)
+    stripe_customer_id = payload.get("customer")
+    stripe_sub_id = payload.get("subscription")
+    if payload.get("mode") == "payment" and payload.get("payment_status") != "paid":
+        return False
+    return _apply_subscription_update(
+        subscription,
+        is_premium=True,
+        stripe_customer_id=stripe_customer_id,
+        stripe_sub_id=stripe_sub_id,
+    )
+
+
+def _find_subscription_by_stripe_ids(customer_id=None, sub_id=None):
+    if sub_id:
+        subscription = Subscription.query.filter_by(stripe_sub_id=sub_id).first()
+        if subscription:
+            return subscription
+    if customer_id:
+        return Subscription.query.filter_by(stripe_customer_id=customer_id).first()
+    return None
+
+
+def _handle_subscription_event(payload):
+    stripe_customer_id = payload.get("customer")
+    stripe_sub_id = payload.get("id")
+    subscription = _find_subscription_by_stripe_ids(stripe_customer_id, stripe_sub_id)
+    if not subscription:
+        user = _lookup_user_from_payload(payload)
+        subscription = _get_subscription_for_user(user)
+    status = (payload.get("status") or "").lower()
+    is_premium = status in {"active", "trialing"}
+    period_end = payload.get("current_period_end")
+    return _apply_subscription_update(
+        subscription,
+        is_premium=is_premium,
+        stripe_customer_id=stripe_customer_id,
+        stripe_sub_id=stripe_sub_id,
+        period_end=period_end,
+    )
+
+
+@payments_bp.route("/webhook", methods=["POST"])
+def webhook():
+    webhook_secret = current_app.config.get("STRIPE_WEBHOOK_SECRET") or os.getenv("STRIPE_WEBHOOK_SECRET", "")
+    if not webhook_secret:
+        current_app.logger.error("Stripe webhook secret is not configured.")
+        return "Webhook secret not configured", 500
+    payload = request.get_data()
+    sig_header = request.headers.get("Stripe-Signature", "")
+    try:
+        event = stripe.Webhook.construct_event(payload, sig_header, webhook_secret)
+    except ValueError:
+        current_app.logger.warning("Stripe webhook invalid payload")
+        return "Invalid payload", 400
+    except stripe.error.SignatureVerificationError:
+        current_app.logger.warning("Stripe webhook invalid signature")
+        return "Invalid signature", 400
+
+    event_type = event.get("type")
+    data_object = (event.get("data") or {}).get("object") or {}
+    handled = False
+    if event_type == "checkout.session.completed":
+        handled = _handle_checkout_completed(data_object)
+    elif event_type in {"customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted"}:
+        handled = _handle_subscription_event(data_object)
+
+    if handled:
+        db.session.commit()
+    return "", 200

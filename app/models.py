@@ -3,6 +3,7 @@
 from datetime import datetime
 from flask_login import UserMixin
 from werkzeug.security import generate_password_hash, check_password_hash
+from sqlalchemy.orm import validates
 from app import db, login_manager
 
 
@@ -36,6 +37,10 @@ class User(db.Model, UserMixin):
     @property
     def email_verified(self):
         return self.verification_status is not None
+
+    @validates("email")
+    def _normalize_email(self, key, value):
+        return (value or "").strip().lower()
 
 
 class Preference(db.Model):

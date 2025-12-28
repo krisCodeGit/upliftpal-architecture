@@ -9,7 +9,9 @@ instance/upliftpal.db-shm
 instance/upliftpal.db-wal
 logs/
 tests/
+docs/
 # Ignore Python cache files (user sessions etc.)
 __pycache__/
 *.pyc
 *.DS_Store
+instance/upliftpal.db

@@ -85,7 +85,7 @@ def pal_ai_guru_chat(
         if intent == "finance":
             chosen_provider = default_provider
             chosen_model = default_model
-        elif intent == "non_finance":
+        elif intent in {"non_finance", "unclear"}:
             chosen_provider = secondary_provider
             chosen_model = secondary_model
         else:

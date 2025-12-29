@@ -13,11 +13,16 @@
           <span class="badge settings-premium__badge">
             Premium{% if premium_status_label %} · {{ premium_status_label }}{% endif %}
           </span>
-          {% if current_user.subscription and current_user.subscription.stripe_sub_id %}
-            <a href="{{ url_for('payments.portal') }}" class="badge settings-premium__badge settings-premium__badge--cta">
-              Manage billing →
+          <div class="d-flex gap-2 flex-wrap">
+            {% if current_user.subscription and current_user.subscription.stripe_sub_id %}
+              <a href="{{ url_for('payments.portal') }}" class="badge settings-premium__badge settings-premium__badge--cta">
+                Manage billing →
+              </a>
+            {% endif %}
+            <a href="#" class="badge settings-premium__badge settings-premium__badge--cta" data-bs-toggle="modal" data-bs-target="#cancelCloseModal">
+              Cancel or close account →
             </a>
-          {% endif %}
+          </div>
         {% else %}
           <div class="d-flex align-items-center gap-2">
             <span class="settings-ready__label">When you're ready</span>

@@ -221,6 +221,12 @@ def _ensure_user_schema(app: Flask) -> None:
                 cursor.execute("ALTER TABLE user ADD COLUMN visited_wealth_at DATETIME")
             if "visited_health_at" not in columns:
                 cursor.execute("ALTER TABLE user ADD COLUMN visited_health_at DATETIME")
+            if "is_deactivated" not in columns:
+                cursor.execute("ALTER TABLE user ADD COLUMN is_deactivated BOOLEAN DEFAULT 0")
+            if "deactivated_at" not in columns:
+                cursor.execute("ALTER TABLE user ADD COLUMN deactivated_at DATETIME")
+            if "delete_after" not in columns:
+                cursor.execute("ALTER TABLE user ADD COLUMN delete_after DATETIME")
             conn.commit()
         except Exception as exc:  # pragma: no cover - best-effort upgrade
             app.logger.warning("user schema check failed: %s", exc)

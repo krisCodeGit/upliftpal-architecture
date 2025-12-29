@@ -3,7 +3,7 @@
 {% block content %}
 <div class="row justify-content-center">
   <div class="col-lg-8">
-    <div class="settings-hero mb-4">
+    <div class="settings-hero mb-3">
       <div>
         <h1 class="h3 mb-1">Settings</h1>
         <p class="text-muted mb-0">Manage your profile, wealth, and health preferences.</p>
@@ -19,9 +19,12 @@
             </a>
           {% endif %}
         {% else %}
-          <a href="{{ url_for('settings.settings_home') }}#upgrade" class="badge settings-premium__badge settings-premium__badge--cta">
-            Go Premium →
-          </a>
+          <div class="d-flex align-items-center gap-2">
+            <span class="settings-ready__label">When you're ready</span>
+            <a href="{{ url_for('settings.settings_home') }}#upgrade" class="badge settings-premium__badge settings-premium__badge--cta">
+              Go Premium →
+            </a>
+          </div>
         {% endif %}
       </div>
     </div>
@@ -164,6 +167,27 @@
               </div>
               <button class="btn btn-primary mt-3" type="submit">Change password</button>
             </form>
+
+            <hr class="my-4">
+
+            <div class="settings-close" id="close-account">
+              <div class="settings-close__header">
+                <h3 class="h6 mb-1">Close account</h3>
+                <p class="microcopy text-muted mb-2">You can reactivate anytime. All data will be deleted after 30 days.</p>
+                {% if has_active_subscription %}
+                  <p class="microcopy text-muted mb-0">You have an active subscription. Cancel in seconds before closing.</p>
+                {% endif %}
+              </div>
+              <form method="post" action="{{ url_for('settings.close_account') }}" class="settings-close__form">
+                <input type="hidden" name="confirm" value="1">
+                {% if has_active_subscription %}
+                  <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('payments.portal') }}">Cancel subscription</a>
+                  <button class="btn btn-outline-secondary btn-sm" type="submit" disabled>Close account</button>
+                {% else %}
+                  <button class="btn btn-outline-secondary btn-sm" type="submit">Close account</button>
+                {% endif %}
+              </form>
+            </div>
           </div>
         </details>
       </div>
@@ -175,11 +199,11 @@
         <div class="d-flex justify-content-between align-items-start mb-3">
           <div>
             <h2 class="h6 mb-1">Upgrade to Premium</h2>
-            <p class="microcopy text-muted mb-0">Unlock real-time wealth tools, body previews, and priority updates.</p>
+            <p class="microcopy text-muted mb-0">Deeper market context, real-time 0DTE signals, sharper snapshots.</p>
           </div>
           <span class="badge bg-warning text-dark">$5 / 30 days</span>
         </div>
-        <div class="d-flex gap-2 flex-wrap">
+        <div class="d-flex gap-2 flex-wrap mb-3">
           <a class="btn btn-primary" href="{{ url_for('payments.checkout', price_id=premium_default_price_id) }}">
             Get 30 days
           </a>
@@ -187,9 +211,69 @@
             Auto-renew monthly
           </a>
         </div>
+        <p class="microcopy mb-0">
+          <a class="settings-upgrade__cancel text-primary text-decoration-underline" href="#" data-bs-toggle="modal" data-bs-target="#cancelCloseModal">Cancel or close your account anytime →</a>
+        </p>
       </div>
     </div>
     {% endif %}
+  </div>
+</div>
+
+<!-- Cancel/Close Account Modal -->
+<div class="modal fade" id="cancelCloseModal" tabindex="-1" aria-labelledby="cancelCloseModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title" id="cancelCloseModalLabel">Manage your account</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-muted mb-4">You're in control. Cancel your subscription or close your account anytime.</p>
+
+        <div class="d-grid gap-3">
+          <!-- Cancel Subscription -->
+          <div class="card {% if not has_active_subscription %}bg-light{% endif %}">
+            <div class="card-body">
+              <div class="d-flex justify-content-between align-items-start mb-2">
+                <h6 class="mb-1">Cancel subscription</h6>
+                {% if has_active_subscription %}
+                  <span class="badge bg-success">Active</span>
+                {% else %}
+                  <span class="badge bg-secondary">No subscription</span>
+                {% endif %}
+              </div>
+              <p class="microcopy text-muted mb-3">Stop recurring charges. You'll keep premium access until your current period ends.</p>
+              {% if has_active_subscription %}
+                <a href="{{ url_for('payments.portal') }}" class="btn btn-outline-primary btn-sm w-100">Go to billing portal</a>
+              {% else %}
+                <button class="btn btn-outline-secondary btn-sm w-100" disabled>No active subscription</button>
+              {% endif %}
+            </div>
+          </div>
+
+          <!-- Close Account -->
+          <div class="card {% if has_active_subscription %}bg-light{% endif %}">
+            <div class="card-body">
+              <h6 class="mb-1">Close account</h6>
+              <p class="microcopy text-muted mb-3">Permanently delete your account and all data. You can reactivate within 30 days.</p>
+              {% if has_active_subscription %}
+                <button class="btn btn-outline-secondary btn-sm w-100" disabled>Cancel subscription first</button>
+                <p class="microcopy text-muted mt-2 mb-0"><small>Please cancel your subscription before closing your account.</small></p>
+              {% else %}
+                <form method="post" action="{{ url_for('settings.close_account') }}" class="w-100">
+                  <input type="hidden" name="confirm" value="1">
+                  <button class="btn btn-outline-danger btn-sm w-100" type="submit">Close account</button>
+                </form>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-sm btn-link text-muted" data-bs-dismiss="modal">Nevermind</button>
+      </div>
+    </div>
   </div>
 </div>
 {% endblock %}

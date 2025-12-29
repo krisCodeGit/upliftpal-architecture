@@ -1,10 +1,10 @@
 """Settings routes for profile updates."""
 
 import os
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from flask import render_template, request, redirect, url_for, flash
-from flask_login import login_required, current_user
+from flask_login import login_required, current_user, logout_user
 
 from app import db
 from app.audit import log_audit_event
@@ -45,6 +45,7 @@ def settings_home():
             premium_status_label = f"Renews in {days_left} days"
         else:
             premium_status_label = f"{days_left} days left"
+    has_active_subscription = bool(subscription and subscription.stripe_sub_id and subscription.is_active())
 
     return render_template(
         "settings.html",
@@ -58,6 +59,7 @@ def settings_home():
         premium_status_label=premium_status_label,
         premium_default_price_id=os.getenv("PREMIUM_PRICE_ID", ""),
         recurring_price_id=os.getenv("RECURRING_PRICE_ID", ""),
+        has_active_subscription=has_active_subscription,
     )
 
 
@@ -123,6 +125,32 @@ def change_password():
     )
     flash("Password changed successfully.", "success")
     return redirect(url_for("settings.settings_home"))
+
+
+@settings_bp.route("/settings/close-account", methods=["POST"])
+@login_required
+def close_account():
+    subscription = current_user.subscription
+    if subscription and subscription.stripe_sub_id and subscription.is_active():
+        flash("Please cancel your subscription before closing your account.", "warning")
+        return redirect(url_for("settings.settings_home") + "#close-account")
+    confirm = (request.form.get("confirm") or "").strip()
+    if confirm != "1":
+        flash("Please confirm before closing your account.", "warning")
+        return redirect(url_for("settings.settings_home") + "#close-account")
+    now = datetime.utcnow()
+    current_user.is_deactivated = True
+    current_user.deactivated_at = now
+    current_user.delete_after = now + timedelta(days=30)
+    db.session.commit()
+    log_audit_event(
+        "user.account.closed",
+        user=current_user,
+        metadata={"delete_after": current_user.delete_after.isoformat()},
+    )
+    logout_user()
+    flash("Account closed. You can reactivate by logging in within 30 days.", "success")
+    return redirect(url_for("index"))
 
 
 @settings_bp.route("/settings/wealth-profile", methods=["POST"])

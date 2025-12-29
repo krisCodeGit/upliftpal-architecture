@@ -13,15 +13,6 @@
     </div>
   </div>
 </div>
-{% elif show_returning_banner %}
-<div class="alert alert-info alert-dismissible fade show onboarding-banner">
-  <div class="d-flex align-items-start">
-    <div class="flex-grow-1 pe-3">
-      <p class="mb-0 microcopy text-muted">Pal's here whenever you want to explore or go deeper.</p>
-    </div>
-    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-  </div>
-</div>
 {% endif %}
 
 {% if show_dashboard_empty_state %}
@@ -45,11 +36,19 @@
   </div>
 </div>
 {% elif show_returning_banner %}
-<div class="card mb-3">
+<div class="card mb-3" data-role="daily-snapshot-card">
   <div class="card-body">
-    <h6 class="mb-1">Your daily snapshot</h6>
-    <p class="text-muted mb-2">Ask Pal anytime for clarity or ideas.</p>
-    <a class="btn btn-outline-secondary btn-sm" href="#pal-chat">Ask Pal</a>
+    <div class="d-flex justify-content-between align-items-start">
+      <div>
+        <h6 class="mb-1">Your daily snapshot</h6>
+        <p class="text-muted mb-0">
+          New here?
+          <a href="{{ url_for('getting_started') }}" class="link-accent">Getting started</a> (top-right nav) or
+          <a href="#pal-chat" class="link-accent">Ask Pal</a> (bottom of Dashboard).
+        </p>
+      </div>
+      <button type="button" class="btn-close" data-role="daily-snapshot-close" aria-label="Close daily snapshot" style="filter: invert(1) grayscale(100%) brightness(200%);"></button>
+    </div>
   </div>
 </div>
 {% endif %}
@@ -58,7 +57,9 @@
 <div class="first-look-overlay" data-role="first-look-overlay">
   <div class="first-look-modal" role="dialog" aria-modal="true">
     <h6 class="mb-1">Welcome to UpliftPal</h6>
-    <p class="text-muted mb-3">Quick tour: Pal (bottom) answers questions. Getting Started (top right) has guides.</p>
+    <p class="text-muted mb-3">
+      Quick tour: Pal (bottom) answers questions. <a href="{{ url_for('getting_started') }}" class="link-accent">Getting Started</a> (top right menu) has guides.
+    </p>
     <div class="d-flex gap-2">
       <button class="btn btn-primary btn-sm" type="button" data-role="first-look-start">Take a 60-second tour</button>
       <button class="btn btn-outline-dark btn-sm" type="button" data-role="first-look-dismiss">Explore freely</button>
@@ -382,6 +383,23 @@
   closeBtn.addEventListener("click", () => {
     sessionStorage.setItem("welcome_dismissed", "true");
     welcomeCard.remove();
+  });
+})();
+
+(() => {
+  const snapshotCard = document.querySelector("[data-role='daily-snapshot-card']");
+  if (!snapshotCard) return;
+
+  if (sessionStorage.getItem("snapshot_dismissed") === "true") {
+    snapshotCard.remove();
+    return;
+  }
+
+  const closeBtn = snapshotCard.querySelector("[data-role='daily-snapshot-close']");
+  if (!closeBtn) return;
+  closeBtn.addEventListener("click", () => {
+    sessionStorage.setItem("snapshot_dismissed", "true");
+    snapshotCard.remove();
   });
 })();
 </script>

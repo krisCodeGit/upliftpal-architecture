@@ -219,8 +219,21 @@ def login():
                 error="Your email is not verified yet. Check your inbox for the link.",
                 next_page=next_page,
             )
-        login_user(u)
         now = datetime.utcnow()
+        if u.is_deactivated:
+            if u.delete_after and u.delete_after <= now:
+                return render_template(
+                    "auth/login.html",
+                    form=form,
+                    error="Account closed. Please contact support to reactivate.",
+                    next_page=next_page,
+                )
+            u.is_deactivated = False
+            u.deactivated_at = None
+            u.delete_after = None
+            db.session.commit()
+            flash("Welcome back! Your account is reactivated.", "success")
+        login_user(u)
         if u.first_login_at is None:
             u.first_login_at = now
             session["first_look_prompt"] = True

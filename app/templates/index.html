@@ -20,16 +20,17 @@
     {% if current_user.is_authenticated %}
       <div class="cta-row hero-cta hero-cta-auth">
         <div>
-          <a href="/dashboard" class="btn btn-primary btn-glass btn-lg px-4 pulse-cta text-amber">Go to my Dashboard</a>
+          <a href="/dashboard" class="btn btn-primary btn-glass btn-lg px-4 pulse-cta text-amber">Dashboard →</a>
           <p class="microcopy text-muted mt-2 mb-0">Signed in as {{ current_user.username }}. <a href="/auth/logout">Log out</a></p>
         </div>
       </div>
     {% elif show_returning_cta %}
-      <div class="cta-row hero-cta hero-cta-returning">
+      <div class="cta-row hero-cta hero-cta-guest">
         <div>
-          <a href="{{ url_for('auth.login') }}" class="btn btn-primary btn-glass btn-lg px-4 pulse-cta text-amber">Welcome back — Log in</a>
-          <p class="microcopy text-muted mt-2 mb-0">New user? <a href="{{ url_for('auth.register') }}">Start free</a></p>
+          <a href="{{ url_for('auth.login') }}" class="btn btn-primary btn-glass btn-lg px-4 pulse-cta text-amber">Sign in</a>
+          <p class="microcopy text-muted mt-2 mb-0">No commitment. Simple guidance, with deeper power ready when you are.</p>
         </div>
+        <a href="#how-it-works-start" class="btn btn-link px-3 text-muted">See how it works →</a>
       </div>
     {% else %}
       <div class="cta-row hero-cta hero-cta-guest">
@@ -227,7 +228,6 @@
     <div class="section-divider text-center mt-4">Two engines. One calm companion. Wealth + Health in sync.</div>
   </section>
 
-  <p class="text-muted mt-4 mb-4">Clear money moves. Consistent wellness wins. No noise, no grind—just your AI pal when you need it.</p>
 
   <section id="about" class="about-teaser mt-5">
     <p class="eyebrow mb-2 text-muted text-uppercase">Behind UpliftPal</p>
@@ -244,17 +244,22 @@
 </div>
 
 <div class="sticky-premium" data-role="sticky-premium" id="upgrade">
-  <p class="section-label text-center text-muted mb-2">Upgrade</p>
+  <p class="section-label text-center text-muted mb-1">When you’re ready</p>
   <div>
-    <strong>Unlock real-time 0DTE AI + body previews</strong>
-    <p>$5 covers the next month of access with no auto-renew, just top up when you want.</p>
+    <strong>Premium, when you want more clarity</strong>
+    <ul class="premium-bullets">
+      <li>Deeper market context, real-time 0DTE signals, sharper snapshots.</li>
+      <li>Faster reads. Fewer decisions.</li>
+      <li>Built for active operators and focused professionals</li>
+    </ul>
+    <p class="microcopy text-muted mb-2">Start free. Upgrade anytime. Cancel in seconds.</p>
     {% if current_user.is_authenticated %}
-      {% set default_link = url_for('payments.checkout') %}
+      {% set default_link = url_for('settings.settings_home') ~ '#upgrade' %}
     {% else %}
-      {% set default_link = url_for('auth.login', next=url_for('payments.checkout')) %}
+      {% set default_link = url_for('auth.login', next=url_for('settings.settings_home') ~ '#upgrade') %}
     {% endif %}
     <div class="d-flex justify-content-center">
-      <a href="{{ default_link }}" class="btn btn-primary btn-upgrade text-amber">Upgrade now</a>
+      <a href="{{ default_link }}" class="btn btn-primary btn-upgrade text-amber">Explore Premium features</a>
     </div>
     {% if current_user.is_authenticated %}
       {% set default_link = url_for('payments.checkout') %}
@@ -267,10 +272,11 @@
       {% else %}
         {% set monthly_link = url_for('auth.login', next=url_for('payments.checkout', price_id=recurring_price_id)) %}
       {% endif %}
-      <p class="microcopy mt-3 mb-0">
-        Want hands-off renewals? <a href="{{ monthly_link }}">Click here for automatic monthly billing.</a>
+      <p class="microcopy mt-3 mb-1 premium-autobill">
+        Prefer hands-off? <a class="link-soft" href="{{ monthly_link }}">Set up automatic monthly billing →</a>
       </p>
     {% endif %}
+    <p class="microcopy text-muted mb-0">No lock-in. Close your account anytime in Settings.</p>
   </div>
 </div>
 {% endblock %}

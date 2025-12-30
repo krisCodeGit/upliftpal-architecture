@@ -204,6 +204,8 @@ def _new_request_id(prefix: str) -> str:
     return f"{prefix}_{uuid.uuid4().hex[:8]}"
 
 def _watchlist_cache_ttl(mode: str) -> int:
+    if mode == "options":
+        return _env_int("OPTIONS_DESK_CACHE", DESK_CONFIGS["options"]["cache_ttl"])
     if mode == "long":
         return _env_int("INVESTMENT_DESK_CACHE", DESK_CONFIGS["long"]["cache_ttl"])
     return _env_int("SWING_DESK_CACHE", DESK_CONFIGS["swing"]["cache_ttl"])
@@ -615,7 +617,14 @@ def _perplexity_watchlist(mode: str, base_tickers: List[str], request_id: str | 
         return None
     model = _perplexity_default_model()
     focus = ", ".join(_focus_list(base_tickers, limit=8, default=["SPY", "QQQ"]))
-    if mode == "swing":
+    if mode == "options":
+        count = DESK_CONFIGS["options"]["ticker_count"]
+        ask = (
+            f"Return {count} comma-separated tickers with the best 0DTE options potential today. "
+            "Favor exceptional liquidity, strong intraday momentum/volatility, and reliable options chains. "
+            "Include SPY/QQQ only if they are top setups."
+        )
+    elif mode == "swing":
         count = DESK_CONFIGS["swing"]["ticker_count"]
         ask = (
             f"Return {count} comma-separated tickers for multi-day swing trades using verified price/volume data from today. "
@@ -648,7 +657,14 @@ def _perplexity_watchlist_with_rationale(mode: str, base_tickers: List[str], req
         return None
     model = _perplexity_default_model()
     focus = ", ".join(_focus_list(base_tickers, limit=8, default=["SPY", "QQQ"]))
-    if mode == "swing":
+    if mode == "options":
+        count = DESK_CONFIGS["options"]["ticker_count"]
+        ask = (
+            f"Return {count} tickers with the best 0DTE options potential today, with a 1-line reason each. "
+            "Favor exceptional liquidity, strong intraday momentum/volatility, and reliable options chains. "
+            "Include SPY/QQQ only if they are top setups."
+        )
+    elif mode == "swing":
         count = DESK_CONFIGS["swing"]["ticker_count"]
         ask = (
             f"Return {count} tickers for multi-day swing trades with a 1-line reason each. "
@@ -821,7 +837,10 @@ def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_ratio
         return cached[1]
     started = time.monotonic()
     if with_rationale:
-        config = DESK_CONFIGS["swing" if mode == "swing" else "long"]
+        if mode == "options":
+            config = DESK_CONFIGS["options"]
+        else:
+            config = DESK_CONFIGS["swing" if mode == "swing" else "long"]
         count = config["ticker_count"]
         raw = _perplexity_watchlist_with_rationale(mode, base_tickers, request_id=req_id)
         tickers, rationale = _parse_watchlist_rationale(raw or "", count)
@@ -871,7 +890,16 @@ def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_ratio
             "Keep it tight, diversified, and realistic for the described time horizon. "
             "Favor names with current momentum/liquidity; drop weaker names if better risk-adjusted options exist."
         )
-        if mode == "swing":
+        if mode == "options":
+            config = DESK_CONFIGS["options"]
+            count = config["ticker_count"]
+            user = (
+                f"Return {count} tickers (comma separated, no prose) for 0DTE options setups today. "
+                "Favor the most liquid, high-momentum names with strong intraday volatility and reliable options chains. "
+                "Include SPY/QQQ only if they are true top setups. "
+                f"Start from the base list ({focus}) but replace weaker names with stronger 0DTE candidates."
+            )
+        elif mode == "swing":
             config = DESK_CONFIGS["swing"]
             count = config["ticker_count"]
             user = (

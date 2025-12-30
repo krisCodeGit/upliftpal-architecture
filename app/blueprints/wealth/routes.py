@@ -30,7 +30,7 @@ from app import db
 from app.models import Preference
 
 
-DEFAULT_WATCHLIST = "NVDA,TSLA,SPX"  # 3 tickers for Options (0DTE)
+DEFAULT_WATCHLIST = "SPY,QQQ,IWM"  # Base universe seed for Options (0DTE) AI picks
 DEFAULT_SWING_LIST = "SMCI,LLY,AVGO,XLE,XLF"  # 5 tickers for Swings
 DEFAULT_LONG_LIST = "VTI,VOO,XLK,LLY,MSFT"  # 5 tickers for Long-Term
 ALT_POOL = ["SMH", "XBI", "IWM", "TLT", "GLD", "USO", "XLK", "XLC", "XLP", "XLI", "ARKK"]
@@ -257,8 +257,16 @@ def _watchlists_from_preferences(prefs) -> dict:
     # Import desk configs to use proper ticker counts
     from app.ai import DESK_CONFIGS
 
-    watchlist_raw = (prefs.wealth_focus if prefs and prefs.wealth_focus else DEFAULT_WATCHLIST)
-    tickers = _normalize_watchlist(watchlist_raw) or _normalize_watchlist(DEFAULT_WATCHLIST)
+    watchlist_raw = DEFAULT_WATCHLIST
+    options_count = DESK_CONFIGS["options"]["ticker_count"]
+    options_ai, options_ai_error, options_ai_raw, options_ai_time, options_ai_rationale = _cached_ai_watchlist(
+        "options",
+        watchlist_raw,
+        DEFAULT_WATCHLIST,
+        size=options_count,
+        allow_default=True,
+    )
+    tickers = options_ai or _normalize_watchlist(watchlist_raw) or _normalize_watchlist(DEFAULT_WATCHLIST)
 
     has_swing_pref = bool(prefs and prefs.swing_watchlist and prefs.swing_watchlist.strip())
     swing_raw = prefs.swing_watchlist if has_swing_pref else ""
@@ -298,6 +306,10 @@ def _watchlists_from_preferences(prefs) -> dict:
         "options": tickers,
         "swing": swing_list,
         "long": long_list,
+        "options_ai_error": options_ai_error,
+        "options_ai_raw": options_ai_raw,
+        "options_ai_time": options_ai_time,
+        "options_ai_rationale": options_ai_rationale,
         "swing_input": swing_input,
         "long_input": long_input,
         "swing_display": swing_display,
@@ -320,7 +332,11 @@ def refresh_watchlist(mode):
     from app.ai import DESK_CONFIGS
     mode = (mode or "").lower()
     prefs = current_user.preferences
-    if mode == "swing":
+    if mode == "options":
+        user_raw = DEFAULT_WATCHLIST
+        fallback = DEFAULT_WATCHLIST
+        size = DESK_CONFIGS["options"]["ticker_count"]
+    elif mode == "swing":
         user_raw = prefs.swing_watchlist if prefs and prefs.swing_watchlist else DEFAULT_SWING_LIST
         fallback = DEFAULT_SWING_LIST
         size = DESK_CONFIGS["swing"]["ticker_count"]
@@ -893,24 +909,12 @@ def overview():
         form_id = request.form.get("form_id", "options")
         query_args = {}
         if form_id == "options":
-            watchlist_input = request.form.get("watchlist", "")
             capital_input = request.form.get("capital", "").strip()
             risk_input = request.form.get("risk_pct", "").strip()
             if capital_input:
                 query_args["capital"] = capital_input
             if risk_input:
                 query_args["risk_pct"] = risk_input
-            if watchlist_input:
-                tickers_form = _normalize_watchlist(watchlist_input)
-                if tickers_form:
-                    existing = prefs.wealth_focus.split(",") if prefs and prefs.wealth_focus else []
-                    if tickers_form != existing:
-                        if prefs is None:
-                            prefs = Preference(user=current_user)
-                        prefs.wealth_focus = ",".join(tickers_form)
-                        db.session.add(prefs)
-                        db.session.commit()
-                        flash("Scalper watchlist updated.", "success")
         elif form_id == "swing":
             mode = request.form.get("update_mode", "custom")
             if mode == "ai":

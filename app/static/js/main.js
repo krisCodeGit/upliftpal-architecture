@@ -428,6 +428,7 @@ const initWealthControls = (root = document) => {
   initIdeasToggle(root);
   initSizingToggle(root);
   initWatchlistRefresh(root);
+  initOptionsDeskRefresh(root);
   initWatchlistForms(root);
   initMomentumToggle(root);
   initLevelsToggle(root);
@@ -886,6 +887,39 @@ const initWatchlistRefresh = (root = document) => {
         if (refreshWrap) refreshWrap.classList.remove("is-loading");
       }
     });
+  });
+};
+
+const initOptionsDeskRefresh = (root = document) => {
+  const button = root.querySelector("[data-role='options-refresh']");
+  if (!button || button.dataset.optionsRefreshInit === "true") return;
+  button.dataset.optionsRefreshInit = "true";
+  button.addEventListener("click", async () => {
+    const originalLabel = button.textContent;
+    button.disabled = true;
+    button.textContent = "Refreshing…";
+    try {
+      const res = await fetch("/wealth/watchlist/refresh/options", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "AI refresh failed");
+      }
+      const optionsSection = document.querySelector("#optionsSection [data-role='section-loader']");
+      if (optionsSection) {
+        await refreshSectionLoader(optionsSection);
+      }
+    } catch (error) {
+      button.textContent = originalLabel;
+      button.disabled = false;
+      // Best effort: keep UI clean if refresh fails.
+      return;
+    }
+    button.textContent = originalLabel;
+    button.disabled = false;
   });
 };
 

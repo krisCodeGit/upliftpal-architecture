@@ -123,9 +123,9 @@
             <span style="display: inline-block; transition: transform 0.2s; margin-right: 0.5rem;">▸</span>
             Personal info & security
             {% if is_premium %}
-              <span class="badge bg-warning text-dark ms-2">Premium</span>
+              <span class="badge settings-premium__badge ms-2">Premium</span>
             {% else %}
-              <span class="badge bg-secondary text-decoration-none ms-2">Free Tier</span>
+              <span class="badge bg-secondary text-decoration-none ms-2" style="font-size: 0.75rem; font-weight: 600; padding: 0.35rem 0.75rem;">Free</span>
             {% endif %}
           </summary>
 
@@ -167,27 +167,6 @@
               </div>
               <button class="btn btn-primary btn-glass text-white mt-3" type="submit">Change password</button>
             </form>
-
-            <hr class="my-4">
-
-            <div class="settings-close" id="close-account">
-              <div class="settings-close__header">
-                <h3 class="h6 mb-1">Close account</h3>
-                <p class="microcopy text-muted mb-2">You can reactivate anytime. All data will be deleted after 30 days.</p>
-                {% if has_active_subscription %}
-                  <p class="microcopy text-muted mb-0">You have an active subscription. Cancel in seconds before closing.</p>
-                {% endif %}
-              </div>
-              <form method="post" action="{{ url_for('settings.close_account') }}" class="settings-close__form">
-                <input type="hidden" name="confirm" value="1">
-                {% if has_active_subscription %}
-                  <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('payments.portal') }}">Cancel subscription</a>
-                  <button class="btn btn-outline-secondary btn-glass text-white btn-sm" type="submit" disabled>Close account</button>
-                {% else %}
-                  <button class="btn btn-outline-secondary btn-glass text-white btn-sm" type="submit">Close account</button>
-                {% endif %}
-              </form>
-            </div>
           </div>
         </details>
       </div>
@@ -205,7 +184,7 @@
           <span class="badge bg-warning text-dark">$5 / 30 days</span>
         </div>
         <div class="d-flex gap-2 flex-wrap mb-3">
-          <a class="btn btn-primary" href="{{ url_for('payments.checkout', price_id=premium_default_price_id) }}">
+          <a class="btn btn-primary btn-glass" href="{{ url_for('payments.checkout', price_id=premium_default_price_id) }}">
             Get 30 days
           </a>
           <a class="btn btn-outline-secondary btn-glass" href="{{ url_for('payments.checkout', price_id=recurring_price_id) }}">
@@ -229,7 +208,7 @@
           <span class="badge bg-warning text-dark">$5 / month</span>
         </div>
         <div class="mb-3">
-          <a class="btn btn-primary" href="{{ url_for('payments.checkout', price_id=recurring_price_id) }}">
+          <a class="btn btn-primary btn-glass" href="{{ url_for('payments.checkout', price_id=recurring_price_id) }}">
             Set up auto-renew
           </a>
         </div>
@@ -250,6 +229,27 @@
       </div>
     </div>
     {% endif %}
+
+    <!-- Peace of Mind Footer -->
+    <div class="card shadow-sm mb-3" style="background: rgba(23, 193, 189, 0.03); border: 1px solid rgba(23, 193, 189, 0.15);">
+      <div class="card-body text-center py-4">
+        <p class="microcopy text-muted mb-3" style="font-weight: 600;">Our commitment to you</p>
+        <div class="row g-3">
+          <div class="col-md-4">
+            <p class="microcopy mb-1">🔒 <strong>Privacy first</strong></p>
+            <p class="microcopy text-muted mb-0">We don't even save your last name. Photos never stored.</p>
+          </div>
+          <div class="col-md-4">
+            <p class="microcopy mb-1">🚫 <strong>Zero pressure</strong></p>
+            <p class="microcopy text-muted mb-0">No marketing emails or pushy notifications.</p>
+          </div>
+          <div class="col-md-4">
+            <p class="microcopy mb-1">⚡ <strong>True control</strong></p>
+            <p class="microcopy text-muted mb-0">Cancel or close in seconds. Reinstate within 30 days.</p>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 

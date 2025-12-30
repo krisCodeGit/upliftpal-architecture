@@ -18,7 +18,7 @@
             {{ form.code.label(class="form-label") }}
             {{ form.code(class="form-control", placeholder="123456", aria_label="Verification code") }}
           </div>
-          {{ form.submit(class="btn btn-primary w-100") }}
+          {{ form.submit(class="btn btn-primary btn-glass text-amber w-100") }}
         </form>
         <p class="microcopy mt-3 mb-0">
           Need another message? <a href="{{ url_for('auth.login') }}">Request a fresh email from the login page.</a>

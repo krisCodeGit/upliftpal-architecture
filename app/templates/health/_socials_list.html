@@ -12,12 +12,12 @@
     </div>
   {% endif %}
   <div class="d-flex gap-2">
-    <button class="btn btn-outline-secondary btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#socialsFilters" aria-expanded="{{ 'true' if socials_filter_active else 'false' }}" aria-controls="socialsFilters">
+    <button class="btn btn-outline-secondary btn-glass text-white btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#socialsFilters" aria-expanded="{{ 'true' if socials_filter_active else 'false' }}" aria-controls="socialsFilters">
       Search for Events
     </button>
-    <a class="btn btn-outline-primary btn-sm" href="{{ url_for('health.socials_create') }}">Host a Social</a>
+    <a class="btn btn-outline-primary btn-glass btn-sm" href="{{ url_for('health.socials_create') }}">Host a Social</a>
     {% if current_user.is_authenticated and (current_user.email|lower) in (config.ADMIN_EMAILS or []) %}
-      <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('health.socials_admin') }}">Admin</a>
+      <a class="btn btn-outline-secondary btn-glass text-white btn-sm" href="{{ url_for('health.socials_admin') }}">Admin</a>
     {% endif %}
   </div>
 </div>
@@ -91,10 +91,10 @@
               <span class="badge bg-info text-dark">{{ "Official" if event.is_official else "Member-hosted" }}</span>
             </div>
             <div class="d-flex flex-wrap gap-2 align-items-center">
-              <button class="btn btn-outline-success btn-sm" type="button" data-role="event-rsvp" data-event-id="{{ event.id }}" data-status="going">Going</button>
-              <button class="btn btn-outline-secondary btn-sm" type="button" data-role="event-rsvp" data-event-id="{{ event.id }}" data-status="interested">Interested</button>
-              <button class="btn btn-outline-dark btn-sm" type="button" data-role="event-rsvp" data-event-id="{{ event.id }}" data-status="cancelled">Cancel</button>
-              <a class="btn btn-link btn-sm" href="{{ url_for('health.socials_detail', event_id=event.id) }}">Details</a>
+              <button class="btn btn-outline-success btn-glass btn-sm" type="button" data-role="event-rsvp" data-event-id="{{ event.id }}" data-status="going">Going</button>
+              <button class="btn btn-outline-secondary btn-glass text-white btn-sm" type="button" data-role="event-rsvp" data-event-id="{{ event.id }}" data-status="interested">Interested</button>
+              <button class="btn btn-outline-secondary btn-glass text-white btn-sm" type="button" data-role="event-rsvp" data-event-id="{{ event.id }}" data-status="cancelled">Cancel</button>
+              <a class="btn btn-outline-primary btn-glass btn-sm" href="{{ url_for('health.socials_detail', event_id=event.id) }}">Details</a>
             </div>
             <p class="microcopy text-muted mt-2 mb-0">
               <span data-role="event-going-count" data-event-id="{{ event.id }}">{{ count.going }}</span> going ·
@@ -114,8 +114,8 @@
     <p class="mb-1">Nothing scheduled right now.</p>
     <p class="microcopy text-muted mb-2">Check back soon, or browse the short Getting Started guide.</p>
     <div class="d-flex gap-2 flex-wrap">
-      <a class="btn btn-primary btn-sm" href="{{ url_for('getting_started') }}">Getting Started</a>
-      <a class="btn btn-outline-dark btn-sm" href="/dashboard#pal-chat">Ask Pal</a>
+      <a class="btn btn-primary btn-glass text-amber btn-sm" href="{{ url_for('getting_started') }}">Getting Started</a>
+      <a class="btn btn-outline-secondary btn-glass text-white btn-sm" href="/dashboard#pal-chat">Ask Pal</a>
     </div>
   </div>
 {% endif %}

@@ -8,7 +8,7 @@
       <p class="mb-0 microcopy text-muted">New here? A quick first look can help you get oriented.</p>
     </div>
     <div class="d-flex align-items-center gap-2">
-      <a class="btn btn-outline-primary btn-sm" href="{{ url_for('first_look') }}">First Look</a>
+      <a class="btn btn-outline-primary btn-glass text-amber btn-sm" href="{{ url_for('first_look') }}">First Look</a>
       <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
     </div>
   </div>
@@ -21,17 +21,13 @@
     <div class="d-flex justify-content-between align-items-start">
       <div class="flex-grow-1">
         <h6 class="mb-1">Welcome, {{ current_user.first_name or current_user.username }}!</h6>
-        <p class="text-muted mb-2">This is your daily snapshot.</p>
+        <p class="text-muted mb-2">
+          This is your daily snapshot. For a quick 60 sec tour, see
+          <a href="{{ url_for('getting_started') }}" class="link-accent">Getting Started</a> (top right menu), or
+          <a href="#pal-chat" class="link-accent">Ask Pal</a> (bottom of this Dashboard).
+        </p>
       </div>
       <button type="button" class="btn-close" data-role="welcome-close" aria-label="Close welcome message" style="filter: invert(1) grayscale(100%) brightness(200%);"></button>
-    </div>
-    <div class="d-flex gap-2 flex-wrap">
-      {% if has_seen_first_look %}
-        <a class="btn btn-primary btn-sm" href="{{ url_for('getting_started') }}">Getting Started</a>
-      {% else %}
-        <a class="btn btn-primary btn-sm" href="{{ url_for('first_look') }}">Take the tour (60 sec)</a>
-      {% endif %}
-      <a class="btn btn-outline-secondary btn-sm" href="#pal-chat">Ask Pal</a>
     </div>
   </div>
 </div>
@@ -56,10 +52,8 @@
 {% if show_first_look_overlay %}
 <div class="first-look-overlay" data-role="first-look-overlay">
   <div class="first-look-modal" role="dialog" aria-modal="true">
-    <h6 class="mb-1">Welcome to UpliftPal</h6>
-    <p class="text-muted mb-3">
-      Quick tour: Pal (bottom) answers questions. <a href="{{ url_for('getting_started') }}" class="link-accent">Getting Started</a> (top right menu) has guides.
-    </p>
+    <h6 class="mb-1 text-dark">Welcome to UpliftPal</h6>
+    <p class="text-muted mb-3">Quick tour: Pal (bottom of this Dashboard) answers questions. Getting Started (top right menu) has guides.</p>
     <div class="d-flex gap-2">
       <button class="btn btn-primary btn-sm" type="button" data-role="first-look-start">Take a 60-second tour</button>
       <button class="btn btn-outline-dark btn-sm" type="button" data-role="first-look-dismiss">Explore freely</button>

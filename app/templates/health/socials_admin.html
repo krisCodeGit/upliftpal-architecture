@@ -21,10 +21,10 @@
             <p class="microcopy mb-2">{{ event.description or "No description provided." }}</p>
             <div class="d-flex flex-wrap gap-2">
               <form method="post" action="{{ url_for('health.socials_admin_action', event_id=event.id, action='approve') }}">
-                <button class="btn btn-success btn-sm" type="submit">Approve</button>
+                <button class="btn btn-outline-success btn-glass btn-sm" type="submit">Approve</button>
               </form>
               <form method="post" action="{{ url_for('health.socials_admin_action', event_id=event.id, action='reject') }}">
-                <button class="btn btn-outline-secondary btn-sm" type="submit">Reject</button>
+                <button class="btn btn-outline-danger btn-sm" type="submit">Reject</button>
               </form>
               <form method="post" action="{{ url_for('health.socials_admin_action', event_id=event.id, action='delete') }}">
                 <button class="btn btn-outline-danger btn-sm" type="submit">Delete</button>

@@ -33,10 +33,10 @@
       <p class="microcopy mb-2"><a href="{{ event.external_url }}" target="_blank" rel="noopener">External link</a></p>
     {% endif %}
     <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
-      <button class="btn btn-outline-success btn-sm" type="button" data-role="event-rsvp" data-event-id="{{ event.id }}" data-status="going">Going</button>
-      <button class="btn btn-outline-secondary btn-sm" type="button" data-role="event-rsvp" data-event-id="{{ event.id }}" data-status="interested">Interested</button>
-      <button class="btn btn-outline-dark btn-sm" type="button" data-role="event-rsvp" data-event-id="{{ event.id }}" data-status="cancelled">Cancel</button>
-      <button class="btn btn-outline-dark btn-sm" type="button" data-role="event-copy-link" data-event-id="{{ event.id }}">Share link</button>
+      <button class="btn btn-outline-success btn-glass btn-sm" type="button" data-role="event-rsvp" data-event-id="{{ event.id }}" data-status="going">Going</button>
+      <button class="btn btn-outline-secondary btn-glass text-white btn-sm" type="button" data-role="event-rsvp" data-event-id="{{ event.id }}" data-status="interested">Interested</button>
+      <button class="btn btn-outline-secondary btn-glass text-white btn-sm" type="button" data-role="event-rsvp" data-event-id="{{ event.id }}" data-status="cancelled">Cancel</button>
+      <button class="btn btn-outline-primary btn-glass btn-sm" type="button" data-role="event-copy-link" data-event-id="{{ event.id }}">Share link</button>
     </div>
     <p class="microcopy text-muted mb-0">
       <span data-role="event-going-count" data-event-id="{{ event.id }}">{{ counts.going }}</span> going ·

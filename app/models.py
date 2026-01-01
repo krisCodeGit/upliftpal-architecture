@@ -63,6 +63,15 @@ class Preference(db.Model):
     projection_weeks = db.Column(db.Integer, default=12)
     gender = db.Column(db.String(32), default="")
 
+
+class AdminSetting(db.Model):
+    __tablename__ = "admin_setting"
+
+    key = db.Column(db.String(64), primary_key=True)
+    value = db.Column(db.Text, default="")
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
 class Subscription(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("user.id"))

@@ -13,6 +13,12 @@ const fetchJSON = async (endpoint, options = {}) => {
 
 const normalizeText = (value) => (value === null || value === undefined ? "" : String(value));
 
+const sanitizeAiText = (value = "") => {
+  const raw = normalizeText(value);
+  if (!raw) return "";
+  return raw.replace(/\b(sonar|perplexity|openai)\b/gi, "").replace(/\s{2,}/g, " ").trim();
+};
+
 const escapeHTML = (value = "") =>
   normalizeText(value)
     .replace(/&/g, "&amp;")
@@ -1978,7 +1984,7 @@ const hydrateDashboardCards = () => {
       tickerSpan.textContent = entry.ticker;
       const reasonSpan = document.createElement("span");
       reasonSpan.className = "reason text-muted";
-      reasonSpan.textContent = entry.reason;
+      reasonSpan.textContent = sanitizeAiText(entry.reason);
       li.appendChild(tickerSpan);
       li.appendChild(reasonSpan);
       listEl.appendChild(li);
@@ -2011,7 +2017,8 @@ const hydrateDashboardCards = () => {
         // Keep raw when JSON parsing fails.
       }
     }
-    raw = raw.replace(/\[\d+\]/g, "").trim();
+    raw = raw.replace(/\[\d+\]/g, "");
+    raw = sanitizeAiText(raw);
     if (!raw) return { lead: "", closing: "" };
     const replacements = [
       { token: "__US__", value: "U.S." },
@@ -2597,6 +2604,26 @@ const initSettingsAutosave = () => {
         status.classList.add("d-none");
       }, isError ? 2600 : 1200);
     };
+    const validateWatchlist = () => {
+      if (form.dataset.validateWatchlist !== "true") return true;
+      const inputs = form.querySelectorAll("input[name='default_long_watchlist'], input[name='default_swing_watchlist']");
+      for (const input of inputs) {
+        const value = (input.value || "").trim();
+        if (!value) continue;
+        const normalized = value.replace(/\s+/g, " ");
+        if (!normalized.includes(",") && normalized.split(" ").length > 1) {
+          showStatus("Use commas between tickers.", true);
+          return false;
+        }
+        const parts = normalized.split(",").map((part) => part.trim()).filter(Boolean);
+        const invalid = parts.find((part) => !/^[A-Za-z0-9\.]{1,6}$/.test(part));
+        if (invalid) {
+          showStatus("Use comma-separated tickers only.", true);
+          return false;
+        }
+      }
+      return true;
+    };
     const snapshot = () => {
       const fd = new FormData(form);
       const entries = [];
@@ -2609,6 +2636,7 @@ const initSettingsAutosave = () => {
     const schedule = () => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
+        if (!validateWatchlist()) return;
         const nextSnapshot = snapshot();
         if (!nextSnapshot || nextSnapshot === lastSnapshot) return;
         lastSnapshot = nextSnapshot;

@@ -250,6 +250,43 @@ def _ensure_user_schema(app: Flask) -> None:
                 pass
             conn.close()
 
+def _ensure_admin_setting_schema(app: Flask) -> None:
+    uri = app.config.get("SQLALCHEMY_DATABASE_URI", "") or ""
+    if not uri.startswith("sqlite"):
+        return
+    with app.app_context():
+        engine = db.engine
+        conn = engine.raw_connection()
+        try:
+            cursor = conn.cursor()
+            cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='admin_setting'")
+            if not cursor.fetchone():
+                cursor.execute(
+                    "CREATE TABLE IF NOT EXISTS admin_setting ("
+                    "key VARCHAR(64) PRIMARY KEY, "
+                    "value TEXT DEFAULT '', "
+                    "updated_at DATETIME"
+                    ")"
+                )
+                conn.commit()
+                return
+            cursor.execute("PRAGMA table_info(admin_setting)")
+            columns = {row[1] for row in cursor.fetchall()}
+            if "value" not in columns:
+                cursor.execute("ALTER TABLE admin_setting ADD COLUMN value TEXT DEFAULT ''")
+                conn.commit()
+            if "updated_at" not in columns:
+                cursor.execute("ALTER TABLE admin_setting ADD COLUMN updated_at DATETIME")
+                conn.commit()
+        except Exception as exc:  # pragma: no cover - best-effort upgrade
+            app.logger.warning("admin setting schema check failed: %s", exc)
+        finally:
+            try:
+                cursor.close()
+            except Exception:
+                pass
+            conn.close()
+
 def create_app(test_config=None):
     load_dotenv()
     app = Flask(__name__, template_folder="templates", static_folder="static")
@@ -265,6 +302,7 @@ def create_app(test_config=None):
     _ensure_preference_schema(app)
     _ensure_event_schema(app)
     _ensure_user_schema(app)
+    _ensure_admin_setting_schema(app)
 
     from app.blueprints.auth.routes import auth_bp
     from app.blueprints.wealth.routes import wealth_bp
@@ -336,6 +374,12 @@ def create_app(test_config=None):
         return None
 
     def _normalize_pulse(payload):
+        def _sanitize_ai_text(value: str) -> str:
+            text = str(value or "")
+            text = re.sub(r"\b(sonar|perplexity|openai)\b", "", text, flags=re.IGNORECASE)
+            text = re.sub(r"\s{2,}", " ", text).strip()
+            return text
+
         if isinstance(payload, str):
             raw = payload.strip()
             if raw.startswith("{") or raw.startswith("["):
@@ -377,11 +421,12 @@ def create_app(test_config=None):
                                 ticker = text.strip()
                                 reason = ""
                         if ticker:
-                            entries.append({"ticker": ticker.upper(), "reason": reason})
+                            entries.append({"ticker": ticker.upper(), "reason": _sanitize_ai_text(reason)})
                     return entries
 
                 summary_text = (payload.get("pulse") or "").strip()
                 summary_text = re.sub(r"\[\d+\]", "", summary_text).strip() if summary_text else summary_text
+                summary_text = _sanitize_ai_text(summary_text)
                 return {
                     "summary": summary_text,
                     "headline": "",
@@ -394,13 +439,26 @@ def create_app(test_config=None):
                 }
             summary = (payload.get("summary") or "").strip()
             summary = re.sub(r"\[\d+\]", "", summary).strip() if summary else summary
-            headline = (payload.get("headline") or "").strip()
-            what_happened = (payload.get("what_happened") or "").strip()
-            why_it_matters = (payload.get("why_it_matters") or "").strip()
-            today_step = (payload.get("today_step") or "").strip()
-            learn = (payload.get("learn") or "").strip()
+            summary = _sanitize_ai_text(summary)
+            headline = _sanitize_ai_text(payload.get("headline") or "")
+            what_happened = _sanitize_ai_text(payload.get("what_happened") or "")
+            why_it_matters = _sanitize_ai_text(payload.get("why_it_matters") or "")
+            today_step = _sanitize_ai_text(payload.get("today_step") or "")
+            learn = _sanitize_ai_text(payload.get("learn") or "")
             long_watch = payload.get("long_watch") or []
             short_watch = payload.get("short_watch") or []
+            if isinstance(long_watch, list):
+                long_watch = [
+                    {"ticker": str(item.get("ticker") or "").upper(), "reason": _sanitize_ai_text(item.get("reason") or "")}
+                    for item in long_watch
+                    if isinstance(item, dict) and item.get("ticker")
+                ]
+            if isinstance(short_watch, list):
+                short_watch = [
+                    {"ticker": str(item.get("ticker") or "").upper(), "reason": _sanitize_ai_text(item.get("reason") or "")}
+                    for item in short_watch
+                    if isinstance(item, dict) and item.get("ticker")
+                ]
             return {
                 "summary": summary,
                 "headline": headline,
@@ -411,7 +469,7 @@ def create_app(test_config=None):
                 "long_watch": long_watch,
                 "short_watch": short_watch,
             }
-        summary = str(payload or "").strip()
+        summary = _sanitize_ai_text(payload)
         return {
             "summary": summary,
             "headline": "",
@@ -479,8 +537,7 @@ def create_app(test_config=None):
             raw = payload.strip()
             if raw.startswith("{") or raw.startswith("["):
                 try:
-                    parsed = json.loads(raw)
-                    payload = parsed
+                    payload = json.loads(raw)
                 except Exception:
                     payload = raw
         if isinstance(payload, str):
@@ -491,28 +548,28 @@ def create_app(test_config=None):
                     payload = block
                     break
         if isinstance(payload, dict):
-            tip = (payload.get("tip") or "").strip()
-            extra = (payload.get("extra") or "").strip()
-            stat = (payload.get("stat") or "").strip()
+            tip = str(payload.get("tip") or "")
+            extra = str(payload.get("extra") or "")
+            stat = str(payload.get("stat") or "")
             routine = payload.get("routine") or []
             if isinstance(routine, str):
-                routine = [chunk.strip() for chunk in routine.split("\n") if chunk.strip()]
+                routine = [chunk for chunk in (piece.strip() for piece in routine.split("\n")) if chunk]
             elif isinstance(routine, list):
                 routine = [str(item).strip() for item in routine if str(item).strip()]
             else:
                 routine = []
             trend = payload.get("trend") or {}
-            title = (trend.get("title") or "").strip()
-            insight = (trend.get("insight") or "").strip()
-            bonus = (trend.get("bonus") or "").strip()
-            color = (trend.get("color") or "").strip()
+            title = str(trend.get("title") or "")
+            insight = str(trend.get("insight") or "")
+            bonus = str(trend.get("bonus") or "")
+            color = str(trend.get("color") or "")
             normalized_trend = (
                 {"title": title, "insight": insight, "bonus": bonus, "color": color}
                 if (title or insight or bonus or color)
                 else None
             )
             return {"tip": tip, "extra": extra, "stat": stat, "routine": routine[:3], "trend": normalized_trend}
-        tip = str(payload or "").strip()
+        tip = str(payload or "")
         return {"tip": tip, "extra": "", "stat": "", "routine": [], "trend": None}
 
     def _format_dashboard_timestamp(dt: datetime) -> str:
@@ -530,6 +587,7 @@ def create_app(test_config=None):
 
     _DASHBOARD_RESPONSE_TTL = 60
     _DASHBOARD_RESPONSE_CACHE: dict[str, tuple[float, dict]] = {}
+    app.extensions["dashboard_response_cache"] = _DASHBOARD_RESPONSE_CACHE
 
     def _get_dashboard_response_cache(key: str) -> Optional[dict]:
         cached = _DASHBOARD_RESPONSE_CACHE.get(key)

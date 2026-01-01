@@ -347,6 +347,48 @@ def _perplexity_market_context(
         raise ValueError("Perplexity market context must return a JSON object")
     return _normalize_market_pulse(data)
 
+def _perplexity_market_context_safe_lite(
+    source: str | None = None,
+    request_id: str | None = None,
+) -> dict:
+    if _dashboard_wealth_provider() not in {"perplexity", "sonar"}:
+        _ai_log_info("perplexity market context safe-lite skipped; dashboard wealth provider not perplexity")
+        return {}
+    configured_model = _perplexity_default_model()
+    as_of = datetime.now(ET_ZONE)
+    system_prompt = (
+        "You are a concise U.S. market snapshot writer. "
+        "Use plain English, calm tone, and avoid predictions or technical jargon."
+    )
+    user_prompt = (
+        f"Today is {as_of.strftime('%A, %B %d, %Y at %I:%M %p ET').lstrip('0')}. "
+        "Provide a simple U.S. market snapshot for today. "
+        "Rules: "
+        "1 sentence describing overall market tone or context. "
+        "If markets are closed or thin, say so calmly. "
+        "Optionally list up to 3 widely followed ETFs with brief context. "
+        "Plain English. No predictions. No complex formatting. "
+        'Return valid JSON only with {"lead":"","longs":[],"shorts":[]}.'
+    )
+    messages = [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": user_prompt},
+    ]
+    raw = _perplexity_chat(messages, model=configured_model, source=source, request_id=request_id)
+    text = _clean_json_text(raw)
+    try:
+        data = json.loads(text)
+    except Exception as exc:
+        logger.warning("perplexity market context safe-lite returned non-JSON: %s", exc)
+        return _normalize_market_pulse(text)
+    if not isinstance(data, dict):
+        raise ValueError("Perplexity market context safe-lite must return a JSON object")
+    lead = str(data.get("lead") or "").strip()
+    longs = data.get("longs") or []
+    shorts = data.get("shorts") or []
+    mapped = {"pulse": lead, "topLong": longs, "topShort": shorts}
+    return _normalize_market_pulse(mapped)
+
 def _rewrite_market_brief(raw_note: str) -> str:
     cleaned = (raw_note or "").strip()
     if not cleaned:
@@ -2876,6 +2918,16 @@ def _normalize_market_pulse(payload) -> dict:
         short_watch = []
     if summary:
         summary = re.sub(r"\[\d+\]", "", summary).strip()
+        summary = re.sub(r"\b(sonar|perplexity|openai)\b", "", summary, flags=re.IGNORECASE).strip()
+        summary = re.sub(r"\s{2,}", " ", summary).strip()
+    for watch_list in (long_watch, short_watch):
+        for item in watch_list:
+            if not isinstance(item, dict):
+                continue
+            reason = item.get("reason") or ""
+            reason = re.sub(r"\b(sonar|perplexity|openai)\b", "", reason, flags=re.IGNORECASE).strip()
+            reason = re.sub(r"\s{2,}", " ", reason).strip()
+            item["reason"] = reason
     return {
         "summary": summary,
         "long_watch": long_watch,
@@ -3049,6 +3101,27 @@ def _write_brief_file_cache(data: dict) -> None:
     except Exception:
         return
 
+
+def clear_ai_cache() -> dict:
+    """Clear in-memory and file-backed AI caches used across desks."""
+    counts = {
+        "brief_cache": len(_BRIEF_CACHE),
+        "watchlist_cache": len(_WATCHLIST_CACHE),
+        "options_cache": len(_OPTIONS_DESK_V1_CACHE),
+        "swings_cache": len(_SWINGS_DESK_V1_CACHE),
+        "investments_cache": len(_INVESTMENTS_DESK_V1_CACHE),
+        "swings_watchlist_cache": len(_SWINGS_WATCHLIST_CACHE),
+    }
+    _BRIEF_CACHE.clear()
+    _WATCHLIST_CACHE.clear()
+    _OPTIONS_DESK_V1_CACHE.clear()
+    _SWINGS_DESK_V1_CACHE.clear()
+    _INVESTMENTS_DESK_V1_CACHE.clear()
+    _SWINGS_WATCHLIST_CACHE.clear()
+    _write_brief_file_cache({})
+    counts["brief_file_cache_cleared"] = True
+    return counts
+
 def _read_brief_file_entry(key: str) -> Optional[tuple[float, Any]]:
     cache = _read_brief_file_cache()
     entry = cache.get(key)
@@ -3197,6 +3270,13 @@ def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = N
             req_id,
         )
         sonar_note: dict | str = {}
+        if _ai_logging_enabled():
+            _ai_log_info(
+                "dashboard wealth source=Sonar attempt profile=%s source_tag=%s req_id=%s",
+                profile,
+                source or "dashboard_wealth",
+                req_id,
+            )
         try:
             sonar_note = _perplexity_market_context(source=source, request_id=req_id, profile=profile)
         except Exception as exc:
@@ -3217,12 +3297,54 @@ def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = N
                     req_id,
                 )
             return normalized_note, True
+        safe_note: dict | str = {}
+        if _ai_logging_enabled():
+            _ai_log_info(
+                "dashboard wealth source=Sonar_safe_lite attempt profile=%s source_tag=%s req_id=%s",
+                profile,
+                source or "dashboard_wealth",
+                req_id,
+            )
+        try:
+            safe_note = _perplexity_market_context_safe_lite(source=source, request_id=req_id)
+        except Exception as exc:
+            logger.warning("perplexity market context safe-lite failed: %s", exc)
+            if _ai_logging_enabled():
+                _ai_log_info(
+                    "dashboard wealth source=Sonar_safe_lite failed profile=%s source_tag=%s req_id=%s error=%s",
+                    profile,
+                    source or "dashboard_wealth",
+                    req_id,
+                    exc,
+                )
+            safe_note = {}
+        normalized_safe = _normalize_market_pulse(safe_note)
+        normalized_safe = _apply_last_open_lists(normalized_safe, profile, tickers_value)
+        safe_summary = normalized_safe.get("summary") or ""
+        if safe_summary and not _looks_like_refusal(safe_summary):
+            if _ai_logging_enabled():
+                duration_ms = int((time.monotonic() - started) * 1000)
+                _ai_log_info(
+                    "dashboard wealth source=Sonar_safe_lite profile=%s source_tag=%s duration_ms=%s req_id=%s",
+                    profile,
+                    source or "dashboard_wealth",
+                    duration_ms,
+                    req_id,
+                )
+            return normalized_safe, True
         # Do not cache the fallback so each dashboard load retries Perplexity until it recovers.
         logger.warning("sonar fallback source=%s reason=market_context_refusal", source or "dashboard_wealth")
         fallback_note = _fallback_market_brief(profile=profile)
         fallback_note = _apply_last_open_lists(fallback_note, profile, tickers_value)
         if _ai_logging_enabled():
             duration_ms = int((time.monotonic() - started) * 1000)
+            _ai_log_info(
+                "dashboard wealth fallback provider=openai profile=%s source_tag=%s duration_ms=%s req_id=%s",
+                profile,
+                source or "dashboard_wealth",
+                duration_ms,
+                req_id,
+            )
             _ai_log_info(
                 "dashboard wealth source=OpenAI profile=%s source_tag=%s duration_ms=%s req_id=%s",
                 profile,

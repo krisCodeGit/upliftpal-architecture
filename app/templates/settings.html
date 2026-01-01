@@ -230,6 +230,62 @@
     </div>
     {% endif %}
 
+    {% if is_admin %}
+    <!-- Admin tools (collapsed) -->
+    <div class="card shadow-sm mb-3" id="admin">
+      <div class="card-body">
+        <details>
+          <summary class="h6 mb-0" style="cursor: pointer; list-style: none; user-select: none;">
+            <span style="display: inline-block; transition: transform 0.2s; margin-right: 0.5rem;">▸</span>
+            Admin
+          </summary>
+          <div class="mt-3">
+            <p class="microcopy text-muted mb-3">Use these tools to flush or warm caches if a provider returns bad output.</p>
+            <div class="d-flex gap-2 flex-wrap mb-2">
+              <form method="post" action="{{ url_for('settings.admin_clear_ai_cache') }}">
+                <button class="btn btn-outline-secondary btn-glass text-amber btn-sm" type="submit">Clear AI cache</button>
+              </form>
+              <form method="post" action="{{ url_for('settings.admin_clear_all_cache') }}">
+                <button class="btn btn-outline-secondary btn-glass text-amber btn-sm" type="submit">Clear all cache</button>
+              </form>
+            </div>
+            <form method="post" action="{{ url_for('settings.admin_save_watchlist_defaults') }}" class="d-flex flex-column gap-2 mb-3" data-role="auto-save-settings" data-validate-watchlist="true">
+              <div class="microcopy text-muted" style="font-weight: 600;">Default watchlists</div>
+              <div class="d-flex flex-column gap-2">
+                <div>
+                  <label class="microcopy text-muted mb-1">Investments</label>
+                  <input type="text" class="form-control form-control-sm" name="default_long_watchlist" value="{{ default_long_watchlist }}">
+                </div>
+                <div>
+                  <label class="microcopy text-muted mb-1">Swings</label>
+                  <input type="text" class="form-control form-control-sm" name="default_swing_watchlist" value="{{ default_swing_watchlist }}">
+                </div>
+              </div>
+              <div class="d-flex gap-2 flex-wrap mt-2">
+                <button class="btn btn-outline-secondary btn-glass text-white btn-sm" type="submit" formaction="{{ url_for('settings.admin_generate_watchlist_defaults') }}">Let Pal update defaults</button>
+              </div>
+              <div class="microcopy text-muted">
+                <span data-role="autosave-status" class="d-none"></span>
+                <span class="ms-1">Changes are auto-saved.</span>
+              </div>
+            </form>
+            <div class="d-flex gap-2 flex-wrap">
+              <form method="post" action="{{ url_for('settings.admin_preload_dashboard_cache') }}">
+                <button class="btn btn-outline-secondary btn-glass text-white btn-sm" type="submit">Pre-load Dashboard cache</button>
+              </form>
+              <form method="post" action="{{ url_for('settings.admin_preload_wealth_cache') }}">
+                <button class="btn btn-outline-secondary btn-glass text-white btn-sm" type="submit">Pre-load Wealth cache</button>
+              </form>
+              <form method="post" action="{{ url_for('settings.admin_preload_all_cache') }}">
+                <button class="btn btn-outline-secondary btn-glass text-white btn-sm" type="submit">Pre-load All cache</button>
+              </form>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+    {% endif %}
+
     <!-- Peace of Mind Footer -->
     <div class="card shadow-sm mb-3" style="background: rgba(23, 193, 189, 0.03); border: 1px solid rgba(23, 193, 189, 0.15);">
       <div class="card-body text-center py-4">

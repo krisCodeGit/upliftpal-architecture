@@ -3,12 +3,21 @@
 import os
 from datetime import datetime, timedelta
 
-from flask import render_template, request, redirect, url_for, flash
+from flask import render_template, request, redirect, url_for, flash, current_app, jsonify
 from flask_login import login_required, current_user, logout_user
 
 from app import db
 from app.audit import log_audit_event
-from app.models import Preference, User
+from app.ai import (
+    clear_ai_cache,
+    daily_health_brief,
+    daily_wealth_brief,
+    generate_watchlist_suggestion,
+    investments_desk_snapshot,
+    options_desk_snapshot,
+    swings_desk_snapshot,
+)
+from app.models import AdminSetting, Preference, User
 from . import settings_bp
 
 
@@ -47,6 +56,12 @@ def settings_home():
             premium_status_label = f"{days_left} days left"
     has_active_subscription = bool(subscription and subscription.stripe_sub_id and subscription.is_active())
 
+    admin_emails = current_app.config.get("ADMIN_EMAILS", []) or []
+    is_admin = (current_user.email or "").lower() in {email.lower() for email in admin_emails}
+
+    default_swing_watchlist = _get_admin_setting("default_swing_watchlist", "SMCI,LLY,AVGO,XLE,XLF")
+    default_long_watchlist = _get_admin_setting("default_long_watchlist", "VTI,VOO,XLK,LLY,MSFT")
+
     return render_template(
         "settings.html",
         current_profile=current_value,
@@ -60,7 +75,203 @@ def settings_home():
         premium_default_price_id=os.getenv("PREMIUM_PRICE_ID", ""),
         recurring_price_id=os.getenv("RECURRING_PRICE_ID", ""),
         has_active_subscription=has_active_subscription,
+        is_admin=is_admin,
+        default_swing_watchlist=default_swing_watchlist,
+        default_long_watchlist=default_long_watchlist,
     )
+
+
+def _is_admin() -> bool:
+    admin_emails = current_app.config.get("ADMIN_EMAILS", []) or []
+    admin_set = {email.lower() for email in admin_emails}
+    return (current_user.email or "").lower() in admin_set
+
+
+def _get_admin_setting(key: str, default: str = "") -> str:
+    entry = AdminSetting.query.filter_by(key=key).first()
+    if not entry:
+        return default
+    return (entry.value or "").strip() or default
+
+
+def _set_admin_setting(key: str, value: str) -> None:
+    entry = AdminSetting.query.filter_by(key=key).first()
+    if not entry:
+        entry = AdminSetting(key=key, value=value)
+        db.session.add(entry)
+    else:
+        entry.value = value
+    db.session.commit()
+
+
+def _parse_watchlist(value: str) -> list[str]:
+    return [t.strip().upper() for t in (value or "").split(",") if t.strip()]
+
+
+def _default_swing_list() -> list[str]:
+    stored = _get_admin_setting("default_swing_watchlist", "SMCI,LLY,AVGO,XLE,XLF")
+    parsed = _parse_watchlist(stored)
+    return parsed or ["SMCI", "LLY", "AVGO", "XLE", "XLF"]
+
+
+def _default_long_list() -> list[str]:
+    stored = _get_admin_setting("default_long_watchlist", "VTI,VOO,XLK,LLY,MSFT")
+    parsed = _parse_watchlist(stored)
+    return parsed or ["VTI", "VOO", "XLK", "LLY", "MSFT"]
+
+
+def _preload_dashboard_cache() -> dict:
+    results = {"dashboard_wealth": 0, "dashboard_health": 0}
+    for profile in ("foundation", "operator"):
+        daily_wealth_brief(profile, "", "admin_preload")
+        results["dashboard_wealth"] += 1
+    daily_health_brief("recomp", "intermediate", "admin_preload")
+    results["dashboard_health"] += 1
+    return results
+
+
+def _preload_wealth_cache() -> dict:
+    results = {
+        "options": 0,
+        "swings": 0,
+        "investments": 0,
+        "watchlist": 0,
+    }
+    options_desk_snapshot(force=True)
+    results["options"] += 1
+    swings_desk_snapshot(force=True)
+    results["swings"] += 1
+    default_long = _default_long_list()
+    for profile in ("foundation", "operator"):
+        investments_desk_snapshot(
+            force=True,
+            watchlist=default_long,
+            portfolio_capital=None,
+            risk_appetite=None,
+            wealth_profile=profile,
+        )
+        results["investments"] += 1
+    generate_watchlist_suggestion("swing", _default_swing_list(), with_rationale=True, force=True)
+    generate_watchlist_suggestion("long", default_long, with_rationale=True, force=True)
+    results["watchlist"] += 2
+    return results
+
+
+@settings_bp.route("/settings/admin/clear-ai-cache", methods=["POST"])
+@login_required
+def admin_clear_ai_cache():
+    if not _is_admin():
+        flash("Admin access required.", "warning")
+        return redirect(url_for("settings.settings_home"))
+    counts = clear_ai_cache()
+    total = sum(
+        value for key, value in counts.items() if key.endswith("_cache") and isinstance(value, int)
+    )
+    flash(f"AI cache cleared ({total} entries).", "success")
+    return redirect(url_for("settings.settings_home") + "#admin")
+
+
+@settings_bp.route("/settings/admin/clear-all-cache", methods=["POST"])
+@login_required
+def admin_clear_all_cache():
+    if not _is_admin():
+        flash("Admin access required.", "warning")
+        return redirect(url_for("settings.settings_home"))
+    counts = clear_ai_cache()
+    ai_total = sum(
+        value for key, value in counts.items() if key.endswith("_cache") and isinstance(value, int)
+    )
+    response_cache = current_app.extensions.get("dashboard_response_cache")
+    response_cleared = len(response_cache) if isinstance(response_cache, dict) else 0
+    if isinstance(response_cache, dict):
+        response_cache.clear()
+    flash(f"All cache cleared (AI {ai_total}, dashboard {response_cleared}).", "success")
+    return redirect(url_for("settings.settings_home") + "#admin")
+
+
+@settings_bp.route("/settings/admin/preload-dashboard-cache", methods=["POST", "GET"])
+@login_required
+def admin_preload_dashboard_cache():
+    if not _is_admin():
+        flash("Admin access required.", "warning")
+        return redirect(url_for("settings.settings_home"))
+    results = _preload_dashboard_cache()
+    flash(
+        f"Dashboard cache warmed (wealth {results['dashboard_wealth']}, health {results['dashboard_health']}).",
+        "success",
+    )
+    return redirect(url_for("settings.settings_home") + "#admin")
+
+
+@settings_bp.route("/settings/admin/preload-wealth-cache", methods=["POST", "GET"])
+@login_required
+def admin_preload_wealth_cache():
+    if not _is_admin():
+        flash("Admin access required.", "warning")
+        return redirect(url_for("settings.settings_home"))
+    results = _preload_wealth_cache()
+    flash(
+        "Wealth cache warmed (options {options}, swings {swings}, investments {investments}).".format(**results),
+        "success",
+    )
+    return redirect(url_for("settings.settings_home") + "#admin")
+
+
+@settings_bp.route("/settings/admin/preload-all-cache", methods=["POST", "GET"])
+@login_required
+def admin_preload_all_cache():
+    if not _is_admin():
+        flash("Admin access required.", "warning")
+        return redirect(url_for("settings.settings_home"))
+    dash = _preload_dashboard_cache()
+    wealth = _preload_wealth_cache()
+    flash(
+        "All cache warmed (dashboard wealth {dw}, health {dh}; wealth options {opt}, swings {sw}, investments {inv}).".format(
+            dw=dash["dashboard_wealth"],
+            dh=dash["dashboard_health"],
+            opt=wealth["options"],
+            sw=wealth["swings"],
+            inv=wealth["investments"],
+        ),
+        "success",
+    )
+    return redirect(url_for("settings.settings_home") + "#admin")
+
+
+@settings_bp.route("/settings/admin/watchlist-defaults/save", methods=["POST"])
+@login_required
+def admin_save_watchlist_defaults():
+    if not _is_admin():
+        flash("Admin access required.", "warning")
+        return redirect(url_for("settings.settings_home"))
+    swing_value = (request.form.get("default_swing_watchlist") or "").strip()
+    long_value = (request.form.get("default_long_watchlist") or "").strip()
+    _set_admin_setting("default_swing_watchlist", swing_value)
+    _set_admin_setting("default_long_watchlist", long_value)
+    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+        return jsonify({"ok": True})
+    flash("Default watchlists saved.", "success")
+    return redirect(url_for("settings.settings_home") + "#admin")
+
+
+@settings_bp.route("/settings/admin/watchlist-defaults/generate", methods=["POST"])
+@login_required
+def admin_generate_watchlist_defaults():
+    if not _is_admin():
+        flash("Admin access required.", "warning")
+        return redirect(url_for("settings.settings_home"))
+    base_swing = _default_swing_list()
+    base_long = _default_long_list()
+    swing_payload = generate_watchlist_suggestion("swing", base_swing, with_rationale=True, force=True)
+    long_payload = generate_watchlist_suggestion("long", base_long, with_rationale=True, force=True)
+    swing_tickers = swing_payload.get("tickers") if isinstance(swing_payload, dict) else []
+    long_tickers = long_payload.get("tickers") if isinstance(long_payload, dict) else []
+    if swing_tickers:
+        _set_admin_setting("default_swing_watchlist", ",".join(swing_tickers))
+    if long_tickers:
+        _set_admin_setting("default_long_watchlist", ",".join(long_tickers))
+    flash("Pal has updated defaults with the most recent analysis.", "success")
+    return redirect(url_for("settings.settings_home") + "#admin")
 
 
 @settings_bp.route("/settings/profile", methods=["POST"])

@@ -2000,7 +2000,18 @@ const hydrateDashboardCards = () => {
   };
 
   const splitSummary = (text) => {
-    const raw = (text || "").trim().replace(/^"+|"+$/g, "");
+    let raw = (text || "").trim().replace(/^"+|"+$/g, "");
+    if (raw.startsWith("{") || raw.startsWith("[")) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object" && parsed.pulse) {
+          raw = String(parsed.pulse || "").trim();
+        }
+      } catch (error) {
+        // Keep raw when JSON parsing fails.
+      }
+    }
+    raw = raw.replace(/\[\d+\]/g, "").trim();
     if (!raw) return { lead: "", closing: "" };
     const replacements = [
       { token: "__US__", value: "U.S." },

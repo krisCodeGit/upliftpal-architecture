@@ -344,6 +344,13 @@ def create_app(test_config=None):
                 except Exception:
                     payload = raw
         if isinstance(payload, dict):
+            summary = (payload.get("summary") or "").strip()
+            if summary.startswith("{") or summary.startswith("["):
+                try:
+                    parsed_summary = json.loads(summary)
+                    payload = parsed_summary if isinstance(parsed_summary, dict) else payload
+                except Exception:
+                    pass
             if payload.get("pulse") or payload.get("topLong") or payload.get("topShort"):
                 def _parse_watch(items):
                     entries = []
@@ -366,8 +373,10 @@ def create_app(test_config=None):
                             entries.append({"ticker": ticker.upper(), "reason": reason})
                     return entries
 
+                summary_text = (payload.get("pulse") or "").strip()
+                summary_text = re.sub(r"\[\d+\]", "", summary_text).strip() if summary_text else summary_text
                 return {
-                    "summary": (payload.get("pulse") or "").strip(),
+                    "summary": summary_text,
                     "headline": "",
                     "what_happened": "",
                     "why_it_matters": "",
@@ -377,6 +386,7 @@ def create_app(test_config=None):
                     "short_watch": _parse_watch(payload.get("topShort")),
                 }
             summary = (payload.get("summary") or "").strip()
+            summary = re.sub(r"\[\d+\]", "", summary).strip() if summary else summary
             headline = (payload.get("headline") or "").strip()
             what_happened = (payload.get("what_happened") or "").strip()
             why_it_matters = (payload.get("why_it_matters") or "").strip()

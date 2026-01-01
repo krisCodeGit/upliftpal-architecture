@@ -2842,6 +2842,13 @@ def _pulse_watch_list(blocks) -> list[dict[str, str]]:
 def _normalize_market_pulse(payload) -> dict:
     """Ensure dashboard pulse payload always has summary + lists."""
     summary = ""
+    if isinstance(payload, str):
+        raw = payload.strip()
+        if raw.startswith("{") or raw.startswith("["):
+            try:
+                payload = json.loads(raw)
+            except Exception:
+                payload = raw
     if isinstance(payload, dict):
         summary = str(payload.get("summary") or payload.get("pulse") or "").strip()
         long_watch = _pulse_watch_list(payload.get("long_watch") or payload.get("topLong"))
@@ -2850,6 +2857,8 @@ def _normalize_market_pulse(payload) -> dict:
         summary = str(payload or "").strip()
         long_watch = []
         short_watch = []
+    if summary:
+        summary = re.sub(r"\[\d+\]", "", summary).strip()
     return {
         "summary": summary,
         "long_watch": long_watch,

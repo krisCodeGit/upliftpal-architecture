@@ -459,6 +459,14 @@ def create_app(test_config=None):
 
     def _normalize_health(payload):
         if isinstance(payload, str):
+            raw = payload.strip()
+            if raw.startswith("{") or raw.startswith("["):
+                try:
+                    parsed = json.loads(raw)
+                    payload = parsed
+                except Exception:
+                    payload = raw
+        if isinstance(payload, str):
             payload = _prepare_health_payload(payload)
         if isinstance(payload, list):
             for block in payload:

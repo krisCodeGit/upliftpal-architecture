@@ -230,6 +230,7 @@ def _levels_cache_ttl_default() -> int:
     return _env_int("OPTIONS_DESK_CACHE", DESK_CONFIGS["options"]["cache_ttl"])
 
 _BRIEF_TTL_DEFAULT = 1800  # 30 minutes
+_LAST_OPEN_TTL = 7 * 24 * 3600  # 7 days
 
 def _brief_cache_ttl(key: str) -> int:
     base = (key or "").split(":", 1)[0]
@@ -242,6 +243,10 @@ def _brief_cache_ttl(key: str) -> int:
 def _normalize_ticker_key(tickers: str) -> str:
     cleaned = ",".join([t.strip().upper() for t in (tickers or "").split(",") if t.strip()])
     return cleaned or "default"
+
+def _last_open_cache_key(wealth_profile: str, tickers: str) -> str:
+    profile_key = (wealth_profile or "foundation").strip().lower() or "foundation"
+    return f"wealth_brief_last_open:{profile_key}:{_normalize_ticker_key(tickers)}"
 
 def wealth_brief_cache_key(wealth_profile: str, tickers: str) -> str:
     profile_key = (wealth_profile or "foundation").strip().lower() or "foundation"
@@ -318,6 +323,9 @@ def _perplexity_market_context(
         "Do not speculate on outcomes or reactions. "
         "Do not change the structure or length of the rest of the content. "
         "If no major event applies, write a normal market posture lead. "
+        "Do not invent upcoming events. Only mention a major event if it is today. "
+        "If markets are closed, say so and avoid listing forward-looking catalysts. "
+        "If markets are closed, the closing line should note the lists reflect the most recent active session. "
         "If your current output already includes a single summary string: map lead line → first sentence, "
         "map closing line → last sentence, everything else unchanged. "
         f"{tone_rules}"
@@ -389,6 +397,9 @@ def _fallback_market_brief(profile: str | None = None) -> dict:
         "Do not speculate on outcomes or reactions. "
         "Do not change the structure or length of the rest of the content. "
         "If no major event applies, write a normal market posture lead. "
+        "Do not invent upcoming events. Only mention a major event if it is today. "
+        "If markets are closed, say so and avoid listing forward-looking catalysts. "
+        "If markets are closed, the closing line should note the lists reflect the most recent active session. "
         "If your current output already includes a single summary string: map lead line → first sentence, "
         "map closing line → last sentence, everything else unchanged. "
         f"{tone_rules}"
@@ -2832,7 +2843,7 @@ def _pulse_watch_list(blocks) -> list[dict[str, str]]:
         if not ticker:
             continue
         if not reason:
-            reason = "Monitoring price action."
+            continue
         normalized.append({"ticker": ticker, "reason": reason})
         if len(normalized) >= 3:
             break
@@ -3064,6 +3075,50 @@ def _delete_brief_file_entry(key: str) -> None:
         cache.pop(key, None)
         _write_brief_file_cache(cache)
 
+def _read_last_open_lists(key: str) -> Optional[dict]:
+    cache = _read_brief_file_cache()
+    entry = cache.get(key)
+    if not isinstance(entry, dict):
+        return None
+    ts = entry.get("timestamp")
+    if not isinstance(ts, (int, float)):
+        return None
+    if (time.time() - ts) > _LAST_OPEN_TTL:
+        cache.pop(key, None)
+        _write_brief_file_cache(cache)
+        return None
+    value = entry.get("value")
+    return value if isinstance(value, dict) else None
+
+def _write_last_open_lists(key: str, value: dict) -> None:
+    cache = _read_brief_file_cache()
+    cache[key] = {"timestamp": time.time(), "value": value}
+    _write_brief_file_cache(cache)
+
+def _markets_closed(summary: str) -> bool:
+    lowered = (summary or "").lower()
+    if "closed" not in lowered:
+        return False
+    return "market" in lowered or "markets" in lowered or "holiday" in lowered
+
+def _apply_last_open_lists(note: dict, profile: str, tickers: str) -> dict:
+    if not isinstance(note, dict):
+        return note
+    summary = (note.get("summary") or "").strip()
+    key = _last_open_cache_key(profile, tickers)
+    if _markets_closed(summary):
+        last_open = _read_last_open_lists(key)
+        if last_open:
+            note["long_watch"] = last_open.get("long_watch") or []
+            note["short_watch"] = last_open.get("short_watch") or []
+        return note
+    if note.get("long_watch") or note.get("short_watch"):
+        _write_last_open_lists(
+            key,
+            {"long_watch": note.get("long_watch") or [], "short_watch": note.get("short_watch") or []},
+        )
+    return note
+
 def cached_brief_snapshot(key: str) -> Optional[Any]:
     cached = _BRIEF_CACHE.get(key)
     if not cached:
@@ -3149,6 +3204,7 @@ def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = N
             logger.warning("sonar fallback source=%s reason=market_context_error", source or "dashboard_wealth")
             sonar_note = {}
         normalized_note = _normalize_market_pulse(sonar_note)
+        normalized_note = _apply_last_open_lists(normalized_note, profile, tickers_value)
         summary = normalized_note.get("summary") or ""
         if summary and not _looks_like_refusal(summary):
             if _ai_logging_enabled():
@@ -3164,6 +3220,7 @@ def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = N
         # Do not cache the fallback so each dashboard load retries Perplexity until it recovers.
         logger.warning("sonar fallback source=%s reason=market_context_refusal", source or "dashboard_wealth")
         fallback_note = _fallback_market_brief(profile=profile)
+        fallback_note = _apply_last_open_lists(fallback_note, profile, tickers_value)
         if _ai_logging_enabled():
             duration_ms = int((time.monotonic() - started) * 1000)
             _ai_log_info(

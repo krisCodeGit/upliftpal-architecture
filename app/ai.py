@@ -2843,12 +2843,18 @@ def _normalize_market_pulse(payload) -> dict:
     """Ensure dashboard pulse payload always has summary + lists."""
     summary = ""
     if isinstance(payload, str):
-        raw = payload.strip()
+        raw = _clean_json_text(payload).strip()
         if raw.startswith("{") or raw.startswith("["):
             try:
                 payload = json.loads(raw)
             except Exception:
                 payload = raw
+        if isinstance(payload, str) and "{" in payload and "}" in payload:
+            try:
+                snippet = payload[payload.find("{") : payload.rfind("}") + 1]
+                payload = json.loads(snippet)
+            except Exception:
+                payload = payload
     if isinstance(payload, dict):
         summary = str(payload.get("summary") or payload.get("pulse") or "").strip()
         long_watch = _pulse_watch_list(payload.get("long_watch") or payload.get("topLong"))

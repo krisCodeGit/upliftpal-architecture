@@ -344,6 +344,12 @@ def create_app(test_config=None):
                     payload = parsed
                 except Exception:
                     payload = raw
+            if isinstance(payload, str) and "{" in payload and "}" in payload:
+                try:
+                    snippet = payload[payload.find("{") : payload.rfind("}") + 1]
+                    payload = json.loads(snippet)
+                except Exception:
+                    payload = payload
         if isinstance(payload, dict):
             summary = (payload.get("summary") or "").strip()
             if summary.startswith("{") or summary.startswith("["):

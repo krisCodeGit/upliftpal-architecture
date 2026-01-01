@@ -903,9 +903,9 @@ const initWatchlistRefresh = (root = document) => {
       const hiddenInput = form ? form.querySelector("input[name='ai_value']") : null;
       const originalLabel = btn.textContent;
       btn.disabled = true;
-      btn.textContent = "Refreshing…";
-      if (span) span.textContent = "Refreshing Pal suggestion…";
-      if (rationale) rationale.textContent = "Refreshing rationale…";
+      btn.textContent = "Refreshing";
+      if (span) span.textContent = "Refreshing Pal suggestion";
+      if (rationale) rationale.textContent = "Refreshing rationale";
       if (refreshWrap) refreshWrap.classList.add("is-loading");
       try {
         const res = await fetch(`/wealth/watchlist/refresh/${mode}`, {
@@ -1002,7 +1002,7 @@ const initOptionsDeskRefresh = (root = document) => {
     button.disabled = true;
     button.classList.add("is-loading");
     if (refreshWrap) refreshWrap.classList.add("is-loading");
-    button.textContent = "Refreshing…";
+    button.textContent = "Refreshing";
     try {
       const res = await fetch("/wealth/watchlist/refresh/options", {
         method: "POST",
@@ -1910,6 +1910,7 @@ const hydrateDashboardCards = () => {
   const wealthWhyEl = document.querySelector("[data-role='wealth-why']");
   const wealthStepEl = document.querySelector("[data-role='wealth-step']");
   const wealthLearnEl = document.querySelector("[data-role='wealth-learn']");
+  const wealthCloseEl = document.querySelector("[data-role='wealth-brief-close']");
   const pulseListsWrap = document.querySelector("[data-role='pulse-watchlists']");
   const longListEl = document.querySelector("[data-role='pulse-list'][data-type='long']");
   const shortListEl = document.querySelector("[data-role='pulse-list'][data-type='short']");
@@ -1998,19 +1999,76 @@ const hydrateDashboardCards = () => {
     pulseScrollEl.dataset.scrollEnd = atBottom ? "true" : "false";
   };
 
+  const splitSummary = (text) => {
+    const raw = (text || "").trim().replace(/^"+|"+$/g, "");
+    if (!raw) return { lead: "", closing: "" };
+    const replacements = [
+      { token: "__US__", value: "U.S." },
+      { token: "__UK__", value: "U.K." },
+      { token: "__EU__", value: "E.U." },
+      { token: "__EG__", value: "e.g." },
+      { token: "__IE__", value: "i.e." },
+      { token: "__DR__", value: "Dr." },
+      { token: "__MR__", value: "Mr." },
+      { token: "__MS__", value: "Ms." },
+      { token: "__MRS__", value: "Mrs." },
+      { token: "__SP__", value: "S&P." },
+    ];
+    let safeRaw = raw;
+    replacements.forEach(({ token, value }) => {
+      safeRaw = safeRaw.replace(new RegExp(value.replace(".", "\\."), "g"), token);
+    });
+    const parts = safeRaw.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [safeRaw];
+    const restore = (value) =>
+      replacements.reduce((acc, { token, value }) => acc.replace(new RegExp(token, "g"), value), value);
+    if (parts.length === 1) {
+      return { lead: restore(parts[0].trim()), closing: "" };
+    }
+    let leadRaw = parts[0].trim();
+    if (leadRaw.length < 8 && parts.length > 1) {
+      leadRaw = `${leadRaw} ${parts[1].trim()}`;
+    }
+    const clampLine = (value) => {
+      const max = 140;
+      if (value.length <= max) return value;
+      const trimmed = value.slice(0, max);
+      const lastSpace = trimmed.lastIndexOf(" ");
+      return `${trimmed.slice(0, Math.max(lastSpace, max - 1)).trim()}…`;
+    };
+    return {
+      lead: clampLine(restore(leadRaw)),
+      closing: clampLine(restore(parts[parts.length - 1].trim())),
+    };
+  };
+
   const renderMarketPulse = (payload, updatedAt) => {
     if (!wealthSummaryEl && !wealthHeadlineEl) return;
+    const summary = (payload && payload.summary) || "";
+    const { lead, closing } = splitSummary(summary);
     if (wealthHeadlineEl) {
       const fallback = wealthHeadlineEl.dataset.fallback || "Building your Wealth Snapshot…";
-      wealthHeadlineEl.textContent = (payload && payload.headline) || fallback;
-      if (wealthWhatEl) wealthWhatEl.textContent = (payload && payload.what_happened) || "";
-      if (wealthWhyEl) wealthWhyEl.textContent = (payload && payload.why_it_matters) || "";
-      if (wealthStepEl) wealthStepEl.textContent = (payload && payload.today_step) || "";
-      if (wealthLearnEl) wealthLearnEl.textContent = (payload && payload.learn) || "";
+      wealthHeadlineEl.textContent = lead || (payload && payload.headline) || fallback;
+      [wealthWhatEl, wealthWhyEl, wealthStepEl, wealthLearnEl].forEach((el) => {
+        if (!el) return;
+        el.textContent = "";
+        el.classList.add("d-none");
+      });
+      if (wealthCloseEl) {
+        wealthCloseEl.textContent = "";
+        wealthCloseEl.hidden = true;
+      }
     } else if (wealthSummaryEl) {
       const fallback = wealthSummaryEl.dataset.fallback || "Priming Pal’s market pulse…";
-      const summary = (payload && payload.summary) || fallback;
-      wealthSummaryEl.textContent = summary;
+      wealthSummaryEl.textContent = lead || fallback;
+      if (wealthCloseEl) {
+        if (closing && closing !== lead) {
+          wealthCloseEl.textContent = closing;
+          wealthCloseEl.hidden = false;
+        } else {
+          wealthCloseEl.textContent = "";
+          wealthCloseEl.hidden = true;
+        }
+      }
     }
     if (wealthUpdatedEl && updatedAt) {
       wealthUpdatedEl.textContent = `Updated ${updatedAt}`;

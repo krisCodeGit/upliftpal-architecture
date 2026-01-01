@@ -270,24 +270,57 @@ def cached_brief_timestamp(key: str) -> Optional[float]:
         return None
     return cached_at
 
-def _perplexity_market_context(source: str | None = None, request_id: str | None = None) -> dict:
+def _perplexity_market_context(
+    source: str | None = None,
+    request_id: str | None = None,
+    profile: str | None = None,
+) -> dict:
     if _dashboard_wealth_provider() not in {"perplexity", "sonar"}:
         _ai_log_info("perplexity market context skipped; dashboard wealth provider not perplexity")
         return {}
     configured_model = _perplexity_default_model()
     as_of = datetime.now(ET_ZONE)
-    schema = '{"pulse":"Two-sentence, high-impact intraday summary.","topLong":["TICKER: catalyst"],"topShort":["TICKER: catalyst"]}'
+    schema = '{"pulse":"Two one-line sentences: lead + closing.","topLong":["TICKER: catalyst"],"topShort":["TICKER: catalyst"]}'
     system_prompt = (
         "You are a real-time U.S. equities desk analyst producing intraday market color for active traders. "
         "Blend verified live headlines, macro prints, sector/ETF flows, and S&P 500 / Nasdaq leadership. "
         "Prioritize what matters right now—pre-market, open, mid-session rotations, or close-drive flows depending on the timestamp. "
         "Tone = professional desk commentary, no filler, no clichés, no bracketed citations; use natural attributions only."
     )
+    profile_value = (profile or "operator").strip().lower()
+    if profile_value not in {"foundation", "operator"}:
+        profile_value = "operator"
+    tone_rules = (
+        "Audience tone rules by profile: "
+        "If profile = Foundation Builder: use beginner-friendly, calm language. "
+        "Avoid trading jargon (e.g., breakout, momentum, short squeeze). "
+        "Frame longs/shorts as areas of strength and weakness, not trades. "
+        "Emphasize learning and awareness, not action. "
+        "If profile = Market Operator: keep current professional market tone. "
+    )
     user_prompt = (
         f"Today is {as_of.strftime('%A, %B %d, %Y at %I:%M %p ET').lstrip('0')}. "
         f"Return JSON exactly matching {schema}. "
-        "pulse = two sentences (<=70 words) covering index direction + catalyst. "
-        "Emphasize rate expectations, big tech flow, sector laggards/leaders, and risk-on/off tone. "
+        "pulse = two one-line sentences: a lead sentence describing overall market posture, then a closing sentence "
+        "explaining how to interpret the lists. "
+        "Market Pulse formatting rules (CRITICAL): "
+        "Produce a ONE-LINE lead sentence (max 120 characters) describing overall market posture. "
+        "Then list Top Longs and Top Shorts as usual (unchanged structure). "
+        "Then produce a ONE-LINE closing sentence (max 120 characters) explaining how to interpret the lists. "
+        "Do NOT merge these into a paragraph. "
+        "Do NOT exceed 1 sentence for lead or closing lines. "
+        "Plain English only. No percentages. No index math. "
+        "Never use refusal or limitation language. "
+        "Calendar awareness rule (CRITICAL): "
+        "If today coincides with a major U.S. market-defining event (holiday, FOMC decision, CPI, NFP), "
+        "acknowledge it briefly in the FIRST sentence only. "
+        "Use calm, factual language. "
+        "Do not speculate on outcomes or reactions. "
+        "Do not change the structure or length of the rest of the content. "
+        "If no major event applies, write a normal market posture lead. "
+        "If your current output already includes a single summary string: map lead line → first sentence, "
+        "map closing line → last sentence, everything else unchanged. "
+        f"{tone_rules}"
         "Avoid predictions; focus on what's moving and why. "
         "topLong/topShort = top 3 tickers formatted as 'TICKER: ≤18-word catalyst'."
     )
@@ -322,14 +355,43 @@ def _rewrite_market_brief(raw_note: str) -> str:
     rewritten = complete(system_prompt, user_prompt, temperature=0.35)
     return (rewritten or "").strip()
 
-def _fallback_market_brief() -> dict:
+def _fallback_market_brief(profile: str | None = None) -> dict:
     system = (
         "You are a real-time U.S. equities desk analyst generating a concise intraday market pulse. "
         "Only discuss developments tied to current U.S. market action, index movement, sector rotation, or widely reported headlines. "
         "Avoid speculative commentary."
     )
+    profile_value = (profile or "operator").strip().lower()
+    if profile_value not in {"foundation", "operator"}:
+        profile_value = "operator"
+    tone_rules = (
+        "Audience tone rules by profile: "
+        "If profile = Foundation Builder: use beginner-friendly, calm language. "
+        "Avoid trading jargon (e.g., breakout, momentum, short squeeze). "
+        "Frame longs/shorts as areas of strength and weakness, not trades. "
+        "Emphasize learning and awareness, not action. "
+        "If profile = Market Operator: keep current professional market tone. "
+    )
     user = (
-        'Return JSON exactly matching {"pulse":"Two-sentence, high-impact intraday summary.","topLong":["Ticker 1","Ticker 2","Ticker 3"],"topShort":["Ticker 1","Ticker 2","Ticker 3"]}. '
+        'Return JSON exactly matching {"pulse":"Two one-line sentences: lead + closing.","topLong":["Ticker 1","Ticker 2","Ticker 3"],"topShort":["Ticker 1","Ticker 2","Ticker 3"]}. '
+        "Market Pulse formatting rules (CRITICAL): "
+        "Produce a ONE-LINE lead sentence (max 120 characters) describing overall market posture. "
+        "Then list Top Longs and Top Shorts as usual (unchanged structure). "
+        "Then produce a ONE-LINE closing sentence (max 120 characters) explaining how to interpret the lists. "
+        "Do NOT merge these into a paragraph. "
+        "Do NOT exceed 1 sentence for lead or closing lines. "
+        "Plain English only. No percentages. No index math. "
+        "Never use refusal or limitation language. "
+        "Calendar awareness rule (CRITICAL): "
+        "If today coincides with a major U.S. market-defining event (holiday, FOMC decision, CPI, NFP), "
+        "acknowledge it briefly in the FIRST sentence only. "
+        "Use calm, factual language. "
+        "Do not speculate on outcomes or reactions. "
+        "Do not change the structure or length of the rest of the content. "
+        "If no major event applies, write a normal market posture lead. "
+        "If your current output already includes a single summary string: map lead line → first sentence, "
+        "map closing line → last sentence, everything else unchanged. "
+        f"{tone_rules}"
         "Pulse = two sentences max, no predictions or clichés. "
         "Highlight SPX/NDX tone, sector leadership, ETF flows, mega-cap behavior, and macro prints only if relevant today. "
         "topLong/topShort = tickers best positioned for longs/shorts now with <=18-word catalysts."
@@ -2934,7 +2996,7 @@ _BRIEF_CACHE: dict[str, tuple[float, Any]] = {}
 _BRIEF_FILE_CACHE_NAME = "brief_cache.json"
 
 def _brief_cache_dir() -> str:
-    return os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "cache_alt_redis"))
+    return os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "logs"))
 
 def _brief_cache_file_path() -> str:
     return os.path.join(_brief_cache_dir(), _BRIEF_FILE_CACHE_NAME)
@@ -3043,6 +3105,14 @@ def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = N
             "search result provided is from",
             "i cannot accurately describe",
             "if you share those details",
+            "i appreciate the detailed request",
+            "need to be transparent",
+            "critical limitation",
+            "if you meant a different date",
+            "please clarify",
+            "can't access real-time",
+            "cannot access real-time",
+            "don't have real-time",
         ]
         return any(marker in lowered for marker in refusal_markers)
 
@@ -3056,54 +3126,9 @@ def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = N
             source or "dashboard_wealth",
             req_id,
         )
-        if profile == "foundation":
-            schema = (
-                '{"headline":"Short headline.","what_happened":"1-2 sentences.","why_it_matters":"1 sentence.",'
-                '"today_step":"1 action.","learn":"1 micro concept."}'
-            )
-            system = (
-                "You are UpliftPal, a calm, plain-English wealth coach for first-time investors. "
-                "Use friendly language, no jargon walls, and no hype. Define any unavoidable term in one line. "
-                "Never mention options, swing trades, or leverage. Keep it short and actionable."
-            )
-            watchlist_line = (
-                f"User watchlist: {tickers_value}."
-                if tickers_value
-                else "User watchlist: none provided."
-            )
-            user = (
-                f"Return JSON exactly matching {schema}. "
-                "headline = 3-6 words. what_happened = 1-2 sentences about today's broad market mood. "
-                "why_it_matters = 1 sentence in plain English. today_step = one tiny action anyone can do today. "
-                "learn = one micro concept (define it in the same sentence). "
-                "Avoid tickers unless the watchlist below is clearly user-curated; if you must mention one, explain it. "
-                f"{watchlist_line}"
-            )
-            try:
-                raw = complete(system, user, temperature=0.45, source=source or "dashboard_wealth")
-            except Exception as exc:
-                return _normalize_foundation_wealth_brief({"headline": "[AI delay]", "why_it_matters": str(exc)}), False
-            text = _clean_json_text(raw)
-            try:
-                data = json.loads(text)
-            except Exception:
-                data = raw
-            normalized = _normalize_foundation_wealth_brief(data)
-            if normalized.get("headline") or normalized.get("summary"):
-                if _ai_logging_enabled():
-                    duration_ms = int((time.monotonic() - started) * 1000)
-                    _ai_log_info(
-                        "dashboard wealth source=OpenAI profile=%s duration_ms=%s req_id=%s",
-                        profile,
-                        duration_ms,
-                        req_id,
-                    )
-                return normalized, True
-            return _normalize_foundation_wealth_brief({"headline": "Wealth Snapshot", "today_step": "Check your spending plan."}), False
-
         sonar_note: dict | str = {}
         try:
-            sonar_note = _perplexity_market_context(source=source, request_id=req_id)
+            sonar_note = _perplexity_market_context(source=source, request_id=req_id, profile=profile)
         except Exception as exc:
             logger.warning("perplexity market context failed: %s", exc)
             logger.warning("sonar fallback source=%s reason=market_context_error", source or "dashboard_wealth")
@@ -3123,7 +3148,7 @@ def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = N
             return normalized_note, True
         # Do not cache the fallback so each dashboard load retries Perplexity until it recovers.
         logger.warning("sonar fallback source=%s reason=market_context_refusal", source or "dashboard_wealth")
-        fallback_note = _fallback_market_brief()
+        fallback_note = _fallback_market_brief(profile=profile)
         if _ai_logging_enabled():
             duration_ms = int((time.monotonic() - started) * 1000)
             _ai_log_info(

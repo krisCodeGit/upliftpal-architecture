@@ -5,7 +5,8 @@
 <div class="alert alert-info alert-dismissible fade show onboarding-banner">
   <div class="d-flex align-items-start">
     <div class="flex-grow-1 pe-3">
-      <p class="mb-0 microcopy text-muted">New here? A quick first look can help you get oriented.</p>
+        <p class="microcopy text-muted mb-1">A quick look at what matters today — mind and money.</p>
+        <p class="mb-0 microcopy text-muted">New here? A quick first look can help you get oriented.</p>
     </div>
     <div class="d-flex align-items-center gap-2">
       <a class="btn btn-outline-primary btn-glass text-amber btn-sm" href="{{ url_for('first_look') }}">First Look</a>
@@ -21,8 +22,9 @@
     <div class="d-flex justify-content-between align-items-start">
       <div class="flex-grow-1">
         <h6 class="mb-1">Welcome, {{ current_user.first_name or current_user.username }}!</h6>
+        <p class="microcopy text-muted mb-1">A quick look at what matters today — mind and money.</p>
         <p class="text-muted mb-2">
-          This is your daily snapshot. For a quick 60 sec tour, see
+          For a quick 60 sec tour, see
           <a href="{{ url_for('getting_started') }}" class="link-accent">Getting Started</a> (top right menu), or
           <a href="#pal-chat" class="link-accent">Ask Pal</a> (bottom of this Dashboard).
         </p>
@@ -37,8 +39,8 @@
     <div class="d-flex justify-content-between align-items-start">
       <div>
         <h6 class="mb-1">Your daily snapshot</h6>
+        <p class="microcopy text-muted mb-1">A quick look at what matters today — mind and money.</p>
         <p class="text-muted mb-0">
-          New here?
           <a href="{{ url_for('getting_started') }}" class="link-accent">Getting started</a> (top-right nav) or
           <a href="#pal-chat" class="link-accent">Ask Pal</a> (bottom of Dashboard).
         </p>
@@ -106,44 +108,32 @@
         {% set pulse_fallback = "Priming Pal's market pulse…" %}
         {% set foundation_fallback = "Building your Wealth Snapshot…" %}
         <div class="market-pulse-scroll flex-grow-1" data-role="market-pulse">
-          {% if wealth_profile == "foundation" %}
-            {% set foundation_headline = wealth_brief.headline if wealth_brief and wealth_brief.headline else "" %}
-            {% set foundation_happened = wealth_brief.what_happened if wealth_brief and wealth_brief.what_happened else "" %}
-            {% set foundation_matters = wealth_brief.why_it_matters if wealth_brief and wealth_brief.why_it_matters else "" %}
-            {% set foundation_step = wealth_brief.today_step if wealth_brief and wealth_brief.today_step else "" %}
-            {% set foundation_learn = wealth_brief.learn if wealth_brief and wealth_brief.learn else "" %}
-            <p class="card-text mb-2 fw-semibold" data-role="wealth-headline" data-fallback="{{ foundation_fallback }}">{{ foundation_headline or foundation_fallback }}</p>
-            <p class="microcopy text-muted mb-2" data-role="wealth-what">{{ foundation_happened }}</p>
-            <p class="microcopy mb-2" data-role="wealth-why">{{ foundation_matters }}</p>
-            <p class="microcopy mb-2" data-role="wealth-step">{{ foundation_step }}</p>
-            <p class="microcopy text-muted mb-0" data-role="wealth-learn">{{ foundation_learn }}</p>
-          {% else %}
-            <p class="card-text mb-2" data-role="wealth-brief" data-fallback="{{ pulse_fallback }}">{{ pulse_summary or pulse_fallback }}</p>
-            <div class="market-pulse-watchlists" data-role="pulse-watchlists" {% if not pulse_long and not pulse_short %}hidden{% endif %}>
-              <div class="market-pulse-watch" data-role="pulse-watch" data-type="long" {% if not pulse_long %}hidden{% endif %}>
-                <p class="microcopy text-muted text-uppercase mb-1 pulse-label">
-                  <span class="pulse-icon pulse-icon-long" aria-hidden="true">▲</span>
-                  <span>Top longs</span>
-                </p>
-                <ul class="market-pulse-list mb-0" data-role="pulse-list" data-type="long" data-empty-text="Live long setups warming up.">
-                  {% for idea in pulse_long[:3] %}
-                    <li><span class="ticker">{{ idea.ticker }}</span><span class="reason text-muted">{{ idea.reason }}</span></li>
-                  {% endfor %}
-                </ul>
-              </div>
-              <div class="market-pulse-watch" data-role="pulse-watch" data-type="short" {% if not pulse_short %}hidden{% endif %}>
-                <p class="microcopy text-muted text-uppercase mb-1 pulse-label">
-                  <span class="pulse-icon pulse-icon-short" aria-hidden="true">▼</span>
-                  <span>Top shorts</span>
-                </p>
-                <ul class="market-pulse-list mb-0" data-role="pulse-list" data-type="short" data-empty-text="Scanning for short pressure.">
-                  {% for idea in pulse_short[:3] %}
-                    <li><span class="ticker">{{ idea.ticker }}</span><span class="reason text-muted">{{ idea.reason }}</span></li>
-                  {% endfor %}
-                </ul>
-              </div>
+          <p class="card-text mb-2" data-role="wealth-brief" data-fallback="{{ pulse_fallback }}">{{ pulse_summary or pulse_fallback }}</p>
+          <div class="market-pulse-watchlists" data-role="pulse-watchlists" {% if not pulse_long and not pulse_short %}hidden{% endif %}>
+            <div class="market-pulse-watch" data-role="pulse-watch" data-type="long" {% if not pulse_long %}hidden{% endif %}>
+              <p class="microcopy text-muted text-uppercase mb-1 pulse-label">
+                <span class="pulse-icon pulse-icon-long" aria-hidden="true">▲</span>
+                <span>Top longs</span>
+              </p>
+              <ul class="market-pulse-list mb-0" data-role="pulse-list" data-type="long" data-empty-text="Live long setups warming up.">
+                {% for idea in pulse_long[:3] %}
+                  <li><span class="ticker">{{ idea.ticker }}</span><span class="reason text-muted">{{ idea.reason }}</span></li>
+                {% endfor %}
+              </ul>
             </div>
-          {% endif %}
+            <div class="market-pulse-watch" data-role="pulse-watch" data-type="short" {% if not pulse_short %}hidden{% endif %}>
+              <p class="microcopy text-muted text-uppercase mb-1 pulse-label">
+                <span class="pulse-icon pulse-icon-short" aria-hidden="true">▼</span>
+                <span>Top shorts</span>
+              </p>
+              <ul class="market-pulse-list mb-0" data-role="pulse-list" data-type="short" data-empty-text="Scanning for short pressure.">
+                {% for idea in pulse_short[:3] %}
+                  <li><span class="ticker">{{ idea.ticker }}</span><span class="reason text-muted">{{ idea.reason }}</span></li>
+                {% endfor %}
+              </ul>
+            </div>
+          </div>
+          <p class="microcopy text-muted mb-0" data-role="wealth-brief-close"></p>
         </div>
       </div>
     </div>
@@ -212,9 +202,9 @@
 
 <div class="card card-dashboard mt-3" id="pal-chat">
   <div class="card-body">
-      <div class="pal-chat-head d-flex align-items-center gap-3 mb-3">
+      <div class="pal-chat-head d-flex align-items-center gap-2 mb-1">
         <div class="pal-chat-avatar">
-          <img src="{{ url_for('static', filename='img/UpliftPal_logo_transparent.png') }}" alt="UpliftPal logo" width="48" height="48" loading="lazy" decoding="async">
+          <img src="{{ url_for('static', filename='img/UpliftPal_logo_transparent.png') }}" alt="UpliftPal logo" width="28" height="28" loading="lazy" decoding="async">
         </div>
         <div class="flex-grow-1">
           <p class="visually-hidden">Pal live chat</p>
@@ -222,7 +212,7 @@
         </div>
       </div>
     <form data-role="pal-chat-form" class="mb-3">
-      <textarea class="form-control" rows="3" placeholder="I'm your AI pal for money moves and wellness wins -- ask me anything." required></textarea>
+      <textarea class="form-control" rows="3" placeholder="I'm Pal — here if you want help with money, health, or anything in between." required></textarea>
       <div class="d-flex flex-wrap gap-2 mt-2 align-items-center justify-content-end">
         <button class="btn btn-outline-secondary btn-icon btn-chat-send" type="submit" aria-label="Send message to Pal">
           <span aria-hidden="true">⏎</span>

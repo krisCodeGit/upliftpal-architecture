@@ -335,7 +335,47 @@ def create_app(test_config=None):
         return None
 
     def _normalize_pulse(payload):
+        if isinstance(payload, str):
+            raw = payload.strip()
+            if raw.startswith("{") or raw.startswith("["):
+                try:
+                    parsed = json.loads(raw)
+                    payload = parsed
+                except Exception:
+                    payload = raw
         if isinstance(payload, dict):
+            if payload.get("pulse") or payload.get("topLong") or payload.get("topShort"):
+                def _parse_watch(items):
+                    entries = []
+                    for item in items or []:
+                        if not item:
+                            continue
+                        if isinstance(item, dict):
+                            ticker = (item.get("ticker") or "").strip()
+                            reason = (item.get("reason") or item.get("catalyst") or "").strip()
+                        else:
+                            text = str(item).strip()
+                            if ":" in text:
+                                ticker, reason = text.split(":", 1)
+                                ticker = ticker.strip()
+                                reason = reason.strip()
+                            else:
+                                ticker = text.strip()
+                                reason = ""
+                        if ticker:
+                            entries.append({"ticker": ticker.upper(), "reason": reason})
+                    return entries
+
+                return {
+                    "summary": (payload.get("pulse") or "").strip(),
+                    "headline": "",
+                    "what_happened": "",
+                    "why_it_matters": "",
+                    "today_step": "",
+                    "learn": "",
+                    "long_watch": _parse_watch(payload.get("topLong")),
+                    "short_watch": _parse_watch(payload.get("topShort")),
+                }
             summary = (payload.get("summary") or "").strip()
             headline = (payload.get("headline") or "").strip()
             what_happened = (payload.get("what_happened") or "").strip()

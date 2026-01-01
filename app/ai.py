@@ -255,13 +255,18 @@ def health_brief_cache_key(health_goal: str, fitness_level: str) -> str:
 def cached_brief_timestamp(key: str) -> Optional[float]:
     cached = _BRIEF_CACHE.get(key)
     if not cached:
-        return None
+        cached = _read_brief_file_entry(key)
+        if cached:
+            _BRIEF_CACHE[key] = cached
+        else:
+            return None
     ttl = _brief_cache_ttl(key)
     if ttl <= 0:
         return None
     cached_at, _ = cached
     if (time.time() - cached_at) >= ttl:
         _BRIEF_CACHE.pop(key, None)
+        _delete_brief_file_entry(key)
         return None
     return cached_at
 
@@ -2926,16 +2931,77 @@ def transformation_preview(
     return health_complete(system, user, temperature=0.5, source="health_preview")
 
 _BRIEF_CACHE: dict[str, tuple[float, Any]] = {}
+_BRIEF_FILE_CACHE_NAME = "brief_cache.json"
+
+def _brief_cache_dir() -> str:
+    return os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "cache_alt_redis"))
+
+def _brief_cache_file_path() -> str:
+    return os.path.join(_brief_cache_dir(), _BRIEF_FILE_CACHE_NAME)
+
+def _read_brief_file_cache() -> dict:
+    path = _brief_cache_file_path()
+    if not os.path.exists(path):
+        return {}
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            data = json.load(handle)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+def _write_brief_file_cache(data: dict) -> None:
+    try:
+        os.makedirs(_brief_cache_dir(), exist_ok=True)
+        path = _brief_cache_file_path()
+        tmp_path = f"{path}.tmp"
+        with open(tmp_path, "w", encoding="utf-8") as handle:
+            json.dump(data, handle)
+        os.replace(tmp_path, path)
+    except Exception:
+        return
+
+def _read_brief_file_entry(key: str) -> Optional[tuple[float, Any]]:
+    cache = _read_brief_file_cache()
+    entry = cache.get(key)
+    if not isinstance(entry, dict):
+        return None
+    ts = entry.get("timestamp")
+    if not isinstance(ts, (int, float)):
+        return None
+    ttl = _brief_cache_ttl(key)
+    if ttl <= 0 or (time.time() - ts) >= ttl:
+        cache.pop(key, None)
+        _write_brief_file_cache(cache)
+        return None
+    return ts, entry.get("value")
+
+def _write_brief_file_entry(key: str, value: Any) -> None:
+    cache = _read_brief_file_cache()
+    cache[key] = {"timestamp": time.time(), "value": value}
+    _write_brief_file_cache(cache)
+
+def _delete_brief_file_entry(key: str) -> None:
+    cache = _read_brief_file_cache()
+    if key in cache:
+        cache.pop(key, None)
+        _write_brief_file_cache(cache)
+
 def cached_brief_snapshot(key: str) -> Optional[Any]:
     cached = _BRIEF_CACHE.get(key)
     if not cached:
-        return None
+        cached = _read_brief_file_entry(key)
+        if cached:
+            _BRIEF_CACHE[key] = cached
+        else:
+            return None
     ttl = _brief_cache_ttl(key)
     if ttl <= 0:
         return None
     cached_at, value = cached
     if (time.time() - cached_at) >= ttl:
         _BRIEF_CACHE.pop(key, None)
+        _delete_brief_file_entry(key)
         return None
     return value
 
@@ -2953,6 +3019,7 @@ def _cached_brief(key: str, generator):
     ttl = _brief_cache_ttl(key)
     if cacheable and ttl > 0:
         _BRIEF_CACHE[key] = (time.time(), value)
+        _write_brief_file_entry(key, value)
     return value
 
 def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = None) -> dict:

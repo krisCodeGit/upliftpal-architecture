@@ -1,7 +1,9 @@
-const fetchJSON = async (endpoint) => {
+const fetchJSON = async (endpoint, options = {}) => {
+  const mergedHeaders = { "X-Requested-With": "XMLHttpRequest", ...(options.headers || {}) };
   const res = await fetch(endpoint, {
-    headers: { "X-Requested-With": "XMLHttpRequest" },
     credentials: "same-origin",
+    ...options,
+    headers: mergedHeaders,
   });
   if (!res.ok) {
     throw new Error(`HTTP ${res.status}`);
@@ -737,6 +739,8 @@ const writeSectionCache = (key, html) => {
   }
 };
 
+const SECTION_REQUEST_CONTROLLERS = {};
+
 const refreshSectionLoader = async (container, options = {}) => {
   if (!container || container.dataset.loading === "true") return false;
   const endpoint = container.dataset.endpoint;
@@ -754,8 +758,16 @@ const refreshSectionLoader = async (container, options = {}) => {
   container.dataset.loading = "true";
   container.classList.add("section-refreshing");
   if (refreshBtn) refreshBtn.classList.add("is-loading");
+  if (SECTION_REQUEST_CONTROLLERS[endpoint]) {
+    SECTION_REQUEST_CONTROLLERS[endpoint].abort();
+  }
+  const controller = new AbortController();
+  SECTION_REQUEST_CONTROLLERS[endpoint] = controller;
   try {
-    const res = await fetch(requestEndpoint, { headers: { "X-Requested-With": "XMLHttpRequest" } });
+    const res = await fetch(requestEndpoint, {
+      headers: { "X-Requested-With": "XMLHttpRequest" },
+      signal: controller.signal,
+    });
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}`);
     }
@@ -767,12 +779,16 @@ const refreshSectionLoader = async (container, options = {}) => {
     initIdeasBoard();
     return true;
   } catch (error) {
+    if (error.name === "AbortError") return false;
     container.innerHTML = `<p class="microcopy text-warning">Pal is unable to reach an external service at this time.</p>`;
     return false;
   } finally {
     container.classList.remove("section-refreshing");
     delete container.dataset.loading;
     if (refreshBtn) refreshBtn.classList.remove("is-loading");
+    if (SECTION_REQUEST_CONTROLLERS[endpoint] === controller) {
+      delete SECTION_REQUEST_CONTROLLERS[endpoint];
+    }
   }
 };
 
@@ -1055,11 +1071,19 @@ const initWatchlistForms = (root = document) => {
       }
     };
     let timer;
+    let pendingSave = false;
+    let queuedValue = null;
+    let lastSavedValue = manualInput ? manualInput.value : "";
     const submitForm = async (mode) => {
+      if (pendingSave) {
+        queuedValue = manualInput ? manualInput.value : "";
+        return null;
+      }
       const modeInput = form.querySelector("input[name='update_mode']");
       if (modeInput) modeInput.value = mode;
       const fd = new FormData(form);
       try {
+        pendingSave = true;
         const res = await fetch(form.action, {
           method: "POST",
           headers: { "X-Requested-With": "XMLHttpRequest" },
@@ -1070,18 +1094,34 @@ const initWatchlistForms = (root = document) => {
         if (data && data.watchlist && manualInput) {
           manualInput.value = data.watchlist;
         }
+        if (manualInput) lastSavedValue = manualInput.value;
         showStatus("Saved");
         return data;
       } catch (error) {
         console.warn("Watchlist autosave failed", error);
         showStatus("Couldn't save. Try again.", true);
         return null;
+      } finally {
+        pendingSave = false;
+        if (queuedValue !== null && queuedValue !== lastSavedValue) {
+          const nextValue = queuedValue;
+          queuedValue = null;
+          if (manualInput) {
+            manualInput.value = nextValue;
+          }
+          setTimeout(() => {
+            submitForm("custom");
+          }, 0);
+        } else {
+          queuedValue = null;
+        }
       }
     };
     const scheduleSave = () => {
       if (!manualInput) return;
       updateWarning();
       if (hasCommaIssue(manualInput.value)) return;
+      if (manualInput.value === lastSavedValue) return;
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
         submitForm("custom");
@@ -1262,20 +1302,31 @@ const hydrateCoachPanels = () => {
     target.innerHTML = parts.join("");
   };
 
+  const controllerStore = {};
+
   const loadSingle = async (panel, endpoint, key, params) => {
     if (!panel || !endpoint) return;
+    if (controllerStore[key]) {
+      controllerStore[key].abort();
+    }
+    const controller = new AbortController();
+    controllerStore[key] = controller;
     setLoading(panel, true);
     try {
-      const data = await fetchJSON(buildEndpoint(endpoint, params));
+      const data = await fetchJSON(buildEndpoint(endpoint, params), { signal: controller.signal });
+      if (controllerStore[key] !== controller) return;
       if (key === "workout") {
         renderWorkoutPanel(panel, data.workout);
       } else {
         updatePanel(panel, data[key]);
       }
     } catch (error) {
+      if (error.name === "AbortError") return;
       showError(panel, error);
     } finally {
-      setLoading(panel, false);
+      if (controllerStore[key] === controller) {
+        setLoading(panel, false);
+      }
     }
   };
 
@@ -1878,6 +1929,31 @@ const hydrateDashboardCards = () => {
   const healthUpdatedEl = document.querySelector("[data-role='dashboard-health-updated']");
   if (!wealthSummaryEl && !wealthHeadlineEl && !healthTipEl) return;
 
+  const DASHBOARD_CACHE_TTL_MS = 60 * 1000;
+  const canCache = typeof window !== "undefined" && window.sessionStorage;
+  const readDashboardCache = (key) => {
+    if (!canCache) return null;
+    try {
+      const raw = sessionStorage.getItem(key);
+      if (!raw) return null;
+      const payload = JSON.parse(raw);
+      if (!payload || typeof payload !== "object") return null;
+      if (!payload.timestamp || !payload.data) return null;
+      return payload;
+    } catch (error) {
+      return null;
+    }
+  };
+  const writeDashboardCache = (key, data) => {
+    if (!canCache) return;
+    try {
+      sessionStorage.setItem(key, JSON.stringify({ timestamp: Date.now(), data }));
+    } catch (error) {
+      // Best effort cache.
+    }
+  };
+  const isFresh = (payload) => Date.now() - payload.timestamp < DASHBOARD_CACHE_TTL_MS;
+
   const renderWatchList = (listEl, items) => {
     if (!listEl) return false;
     const host = listEl.closest("[data-role='pulse-watch']");
@@ -2072,43 +2148,80 @@ const hydrateDashboardCards = () => {
     requestAnimationFrame(() => updateHealthScrollState());
   };
 
-  if (wealthSummaryEl || wealthHeadlineEl) {
-    fetch("/dashboard/cards/wealth", {
-      headers: { "X-Requested-With": "XMLHttpRequest" },
-      credentials: "same-origin",
-    })
-      .then(async (res) => {
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || "Pal is unable to reach an external service at this time.");
-        }
-        return data;
-      })
+  const needsWealth = Boolean(wealthSummaryEl || wealthHeadlineEl);
+  const needsHealth = Boolean(healthTipEl);
+
+  const renderCombined = (data) => {
+    if (needsWealth) {
+      renderMarketPulse(data.wealth_brief || null, data.wealth_updated_at || data.updated_at);
+    }
+    if (needsHealth) {
+      renderHealthBrief(data.health_brief || null, data.health_updated_at || data.updated_at);
+    }
+  };
+
+  if (needsWealth && needsHealth) {
+    const cacheKey = "dashboard:cards";
+    const cached = readDashboardCache(cacheKey);
+    if (cached) {
+      renderCombined(cached.data);
+      if (isFresh(cached)) {
+        return;
+      }
+    }
+    fetchJSON("/dashboard/cards")
       .then((data) => {
-        renderMarketPulse(data.wealth_brief || null, data.wealth_updated_at || data.updated_at);
+        renderCombined(data);
+        writeDashboardCache(cacheKey, data);
       })
       .catch((error) => {
-        renderMarketPulse({ summary: `[Dashboard delay] ${error.message}` });
+        if (!cached) {
+          renderMarketPulse({ summary: `[Dashboard delay] ${error.message}` });
+          renderHealthBrief({ tip: `[Dashboard delay] ${error.message}` });
+        }
+      });
+    return;
+  }
+
+  if (needsWealth) {
+    const cacheKey = "dashboard:wealth";
+    const cached = readDashboardCache(cacheKey);
+    if (cached) {
+      renderMarketPulse(cached.data.wealth_brief || null, cached.data.wealth_updated_at || cached.data.updated_at);
+      if (isFresh(cached)) {
+        return;
+      }
+    }
+    fetchJSON("/dashboard/cards/wealth")
+      .then((data) => {
+        renderMarketPulse(data.wealth_brief || null, data.wealth_updated_at || data.updated_at);
+        writeDashboardCache(cacheKey, data);
+      })
+      .catch((error) => {
+        if (!cached) {
+          renderMarketPulse({ summary: `[Dashboard delay] ${error.message}` });
+        }
       });
   }
 
-  if (healthTipEl) {
-    fetch("/dashboard/cards/health", {
-      headers: { "X-Requested-With": "XMLHttpRequest" },
-      credentials: "same-origin",
-    })
-      .then(async (res) => {
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || "Pal is unable to reach an external service at this time.");
-        }
-        return data;
-      })
+  if (needsHealth) {
+    const cacheKey = "dashboard:health";
+    const cached = readDashboardCache(cacheKey);
+    if (cached) {
+      renderHealthBrief(cached.data.health_brief || null, cached.data.health_updated_at || cached.data.updated_at);
+      if (isFresh(cached)) {
+        return;
+      }
+    }
+    fetchJSON("/dashboard/cards/health")
       .then((data) => {
         renderHealthBrief(data.health_brief || null, data.health_updated_at || data.updated_at);
+        writeDashboardCache(cacheKey, data);
       })
       .catch((error) => {
-        renderHealthBrief({ tip: `[Dashboard delay] ${error.message}` });
+        if (!cached) {
+          renderHealthBrief({ tip: `[Dashboard delay] ${error.message}` });
+        }
       });
   }
 };
@@ -2195,22 +2308,34 @@ const hydrateMindReset = () => {
     content.innerHTML = `<span class="microcopy">Pal is unable to reach an external service at this time.</span>`;
   };
 
+  let mindController = null;
+
   const loadMindReset = async () => {
     setLoading(true);
     setGenerating();
+    if (mindController) {
+      mindController.abort();
+    }
+    const controller = new AbortController();
+    mindController = controller;
     try {
       const data = await fetchJSON(
-        buildEndpoint({ desired_effect: currentEffect, total_time: currentTime })
+        buildEndpoint({ desired_effect: currentEffect, total_time: currentTime }),
+        { signal: controller.signal }
       );
+      if (mindController !== controller) return;
       if (data.error) {
         showError();
         return;
       }
       renderMindReset(data);
     } catch (error) {
+      if (error.name === "AbortError") return;
       showError();
     } finally {
-      setLoading(false);
+      if (mindController === controller) {
+        setLoading(false);
+      }
     }
   };
 
@@ -2253,8 +2378,7 @@ const warmDashboardCards = () => {
     if (sessionStorage.getItem(key)) return;
     sessionStorage.setItem(key, "1");
     const headers = { "X-Requested-With": "XMLHttpRequest" };
-    fetch("/dashboard/cards/wealth", { headers, credentials: "same-origin" }).catch(() => {});
-    fetch("/dashboard/cards/health", { headers, credentials: "same-origin" }).catch(() => {});
+    fetch("/dashboard/cards", { headers, credentials: "same-origin" }).catch(() => {});
   } catch (error) {
     // Best effort: skip warming in restricted storage modes.
   }

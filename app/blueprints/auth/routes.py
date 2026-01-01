@@ -2,6 +2,7 @@
 
 import secrets
 import string
+import threading
 from datetime import datetime, timedelta
 from typing import Optional
 from urllib.parse import urlparse
@@ -41,6 +42,21 @@ def _generate_temp_password(length: int = 10) -> str:
 def _generate_numeric_code(length: int = 6) -> str:
     digits = string.digits
     return "".join(secrets.choice(digits) for _ in range(length))
+
+def _normalize_ticker_string(raw: str) -> str:
+    return ",".join([t.strip().upper() for t in (raw or "").split(",") if t.strip()])
+
+def _prefetch_dashboard_briefs(wealth_profile: str, wealth_tickers: str, health_goal: str, fitness_level: str) -> None:
+    try:
+        from app.ai import daily_wealth_brief, daily_health_brief
+        daily_wealth_brief(wealth_profile, wealth_tickers, "login_prefetch")
+    except Exception as exc:
+        current_app.logger.warning("login prefetch wealth failed: %s", exc)
+    try:
+        from app.ai import daily_health_brief
+        daily_health_brief(health_goal, fitness_level, "login_prefetch")
+    except Exception as exc:
+        current_app.logger.warning("login prefetch health failed: %s", exc)
 
 def _verification_expiration_minutes() -> int:
     try:
@@ -239,6 +255,24 @@ def login():
             session["first_look_prompt"] = True
         u.last_login_at = now
         db.session.commit()
+        prefs = u.preferences
+        wealth_profile = (prefs.wealth_profile if prefs and prefs.wealth_profile else "foundation")
+        wealth_profile = wealth_profile.strip().lower()
+        if wealth_profile not in {"foundation", "operator"}:
+            wealth_profile = "foundation"
+        default_focus = "NVDA,TSLA,MSFT,SPY,QQQ"
+        wealth_focus = default_focus
+        if prefs and prefs.wealth_focus:
+            wealth_focus = prefs.wealth_focus
+        normalized_focus = _normalize_ticker_string(wealth_focus)
+        wealth_tickers = "" if normalized_focus == _normalize_ticker_string(default_focus) else normalized_focus
+        health_goal = (prefs.health_goal if prefs and prefs.health_goal else "recomp") or "recomp"
+        fitness_level = (prefs.fitness_level if prefs and prefs.fitness_level else "intermediate") or "intermediate"
+        threading.Thread(
+            target=_prefetch_dashboard_briefs,
+            args=(wealth_profile, wealth_tickers, health_goal, fitness_level),
+            daemon=True,
+        ).start()
         ip_address = request.headers.get("X-Forwarded-For", request.remote_addr)
         log_audit_event(
             "login.success",

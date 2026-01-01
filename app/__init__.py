@@ -463,6 +463,22 @@ def create_app(test_config=None):
             return _format_dashboard_timestamp(datetime.now(ET_ZONE))
         return _format_dashboard_timestamp(datetime.fromtimestamp(epoch_seconds, ET_ZONE))
 
+    _DASHBOARD_RESPONSE_TTL = 60
+    _DASHBOARD_RESPONSE_CACHE: dict[str, tuple[float, dict]] = {}
+
+    def _get_dashboard_response_cache(key: str) -> Optional[dict]:
+        cached = _DASHBOARD_RESPONSE_CACHE.get(key)
+        if not cached:
+            return None
+        cached_at, payload = cached
+        if (time.time() - cached_at) > _DASHBOARD_RESPONSE_TTL:
+            _DASHBOARD_RESPONSE_CACHE.pop(key, None)
+            return None
+        return payload
+
+    def _set_dashboard_response_cache(key: str, payload: dict) -> None:
+        _DASHBOARD_RESPONSE_CACHE[key] = (time.time(), payload)
+
     @app.route("/")
     def index():
         from flask import render_template, request
@@ -640,6 +656,10 @@ def create_app(test_config=None):
         wealth_tickers = _wealth_brief_tickers(prefs)
         health_goal = (prefs.health_goal if prefs else "recomp") or "recomp"
         fitness_level = (prefs.fitness_level if prefs else "intermediate") or "intermediate"
+        cache_key = f"cards:{wealth_profile}:{wealth_tickers}:{health_goal}:{fitness_level}"
+        cached_payload = _get_dashboard_response_cache(cache_key)
+        if cached_payload:
+            return jsonify(cached_payload)
         wealth_before = cached_brief_timestamp(wealth_brief_cache_key(wealth_profile, wealth_tickers))
         health_before = cached_brief_timestamp(health_brief_cache_key(health_goal, fitness_level))
         with ThreadPoolExecutor(max_workers=2) as executor:
@@ -650,15 +670,15 @@ def create_app(test_config=None):
         wealth_after = cached_brief_timestamp(wealth_brief_cache_key(wealth_profile, wealth_tickers)) or wealth_before
         health_after = cached_brief_timestamp(health_brief_cache_key(health_goal, fitness_level)) or health_before
         updated_at = _format_dashboard_timestamp(datetime.now(ET_ZONE))
-        return jsonify(
-            {
-                "wealth_brief": _normalize_pulse(wealth_brief),
-                "health_brief": _normalize_health(health_brief),
-                "updated_at": updated_at,
-                "wealth_updated_at": _format_cached_timestamp(wealth_after),
-                "health_updated_at": _format_cached_timestamp(health_after),
-            }
-        )
+        payload = {
+            "wealth_brief": _normalize_pulse(wealth_brief),
+            "health_brief": _normalize_health(health_brief),
+            "updated_at": updated_at,
+            "wealth_updated_at": _format_cached_timestamp(wealth_after),
+            "health_updated_at": _format_cached_timestamp(health_after),
+        }
+        _set_dashboard_response_cache(cache_key, payload)
+        return jsonify(payload)
 
     @app.route("/dashboard/cards/wealth")
     @login_required
@@ -673,17 +693,21 @@ def create_app(test_config=None):
         if wealth_profile not in {"foundation", "operator"}:
             wealth_profile = "foundation"
         wealth_tickers = _wealth_brief_tickers(prefs)
+        cache_key = f"cards:wealth:{wealth_profile}:{wealth_tickers}"
+        cached_payload = _get_dashboard_response_cache(cache_key)
+        if cached_payload:
+            return jsonify(cached_payload)
         before = cached_brief_timestamp(wealth_brief_cache_key(wealth_profile, wealth_tickers))
         updated_at = _format_dashboard_timestamp(datetime.now(ET_ZONE))
-        return jsonify(
-            {
-                "wealth_brief": _normalize_pulse(daily_wealth_brief(wealth_profile, wealth_tickers, "dashboard_wealth")),
-                "updated_at": updated_at,
-                "wealth_updated_at": _format_cached_timestamp(
-                    cached_brief_timestamp(wealth_brief_cache_key(wealth_profile, wealth_tickers)) or before
-                ),
-            }
-        )
+        payload = {
+            "wealth_brief": _normalize_pulse(daily_wealth_brief(wealth_profile, wealth_tickers, "dashboard_wealth")),
+            "updated_at": updated_at,
+            "wealth_updated_at": _format_cached_timestamp(
+                cached_brief_timestamp(wealth_brief_cache_key(wealth_profile, wealth_tickers)) or before
+            ),
+        }
+        _set_dashboard_response_cache(cache_key, payload)
+        return jsonify(payload)
 
     @app.route("/dashboard/cards/health")
     @login_required
@@ -693,17 +717,21 @@ def create_app(test_config=None):
         prefs = current_user.preferences
         health_goal = (prefs.health_goal if prefs else "recomp") or "recomp"
         fitness_level = (prefs.fitness_level if prefs else "intermediate") or "intermediate"
+        cache_key = f"cards:health:{health_goal}:{fitness_level}"
+        cached_payload = _get_dashboard_response_cache(cache_key)
+        if cached_payload:
+            return jsonify(cached_payload)
         before = cached_brief_timestamp(health_brief_cache_key(health_goal, fitness_level))
         updated_at = _format_dashboard_timestamp(datetime.now(ET_ZONE))
-        return jsonify(
-            {
-                "health_brief": _normalize_health(daily_health_brief(health_goal, fitness_level, "dashboard_health")),
-                "updated_at": updated_at,
-                "health_updated_at": _format_cached_timestamp(
-                    cached_brief_timestamp(health_brief_cache_key(health_goal, fitness_level)) or before
-                ),
-            }
-        )
+        payload = {
+            "health_brief": _normalize_health(daily_health_brief(health_goal, fitness_level, "dashboard_health")),
+            "updated_at": updated_at,
+            "health_updated_at": _format_cached_timestamp(
+                cached_brief_timestamp(health_brief_cache_key(health_goal, fitness_level)) or before
+            ),
+        }
+        _set_dashboard_response_cache(cache_key, payload)
+        return jsonify(payload)
 
     @app.route("/chat", methods=["POST"])
     @login_required

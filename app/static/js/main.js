@@ -2071,15 +2071,6 @@ const hydrateDashboardCards = () => {
     } else if (wealthSummaryEl) {
       const fallback = wealthSummaryEl.dataset.fallback || "Priming Pal’s market pulse…";
       wealthSummaryEl.textContent = lead || fallback;
-      if (wealthCloseEl) {
-        if (closing && closing !== lead) {
-          wealthCloseEl.textContent = closing;
-          wealthCloseEl.hidden = false;
-        } else {
-          wealthCloseEl.textContent = "";
-          wealthCloseEl.hidden = true;
-        }
-      }
     }
     if (wealthUpdatedEl && updatedAt) {
       wealthUpdatedEl.textContent = `Updated ${updatedAt}`;
@@ -2093,6 +2084,18 @@ const hydrateDashboardCards = () => {
     const hasShort = renderWatchList(shortListEl, payload?.short_watch || []);
     if (pulseListsWrap) {
       pulseListsWrap.hidden = !(hasLong || hasShort);
+    }
+    if (pulseScrollEl) {
+      pulseScrollEl.classList.toggle("pulse-compact", !(hasLong || hasShort));
+    }
+    if (wealthCloseEl) {
+      if (closing && closing !== lead && (hasLong || hasShort)) {
+        wealthCloseEl.textContent = closing;
+        wealthCloseEl.hidden = false;
+      } else {
+        wealthCloseEl.textContent = "";
+        wealthCloseEl.hidden = true;
+      }
     }
     requestAnimationFrame(() => updatePulseScrollState());
   };

@@ -115,6 +115,18 @@ def _ensure_preference_schema(app: Flask) -> None:
                     "ALTER TABLE preference ADD COLUMN wealth_profile VARCHAR(32) DEFAULT 'foundation'"
                 )
                 conn.commit()
+            if "portfolio_capital" not in columns:
+                cursor.execute("ALTER TABLE preference ADD COLUMN portfolio_capital FLOAT")
+                conn.commit()
+            if "risk_appetite" not in columns:
+                cursor.execute("ALTER TABLE preference ADD COLUMN risk_appetite VARCHAR(32) DEFAULT ''")
+                conn.commit()
+            if "swing_capital" not in columns:
+                cursor.execute("ALTER TABLE preference ADD COLUMN swing_capital FLOAT")
+                conn.commit()
+            if "swing_risk_level" not in columns:
+                cursor.execute("ALTER TABLE preference ADD COLUMN swing_risk_level VARCHAR(32) DEFAULT ''")
+                conn.commit()
         except Exception as exc:  # pragma: no cover - best-effort upgrade
             app.logger.warning("preference schema check failed: %s", exc)
         finally:
@@ -255,6 +267,7 @@ def create_app(test_config=None):
 
     from app.blueprints.auth.routes import auth_bp
     from app.blueprints.wealth.routes import wealth_bp
+    from app.blueprints.wealth.api import wealth_api_bp
     from app.blueprints.health.routes import health_bp
     from app.blueprints.payments.routes import payments_bp
     from app.blueprints.onboarding.routes import onboarding_bp
@@ -268,6 +281,7 @@ def create_app(test_config=None):
     app.register_blueprint(onboarding_bp, url_prefix="/onboarding")
     app.register_blueprint(settings_bp)
     app.register_blueprint(events_api_bp, url_prefix="/api")
+    app.register_blueprint(wealth_api_bp, url_prefix="/api")
 
     @app.context_processor
     def inject_template_globals():
@@ -713,7 +727,13 @@ def create_app(test_config=None):
             except ZoneInfoNotFoundError:
                 user_clock_line = ""
         market_rules = (
-            "Financial market / data rules: When the user asks for ANY ticker (e.g., “NVDA”), price, level, volume, after-hours move, trade context, or market status, you MUST retrieve the freshest real-time data or closest to real-time as of today. Include extended-hours data (pre-market or after-hours) when outside regular trading hours. Always state the timestamp. If the member’s timezone is known, state the timestamp in that timezone; otherwise use US/Eastern (EST). Focus on major U.S. equities/ETFs unless the user specifies otherwise. "
+            "Financial market / data rules (CRITICAL): Whenever you provide any data related to finance or financial markets — "
+            "including tickers (e.g., \"NVDA\"), prices, trends, levels, volume, after-hours moves, trade context, or market status — "
+            "you MUST retrieve the freshest real-time data available (or the closest-to-real-time data). Always include a clear "
+            "\"as of\" timestamp in US/Eastern (ET), unless a different timezone is explicitly provided. Include extended-hours "
+            "data (pre-market or after-hours) when outside the regular trading session. If real-time precision is not available, "
+            "explicitly state that and proceed with the best available near-real-time information. Focus on major U.S.-listed "
+            "equities and U.S.-listed ETFs unless the user explicitly specifies otherwise. "
         )
         system = (
             ("Financial market / data rules: Use live retrieval only when the question is explicitly about markets. " if not needs_retrieval(message) else market_rules)

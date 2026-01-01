@@ -71,13 +71,53 @@
   <div class="tab-content">
     <div class="tab-pane fade show active" id="guidance-pane" role="tabpanel" aria-labelledby="guidance-tab">
       <div class="row g-3 mt-1">
+        <div class="col-12">
+          <div class="card h-100" id="mindReset">
+            <div class="card-body">
+              <div class="d-flex justify-content-between align-items-start mb-2">
+                <div>
+                  <h5 class="card-title card-title-white mb-1" data-role="mind-collapsed-title">⚡ 2-Minute Mind Reset</h5>
+                  <p class="microcopy text-muted mb-0" data-role="mind-collapsed-subtitle">Ease stress and reset your focus</p>
+                </div>
+                <button class="btn btn-liquid" type="button"
+                        data-role="mind-toggle"
+                        data-collapsed-label="Show mind reset"
+                        data-expanded-label="Hide mind reset"
+                        data-collapsed-icon="&#x21B5;"
+                        data-expanded-icon="&#x21B5;">
+                  <span class="visually-hidden">Show mind reset</span>
+                  <span aria-hidden="true">&#x21B5;</span>
+                </button>
+              </div>
+              <div class="ai-output ai-text reading-panel collapsed" data-role="mind-panel">
+                <div class="d-flex flex-nowrap align-items-center gap-2 mb-2 overflow-auto">
+                  <span class="microcopy text-muted">Want a different emphasis?</span>
+                  <button class="btn btn-outline-primary btn-glass btn-sm text-amber mind-choice" type="button" data-role="mind-effect" data-value="CALM">Calm</button>
+                  <button class="btn btn-outline-primary btn-glass btn-sm text-amber mind-choice" type="button" data-role="mind-effect" data-value="FOCUSED">Focused</button>
+                  <button class="btn btn-outline-primary btn-glass btn-sm text-amber mind-choice" type="button" data-role="mind-effect" data-value="ENERGIZED">Energized</button>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                  <span class="microcopy text-muted">Time:</span>
+                  <button class="btn btn-outline-primary btn-glass btn-sm text-amber mind-choice" type="button" data-role="mind-time" data-value="2 minutes">2 min</button>
+                  <button class="btn btn-outline-primary btn-glass btn-sm text-amber mind-choice" type="button" data-role="mind-time" data-value="5 minutes">5 min</button>
+                </div>
+                <div data-role="mind-content">
+                  <div class="pal-chat-spinner">
+                    <span class="refresh-logo" aria-hidden="true"></span>
+                    <span class="microcopy">Generating your personalized mind reset...</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
         <div class="col-lg-6">
           <div class="card h-100" id="macros">
             <div class="card-body">
               <div class="d-flex justify-content-between align-items-center mb-2">
                 <div>
                   <h5 class="card-title card-title-white mb-0">Nutrition</h5>
-                  <p class="microcopy text-muted mb-0">Instant macro targets for your goal</p>
+                  <p class="microcopy text-muted mb-0">Fuel your body without overthinking</p>
                 </div>
                 <button class="btn btn-liquid" type="button"
                         data-role="macro-toggle"
@@ -117,10 +157,12 @@
                     <img alt="Progress photo preview" style="max-width: 220px; height: auto;" />
                   </div>
                 </div>
-                <div id="macroResult" class="ai-output ai-text mt-3">
+                <p class="microcopy text-muted mt-3 mb-2">Based on your goal and recent activity, here’s a simple way to fuel today.</p>
+                <div id="macroResult" class="ai-output ai-text">
                   {{ metric_grid(macro_defaults) }}
                 </div>
-                <p class="microcopy mb-0 mt-2">{{ hydration }} <span id="physiqueInsight">{{ default_insight }}</span></p>
+                <p class="microcopy text-muted mt-2 mb-2">No perfection needed — consistency matters more.</p>
+                <p class="microcopy mb-0">{{ hydration }} <span id="physiqueInsight">{{ default_insight }}</span></p>
               </div>
             </div>
           </div>
@@ -128,8 +170,11 @@
         <div class="col-lg-6">
           <div class="card h-100" id="vision">
             <div class="card-body">
-              <div class="d-flex justify-content-between align-items-center mb-2">
-                <h5 class="card-title card-title-white mb-0">See Your Future Self</h5>
+              <div class="d-flex justify-content-between align-items-start mb-2">
+                <div>
+                  <h5 class="card-title card-title-white mb-1">See Your Future Self</h5>
+                  <p class="microcopy text-muted mb-0">A visual reminder of where consistency leads</p>
+                </div>
                 <button class="btn btn-liquid" type="button"
                         data-role="vision-toggle"
                         data-collapsed-label="Show vision details"
@@ -175,7 +220,7 @@
                   </div>
                 </div>
                 <div id="visionResult" class="ai-output ai-text reading-panel mt-3">
-                  <span class="microcopy">See your 4-24 week transformation in seconds.</span>
+                  <span class="microcopy">This isn’t about perfection. It’s about staying connected to your direction.</span>
                 </div>
                 <div class="mt-3" data-role="vision-upload-preview" hidden>
                   <p class="microcopy mb-2">Your upload:</p>
@@ -196,7 +241,7 @@
               <div class="d-flex justify-content-between align-items-center mb-2">
                 <div>
                   <h5 class="card-title card-title-white mb-0">Meal Lab</h5>
-                  <p class="microcopy text-muted mb-0">Snap or describe your meal for nutritional info, in seconds</p>
+                  <p class="microcopy text-muted mb-0">Turn your meal into insight, in seconds</p>
                 </div>
                 <button class="btn btn-liquid" type="button"
                         data-role="meal-toggle"
@@ -217,7 +262,7 @@
                   <div class="mt-2" data-role="meal-status"></div>
                   <div class="mt-3">
                     <div id="mealResult" class="mb-3">
-                      <p class="microcopy mb-0">Results will appear here.</p>
+                      <p class="microcopy mb-0">Snap a photo or describe what you ate. Pal fills in the details so you don’t have to.</p>
                     </div>
                     <div data-role="meal-upload-preview" hidden>
                       <p class="microcopy mb-2">Meal upload preview:</p>
@@ -247,11 +292,8 @@
         <div class="col-lg-6">
           <div class="card h-100" id="workout">
             <div class="card-body">
-              <div class="d-flex justify-content-between align-items-center mb-2">
-                <div>
-                  <h5 class="card-title card-title-white mb-0">Today's Workout</h5>
-                  <p class="microcopy text-muted mb-0">Adaptive plans that fit your schedule</p>
-                </div>
+              <div class="d-flex justify-content-between align-items-center">
+                <h5 class="card-title card-title-white mb-0">Today's Workout</h5>
                 <button class="btn btn-liquid" type="button"
                         data-role="workout-toggle"
                         data-collapsed-label="Show workout"
@@ -262,6 +304,7 @@
                   <span aria-hidden="true">&#x21B5;</span>
                 </button>
               </div>
+              <p class="microcopy text-muted mt-1 mb-2">Based on your energy and time today, here’s a plan that fits — not overwhelms</p>
               <div class="row g-2 mb-2">
                 <div class="col-6">
                   <label class="form-label small text-muted">Fitness level</label>
@@ -281,50 +324,10 @@
                 </div>
               </div>
               <div class="ai-output ai-text reading-panel collapsed" data-role="coach-panel" data-type="workout">
-                <span class="microcopy">Agents crafting your sets...</span>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="col-lg-6">
-          <div class="card h-100" id="mindReset">
-            <div class="card-body">
-              <div class="d-flex justify-content-between align-items-center mb-2">
-                <div>
-                  <h5 class="card-title card-title-white mb-0">Mind Reset</h5>
-                  <p class="microcopy text-muted mb-0">Quick mental clarity exercises, in seconds</p>
+                <p class="microcopy text-muted mb-2">This plan fits today — not every day.</p>
+                <div data-role="workout-content">
+                  <span class="microcopy">Agents crafting your sets...</span>
                 </div>
-                <button class="btn btn-liquid" type="button"
-                        data-role="mind-toggle"
-                        data-collapsed-label="Show mind reset"
-                        data-expanded-label="Hide mind reset"
-                        data-collapsed-icon="&#x21B5;"
-                        data-expanded-icon="&#x21B5;">
-                  <span class="visually-hidden">Show mind reset</span>
-                  <span aria-hidden="true">&#x21B5;</span>
-                </button>
-              </div>
-              <div class="row g-2 mb-2">
-                <div class="col-6">
-                  <label class="form-label small text-muted">Focus need</label>
-                  <select class="form-select input-visual" data-role="mind-focus">
-                    <option value="stress">Stress relief</option>
-                    <option value="energy" selected>Energy boost</option>
-                    <option value="clarity">Mental clarity</option>
-                    <option value="calm">Calm & balance</option>
-                  </select>
-                </div>
-                <div class="col-6">
-                  <label class="form-label small text-muted">Time available</label>
-                  <select class="form-select input-visual" data-role="mind-duration">
-                    <option value="2">2 min</option>
-                    <option value="5" selected>5 min</option>
-                    <option value="10">10 min</option>
-                  </select>
-                </div>
-              </div>
-              <div class="ai-output ai-text reading-panel collapsed" data-role="mind-panel">
-                <span class="microcopy">Generating your personalized mind reset...</span>
               </div>
             </div>
           </div>

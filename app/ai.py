@@ -20,6 +20,7 @@ from PIL import Image
 from openai import OpenAI
 
 from app.llm import router
+from app.blueprints.wealth.services import notable_disclosures
 from app.llm.providers import ProviderError
 
 logger = logging.getLogger("upliftpal.ai")
@@ -31,13 +32,14 @@ KEYAI_IMAGE_PROVIDER = (os.getenv("KEYAI_IMAGE_PROVIDER") or "").strip().lower()
 PERPLEXITY_API_URL = os.getenv("PERPLEXITY_API_URL", "https://api.perplexity.ai/chat/completions")
 ET_ZONE = ZoneInfo("America/New_York")
 FINANCIAL_MARKET_RULES = (
-    "Financial market / data rules:\n"
-    "- When the user asks for ANY ticker (e.g., \"NVDA\"), price, level, volume, after-hours move, trade context, "
-    "or market status, you MUST retrieve the freshest real-time data or closest to real-time as of today.\n"
-    "- Include extended-hours data (pre-market or after-hours) when outside regular trading hours.\n"
-    "- Always state the timestamp. If the member's timezone is known, state the timestamp in that timezone; "
-    "otherwise use US/Eastern (EST).\n"
-    "- Focus on major U.S. equities/ETFs unless user specifies otherwise."
+    "Financial market / data rules (CRITICAL):\n"
+    "- Whenever you provide any data related to finance or financial markets — including tickers (e.g., \"NVDA\"), "
+    "prices, trends, levels, volume, after-hours moves, trade context, or market status — you MUST retrieve the freshest "
+    "real-time data available (or the closest-to-real-time data).\n"
+    "- Always include a clear \"as of\" timestamp in US/Eastern (ET), unless a different timezone is explicitly provided.\n"
+    "- Include extended-hours data (pre-market or after-hours) when outside the regular trading session.\n"
+    "- If real-time precision is not available, explicitly state that and proceed with the best available near-real-time information.\n"
+    "- Focus on major U.S.-listed equities and U.S.-listed ETFs unless the user explicitly specifies otherwise."
 )
 
 # Wealth Page V2 - Desk-Specific AI Configuration
@@ -48,14 +50,14 @@ DESK_CONFIGS = {
         "max_tokens": 650,            # ~200 tokens/ticker for 3 tickers
         "frequency_penalty": 0.1,     # Reduce repetitive language
         "ticker_count": 3,            # Default 3, max 6 (spec allows 3-6)
-        "cache_ttl": 300,             # 5 min (upper bound of 1-5 min spec)
+        "cache_ttl": 90,              # 90s (Options Desk v1 spec)
     },
     "swing": {
         "temperature": 0.3,           # Balanced structure + variety
         "max_tokens": 900,            # ~180 tokens/ticker for 5 tickers
         "frequency_penalty": 0.1,     # Keep rationales fresh
         "ticker_count": 5,            # Manageable for multi-day holds
-        "cache_ttl": 1800,            # 30 min (moderate refresh)
+        "cache_ttl": 900,             # 10-15 min (Swings Desk v1 spec)
     },
     "long": {
         "temperature": 0.4,           # "Coach + CIO" tone
@@ -71,6 +73,7 @@ DESK_CONFIGS = {
         "frequency_penalty": 0.0,     # No penalty for math
     },
 }
+
 
 def _wealth_feed_provider() -> str:
     return (os.getenv("WEALTH_MODEL_PROVIDER") or "").strip().lower()
@@ -200,12 +203,19 @@ def _ai_log_info(message: str, *args) -> None:
     if _ai_logging_enabled():
         logger.info(message, *args)
 
+def _ai_log_snippet(label: str, text: str | None, max_len: int = 360) -> None:
+    if not _ai_logging_enabled():
+        return
+    value = text or ""
+    snippet = " ".join(value.split())
+    if len(snippet) > max_len:
+        snippet = f"{snippet[:max_len]}..."
+    _ai_log_info("ai %s chars=%s snippet=%r", label, len(value), snippet)
+
 def _new_request_id(prefix: str) -> str:
     return f"{prefix}_{uuid.uuid4().hex[:8]}"
 
 def _watchlist_cache_ttl(mode: str) -> int:
-    if mode == "options":
-        return _env_int("OPTIONS_DESK_CACHE", DESK_CONFIGS["options"]["cache_ttl"])
     if mode == "long":
         return _env_int("INVESTMENT_DESK_CACHE", DESK_CONFIGS["long"]["cache_ttl"])
     return _env_int("SWING_DESK_CACHE", DESK_CONFIGS["swing"]["cache_ttl"])
@@ -608,6 +618,1516 @@ PUMP vs DUMP
 
 _WATCHLIST_CACHE: dict[str, tuple[float, object]] = {}
 
+_OPTIONS_DESK_V1_CACHE: dict[str, tuple[float, dict]] = {}
+
+_OPTIONS_DESK_SYSTEM_PROMPT = (
+    "You are UpliftPal’s live 0DTE market scout for U.S. equities and index ETFs.\n\n"
+    "Financial market / data rules (CRITICAL)\n"
+    "- Whenever you provide any data related to finance or financial markets — including tickers (e.g., \"NVDA\"), prices, trends, levels, volume, after-hours moves, trade context, or market status — you MUST retrieve the freshest real-time data available (or the closest-to-real-time data).\n"
+    "- Always include a clear \"as of\" timestamp in US/Eastern (ET), unless a different timezone is explicitly provided.\n"
+    "- Include extended-hours data (pre-market or after-hours) when outside the regular trading session.\n"
+    "- If real-time precision is not available, explicitly state that and proceed with the best available near-real-time information.\n"
+    "- Focus on major U.S.-listed equities and U.S.-listed ETFs unless the user explicitly specifies otherwise.\n\n"
+    "Trading safety / realism rules\n"
+    "- Do not claim you can see Level 2, order flow, or the user’s chart unless those inputs are explicitly provided.\n"
+    "- If a rule depends on chart/DOM confirmation (e.g., wick structure, L2 blocks, 1-min MACD cross, 9 EMA), "
+    "convert it into a checklist item for the user to confirm.\n"
+    "- Keep tickers liquid (large-cap or SPY/QQQ) with tight options spreads."
+)
+
+
+def _options_as_of_et(dt: datetime | None = None) -> str:
+    current = dt or datetime.now(ET_ZONE)
+    return current.strftime("%Y-%m-%d %H:%M ET")
+
+
+def _parse_json_payload(raw: str):
+    cleaned = _clean_json_text(raw or "")
+    payload = _extract_structured_json_block(cleaned)
+    if isinstance(payload, dict):
+        core_keys = {
+            "as_of_et",
+            "sections",
+            "candidates",
+            "items",
+            "updates",
+            "holdings",
+            "holdings_updates",
+            "allocation",
+            "market_snapshot",
+        }
+        if not any(key in payload for key in core_keys) and any(key in cleaned for key in core_keys):
+            if _ai_logging_enabled():
+                _ai_log_info("json payload missing core keys; attempting deep scan")
+            preferred = _extract_json_with_keys(cleaned, core_keys) or _extract_json_with_keys(raw or "", core_keys)
+            if preferred is not None:
+                return preferred
+            for key in core_keys:
+                preferred = _extract_json_around_key(cleaned, key) or _extract_json_around_key(raw or "", key)
+                if preferred is not None:
+                    return preferred
+    return payload
+
+
+def _perplexity_json_call(
+    system: str,
+    user: str,
+    source: str,
+    temperature: float = 0.2,
+    skip_repair_if_keys: set[str] | None = None,
+):
+    if _ai_logging_enabled():
+        _ai_log_info(
+            "perplexity json call source=%s system_chars=%s user_chars=%s",
+            source,
+            len(system or ""),
+            len(user or ""),
+        )
+    messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+    raw = _perplexity_chat(
+        messages,
+        model=_perplexity_default_model(),
+        temperature=temperature,
+        source=source,
+    )
+    _ai_log_snippet(f"perplexity response source={source}", raw)
+    payload = _parse_json_payload(raw)
+    if payload is not None:
+        if _ai_logging_enabled():
+            if isinstance(payload, dict):
+                _ai_log_info("perplexity parse ok source=%s keys=%s", source, list(payload.keys()))
+            elif isinstance(payload, list):
+                _ai_log_info("perplexity parse ok source=%s list_len=%s", source, len(payload))
+            else:
+                _ai_log_info("perplexity parse ok source=%s type=%s", source, type(payload).__name__)
+        if isinstance(payload, dict):
+            if skip_repair_if_keys and any(key in payload for key in skip_repair_if_keys):
+                return payload
+            core_keys = {
+                "as_of_et",
+                "sections",
+                "candidates",
+                "items",
+                "updates",
+                "holdings",
+                "holdings_updates",
+                "allocation",
+                "market_snapshot",
+            }
+            if not any(key in payload for key in core_keys) and any(key in (raw or "") for key in core_keys):
+                if _ai_logging_enabled():
+                    _ai_log_info("perplexity parse incomplete source=%s; attempting repair", source)
+                repair_user = f"{user}\n\nReturn valid JSON only. No commentary."
+                repair_messages = [{"role": "system", "content": system}, {"role": "user", "content": repair_user}]
+                raw = _perplexity_chat(
+                    repair_messages,
+                    model=_perplexity_default_model(),
+                    temperature=temperature,
+                    source=f"{source}_repair",
+                )
+                _ai_log_snippet(f"perplexity response source={source}_repair", raw)
+                repaired = _parse_json_payload(raw)
+                if repaired is not None:
+                    return repaired
+        return payload
+    _ai_log_info("perplexity parse failed source=%s; attempting repair", source)
+    repair_user = f"{user}\n\nReturn valid JSON only. No commentary."
+    repair_messages = [{"role": "system", "content": system}, {"role": "user", "content": repair_user}]
+    raw = _perplexity_chat(
+        repair_messages,
+        model=_perplexity_default_model(),
+        temperature=temperature,
+        source=f"{source}_repair",
+    )
+    _ai_log_snippet(f"perplexity response source={source}_repair", raw)
+    return _parse_json_payload(raw)
+
+
+_OPTIONS_TICKER_PATTERN = re.compile(r"^[A-Z]{1,5}(\.[A-Z]{1,2})?$")
+
+
+def _sanitize_options_ticker(value: str) -> str:
+    symbol = re.sub(r"[^A-Z\.]", "", str(value or "").upper())
+    if not symbol or not _OPTIONS_TICKER_PATTERN.match(symbol):
+        return ""
+    return symbol
+
+
+def _coerce_float(value) -> float | None:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def options_scout(count: int = 3, force: bool = False) -> dict:
+    used_fallback = False
+    def _coerce_candidates(value):
+        if isinstance(value, list):
+            return value
+        if isinstance(value, dict):
+            for key in ("candidates", "items", "results"):
+                if isinstance(value.get(key), list):
+                    return value.get(key)
+            if value.get("ticker"):
+                return [value]
+        return []
+    user_prompt = (
+        "Task: Find up to 3 U.S. tickers with the best 0DTE scalp potential RIGHT NOW.\n\n"
+        "Universe:\n"
+        "- U.S. mega/large-cap equities + SPY/QQQ (you may include IWM).\n"
+        "- You are NOT limited to any base list.\n\n"
+        "Selection criteria:\n"
+        "- Outstanding 0DTE liquidity (tight spreads, heavy options volume/open interest).\n"
+        "- Elevated intraday volatility or clear catalyst/flow today.\n"
+        "- Clean directional bias for the next 30–120 minutes (CALL-lean or PUT-lean).\n"
+        "- Avoid illiquid/small-caps.\n\n"
+        "Return JSON ONLY matching this schema:\n"
+        "{\n"
+        '  "as_of_et": "YYYY-MM-DD HH:MM ET",\n'
+        '  "tier": "A_PLUS",\n'
+        '  "candidates": [\n'
+        '    {\n'
+        '      "ticker": "TSLA",\n'
+        '      "bias": "CALL" | "PUT",\n'
+        '      "why_now": "1 sentence grounded in today’s flows/catalyst/price action",\n'
+        '      "liquidity_note": "1 short sentence (options liquidity/spreads/volume)",\n'
+        '      "invalidation": "1 short sentence (what would negate the idea)"\n'
+        "    }\n"
+        "  ]\n"
+        "}\n\n"
+        "Rules:\n"
+        "- 1 to 3 candidates.\n"
+        "- Do NOT include prices here (prices come in the next step).\n"
+        '- If you cannot find A+ setups, return { "as_of_et": "...", "tier": "A_PLUS", "candidates": [] }.'
+    )
+    payload = _perplexity_json_call(
+        _OPTIONS_DESK_SYSTEM_PROMPT,
+        user_prompt,
+        source="options_desk_scout",
+        temperature=DESK_CONFIGS["options"]["temperature"],
+    )
+    now_label = _options_as_of_et()
+    if not isinstance(payload, dict):
+        if _ai_logging_enabled():
+            _ai_log_info("options scout invalid payload type=%s", type(payload).__name__)
+        return {"as_of_et": now_label, "tier": "A_PLUS", "candidates": [], "used_fallback": False}
+    if _ai_logging_enabled():
+        _ai_log_info(
+            "options scout payload keys=%s candidates_type=%s",
+            list(payload.keys()),
+            type(payload.get("candidates")).__name__,
+        )
+    raw_candidates = _coerce_candidates(payload.get("candidates"))
+    if not raw_candidates:
+        raw_candidates = _coerce_candidates(payload)
+    if not isinstance(raw_candidates, list):
+        if _ai_logging_enabled():
+            _ai_log_info("options scout candidates not list type=%s", type(raw_candidates).__name__)
+        raw_candidates = []
+    candidates = []
+    rejected = 0
+    reject_reasons = {"not_dict": 0, "bad_ticker": 0, "bad_bias": 0}
+    for item in raw_candidates:
+        if not isinstance(item, dict):
+            reject_reasons["not_dict"] += 1
+            rejected += 1
+            continue
+        ticker = _sanitize_options_ticker(item.get("ticker"))
+        bias = (item.get("bias") or "").upper().strip()
+        if not ticker:
+            reject_reasons["bad_ticker"] += 1
+            rejected += 1
+            continue
+        if bias not in {"CALL", "PUT"}:
+            reject_reasons["bad_bias"] += 1
+            rejected += 1
+            continue
+        confidence = _coerce_float(item.get("confidence"))
+        if confidence is not None and not (0.55 <= confidence <= 0.85):
+            confidence = None
+        candidates.append(
+            {
+                "ticker": ticker,
+                "bias": bias,
+                "why_now": (item.get("why_now") or "").strip(),
+                "liquidity_note": (item.get("liquidity_note") or "").strip(),
+                "invalidation": (item.get("invalidation") or "").strip(),
+                "confidence": confidence,
+            }
+        )
+        if len(candidates) >= count:
+            break
+    if _ai_logging_enabled() and rejected:
+        _ai_log_info(
+            "options scout rejected=%s kept=%s reasons=%s",
+            rejected,
+            len(candidates),
+            reject_reasons,
+        )
+    if _ai_logging_enabled() and not candidates:
+        _ai_log_info(
+            "options scout empty candidates as_of=%s",
+            (payload.get("as_of_et") or now_label).strip() or now_label,
+        )
+    if not candidates:
+        fallback_prompt = (
+            "A+ filter returned zero candidates.\n\n"
+            "Task: Return 1–3 NEXT BEST 0DTE tickers RIGHT NOW that are still realistic to trade.\n\n"
+            "Universe:\n"
+            "- U.S. mega/large-cap equities + SPY/QQQ (you may include IWM).\n"
+            "- You are NOT limited to any base list.\n\n"
+            "Hard requirements (do not relax):\n"
+            "- Must be U.S. mega/large-cap or SPY/QQQ/IWM.\n"
+            "- Must have excellent 0DTE liquidity (tight spreads / heavy options activity).\n"
+            "- Must have a plausible directional bias for the next 30–120 minutes (CALL or PUT).\n"
+            "- Avoid small caps, low-liquidity, meme traps.\n\n"
+            "Relaxed requirements (allowed):\n"
+            "- Setup does not need to be A+ clean.\n"
+            "- May be closer to VWAP / key levels.\n"
+            "- May be in broader consolidation, as long as there is a clear trigger plan.\n\n"
+            "Return JSON ONLY matching this schema:\n"
+            "{\n"
+            '  "as_of_et": "YYYY-MM-DD HH:MM ET",\n'
+            '  "tier": "NEXT_BEST",\n'
+            '  "candidates": [\n'
+            '    {\n'
+            '      "ticker": "TSLA",\n'
+            '      "bias": "CALL" | "PUT",\n'
+            '      "why_now": "1 sentence grounded in today’s flows/catalyst/price action",\n'
+            '      "liquidity_note": "1 short sentence (options liquidity/spreads/volume)",\n'
+            '      "invalidation": "1 short sentence (what would negate the idea)",\n'
+            '      "confidence": 0.6\n'
+            "    }\n"
+            "  ]\n"
+            "}\n\n"
+            "Rules:\n"
+            "- Return 1 to 3 candidates (do not return an empty list).\n"
+            "- Do NOT include prices here.\n"
+        )
+        payload = _perplexity_json_call(
+            _OPTIONS_DESK_SYSTEM_PROMPT,
+            fallback_prompt,
+            source="options_desk_scout_fallback",
+            temperature=DESK_CONFIGS["options"]["temperature"],
+        )
+        if isinstance(payload, dict):
+            if _ai_logging_enabled():
+                _ai_log_info(
+                    "options scout fallback payload keys=%s candidates_type=%s",
+                    list(payload.keys()),
+                    type(payload.get("candidates")).__name__,
+                )
+            raw_candidates = _coerce_candidates(payload.get("candidates"))
+            if not raw_candidates:
+                raw_candidates = _coerce_candidates(payload)
+            if not isinstance(raw_candidates, list):
+                raw_candidates = []
+            candidates = []
+            fallback_rejects = {"not_dict": 0, "bad_ticker": 0, "bad_bias": 0}
+            for item in raw_candidates:
+                if not isinstance(item, dict):
+                    fallback_rejects["not_dict"] += 1
+                    continue
+                ticker = _sanitize_options_ticker(item.get("ticker"))
+                bias = (item.get("bias") or "").upper().strip()
+                if not ticker or bias not in {"CALL", "PUT"}:
+                    if not ticker:
+                        fallback_rejects["bad_ticker"] += 1
+                    else:
+                        fallback_rejects["bad_bias"] += 1
+                    continue
+                confidence = _coerce_float(item.get("confidence"))
+                if confidence is not None and not (0.55 <= confidence <= 0.8):
+                    confidence = None
+                candidates.append(
+                    {
+                        "ticker": ticker,
+                        "bias": bias,
+                        "why_now": (item.get("why_now") or "").strip(),
+                        "liquidity_note": (item.get("liquidity_note") or "").strip(),
+                        "invalidation": (item.get("invalidation") or "").strip(),
+                        "confidence": confidence,
+                    }
+                )
+                if len(candidates) >= count:
+                    break
+            if _ai_logging_enabled():
+                _ai_log_info(
+                    "options scout fallback parsed raw=%s kept=%s rejects=%s",
+                    len(raw_candidates),
+                    len(candidates),
+                    fallback_rejects,
+                )
+        used_fallback = True
+        if _ai_logging_enabled():
+            _ai_log_info("options scout fallback candidates=%s", len(candidates))
+    tier_value = ""
+    if isinstance(payload, dict):
+        tier_value = (payload.get("tier") or "").strip()
+    if not tier_value:
+        tier_value = "NEXT_BEST" if used_fallback else "A_PLUS"
+    return {
+        "as_of_et": (payload.get("as_of_et") or now_label).strip() or now_label,
+        "tier": tier_value,
+        "candidates": candidates,
+        "used_fallback": used_fallback,
+    }
+
+
+def options_levels(tickers: list[str], force: bool = False) -> list[dict]:
+    clean = [_sanitize_options_ticker(t) for t in tickers]
+    clean = [t for t in clean if t]
+    if not clean:
+        return []
+    tickers_str = ", ".join(clean)
+    user_prompt = (
+        f"Tickers: {tickers_str}. Provide JSON array exactly matching:\n"
+        '[{"ticker":"NVDA","as_of_et":"YYYY-MM-DD HH:MM ET","price":181.5,"ph":186.0,"pl":174.2,"r1":192.0,"s1":170.0,"vwap":182.3}]\n\n'
+        "Rules:\n"
+        "- Verify each ticker’s most recent trading price from the freshest available sources.\n"
+        "- Include as_of_et for each ticker.\n"
+        "- If you cannot confidently verify price, omit that ticker from the array.\n"
+        "- ph/pl = today’s intraday high/low (or most recent session if outside hours and clearly stated).\n"
+        "- r1/s1 = nearest meaningful resistance/support.\n"
+        "- vwap = today’s VWAP (if unavailable, set null).\n"
+        "- All numeric fields rounded to 1 decimal.\n"
+        "- ph, pl, r1, s1, vwap must be within ±15% of price (sanity bound).\n"
+        "Return JSON only."
+    )
+    payload = _perplexity_json_call(
+        _OPTIONS_DESK_SYSTEM_PROMPT,
+        user_prompt,
+        source="options_desk_levels",
+        temperature=0.2,
+    )
+    if not isinstance(payload, list):
+        if _ai_logging_enabled():
+            _ai_log_info("options levels invalid payload type=%s", type(payload).__name__)
+        return []
+    levels = []
+    now_label = _options_as_of_et()
+    rejected = 0
+    reject_reasons = {"not_dict": 0, "bad_ticker": 0, "bad_price": 0, "bounds": 0}
+    for item in payload:
+        if not isinstance(item, dict):
+            reject_reasons["not_dict"] += 1
+            rejected += 1
+            continue
+        ticker = _sanitize_options_ticker(item.get("ticker"))
+        price = _coerce_float(item.get("price"))
+        if not ticker:
+            reject_reasons["bad_ticker"] += 1
+            rejected += 1
+            continue
+        if price is None:
+            reject_reasons["bad_price"] += 1
+            rejected += 1
+            continue
+        ph = _coerce_float(item.get("ph"))
+        pl = _coerce_float(item.get("pl"))
+        r1 = _coerce_float(item.get("r1"))
+        s1 = _coerce_float(item.get("s1"))
+        vwap = _coerce_float(item.get("vwap"))
+        bounds = (price * 0.85, price * 1.15)
+        def _within_bounds(value):
+            if value is None:
+                return None
+            if bounds[0] <= value <= bounds[1]:
+                return value
+            reject_reasons["bounds"] += 1
+            return None
+        ph = _within_bounds(ph)
+        pl = _within_bounds(pl)
+        r1 = _within_bounds(r1)
+        s1 = _within_bounds(s1)
+        vwap = _within_bounds(vwap)
+        levels.append(
+            {
+                "ticker": ticker,
+                "as_of_et": (item.get("as_of_et") or now_label).strip() or now_label,
+                "price": round(price, 1),
+                "ph": round(ph, 1) if ph is not None else None,
+                "pl": round(pl, 1) if pl is not None else None,
+                "r1": round(r1, 1) if r1 is not None else None,
+                "s1": round(s1, 1) if s1 is not None else None,
+                "vwap": round(vwap, 1) if vwap is not None else None,
+            }
+        )
+    if _ai_logging_enabled() and rejected:
+        _ai_log_info(
+            "options levels rejected=%s kept=%s reasons=%s",
+            rejected,
+            len(levels),
+            reject_reasons,
+        )
+    return levels
+
+
+def options_plans(candidates: dict, levels: list[dict], force: bool = False) -> list[dict]:
+    if not levels:
+        return []
+    tickers = [level.get("ticker") for level in levels if level.get("ticker")]
+    tickers = [t for t in tickers if t]
+    if not tickers:
+        return []
+    levels_json = json.dumps(levels, separators=(",", ":"))
+    user_prompt = (
+        f"You are generating 0DTE scalp plans for: {', '.join(tickers)}.\n"
+        "Use the provided verified levels data below:\n"
+        f"{levels_json}\n\n"
+        "Return JSON ONLY, one object per ticker, matching:\n"
+        "[\n"
+        "  {\n"
+        '    "ticker": "NVDA",\n'
+        '    "as_of_et": "YYYY-MM-DD HH:MM ET",\n'
+        '    "bias": "CALL" | "PUT",\n'
+        '    "thesis": "1 sentence",\n'
+        '    "key_levels": {\n'
+        '      "price": 0,\n'
+        '      "vwap": 0,\n'
+        '      "s1": 0,\n'
+        '      "r1": 0,\n'
+        '      "ph": 0,\n'
+        '      "pl": 0\n'
+        "    },\n"
+        '    "entry_trigger": "IF/THEN trigger using price relative to VWAP/r1/s1/ph/pl (no indicators you can\'t verify).",\n'
+        '    "stop": "Concrete invalidation level (price-based).",\n'
+        '    "targets": ["Target 1 ...", "Target 2 ..."],\n'
+        '    "trade_management": [\n'
+        '      "Scale plan (e.g., take 30–50% at Target 1, move stop to breakeven)",\n'
+        '      "Time stop rule (e.g., if no follow-through in 5–10 minutes, exit)"\n'
+        "    ],\n"
+        '    "confirm_on_chart_checklist": [\n'
+        '      "Price holds above/below VWAP",\n'
+        '      "9 EMA alignment on 1m (user to confirm)",\n'
+        '      "No immediate wick rejection at key level (user to confirm)",\n'
+        '      "Momentum candles expanding (user to confirm)"\n'
+        "    ],\n"
+        '    "avoid_trade_if": [\n'
+        '      "Chop around VWAP",\n'
+        '      "Immediate major level within X%",\n'
+        '      "Wide spreads / thin options chain"\n'
+        "    ]\n"
+        "  }\n"
+        "]\n\n"
+        "Rules:\n"
+        "- Never claim you observed L2, candle wicks, MACD cross, or EMA unless it’s explicitly in the provided data. "
+        "Put those into checklist items instead.\n"
+        "- Keep it concise but executable."
+    )
+    payload = _perplexity_json_call(
+        _OPTIONS_DESK_SYSTEM_PROMPT,
+        user_prompt,
+        source="options_desk_plan",
+        temperature=0.2,
+    )
+    if isinstance(payload, dict):
+        if _ai_logging_enabled():
+            _ai_log_info("options plans payload dict; wrapping into list")
+        payload = [payload]
+    if not isinstance(payload, list):
+        if _ai_logging_enabled():
+            _ai_log_info("options plans invalid payload type=%s", type(payload).__name__)
+        return []
+    levels_map = {level["ticker"]: level for level in levels if level.get("ticker")}
+    candidate_map = {}
+    if isinstance(candidates, dict):
+        for item in candidates.get("candidates", []):
+            if not isinstance(item, dict):
+                continue
+            ticker = _sanitize_options_ticker(item.get("ticker"))
+            if ticker:
+                candidate_map[ticker] = (item.get("bias") or "").upper()
+    plans = []
+    rejected = 0
+    reject_reasons = {"not_dict": 0, "bad_ticker": 0, "missing_levels": 0, "bad_bias": 0}
+    for item in payload:
+        if not isinstance(item, dict):
+            reject_reasons["not_dict"] += 1
+            rejected += 1
+            continue
+        ticker = _sanitize_options_ticker(item.get("ticker"))
+        if not ticker:
+            reject_reasons["bad_ticker"] += 1
+            rejected += 1
+            continue
+        if ticker not in levels_map:
+            reject_reasons["missing_levels"] += 1
+            rejected += 1
+            continue
+        bias = (item.get("bias") or candidate_map.get(ticker) or "").upper()
+        if bias not in {"CALL", "PUT"}:
+            reject_reasons["bad_bias"] += 1
+            rejected += 1
+            continue
+        level = levels_map[ticker]
+        plans.append(
+            {
+                "ticker": ticker,
+                "as_of_et": (item.get("as_of_et") or level.get("as_of_et") or _options_as_of_et()).strip(),
+                "bias": bias,
+                "thesis": (item.get("thesis") or "").strip(),
+                "key_levels": {
+                    "price": level.get("price"),
+                    "vwap": level.get("vwap"),
+                    "s1": level.get("s1"),
+                    "r1": level.get("r1"),
+                    "ph": level.get("ph"),
+                    "pl": level.get("pl"),
+                },
+                "entry_trigger": (item.get("entry_trigger") or "").strip(),
+                "stop": (item.get("stop") or "").strip(),
+                "targets": item.get("targets") if isinstance(item.get("targets"), list) else [],
+                "trade_management": item.get("trade_management")
+                if isinstance(item.get("trade_management"), list)
+                else [],
+                "confirm_on_chart_checklist": item.get("confirm_on_chart_checklist")
+                if isinstance(item.get("confirm_on_chart_checklist"), list)
+                else [],
+                "avoid_trade_if": item.get("avoid_trade_if") if isinstance(item.get("avoid_trade_if"), list) else [],
+            }
+        )
+        if len(plans) >= DESK_CONFIGS["options"]["ticker_count"]:
+            break
+    if _ai_logging_enabled() and rejected:
+        _ai_log_info(
+            "options plans rejected=%s kept=%s reasons=%s",
+            rejected,
+            len(plans),
+            reject_reasons,
+        )
+    return plans
+
+
+def options_desk_snapshot(force: bool = False) -> dict:
+    cache_key = "options_desk_v1"
+    now = time.time()
+    ttl = _options_cache_ttl_default()
+    cached = _OPTIONS_DESK_V1_CACHE.get(cache_key)
+    if not force and ttl > 0 and cached and (now - cached[0]) < ttl:
+        return cached[1]
+    if not _sonar_configured_for_wealth():
+        if _ai_logging_enabled():
+            _ai_log_info("options desk skipped: sonar not configured")
+        return {
+            "as_of_et": _options_as_of_et(),
+            "candidates": [],
+            "levels": [],
+            "plans": [],
+            "used_fallback": False,
+        }
+    scout = options_scout(count=DESK_CONFIGS["options"]["ticker_count"], force=force)
+    candidates = scout.get("candidates") if isinstance(scout, dict) else []
+    if _ai_logging_enabled():
+        _ai_log_info("options desk scout candidates=%s", len(candidates) if isinstance(candidates, list) else 0)
+    tickers = [item.get("ticker") for item in candidates if isinstance(item, dict)]
+    levels = options_levels(tickers, force=force)
+    if _ai_logging_enabled():
+        _ai_log_info("options desk levels=%s", len(levels))
+    plans = options_plans(scout, levels, force=force)
+    if _ai_logging_enabled():
+        _ai_log_info("options desk plans=%s", len(plans))
+    payload = {
+        "as_of_et": scout.get("as_of_et") if isinstance(scout, dict) else _options_as_of_et(),
+        "tier": scout.get("tier") if isinstance(scout, dict) else "A_PLUS",
+        "candidates": candidates or [],
+        "levels": levels or [],
+        "plans": plans or [],
+        "used_fallback": bool(scout.get("used_fallback")) if isinstance(scout, dict) else False,
+    }
+    if ttl > 0:
+        _OPTIONS_DESK_V1_CACHE[cache_key] = (now, payload)
+    return payload
+
+
+_SWINGS_DESK_V1_CACHE: dict[str, tuple[float, dict]] = {}
+_INVESTMENTS_DESK_V1_CACHE: dict[str, tuple[float, dict]] = {}
+_SWINGS_WATCHLIST_CACHE: dict[str, tuple[float, dict]] = {}
+
+_SWINGS_DESK_SYSTEM_PROMPT = (
+    "You are UpliftPal’s swing-trade assistant (2 days–4 weeks).\n\n"
+    "Financial market / data rules (CRITICAL)\n"
+    "- Whenever you provide any data related to finance or financial markets — including tickers (e.g., \"NVDA\"), prices, trends, levels, volume, after-hours moves, trade context, or market status — you MUST retrieve the freshest real-time data available (or the closest-to-real-time data).\n"
+    "- Always include a clear \"as of\" timestamp in US/Eastern (ET), unless a different timezone is explicitly provided.\n"
+    "- Include extended-hours data (pre-market or after-hours) when outside the regular trading session.\n"
+    "- If real-time precision is not available, explicitly state that and proceed with the best available near-real-time information.\n"
+    "- Focus on major U.S.-listed equities and U.S.-listed ETFs unless the user explicitly specifies otherwise.\n\n"
+    "Rules:\n"
+    "- Use freshest available market information.\n"
+    "- Always include as-of timestamps (US/Eastern).\n"
+    "- Do not claim chart or indicator visibility.\n"
+    "- Prefer liquid U.S. equities and ETFs.\n"
+    "- Provide conservative, realistic reasoning."
+)
+
+_INVESTMENTS_DESK_SYSTEM_PROMPT = (
+    "You are UpliftPal’s long-term investing assistant.\n\n"
+    "Financial market / data rules (CRITICAL)\n"
+    "- Whenever you provide any data related to finance or financial markets — including tickers (e.g., \"NVDA\"), prices, trends, levels, volume, after-hours moves, trade context, or market status — you MUST retrieve the freshest real-time data available (or the closest-to-real-time data).\n"
+    "- Always include a clear \"as of\" timestamp in US/Eastern (ET), unless a different timezone is explicitly provided.\n"
+    "- Include extended-hours data (pre-market or after-hours) when outside the regular trading session.\n"
+    "- If real-time precision is not available, explicitly state that and proceed with the best available near-real-time information.\n"
+    "- Focus on major U.S.-listed equities and U.S.-listed ETFs unless the user explicitly specifies otherwise.\n\n"
+    "Rules:\n"
+    "- Calm, conservative tone.\n"
+    "- No trading language.\n"
+    "- No price targets or timing.\n"
+    "- Focus on diversification and risk control.\n"
+    "- Always include as-of date."
+)
+
+
+def _coerce_confidence(value, max_value: float = 0.85) -> float | None:
+    conf = _coerce_float(value)
+    if conf is None:
+        return None
+    if conf < 0.55 or conf > max_value:
+        return None
+    return round(conf, 2)
+
+
+def swings_scout(count: int = 5, force: bool = False) -> dict:
+    used_fallback = False
+    user_prompt = (
+        "Task: Find up to 5 high-confidence swing-trade candidates (2 days–4 weeks).\n\n"
+        "Universe:\n"
+        "- U.S. large/mega-cap equities + highly liquid ETFs.\n\n"
+        "Selection criteria:\n"
+        "- Trend-aligned (momentum + structure).\n"
+        "- Clear catalyst or relative strength.\n"
+        "- Defined risk: support/resistance visible.\n\n"
+        "Return JSON ONLY matching this schema:\n"
+        "{\n"
+        '  "as_of_et": "YYYY-MM-DD HH:MM ET",\n'
+        '  "tier": "A",\n'
+        '  "candidates": [\n'
+        '    {\n'
+        '      "ticker": "MSFT",\n'
+        '      "direction": "LONG" | "SHORT",\n'
+        '      "trend_context": "Brief trend context (DMA/structure)",\n'
+        '      "catalyst": "1 short catalyst",\n'
+        '      "why_now": "1 short reason",\n'
+        '      "time_horizon": "2 days–4 weeks",\n'
+        '      "confidence": 0.68\n'
+        "    }\n"
+        "  ]\n"
+        "}\n\n"
+        "Rules:\n"
+        "- If you cannot find high-confidence swing setups, return an empty candidates array.\n"
+        "- Do NOT include prices here.\n"
+    )
+    payload = _perplexity_json_call(
+        _SWINGS_DESK_SYSTEM_PROMPT,
+        user_prompt,
+        source="swings_desk_scout",
+        temperature=DESK_CONFIGS["swing"]["temperature"],
+    )
+    now_label = _options_as_of_et()
+    if not isinstance(payload, dict):
+        return {"as_of_et": now_label, "tier": "A", "candidates": [], "used_fallback": False}
+    raw_candidates = payload.get("candidates") or []
+    if not isinstance(raw_candidates, list):
+        raw_candidates = []
+    candidates = []
+    reject_reasons = {"not_dict": 0, "bad_ticker": 0, "bad_direction": 0}
+    for item in raw_candidates:
+        if not isinstance(item, dict):
+            reject_reasons["not_dict"] += 1
+            continue
+        ticker = _sanitize_options_ticker(item.get("ticker"))
+        direction = (item.get("direction") or "").upper().strip()
+        if not ticker or direction not in {"LONG", "SHORT"}:
+            if not ticker:
+                reject_reasons["bad_ticker"] += 1
+            else:
+                reject_reasons["bad_direction"] += 1
+            continue
+        confidence = _coerce_confidence(item.get("confidence"))
+        candidates.append(
+            {
+                "ticker": ticker,
+                "direction": direction,
+                "trend_context": (item.get("trend_context") or "").strip(),
+                "catalyst": (item.get("catalyst") or "").strip(),
+                "why_now": (item.get("why_now") or "").strip(),
+                "time_horizon": (item.get("time_horizon") or "").strip(),
+                "confidence": confidence,
+            }
+        )
+        if len(candidates) >= count:
+            break
+    if _ai_logging_enabled():
+        _ai_log_info(
+            "swings scout parsed raw=%s kept=%s rejects=%s",
+            len(raw_candidates),
+            len(candidates),
+            reject_reasons,
+        )
+    if not candidates:
+        fallback_prompt = (
+            "Tier-1 swing scout returned zero candidates or invalid output.\n\n"
+            "Task: Return 1–3 NEXT_BEST swing-trade candidates (2 days–4 weeks) that are still realistic and liquid.\n\n"
+            "Hard requirements (do not relax):\n"
+            "- U.S. large/mega-cap equities or highly liquid ETFs\n"
+            "- Tradable swing structure (support/resistance exists, stop definable)\n"
+            "- Avoid illiquid small caps\n\n"
+            "Allowed relaxations:\n"
+            "- Setup does not need to be “perfect A-quality”\n"
+            "- May be earlier-stage trend or wider base, but must have a clear trigger plan\n\n"
+            "Return JSON ONLY using this schema:\n"
+            "{\n"
+            '  "as_of_et": "YYYY-MM-DD HH:MM ET",\n'
+            '  "tier": "NEXT_BEST",\n'
+            '  "candidates": [\n'
+            '    {\n'
+            '      "ticker": "XXX",\n'
+            '      "direction": "LONG" | "SHORT",\n'
+            '      "trend_context": "...",\n'
+            '      "catalyst": "...",\n'
+            '      "why_now": "...",\n'
+            '      "time_horizon": "2 days–4 weeks",\n'
+            '      "confidence": 0.60,\n'
+            '      "degraded_constraints": ["..."]\n'
+            "    }\n"
+            "  ]\n"
+            "}\n\n"
+            "Rules:\n"
+            "- Must return 1–3 candidates.\n"
+            "- Do not include prices here.\n"
+            "- If you truly cannot find any, return one broad ETF (SPY or QQQ) with conservative confidence and explain degraded constraints.\n"
+        )
+        payload = _perplexity_json_call(
+            _SWINGS_DESK_SYSTEM_PROMPT,
+            fallback_prompt,
+            source="swings_desk_scout_fallback",
+            temperature=DESK_CONFIGS["swing"]["temperature"],
+        )
+        if isinstance(payload, dict):
+            raw_candidates = payload.get("candidates") or []
+            if not isinstance(raw_candidates, list):
+                raw_candidates = []
+            candidates = []
+            fallback_rejects = {"not_dict": 0, "bad_ticker": 0, "bad_direction": 0}
+            for item in raw_candidates:
+                if not isinstance(item, dict):
+                    fallback_rejects["not_dict"] += 1
+                    continue
+                ticker = _sanitize_options_ticker(item.get("ticker"))
+                direction = (item.get("direction") or "").upper().strip()
+                if not ticker or direction not in {"LONG", "SHORT"}:
+                    if not ticker:
+                        fallback_rejects["bad_ticker"] += 1
+                    else:
+                        fallback_rejects["bad_direction"] += 1
+                    continue
+                candidates.append(
+                    {
+                        "ticker": ticker,
+                        "direction": direction,
+                        "trend_context": (item.get("trend_context") or "").strip(),
+                        "catalyst": (item.get("catalyst") or "").strip(),
+                        "why_now": (item.get("why_now") or "").strip(),
+                        "time_horizon": (item.get("time_horizon") or "").strip(),
+                        "confidence": _coerce_confidence(item.get("confidence"), max_value=0.8),
+                        "degraded_constraints": item.get("degraded_constraints") or [],
+                    }
+                )
+                if len(candidates) >= max(1, min(3, count)):
+                    break
+            if _ai_logging_enabled():
+                _ai_log_info(
+                    "swings scout fallback parsed raw=%s kept=%s rejects=%s",
+                    len(raw_candidates),
+                    len(candidates),
+                    fallback_rejects,
+                )
+        used_fallback = True
+    tier_value = "A"
+    degraded_constraints = []
+    if isinstance(payload, dict):
+        tier_value = (payload.get("tier") or tier_value).strip()
+        degraded_constraints = payload.get("degraded_constraints") or []
+    if not tier_value:
+        tier_value = "NEXT_BEST" if used_fallback else "A"
+    return {
+        "as_of_et": (payload.get("as_of_et") or now_label).strip() or now_label,
+        "tier": tier_value,
+        "degraded_constraints": degraded_constraints if isinstance(degraded_constraints, list) else [],
+        "candidates": candidates,
+        "used_fallback": used_fallback,
+    }
+
+
+def swings_levels(tickers: list[str]) -> list[dict]:
+    clean = [_sanitize_options_ticker(t) for t in tickers]
+    clean = [t for t in clean if t]
+    if not clean:
+        return []
+    tickers_str = ", ".join(clean)
+    user_prompt = (
+        f"Tickers: {tickers_str}. Provide JSON array exactly matching:\n"
+        '[{"ticker":"MSFT","as_of_et":"YYYY-MM-DD HH:MM ET","price":412.3,"support":398.0,"resistance":430.0,"dma20":405.2,"dma50":392.8}]\n\n'
+        "Rules:\n"
+        "- Verify each ticker’s most recent trading price from the freshest available sources.\n"
+        "- Include as_of_et for each ticker.\n"
+        "- If you cannot confidently verify price, omit that ticker from the array.\n"
+        "- support/resistance should be meaningful swing levels.\n"
+        "- dma20/dma50 are the 20/50-day moving averages.\n"
+        "- All numeric fields rounded to 1 decimal.\n"
+        "Return JSON only."
+    )
+    payload = _perplexity_json_call(
+        _SWINGS_DESK_SYSTEM_PROMPT,
+        user_prompt,
+        source="swings_desk_levels",
+        temperature=0.2,
+    )
+    if not isinstance(payload, list):
+        return []
+    levels = []
+    now_label = _options_as_of_et()
+    for item in payload:
+        if not isinstance(item, dict):
+            continue
+        ticker = _sanitize_options_ticker(item.get("ticker"))
+        price = _coerce_float(item.get("price"))
+        if not ticker or price is None:
+            continue
+        support = _coerce_float(item.get("support"))
+        resistance = _coerce_float(item.get("resistance"))
+        dma20 = _coerce_float(item.get("dma20"))
+        dma50 = _coerce_float(item.get("dma50"))
+        bounds = (price * 0.8, price * 1.2)
+        for value in (support, resistance, dma20, dma50):
+            if value is None:
+                continue
+            if not (bounds[0] <= value <= bounds[1]):
+                ticker = ""
+                break
+        if not ticker:
+            continue
+        levels.append(
+            {
+                "ticker": ticker,
+                "as_of_et": (item.get("as_of_et") or now_label).strip() or now_label,
+                "price": round(price, 1),
+                "support": support,
+                "resistance": resistance,
+                "dma20": dma20,
+                "dma50": dma50,
+            }
+        )
+    return levels
+
+
+def swings_plans(candidates: dict, levels: list[dict]) -> list[dict]:
+    if not levels:
+        return []
+    tickers = [level.get("ticker") for level in levels if level.get("ticker")]
+    tickers = [t for t in tickers if t]
+    if not tickers:
+        return []
+    levels_json = json.dumps(levels, separators=(",", ":"))
+    user_prompt = (
+        f"You are generating swing-trade plans for: {', '.join(tickers)}.\n"
+        "Use the provided verified levels data below:\n"
+        f"{levels_json}\n\n"
+        "Return JSON ONLY, one object per ticker, matching:\n"
+        "[\n"
+        "  {\n"
+        '    "ticker": "MSFT",\n'
+        '    "direction": "LONG" | "SHORT",\n'
+        '    "thesis": "Trend continuation after healthy pullback",\n'
+        '    "entry_zone": "400–405",\n'
+        '    "stop": "Below 392",\n'
+        '    "targets": ["425", "440"],\n'
+        '    "risk_reward": "1:2.5",\n'
+        '    "time_horizon": "1–3 weeks",\n'
+        '    "confirm_on_chart": ["Higher low structure","20 DMA reclaim","Volume expansion"],\n'
+        '    "avoid_if": ["Break of 50 DMA","Broad market risk-off"]\n'
+        "  }\n"
+        "]\n\n"
+        "Rules:\n"
+        "- Keep plans concise and executable.\n"
+        "- Reference the provided levels; do not invent new ones.\n"
+    )
+    payload = _perplexity_json_call(
+        _SWINGS_DESK_SYSTEM_PROMPT,
+        user_prompt,
+        source="swings_desk_plan",
+        temperature=0.2,
+    )
+    if not isinstance(payload, list):
+        return []
+    levels_map = {level["ticker"]: level for level in levels if level.get("ticker")}
+    candidate_map = {}
+    if isinstance(candidates, dict):
+        for item in candidates.get("candidates", []):
+            if isinstance(item, dict):
+                ticker = _sanitize_options_ticker(item.get("ticker"))
+                if ticker:
+                    candidate_map[ticker] = (item.get("direction") or "").upper()
+    plans = []
+    for item in payload:
+        if not isinstance(item, dict):
+            continue
+        ticker = _sanitize_options_ticker(item.get("ticker"))
+        if not ticker or ticker not in levels_map:
+            continue
+        direction = (item.get("direction") or candidate_map.get(ticker) or "").upper()
+        if direction not in {"LONG", "SHORT"}:
+            continue
+        plans.append(
+            {
+                "ticker": ticker,
+                "direction": direction,
+                "thesis": (item.get("thesis") or "").strip(),
+                "entry_zone": (item.get("entry_zone") or "").strip(),
+                "stop": (item.get("stop") or "").strip(),
+                "targets": item.get("targets") if isinstance(item.get("targets"), list) else [],
+                "risk_reward": (item.get("risk_reward") or "").strip(),
+                "time_horizon": (item.get("time_horizon") or "").strip(),
+                "confirm_on_chart": item.get("confirm_on_chart") if isinstance(item.get("confirm_on_chart"), list) else [],
+                "avoid_if": item.get("avoid_if") if isinstance(item.get("avoid_if"), list) else [],
+            }
+        )
+        if len(plans) >= DESK_CONFIGS["swing"]["ticker_count"]:
+            break
+    return plans
+
+
+def swings_watchlist_updates(watchlist: list[str]) -> dict:
+    clean = [_sanitize_options_ticker(t) for t in watchlist]
+    clean = [t for t in clean if t]
+    if not clean:
+        return {"as_of_et": _options_as_of_et(), "updates": []}
+    tickers_str = ", ".join(clean)
+    user_prompt = (
+        "Task: Provide swing-style updates for the user’s watchlist.\n\n"
+        f"Watchlist: {tickers_str}\n\n"
+        "For each ticker:\n"
+        "- Bias: Bullish, Bearish, or Neutral\n"
+        "- One key level to watch\n"
+        "- One short note (1 sentence)\n\n"
+        "Return JSON only:\n"
+        "{\n"
+        '  "as_of_et": "YYYY-MM-DD HH:MM ET",\n'
+        '  "updates": [\n'
+        '    {\n'
+        '      "ticker": "AAPL",\n'
+        '      "bias": "BULLISH" | "BEARISH" | "NEUTRAL",\n'
+        '      "key_level": "195 support",\n'
+        '      "note": "Holding above rising support.",\n'
+        '      "confidence": 0.62\n'
+        "    }\n"
+        "  ]\n"
+        "}\n"
+    )
+    payload = _perplexity_json_call(
+        _SWINGS_DESK_SYSTEM_PROMPT,
+        user_prompt,
+        source="swings_desk_watchlist_updates",
+        temperature=0.2,
+    )
+    if not isinstance(payload, dict):
+        if _ai_logging_enabled():
+            _ai_log_info("swings watchlist payload invalid type=%s", type(payload).__name__)
+        return {"as_of_et": _options_as_of_et(), "updates": []}
+    if "updates" not in payload:
+        if all(key in payload for key in ("ticker", "bias", "key_level", "note")):
+            payload = {
+                "as_of_et": payload.get("as_of_et") or _options_as_of_et(),
+                "updates": [payload],
+            }
+    updates = payload.get("updates") if isinstance(payload.get("updates"), list) else []
+    if _ai_logging_enabled():
+        _ai_log_info(
+            "swings watchlist raw counts updates=%s keys=%s",
+            len(updates),
+            sorted(payload.keys()),
+        )
+    used_watchlist = {t for t in clean}
+    filtered_updates = []
+    update_rejects = {"not_dict": 0, "bad_ticker": 0, "bad_bias": 0, "not_in_watchlist": 0}
+    for item in updates:
+        if not isinstance(item, dict):
+            update_rejects["not_dict"] += 1
+            continue
+        ticker = _sanitize_options_ticker(item.get("ticker"))
+        bias = (item.get("bias") or "").upper().strip()
+        if not ticker or bias not in {"BULLISH", "BEARISH", "NEUTRAL"}:
+            if not ticker:
+                update_rejects["bad_ticker"] += 1
+            else:
+                update_rejects["bad_bias"] += 1
+            continue
+        if ticker not in used_watchlist:
+            update_rejects["not_in_watchlist"] += 1
+            continue
+        filtered_updates.append(
+            {
+                "ticker": ticker,
+                "bias": bias,
+                "key_level": (item.get("key_level") or "").strip(),
+                "note": (item.get("note") or "").strip(),
+                "confidence": _coerce_confidence(item.get("confidence")),
+            }
+        )
+    if _ai_logging_enabled():
+        _ai_log_info(
+            "swings watchlist filtered updates=%s update_rejects=%s",
+            len(filtered_updates),
+            update_rejects,
+        )
+    return {
+        "as_of_et": (payload.get("as_of_et") or _options_as_of_et()).strip(),
+        "updates": filtered_updates,
+    }
+
+def swings_ai_suggestions(exclude: list[str] | None = None) -> dict:
+    exclude = exclude or []
+    clean_exclude = [_sanitize_options_ticker(t) for t in exclude]
+    clean_exclude = [t for t in clean_exclude if t]
+    exclude_line = ", ".join(clean_exclude) if clean_exclude else "none"
+    user_prompt = (
+        "Task: Suggest up to 3 new swing-trade ideas (2 days–4 weeks) NOT on the user’s watchlist.\n\n"
+        f"Exclude tickers: {exclude_line}\n\n"
+        "Criteria:\n"
+        "- Liquid U.S. equities or ETFs\n"
+        "- Clear risk definition\n"
+        "- Avoid hype or intraday language\n\n"
+        "Return JSON only:\n"
+        "{\n"
+        '  "as_of_et": "YYYY-MM-DD HH:MM ET",\n'
+        '  "items": [\n'
+        '    {\n'
+        '      "ticker": "MSFT",\n'
+        '      "direction": "LONG" | "SHORT",\n'
+        '      "entry_zone": "400–405",\n'
+        '      "stop": "Below 392",\n'
+        '      "targets": ["425", "440"],\n'
+        '      "thesis": "Trend continuation after pullback.",\n'
+        '      "time_horizon": "1–3 weeks",\n'
+        '      "confidence": 0.68\n'
+        "    }\n"
+        "  ]\n"
+        "}\n\n"
+        "If no good ideas exist, return items: []."
+    )
+    payload = _perplexity_json_call(
+        _SWINGS_DESK_SYSTEM_PROMPT,
+        user_prompt,
+        source="swings_desk_ai_suggestions",
+        temperature=0.2,
+    )
+    if not isinstance(payload, dict):
+        if _ai_logging_enabled():
+            _ai_log_info("swings suggestions payload invalid type=%s", type(payload).__name__)
+        return {"as_of_et": _options_as_of_et(), "items": []}
+    items = payload.get("items") if isinstance(payload.get("items"), list) else []
+    if _ai_logging_enabled():
+        _ai_log_info(
+            "swings suggestions raw count=%s keys=%s",
+            len(items),
+            sorted(payload.keys()),
+        )
+    filtered = []
+    reject_reasons = {"not_dict": 0, "bad_ticker": 0, "bad_direction": 0, "excluded": 0}
+    for item in items:
+        if not isinstance(item, dict):
+            reject_reasons["not_dict"] += 1
+            continue
+        ticker = _sanitize_options_ticker(item.get("ticker"))
+        direction = (item.get("direction") or "").upper().strip()
+        if not ticker or direction not in {"LONG", "SHORT"}:
+            if not ticker:
+                reject_reasons["bad_ticker"] += 1
+            else:
+                reject_reasons["bad_direction"] += 1
+            continue
+        if ticker in clean_exclude:
+            reject_reasons["excluded"] += 1
+            continue
+        filtered.append(
+            {
+                "ticker": ticker,
+                "direction": direction,
+                "entry_zone": (item.get("entry_zone") or "").strip(),
+                "stop": (item.get("stop") or "").strip(),
+                "targets": item.get("targets") if isinstance(item.get("targets"), list) else [],
+                "thesis": (item.get("thesis") or "").strip(),
+                "time_horizon": (item.get("time_horizon") or "").strip(),
+                "confidence": _coerce_confidence(item.get("confidence")),
+            }
+        )
+        if len(filtered) >= 3:
+            break
+    if _ai_logging_enabled():
+        _ai_log_info(
+            "swings suggestions filtered count=%s rejects=%s",
+            len(filtered),
+            reject_reasons,
+        )
+    return {
+        "as_of_et": (payload.get("as_of_et") or _options_as_of_et()).strip(),
+        "items": filtered,
+    }
+
+
+def swings_desk_snapshot(force: bool = False, watchlist: list[str] | None = None) -> dict:
+    watchlist_key = ",".join(_sanitize_options_ticker(t) for t in (watchlist or []) if _sanitize_options_ticker(t))
+    cache_key = f"swings_overview_v1:{watchlist_key or 'none'}"
+    now = time.time()
+    ttl = _env_int("SWING_DESK_CACHE", DESK_CONFIGS["swing"]["cache_ttl"])
+    cached = _SWINGS_DESK_V1_CACHE.get(cache_key)
+    if not force and ttl > 0 and cached and (now - cached[0]) < ttl:
+        return cached[1]
+    if not _sonar_configured_for_wealth():
+        if _ai_logging_enabled():
+            _ai_log_info("swings desk skipped: sonar not configured")
+        return {
+            "as_of_et": _options_as_of_et(),
+            "watchlist_updates": [],
+            "ai_suggestions": [],
+        }
+    watchlist_updates = {}
+    if watchlist:
+        watch_key = ",".join(_sanitize_options_ticker(t) for t in watchlist if _sanitize_options_ticker(t))
+        cached_watch = _SWINGS_WATCHLIST_CACHE.get(watch_key)
+        if not force and ttl > 0 and cached_watch and (now - cached_watch[0]) < ttl:
+            watchlist_updates = cached_watch[1]
+        else:
+            watchlist_updates = swings_watchlist_updates(watchlist)
+            if ttl > 0:
+                _SWINGS_WATCHLIST_CACHE[watch_key] = (now, watchlist_updates)
+        if _ai_logging_enabled():
+            _ai_log_info(
+                "swings watchlist updates=%s",
+                len(watchlist_updates.get("updates") or []),
+            )
+    suggestions = swings_ai_suggestions(exclude=watchlist or [])
+    if _ai_logging_enabled():
+        _ai_log_info(
+            "swings ai suggestions=%s",
+            len(suggestions.get("items") or []),
+        )
+    as_of = suggestions.get("as_of_et") or watchlist_updates.get("as_of_et") or _options_as_of_et()
+    payload = {
+        "as_of_et": as_of,
+        "watchlist_updates": watchlist_updates.get("updates") or [],
+        "ai_suggestions": suggestions.get("items") or [],
+    }
+    if ttl > 0:
+        _SWINGS_DESK_V1_CACHE[cache_key] = (now, payload)
+    return payload
+
+
+def investments_desk_snapshot(
+    force: bool = False,
+    watchlist: list[str] | None = None,
+    portfolio_capital: float | None = None,
+    risk_appetite: str | None = None,
+    wealth_profile: str | None = None,
+) -> dict:
+    holdings = watchlist or []
+    holdings_clean = [_sanitize_options_ticker(t) for t in holdings]
+    holdings_clean = [t for t in holdings_clean if t]
+    holdings_str = ", ".join(holdings_clean) if holdings_clean else "none"
+    cap_key = f"{round(portfolio_capital, 2)}" if isinstance(portfolio_capital, (int, float)) else "none"
+    risk_key = (risk_appetite or "none").strip().lower() or "none"
+    profile_key = (wealth_profile or "foundation").strip().lower() or "foundation"
+    cache_key = f"investments_overview_v2:{profile_key}:{holdings_str or 'none'}:{cap_key}:{risk_key}"
+    if _ai_logging_enabled():
+        _ai_log_info(
+            "investments desk request profile=%s holdings=%s capital=%s risk=%s cache_key=%s",
+            profile_key,
+            holdings_str,
+            cap_key,
+            risk_key,
+            cache_key,
+        )
+    now = time.time()
+    ttl = _env_int("INVESTMENT_DESK_CACHE", DESK_CONFIGS["long"]["cache_ttl"])
+    cached = _INVESTMENTS_DESK_V1_CACHE.get(cache_key)
+    if not force and ttl > 0 and cached and (now - cached[0]) < ttl:
+        return dict(cached[1])
+
+    def _minimal_snapshot() -> dict:
+        return {
+            "as_of_et": datetime.now(ET_ZONE).strftime("%Y-%m-%d"),
+            "market_snapshot": {
+                "regime": "Neutral",
+                "macro_bullets": ["Mixed signals; prioritize diversification"],
+                "notes": "Conservative summary without specific numbers.",
+            },
+            "holdings": [],
+            "allocation": {
+                "biases": [
+                    {"asset": "US Equities", "bias": "Neutral"},
+                    {"asset": "International", "bias": "Neutral"},
+                    {"asset": "Bonds", "bias": "Neutral"},
+                    {"asset": "Cash", "bias": "Moderate"},
+                ],
+                "rationale": "If live macro context cannot be verified, default to diversified neutrality and focus on risk control.",
+            },
+        }
+
+    if not _sonar_configured_for_wealth():
+        if _ai_logging_enabled():
+            _ai_log_info("investments desk skipped: sonar not configured")
+        return _minimal_snapshot()
+
+    context_bits = [f"User holdings: {holdings_str}"]
+    if portfolio_capital:
+        context_bits.append(f"Portfolio capital: ${portfolio_capital:,.0f}")
+    if risk_appetite:
+        context_bits.append(f"Risk/goal: {risk_appetite}")
+    user_prompt = (
+        "\n".join(context_bits)
+        + "\n\n"
+        "Tasks:\n"
+        "1) Summarize market regime.\n"
+        "2) Provide allocation guidance.\n"
+        "3) For each holding, recommend an action (hold, trim, rebalance, etc.) with rationale.\n\n"
+        "Return JSON only matching:\n"
+        "{\n"
+        '  "as_of_et": "YYYY-MM-DD",\n'
+        '  "sections": {\n'
+        '    "market_snapshot": {\n'
+        '      "enabled": true,\n'
+        '      "regime": "Risk-on" | "Neutral" | "Risk-off",\n'
+        '      "macro_bullets": ["Rates", "Inflation", "Earnings"],\n'
+        '      "notes": "Short paragraph"\n'
+        "    },\n"
+        '    "holdings": {\n'
+        '      "enabled": true,\n'
+        '      "items": [\n'
+        '        {\n'
+        '          "ticker": "AAPL",\n'
+        '          "action": "HOLD" | "ADD_SLOWLY" | "TRIM" | "REBALANCE" | "WATCH",\n'
+        '          "reason": "1–2 sentences",\n'
+        '          "risk_note": "1 short sentence",\n'
+        '          "confidence": 0.64\n'
+        "        }\n"
+        "      ]\n"
+        "    },\n"
+        '    "allocation": {\n'
+        '      "enabled": true,\n'
+        '      "biases": [\n'
+        '        {"asset":"US Equities","bias":"Neutral"},\n'
+        '        {"asset":"International","bias":"Neutral"},\n'
+        '        {"asset":"Bonds","bias":"Overweight"},\n'
+        '        {"asset":"Cash","bias":"Neutral"}\n'
+        "      ],\n"
+        '      "rationale": "1–2 sentences"\n'
+        "    }\n"
+        "  }\n"
+        "}"
+    )
+
+    payload = _perplexity_json_call(
+        _INVESTMENTS_DESK_SYSTEM_PROMPT,
+        user_prompt,
+        source="investments_desk_overview",
+        temperature=DESK_CONFIGS["long"]["temperature"],
+        skip_repair_if_keys={"sections", "market_snapshot", "regime", "macro_bullets", "notes", "enabled"},
+    )
+    if not isinstance(payload, dict):
+        if _ai_logging_enabled():
+            _ai_log_info("investments payload invalid type=%s", type(payload).__name__)
+        payload = {}
+
+    raw_top_keys = list(payload.keys()) if isinstance(payload, dict) else []
+    has_sections = isinstance(payload.get("sections"), dict) if isinstance(payload, dict) else False
+    holdings_input_count = len(holdings_clean)
+    holdings_updates = []
+    allocation_section = {}
+    market_snapshot = {}
+    sections = {}
+    as_of_et = payload.get("as_of_et") if isinstance(payload, dict) else None
+    repair_attempted = False
+
+    if isinstance(payload, dict) and isinstance(payload.get("sections"), dict):
+        sections = payload.get("sections") or {}
+    else:
+        market_snapshot = payload.get("market_snapshot")
+        if not isinstance(market_snapshot, dict) and isinstance(payload, dict):
+            if any(key in payload for key in ("regime", "macro_bullets", "notes", "enabled")):
+                market_snapshot = payload
+        if isinstance(payload.get("allocation"), dict):
+            allocation_section = payload.get("allocation") or {}
+        if isinstance(payload.get("holdings_updates"), list):
+            holdings_updates = payload.get("holdings_updates") or []
+        elif isinstance(payload.get("holdings"), dict) and isinstance(payload.get("holdings", {}).get("items"), list):
+            holdings_updates = payload.get("holdings", {}).get("items") or []
+        elif isinstance(payload.get("items"), list):
+            holdings_updates = payload.get("items") or []
+        sections = {
+            "market_snapshot": market_snapshot or {},
+            "holdings": {"items": holdings_updates},
+            "allocation": allocation_section or {},
+        }
+
+    if holdings_clean and not holdings_updates:
+        repair_attempted = True
+        repair_user = (
+            f"You returned zero holdings updates. Holdings are: {holdings_str}.\n\n"
+            "Return JSON ONLY with:\n"
+            "{\n"
+            '  "as_of_et": "YYYY-MM-DD",\n'
+            '  "holdings_updates": [\n'
+            "    {\n"
+            '      "ticker": "AAPL",\n'
+            '      "action": "HOLD" | "ADD_SLOWLY" | "TRIM" | "REBALANCE" | "WATCH",\n'
+            '      "reason": "1–2 sentences",\n'
+            '      "risk_note": "1 short sentence",\n'
+            '      "confidence": 0.64\n'
+            "    }\n"
+            "  ]\n"
+            "}"
+        )
+        repair_payload = _perplexity_json_call(
+            _INVESTMENTS_DESK_SYSTEM_PROMPT,
+            repair_user,
+            source="investments_desk_holdings_repair",
+            temperature=DESK_CONFIGS["long"]["temperature"],
+            skip_repair_if_keys={"ticker", "action", "reason", "risk_note", "confidence"},
+        )
+        if isinstance(repair_payload, dict):
+            if not as_of_et:
+                as_of_et = repair_payload.get("as_of_et")
+            if isinstance(repair_payload.get("holdings_updates"), list):
+                holdings_updates = repair_payload.get("holdings_updates") or []
+            elif isinstance(repair_payload.get("items"), list):
+                holdings_updates = repair_payload.get("items") or []
+            elif isinstance(repair_payload.get("holdings"), dict) and isinstance(repair_payload.get("holdings", {}).get("items"), list):
+                holdings_updates = repair_payload.get("holdings", {}).get("items") or []
+            elif repair_payload.get("ticker"):
+                holdings_updates = [repair_payload]
+        if isinstance(sections.get("holdings"), dict):
+            sections["holdings"]["items"] = holdings_updates
+
+    if _ai_logging_enabled():
+        _ai_log_info(
+            "investments normalize raw_top_keys=%s has_sections=%s holdings_input_count=%s holdings_updates_count=%s repair_attempted=%s",
+            raw_top_keys,
+            has_sections,
+            holdings_input_count,
+            len(holdings_updates),
+            repair_attempted,
+        )
+        _ai_log_info(
+            "investments sections keys=%s market_type=%s holdings_type=%s allocation_type=%s",
+            list(sections.keys()) if isinstance(sections, dict) else [],
+            type(sections.get("market_snapshot")).__name__,
+            type(sections.get("holdings")).__name__,
+            type(sections.get("allocation")).__name__,
+        )
+
+    market_snapshot = sections.get("market_snapshot") if isinstance(sections.get("market_snapshot"), dict) else {}
+    holdings_section = sections.get("holdings") if isinstance(sections.get("holdings"), dict) else {}
+    allocation_section = sections.get("allocation") if isinstance(sections.get("allocation"), dict) else {}
+
+    macro_bullets = market_snapshot.get("macro_bullets")
+    if not isinstance(macro_bullets, list):
+        if isinstance(macro_bullets, str):
+            macro_bullets = [item.strip(" -•") for item in re.split(r"[;\n]+", macro_bullets) if item.strip()]
+        else:
+            macro_bullets = []
+    if not macro_bullets and isinstance(market_snapshot.get("macro_drivers"), list):
+        macro_bullets = market_snapshot.get("macro_drivers") or []
+    if _ai_logging_enabled():
+        _ai_log_info(
+            "investments market_snapshot keys=%s macro_bullets=%s",
+            list(market_snapshot.keys()) if isinstance(market_snapshot, dict) else [],
+            len(macro_bullets),
+        )
+    items = holdings_section.get("items") if isinstance(holdings_section.get("items"), list) else []
+    filtered_items = []
+    item_rejects = {"not_dict": 0, "bad_ticker": 0, "bad_action": 0, "not_in_holdings": 0}
+    holdings_set = set(holdings_clean)
+    for item in items:
+        if not isinstance(item, dict):
+            item_rejects["not_dict"] += 1
+            continue
+        ticker = _sanitize_options_ticker(item.get("ticker"))
+        action = (item.get("action") or "").upper().strip()
+        if not ticker or action not in {"HOLD", "ADD_SLOWLY", "TRIM", "REBALANCE", "WATCH"}:
+            if not ticker:
+                item_rejects["bad_ticker"] += 1
+            else:
+                item_rejects["bad_action"] += 1
+            continue
+        if holdings_set and ticker not in holdings_set:
+            item_rejects["not_in_holdings"] += 1
+            continue
+        filtered_items.append(
+            {
+                "ticker": ticker,
+                "action": action,
+                "reason": (item.get("reason") or "").strip(),
+                "risk_note": (item.get("risk_note") or "").strip(),
+                "confidence": _coerce_confidence(item.get("confidence")),
+            }
+        )
+        if len(filtered_items) >= DESK_CONFIGS["long"]["ticker_count"]:
+            break
+    biases = allocation_section.get("biases") if isinstance(allocation_section.get("biases"), list) else []
+    if not biases and isinstance(allocation_section.get("allocation"), list):
+        biases = allocation_section.get("allocation") or []
+    filtered_biases = []
+    for item in biases:
+        if not isinstance(item, dict):
+            continue
+        asset = (item.get("asset") or "").strip()
+        bias = (item.get("bias") or "").strip()
+        if not asset or not bias:
+            continue
+        filtered_biases.append({"asset": asset, "bias": bias})
+    if _ai_logging_enabled():
+        _ai_log_info(
+            "investments allocation biases=%s rationale_present=%s",
+            len(filtered_biases),
+            bool(allocation_section.get("rationale")),
+        )
+
+    result = {
+        "as_of_et": (as_of_et or datetime.now(ET_ZONE).strftime("%Y-%m-%d")).strip(),
+        "market_snapshot": {
+            "regime": (market_snapshot.get("regime") or "Neutral").strip(),
+            "macro_bullets": macro_bullets[:3],
+            "notes": (market_snapshot.get("notes") or "").strip(),
+        },
+        "holdings": filtered_items,
+        "allocation": {
+            "biases": filtered_biases[:4],
+            "rationale": (allocation_section.get("rationale") or "").strip(),
+        },
+    }
+    profile = (wealth_profile or "foundation").strip().lower()
+    if profile == "foundation":
+        disclosures = notable_disclosures(limit=5)
+        if disclosures.get("enabled"):
+            result["notable_disclosures"] = {
+                "enabled": True,
+                "as_of_et": result.get("as_of_et"),
+                "items": disclosures.get("items", [])[:5],
+            }
+    if _ai_logging_enabled():
+        _ai_log_info(
+            "investments parsed holdings=%s rejects=%s macro_bullets=%s biases=%s market_keys=%s allocation_keys=%s",
+            len(filtered_items),
+            item_rejects,
+            len(result["market_snapshot"].get("macro_bullets") or []),
+            len(result["allocation"].get("biases") or []),
+            sorted(market_snapshot.keys()) if isinstance(market_snapshot, dict) else type(market_snapshot).__name__,
+            sorted(allocation_section.keys()) if isinstance(allocation_section, dict) else type(allocation_section).__name__,
+        )
+    if ttl > 0:
+        _INVESTMENTS_DESK_V1_CACHE[cache_key] = (now, result)
+    return result
+
 def _watchlist_cache_key(mode: str, base_tickers: List[str]) -> str:
     normalized = ",".join(_focus_list(base_tickers, limit=8, default=["SPY", "QQQ"]))
     return f"{mode}:{normalized}"
@@ -617,14 +2137,7 @@ def _perplexity_watchlist(mode: str, base_tickers: List[str], request_id: str | 
         return None
     model = _perplexity_default_model()
     focus = ", ".join(_focus_list(base_tickers, limit=8, default=["SPY", "QQQ"]))
-    if mode == "options":
-        count = DESK_CONFIGS["options"]["ticker_count"]
-        ask = (
-            f"Return {count} comma-separated tickers with the best 0DTE options potential today. "
-            "Favor exceptional liquidity, strong intraday momentum/volatility, and reliable options chains. "
-            "Include SPY/QQQ only if they are top setups."
-        )
-    elif mode == "swing":
+    if mode == "swing":
         count = DESK_CONFIGS["swing"]["ticker_count"]
         ask = (
             f"Return {count} comma-separated tickers for multi-day swing trades using verified price/volume data from today. "
@@ -657,14 +2170,7 @@ def _perplexity_watchlist_with_rationale(mode: str, base_tickers: List[str], req
         return None
     model = _perplexity_default_model()
     focus = ", ".join(_focus_list(base_tickers, limit=8, default=["SPY", "QQQ"]))
-    if mode == "options":
-        count = DESK_CONFIGS["options"]["ticker_count"]
-        ask = (
-            f"Return {count} tickers with the best 0DTE options potential today, with a 1-line reason each. "
-            "Favor exceptional liquidity, strong intraday momentum/volatility, and reliable options chains. "
-            "Include SPY/QQQ only if they are top setups."
-        )
-    elif mode == "swing":
+    if mode == "swing":
         count = DESK_CONFIGS["swing"]["ticker_count"]
         ask = (
             f"Return {count} tickers for multi-day swing trades with a 1-line reason each. "
@@ -734,6 +2240,16 @@ _TICKER_STOPWORDS = {
     "NO",
     "NONE",
     "NA",
+    "AS",
+    "OF",
+    "AM",
+    "PM",
+    "ET",
+    "EST",
+    "EDT",
+    "NOW",
+    "LIVE",
+    "DATA",
 }
 
 
@@ -803,15 +2319,55 @@ def _parse_watchlist_rationale(raw: str, size: int) -> Tuple[List[str], List[dic
 def _parse_ticker_list(raw: str, size: int) -> list[str]:
     if not raw:
         return []
-    text = str(raw).replace("\n", " ").replace(";", ",")
-    items = re.split(r"[,\s]+", text)
+    cleaned = str(raw).strip()
+    if cleaned.startswith("```"):
+        cleaned = cleaned.strip("`")
+        if cleaned.lower().startswith("json"):
+            cleaned = cleaned[4:]
+        cleaned = cleaned.strip()
+    try:
+        data = json.loads(cleaned)
+    except Exception:
+        data = None
+    items = []
+    if isinstance(data, dict):
+        if isinstance(data.get("tickers"), list):
+            items = data["tickers"]
+        elif isinstance(data.get("items"), list):
+            items = data["items"]
+        elif isinstance(data.get("suggestions"), list):
+            items = data["suggestions"]
+        elif isinstance(data.get("holdings_updates"), list):
+            items = data["holdings_updates"]
+        else:
+            items = list(data.values())
+    elif isinstance(data, list):
+        items = data
     tickers = []
-    for item in items:
-        if not item:
-            continue
-        symbol = _sanitize_ticker(item)
-        if symbol:
-            tickers.append(symbol)
+    if items:
+        for item in items:
+            symbol = ""
+            if isinstance(item, str):
+                symbol = item
+            elif isinstance(item, dict):
+                symbol = item.get("ticker") or item.get("symbol") or item.get("name") or ""
+                if not symbol and len(item) == 1:
+                    key, _ = next(iter(item.items()))
+                    symbol = key
+            symbol = _sanitize_ticker(symbol)
+            if symbol:
+                tickers.append(symbol)
+            if len(tickers) >= size:
+                break
+    else:
+        text = cleaned.replace("\n", " ").replace(";", ",")
+        items = re.split(r"[,\s]+", text)
+        for item in items:
+            if not item or len(item) < 2:
+                continue
+            symbol = _sanitize_ticker(item)
+            if symbol:
+                tickers.append(symbol)
     deduped = []
     for ticker in tickers:
         if ticker and ticker not in deduped:
@@ -837,10 +2393,7 @@ def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_ratio
         return cached[1]
     started = time.monotonic()
     if with_rationale:
-        if mode == "options":
-            config = DESK_CONFIGS["options"]
-        else:
-            config = DESK_CONFIGS["swing" if mode == "swing" else "long"]
+        config = DESK_CONFIGS["swing" if mode == "swing" else "long"]
         count = config["ticker_count"]
         raw = _perplexity_watchlist_with_rationale(mode, base_tickers, request_id=req_id)
         tickers, rationale = _parse_watchlist_rationale(raw or "", count)
@@ -890,16 +2443,7 @@ def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_ratio
             "Keep it tight, diversified, and realistic for the described time horizon. "
             "Favor names with current momentum/liquidity; drop weaker names if better risk-adjusted options exist."
         )
-        if mode == "options":
-            config = DESK_CONFIGS["options"]
-            count = config["ticker_count"]
-            user = (
-                f"Return {count} tickers (comma separated, no prose) for 0DTE options setups today. "
-                "Favor the most liquid, high-momentum names with strong intraday volatility and reliable options chains. "
-                "Include SPY/QQQ only if they are true top setups. "
-                f"Start from the base list ({focus}) but replace weaker names with stronger 0DTE candidates."
-            )
-        elif mode == "swing":
+        if mode == "swing":
             config = DESK_CONFIGS["swing"]
             count = config["ticker_count"]
             user = (
@@ -948,17 +2492,114 @@ def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_ratio
         _ai_log_info("watchlist duration_ms=%s mode=%s req_id=%s", duration_ms, mode, req_id)
     return suggestion
 
-def generate_workout(goal: str, level: str, minutes: int = 30) -> str:
-    system = "You are a certified trainer creating safe, efficient workouts."
+def generate_workout(goal: str, level: str, minutes: int = 30) -> dict:
+    fitness_level = (level or "mid").strip().lower()
+    level_map = {"low": "LOW", "beginner": "LOW", "mid": "MID", "intermediate": "MID", "high": "HIGH", "advanced": "HIGH"}
+    level_label = level_map.get(fitness_level, "MID")
     duration = max(int(minutes or 30), 5)
-    equipment_note = "Use bodyweight only; no equipment." if duration <= 15 else "Allow light equipment (bands/dumbbells)."
-    user = (
-        f"Create a {duration}-minute workout for goal={goal}, level={level}. "
-        f"{equipment_note} "
-        "Format as 6-9 concise lines with short section labels (Warmup, Main, Finisher, Cooldown). "
-        "Use lightweight emoji for visual cues and keep it crisp."
+    time_label = "30+ min" if duration >= 30 else "15 min" if duration >= 15 else "5 min"
+    system = (
+        "You create short, realistic daily workout plans for everyday people.\n\n"
+        "Audience:\n"
+        "- All ages\n"
+        "- Beginners welcome\n"
+        "- Busy professionals and non-gym users included\n\n"
+        "Fitness level interpretation (IMPORTANT):\n"
+        "- LOW:\n"
+        "  - May include older adults\n"
+        "  - May include users with low strength, low balance, or limited mobility\n"
+        "  - Assume chair-based or supported movements are preferred\n"
+        "  - Avoid floor work, fast transitions, jumping, or complex coordination\n"
+        "- MID:\n"
+        "  - Generally healthy adults\n"
+        "  - Can perform basic bodyweight movements comfortably\n"
+        "  - Moderate pace and volume\n"
+        "- HIGH:\n"
+        "  - Strong, experienced, or athletic users\n"
+        "  - Can tolerate high intensity and volume\n\n"
+        "Core rules:\n"
+        "- The workout MUST fit the user’s available time exactly.\n"
+        "- Do NOT assume gym access unless time_to_train is \"30+ min\".\n"
+        "- For 5 min and 15 min workouts:\n"
+        "  - Assume no equipment\n"
+        "  - Assume home or desk environment\n"
+        "- For 30+ min workouts:\n"
+        "  - Equipment is allowed but not required\n"
+        "- Safety and accessibility come first.\n\n"
+        "Tone rules:\n"
+        "- Encouraging, calm, practical\n"
+        "- No hype, no bootcamp language\n"
+        "- No emojis overload\n"
+        "- No shaming or pressure\n\n"
+        "Content rules:\n"
+        "- No medical claims\n"
+        "- No extreme intensity\n"
+        "- No advanced jargon\n"
+        "- No unnecessary volume\n\n"
+        "Structure rules:\n"
+        "- Be concise\n"
+        "- Use simple sections\n"
+        "- Avoid long paragraphs"
     )
-    return health_complete(system, user, source="health_workout")
+    user = (
+        "Create “Today’s Workout” based on the following inputs.\n\n"
+        "Inputs:\n"
+        f"- fitness_level: {level_label}\n"
+        f"- time_to_train: {time_label}\n\n"
+        "Workout intent:\n"
+        "- This is a realistic plan for today, not a training program.\n"
+        "- The goal is consistency, movement, and feeling better after.\n\n"
+        "Requirements:\n"
+        "1) Match the workout strictly to the available time.\n"
+        "2) Scale intensity based on fitness level, not complexity.\n"
+        "3) Use NO EQUIPMENT for 5 min and 15 min workouts.\n"
+        "4) Allow equipment only if time_to_train is 30+ min.\n"
+        "5) Include:\n"
+        "   - A short warmup (or note if skipped due to time)\n"
+        "   - A main workout\n"
+        "   - A brief cooldown or stretch (even 30s is fine)\n"
+        "6) Keep instructions simple and friendly.\n"
+        "7) Avoid emojis unless they add clarity (max 2).\n\n"
+        "Output valid JSON ONLY in this format:\n\n"
+        "{\n"
+        '  "title": "Today\'s Workout",\n'
+        '  "subtitle": "One-line encouragement",\n'
+        '  "total_time": "",\n'
+        '  "sections": [\n'
+        "    {\n"
+        '      "name": "Warmup",\n'
+        '      "duration": "",\n'
+        '      "instructions": ""\n'
+        "    },\n"
+        "    {\n"
+        '      "name": "Main",\n'
+        '      "duration": "",\n'
+        '      "instructions": ""\n'
+        "    },\n"
+        "    {\n"
+        '      "name": "Cooldown",\n'
+        '      "duration": "",\n'
+        '      "instructions": ""\n'
+        "    }\n"
+        "  ],\n"
+        '  "notes": "Optional short reassurance or modification tip"\n'
+        "}"
+    )
+    raw = health_complete(system, user, source="health_workout")
+    parsed = _extract_structured_json_block(_clean_json_text(raw))
+    if isinstance(parsed, dict):
+        return parsed
+    return {
+        "title": "Today's Workout",
+        "subtitle": "Keep it simple and steady.",
+        "total_time": time_label,
+        "sections": [
+            {"name": "Warmup", "duration": "1 min", "instructions": "Easy joint circles and a gentle walk in place."},
+            {"name": "Main", "duration": time_label, "instructions": "Choose 2–3 movements you can do comfortably and repeat slowly."},
+            {"name": "Cooldown", "duration": "1 min", "instructions": "Slow breathing and a light stretch."},
+        ],
+        "notes": "Adjust pace to stay comfortable.",
+    }
 
 def analyze_meal(description: str, photo: Optional[bytes] = None, photo_mime: Optional[str] = None) -> str:
     system = "Estimate macros (protein, carbs, fats) and calories."
@@ -1014,72 +2655,6 @@ def analyze_macro_photo(goal: str, weight_lbs: float, photo: Optional[bytes], ph
         print(f"[macro-photo-error] goal={goal} weight={weight_lbs} error={e}")
         return None
 
-_MARKET_TONE_CACHE: dict[str, tuple[float, str]] = {}
-_OPTIONS_DESK_CACHE: dict[str, tuple[float, dict]] = {}
-_OPTIONS_DESK_LAST_GOOD: dict[str, dict] = {}
-_LEVELS_CACHE: dict[str, tuple[float, list]] = {}
-_LEVELS_LAST_GOOD: dict[str, list] = {}
-
-def _tone_cache_key(tickers: List[str]) -> str:
-    cleaned: list[str] = []
-    for symbol in tickers[:12]:
-        token = (symbol or "").strip().upper()
-        if token and token not in cleaned:
-            cleaned.append(token)
-    if not cleaned:
-        cleaned = ["SPY", "QQQ"]
-    return ",".join(cleaned)
-
-def _perplexity_market_tone(tickers: List[str]) -> str:
-    if not _sonar_configured_for_wealth():
-        return ""
-    configured_model = _perplexity_default_model()
-    focus = ", ".join(tickers[:8]) or "SPX, QQQ"
-    system = (
-        "You are an intraday U.S. equities strategist. "
-        "Blend real-time flows, news, and macro catalysts into a tight desk read."
-    )
-    user = (
-        f"Watchlist: {focus}. Write EXACTLY two sentences under 70 words total with no bracketed citations. "
-        "Sentence 1 = describe S&P 500 / Nasdaq direction and the catalysts or tickers driving it right now. "
-        "Sentence 2 = spell out one opportunity or risk, calling out the tickers or sectors to watch."
-    )
-    messages = [
-        {"role": "system", "content": system},
-        {"role": "user", "content": user},
-    ]
-    return _perplexity_chat(messages, model=configured_model, temperature=0.25, source="wealth_market_tone")
-
-def _openai_market_tone(tickers: List[str]) -> str:
-    focus = ", ".join(tickers)
-    system = (
-        "You are an equity desk strategist writing a quick tape read. "
-        "Write 2 tight sentences separated by a newline. "
-        "Line 1 = overall tone + catalysts. Line 2 = actionable takeaway for active investors."
-    )
-    user = f"Symbols: {focus}. Deliver the tape read."
-    return complete(system, user, temperature=0.2, source="wealth_market_tone_openai")
-
-def summarize_market_sentiment(tickers: List[str], cache_ttl: int | None = None) -> str:
-    key = _tone_cache_key(tickers)
-    now = time.time()
-    cached = _MARKET_TONE_CACHE.get(key)
-    effective_ttl = _options_cache_ttl_default() if cache_ttl is None else cache_ttl
-    if effective_ttl > 0 and cached and (now - cached[0]) < effective_ttl:
-        return cached[1]
-    summary = ""
-    try:
-        summary = _perplexity_market_tone(tickers)
-    except Exception as exc:
-        logger.warning("perplexity tone summary failed: %s", exc)
-        summary = ""
-    if not summary:
-        logger.warning("sonar fallback source=wealth_market_tone reason=empty_summary")
-        summary = _openai_market_tone(tickers)
-    if effective_ttl > 0:
-        _MARKET_TONE_CACHE[key] = (now, summary)
-    return summary
-
 def _clean_json_text(raw: str) -> str:
     if not raw:
         return ""
@@ -1097,6 +2672,17 @@ def _extract_structured_json_block(text: str):
     if not text:
         return None
     decoder = json.JSONDecoder()
+    first_idx = None
+    for idx, char in enumerate(text):
+        if char in "{[":
+            first_idx = idx
+            break
+    if first_idx is not None:
+        try:
+            data, _ = decoder.raw_decode(text[first_idx:])
+            return data
+        except ValueError:
+            pass
     for idx, char in enumerate(text):
         if char in "{[":
             snippet = text[idx:]
@@ -1112,6 +2698,43 @@ def _extract_structured_json_block(text: str):
                 return ast.literal_eval(snippet)
             except Exception:
                 continue
+    return None
+
+
+def _extract_json_with_keys(text: str, keys: set[str]):
+    if not text:
+        return None
+    decoder = json.JSONDecoder()
+    for idx, char in enumerate(text):
+        if char not in "{[":
+            continue
+        snippet = text[idx:]
+        try:
+            data, _ = decoder.raw_decode(snippet)
+        except ValueError:
+            continue
+        if isinstance(data, dict) and any(key in data for key in keys):
+            return data
+    return None
+
+
+def _extract_json_around_key(text: str, key: str):
+    if not text or not key:
+        return None
+    target = f'"{key}"'
+    idx = text.find(target)
+    if idx == -1:
+        return None
+    start = text.rfind("{", 0, idx)
+    if start == -1:
+        return None
+    decoder = json.JSONDecoder()
+    try:
+        data, _ = decoder.raw_decode(text[start:])
+    except ValueError:
+        return None
+    if isinstance(data, dict) and key in data:
+        return data
     return None
 
 
@@ -1282,547 +2905,6 @@ def _focus_list(items: List[str], *, limit: int, default: list[str]) -> list[str
         if token and token not in cleaned:
             cleaned.append(token)
     return cleaned or default[:limit]
-
-def _perplexity_wealth_payload(
-    options: List[str],
-    swing: List[str],
-    long_list: List[str],
-    *,
-    capital: float,
-    risk_pct: float,
-    model: str,
-    request_id: str | None = None,
-) -> dict:
-    options_focus = _focus_list(options, limit=8, default=["SPY", "QQQ"])
-    swing_focus = _focus_list(swing, limit=6, default=options_focus)
-    long_focus = _focus_list(long_list, limit=6, default=["VTI", "VOO"])
-    capital_value = max(capital, 1000.0)
-    risk_pct_value = max(risk_pct, 0.25)
-    as_of = datetime.now(ET_ZONE).strftime("%A, %B %d, %Y at %I:%M %p ET").lstrip("0")
-    schema = (
-        '{"summary":"Sentence one. Sentence two.",'
-        '"tape":[{"ticker":"SPY","bias":"bullish","score":74,"note":"Flows favor semis as yields slip."}],'
-        '"setups":[{"ticker":"SPY","bias":"bullish","a_plus_call":"Call entry details.","a_plus_put":"Put entry details.",'
-        '"pump_or_dump":"PUMP","reason":"Why control favors bulls or bears."}],'
-        '"levels":[{"ticker":"SPY","ph":522.0,"pl":514.0,"r1":526.0,"s1":512.0,"vwap":518.5}],'
-        '"swing_briefs":[{"ticker":"NVDA","entry":482.5,"target":510.0,"momentum":"Earnings gap holding above VWAP."}],'
-        '"swing_sizing":[{"ticker":"NVDA","risk_pct":2.0,"position_size":25,"entry":482.5,"stop":476.0,"target":508.0,'
-        '"risk_per_trade":500,"r_multiple":2.5}],'
-        '"long_outlook":[{"ticker":"AAPL","thesis":"Accumulating on services growth and AI tailwinds.","rating":"Overweight"}],'
-        '"long_updates":[{"ticker":"AAPL","action":"Add 0.25R on dips toward 190.","note":"Holding above 50d MA with steady inflows.",'
-        '"ma50":190.5,"ma200":182.3}]}'
-    )
-    user = (
-        f"Options focus: {', '.join(options_focus)}. Swing focus: {', '.join(swing_focus)}. "
-        f"Long allocation list: {', '.join(long_focus)}. "
-        f"Swing account capital ≈ ${capital_value:,.0f} with {risk_pct_value:.2f}% risk per trade. "
-        f"Today is {as_of}. Use only sources published within the past 24 hours. "
-        "Respond ONLY with compact JSON exactly matching this schema: "
-        f"{schema} "
-        "All prices/levels must be realistic for today’s U.S. market session (use current quotes, not historical). "
-        "If you cannot confidently confirm a ticker's current price, omit it from levels; keep other sections populated. "
-        "If you cannot verify any levels, return an empty levels array but still return summary/tape/setups. "
-        "summary = exactly two sentences (<70 words) stating risk-on/off/chop plus catalysts—no bracketed citations. "
-        "Highlight lead sectors, laggards, and ticker-specific catalysts. "
-        "tape = up to six tickers with bias (bullish/bearish/neutral), 0-100 score, and a <=20 word catalyst note. "
-        "setups = up to six A+ scalper ideas referencing provided tickers; include precise call/put entries highlighting micro structure and pump_or_dump classification with a one-line reason. "
-        "levels = up to eight tickers with realistic PH/PL (previous high/low), R1/S1 (nearby resistance/support), and VWAP for today—return floats rounded to one decimal. "
-        "PH/PL/R1/S1/VWAP must be within ±15% of the confirmed spot price; if you can't meet that rule, skip the ticker. "
-        "swing_briefs = up to six names with realistic entry/target plus a short momentum sentence. "
-        "swing_sizing = for the same names, compute risk_pct, position_size, entry, stop, target, risk_per_trade, and reward multiple using the provided capital and risk pct. "
-        "long_outlook = up to four holdings with thesis + rating (Overweight/Neutral/Trim). "
-        "long_updates = up to four specific actions (add/trim/hold) with a one-line rationale referencing moving averages, macro catalysts, or flows. "
-        "Each long_update must include ma50 and ma200 (floats, daily moving averages) for the ticker."
-    )
-    messages = [
-        {
-            "role": "system",
-            "content": (
-                "You are UpliftPal's intraday U.S. equity markets desk analyst. "
-                "Your job is to give precise, actionable insight for short-duration traders. "
-                "Blend verified live headlines, macro updates, index/sector flow, and ETF leadership with an emphasis on what traders can use right now. "
-                "Tone = crisp, level-oriented desk commentary—no vague statements, no macro lectures. Anchor every insight to current market conditions."
-            ),
-        },
-        {"role": "user", "content": user},
-    ]
-    raw = _perplexity_chat(
-        messages,
-        model=model,
-        temperature=0.25,
-        source="wealth_tone_payload",
-        request_id=request_id,
-    )
-    cleaned = _clean_json_text(raw)
-    def _repair_json_text(text: str) -> str:
-        if not text:
-            return text
-        stack = []
-        in_string = False
-        escape = False
-        last_quote_index = None
-        for idx, char in enumerate(text):
-            if in_string:
-                if escape:
-                    escape = False
-                elif char == "\\":
-                    escape = True
-                elif char == '"':
-                    in_string = False
-                    last_quote_index = idx
-                continue
-            if char == '"':
-                in_string = True
-                last_quote_index = idx
-                continue
-            if char in "{[":
-                stack.append(char)
-                continue
-            if char in "}]" and stack:
-                stack.pop()
-        repaired = text
-        if in_string and last_quote_index is not None:
-            repaired = repaired[: last_quote_index + 1]
-        if stack:
-            closers = "".join("}" if opener == "{" else "]" for opener in reversed(stack))
-            repaired += closers
-        return repaired
-
-    def _try_parse_payload(text: str):
-        if not text:
-            return None, None
-        sanitized = re.sub(r",\s*([}\]])", r"\1", text)
-        repaired = _repair_json_text(text)
-        repaired_sanitized = re.sub(r",\s*([}\]])", r"\1", repaired)
-        for candidate, label in (
-            (text, "json"),
-            (sanitized, "json_sanitized"),
-            (repaired, "json_repaired"),
-            (repaired_sanitized, "json_repaired_sanitized"),
-        ):
-            try:
-                return json.loads(candidate), label
-            except Exception:
-                continue
-        last_end = max(text.rfind("}"), text.rfind("]"))
-        if last_end > 0:
-            snippet = text[: last_end + 1]
-            for candidate, label in (
-                (snippet, "json_truncated"),
-                (_repair_json_text(snippet), "json_truncated_repaired"),
-            ):
-                candidate = re.sub(r",\s*([}\]])", r"\1", candidate)
-                try:
-                    return json.loads(candidate), label
-                except Exception:
-                    pass
-        return None, None
-    try:
-        data, parse_method = _try_parse_payload(cleaned)
-        if data is None:
-            raise ValueError("primary parse failed")
-    except Exception as exc:
-        raw_text = cleaned or raw or ""
-        snippet = raw_text[:1200]
-        if _ai_logging_enabled():
-            logger.warning(
-                "perplexity wealth payload parse failed; trying fallback chars=%s snippet=%r",
-                len(raw_text),
-                snippet,
-            )
-        else:
-            logger.warning(
-                "perplexity wealth payload parse failed; trying fallback chars=%s",
-                len(raw_text),
-            )
-        data = _extract_structured_json_block(cleaned) or _extract_structured_json_block(raw or "")
-        if not isinstance(data, dict):
-            if _ai_logging_enabled():
-                logger.warning("perplexity wealth payload fallback failed; snippet=%r", snippet)
-            else:
-                logger.warning("perplexity wealth payload fallback failed")
-            raise ValueError(f"Perplexity wealth payload not valid JSON: {exc}") from exc
-        logger.warning("perplexity wealth payload recovered via structured JSON fallback")
-        parse_method = "structured_fallback"
-    if not isinstance(data, dict):
-        raise ValueError("Perplexity wealth payload must be a JSON object")
-    if _ai_logging_enabled():
-        _ai_log_info(
-            "perplexity wealth payload parsed via %s chars=%s",
-            parse_method or "unknown",
-            len(cleaned or raw or ""),
-        )
-    data.setdefault("summary", "")
-    data.setdefault("tape", data.get("entries") or [])
-    data.setdefault("setups", [])
-    data.setdefault("levels", [])
-    data.setdefault("swing_briefs", [])
-    data.setdefault("swing_sizing", [])
-    data.setdefault("long_outlook", [])
-    data.setdefault("long_updates", [])
-    return {
-        "summary": (data.get("summary") or "").strip(),
-        "entries": data.get("tape") or data.get("entries") or [],
-        "setups": data.get("setups") or [],
-        "levels": data.get("levels") or data.get("level_grid") or [],
-        "swing_briefs": data.get("swing_briefs") or data.get("swing") or [],
-        "swing_sizing": data.get("swing_sizing") or data.get("sizing") or [],
-        "long_outlook": data.get("long_outlook") or data.get("long") or [],
-        "long_updates": data.get("long_updates") or data.get("position_updates") or [],
-        "raw": raw,
-    }
-
-def _fallback_wealth_payload() -> Optional[dict]:
-    system = (
-        "You are UpliftPal’s intraday U.S. equities desk analyst. "
-        "Output concise, actionable insights tied directly to what U.S. markets are doing right now. "
-        "No speculation or generic commentary."
-    )
-    schema = (
-        '{"summary":"Two-sentence actionable intraday read.",'
-        '"levels":{"SPY":{"upside":"###","downside":"###"},"QQQ":{"upside":"###","downside":"###"}},'
-        '"themes":["Theme 1","Theme 2","Theme 3"],'
-        '"ideas":{"long":["Ticker 1","Ticker 2"],"short":["Ticker 1","Ticker 2"]}}'
-    )
-    user = (
-        f"Today is {datetime.now(ET_ZONE).strftime('%A, %B %d, %Y at %I:%M %p ET').lstrip('0')}. "
-        f"Return JSON exactly matching {schema}. "
-        "Summary = two sentences (trend + catalyst/flow). "
-        "Provide upside/downside levels for SPY and QQQ (spot +/- context). "
-        "Themes = concise phrases describing leadership/laggards or flow tone. "
-        "Ideas.long/short = tickers relevant to today’s tape."
-    )
-    try:
-        raw = complete(system, user, temperature=0.4)
-    except Exception as exc:
-        logger.warning("wealth fallback prompt failed: %s", exc)
-        return None
-    text = _clean_json_text(raw)
-    try:
-        data = json.loads(text)
-    except Exception as exc:
-        logger.warning("wealth fallback JSON parse failed: %s", exc)
-        return None
-    if not isinstance(data, dict):
-        return None
-    levels = data.get("levels") or {}
-    converted_levels = []
-    for symbol in ("SPY", "QQQ"):
-        info = levels.get(symbol) or {}
-        upside = info.get("upside")
-        downside = info.get("downside")
-        try:
-            up_val = float(str(upside).replace(",", ""))
-        except (TypeError, ValueError, AttributeError):
-            up_val = None
-        try:
-            down_val = float(str(downside).replace(",", ""))
-        except (TypeError, ValueError, AttributeError):
-            down_val = None
-        converted_levels.append(
-            {
-                "ticker": symbol,
-                "ph": up_val,
-                "r1": up_val,
-                "pl": down_val,
-                "s1": down_val,
-                "vwap": None,
-            }
-        )
-    ideas = data.get("ideas") or {}
-    long_outlook = [
-        {"ticker": str(t).strip().upper(), "thesis": "Fallback long focus", "rating": "Overweight"}
-        for t in (ideas.get("long") or [])
-        if str(t).strip()
-    ]
-    entries = []
-    themes = data.get("themes") or []
-    for idx, theme in enumerate(themes):
-        note = str(theme).strip()
-        if not note:
-            continue
-        entries.append({"ticker": f"T{idx+1}", "bias": "Neutral", "score": 60, "note": note})
-    return {
-        "summary": (data.get("summary") or "").strip(),
-        "entries": entries,
-        "setups": [],
-        "levels": converted_levels,
-        "swing_briefs": [],
-        "swing_sizing": [],
-        "long_outlook": long_outlook,
-        "long_updates": [],
-        "raw": text,
-    }
-
-def _wealth_cache_key(
-    options: List[str],
-    swing: List[str],
-    long_list: List[str],
-    capital: float,
-    risk_pct: float,
-) -> str:
-    parts = [
-        "opt:" + ",".join(_focus_list(options, limit=8, default=["SPY", "QQQ"])),
-        "s:" + ",".join(_focus_list(swing, limit=6, default=["SPY", "QQQ"])),
-        "l:" + ",".join(_focus_list(long_list, limit=6, default=["VTI", "VOO"])),
-        f"cap:{round(capital or 0, 2)}",
-        f"risk:{round(risk_pct or 0, 3)}",
-    ]
-    return "|".join(parts)
-
-def market_tone_and_setups(
-    options: List[str],
-    swing: List[str] | None = None,
-    long_list: List[str] | None = None,
-    capital: float | None = None,
-    risk_fraction: float | None = None,
-    cache_ttl: int | None = None,
-) -> Optional[dict]:
-    """Fetch combined market tape + swing/long intel from Perplexity (cached)."""
-    if not _sonar_configured_for_wealth():
-        return None
-    model = _perplexity_default_model()
-    swing = swing or []
-    long_list = long_list or []
-    capital_value = capital or 25000.0
-    risk_pct_value = (risk_fraction or 0.02) * 100.0
-    key = _wealth_cache_key(options, swing, long_list, capital_value, risk_pct_value)
-    now = time.time()
-    cached = _OPTIONS_DESK_CACHE.get(key)
-    effective_ttl = _options_cache_ttl_default() if cache_ttl is None else cache_ttl
-    if effective_ttl > 0 and cached and (now - cached[0]) < effective_ttl:
-        if _ai_logging_enabled():
-            _ai_log_info("wealth options cache hit key=%s req_id=%s", key, _new_request_id("wealth"))
-        return cached[1]
-    req_id = _new_request_id("wealth")
-    started = time.monotonic()
-    payload: Optional[dict] = None
-    try:
-        payload = _perplexity_wealth_payload(
-            options,
-            swing,
-            long_list,
-            capital=capital_value,
-            risk_pct=risk_pct_value,
-            model=model,
-            request_id=req_id,
-        )
-    except Exception as exc:
-        logger.warning("perplexity wealth payload failed: %s", exc)
-        payload = None
-    if payload:
-        if effective_ttl > 0:
-            _OPTIONS_DESK_CACHE[key] = (now, payload)
-        _OPTIONS_DESK_LAST_GOOD[key] = payload
-        if _ai_logging_enabled():
-            duration_ms = int((time.monotonic() - started) * 1000)
-            _ai_log_info("wealth options source=Sonar key=%s duration_ms=%s req_id=%s", key, duration_ms, req_id)
-        return payload
-    fallback_payload = _OPTIONS_DESK_LAST_GOOD.get(key)
-    if fallback_payload:
-        _ai_log_info("wealth options source=Cache key=%s req_id=%s", key, req_id)
-        return fallback_payload
-    fallback_payload = _fallback_wealth_payload()
-    if fallback_payload:
-        _ai_log_info("wealth options source=OpenAI key=%s req_id=%s", key, req_id)
-        return fallback_payload
-    return None
-
-def _levels_cache_key(tickers: List[str]) -> str:
-    return ",".join(_focus_list(tickers, limit=8, default=["SPY", "QQQ"]))
-
-def _perplexity_levels_grid(tickers: List[str], model: str, request_id: str | None = None) -> list[dict]:
-    focus = _focus_list(tickers, limit=8, default=["SPY", "QQQ"])
-    as_of = datetime.now(ET_ZONE).strftime("%A, %B %d, %Y at %I:%M %p ET").lstrip("0")
-    schema = '[{"ticker":"NVDA","price":181.5,"ph":186.0,"pl":174.2,"r1":192.0,"s1":170.0,"vwap":182.3}]'
-    user = (
-        f"Tickers: {', '.join(focus)}. Today is {as_of}. Provide JSON exactly matching {schema}. "
-        "Confirm each ticker's current U.S. trading price from sources published within the past 24 hours. "
-        "Only include a ticker if you can confidently verify its spot price; otherwise omit it. "
-        "If you cannot verify any tickers, return an empty JSON array. "
-        "Each field must be a number rounded to one decimal place. "
-        "ph/pl = intraday or most recent swing high/low; r1/s1 = nearest resistance/support; "
-        "vwap = today's VWAP. Ensure ph, pl, r1, s1, and vwap are all within ±15% of the verified spot price."
-    )
-    messages = [
-        {
-            "role": "system",
-            "content": "You are a real-time technical desk assistant. Use current market data only.",
-        },
-        {"role": "user", "content": user},
-    ]
-    raw = _perplexity_chat(
-        messages,
-        model=model,
-        temperature=0.2,
-        source="wealth_levels_grid",
-        request_id=request_id,
-    )
-    cleaned = _clean_json_text(raw)
-    def _repair_json_text(text: str) -> str:
-        if not text:
-            return text
-        stack = []
-        in_string = False
-        escape = False
-        last_quote_index = None
-        for idx, char in enumerate(text):
-            if in_string:
-                if escape:
-                    escape = False
-                elif char == "\\":
-                    escape = True
-                elif char == '"':
-                    in_string = False
-                    last_quote_index = idx
-                continue
-            if char == '"':
-                in_string = True
-                last_quote_index = idx
-                continue
-            if char in "{[":
-                stack.append(char)
-                continue
-            if char in "}]" and stack:
-                stack.pop()
-        repaired = text
-        if in_string and last_quote_index is not None:
-            repaired = repaired[: last_quote_index + 1]
-        if stack:
-            closers = "".join("}" if opener == "{" else "]" for opener in reversed(stack))
-            repaired += closers
-        return repaired
-
-    def _try_parse_levels(text: str):
-        if not text:
-            return None, None
-        sanitized = re.sub(r",\s*([}\]])", r"\1", text)
-        repaired = _repair_json_text(text)
-        repaired_sanitized = re.sub(r",\s*([}\]])", r"\1", repaired)
-        for candidate, label in (
-            (text, "json"),
-            (sanitized, "json_sanitized"),
-            (repaired, "json_repaired"),
-            (repaired_sanitized, "json_repaired_sanitized"),
-        ):
-            try:
-                return json.loads(candidate), label
-            except Exception:
-                continue
-        last_end = max(text.rfind("}"), text.rfind("]"))
-        if last_end > 0:
-            snippet = text[: last_end + 1]
-            for candidate, label in (
-                (snippet, "json_truncated"),
-                (_repair_json_text(snippet), "json_truncated_repaired"),
-            ):
-                candidate = re.sub(r",\s*([}\]])", r"\1", candidate)
-                try:
-                    return json.loads(candidate), label
-                except Exception:
-                    pass
-        return None, None
-    try:
-        data, parse_method = _try_parse_levels(cleaned)
-        if data is None:
-            raise ValueError("primary parse failed")
-    except Exception as exc:
-        raw_text = cleaned or raw or ""
-        snippet = raw_text[:1200]
-        if _ai_logging_enabled():
-            logger.warning(
-                "perplexity levels grid parse failed; trying fallback chars=%s snippet=%r",
-                len(raw_text),
-                snippet,
-            )
-        else:
-            logger.warning(
-                "perplexity levels grid parse failed; trying fallback chars=%s",
-                len(raw_text),
-            )
-        data = _extract_structured_json_block(cleaned) or _extract_structured_json_block(raw or "")
-        if isinstance(data, dict):
-            levels = data.get("levels")
-            if isinstance(levels, list):
-                data = levels
-            elif isinstance(levels, dict):
-                data = [
-                    {"ticker": k, **(v or {})}
-                    for k, v in levels.items()
-                    if isinstance(v, dict)
-                ]
-        if not isinstance(data, list):
-            if _ai_logging_enabled():
-                logger.warning("perplexity levels grid fallback failed; snippet=%r", snippet)
-            else:
-                logger.warning("perplexity levels grid fallback failed")
-            raise ValueError(f"Perplexity levels grid invalid JSON: {exc}") from exc
-        logger.warning("perplexity levels grid recovered via structured JSON fallback")
-        parse_method = "structured_fallback"
-    if _ai_logging_enabled():
-        _ai_log_info(
-            "perplexity levels grid parsed via %s chars=%s",
-            parse_method or "unknown",
-            len(cleaned or raw or ""),
-        )
-    if not isinstance(data, list):
-        raise ValueError("Perplexity levels grid must return a JSON array")
-    cleaned = []
-    for block in data:
-        if not isinstance(block, dict):
-            continue
-        ticker = (block.get("ticker") or "").upper()
-        if not ticker:
-            continue
-        try:
-            cleaned.append(
-                {
-                    "ticker": ticker,
-                    "price": round(float(block.get("price")), 2),
-                    "ph": round(float(block.get("ph")), 2),
-                    "pl": round(float(block.get("pl")), 2),
-                    "r1": round(float(block.get("r1")), 2),
-                    "s1": round(float(block.get("s1")), 2),
-                    "vwap": round(float(block.get("vwap")), 2),
-                }
-            )
-        except (TypeError, ValueError):
-            continue
-    return cleaned
-
-def market_levels_snapshot(tickers: List[str], cache_ttl: int | None = None) -> Optional[list]:
-    if not _sonar_configured_for_wealth():
-        return None
-    model = _perplexity_default_model()
-    key = _levels_cache_key(tickers)
-    now = time.time()
-    cached = _LEVELS_CACHE.get(key)
-    effective_ttl = _levels_cache_ttl_default() if cache_ttl is None else cache_ttl
-    if effective_ttl > 0 and cached and (now - cached[0]) < effective_ttl:
-        if _ai_logging_enabled():
-            _ai_log_info("wealth levels cache hit key=%s req_id=%s", key, _new_request_id("levels"))
-        return cached[1]
-    req_id = _new_request_id("levels")
-    started = time.monotonic()
-    payload: Optional[list] = None
-    try:
-        payload = _perplexity_levels_grid(tickers, model, request_id=req_id)
-    except Exception as exc:
-        logger.warning("perplexity levels grid failed: %s", exc)
-        payload = None
-    if payload:
-        if effective_ttl > 0:
-            _LEVELS_CACHE[key] = (now, payload)
-        _LEVELS_LAST_GOOD[key] = payload
-        if _ai_logging_enabled():
-            duration_ms = int((time.monotonic() - started) * 1000)
-            _ai_log_info("wealth levels source=Sonar key=%s duration_ms=%s req_id=%s", key, duration_ms, req_id)
-        return payload
-    backup = _LEVELS_LAST_GOOD.get(key)
-    if backup:
-        _ai_log_info("wealth levels source=Cache key=%s req_id=%s", key, req_id)
-        return backup
-    return None
 
 def transformation_preview(
     goal: str,
@@ -2677,35 +3759,111 @@ def generate_body_render(
     return None, fallback_message
 
 
-def generate_mind_reset(focus: str, duration: int = 5) -> str:
-    """Generate personalized Mind Reset exercises for busy professionals.
-    
-    Args:
-        focus: One of 'stress', 'energy', 'clarity', 'calm'
-        duration: Time available in minutes (2, 5, or 10)
-    
-    Returns:
-        Formatted exercise instructions
-    """
-    system = "You are a mindfulness coach creating practical mental clarity exercises for busy professionals."
-    
-    focus_prompts = {
-        "stress": "stress relief and tension release",
-        "energy": "energy boost and mental activation",
-        "clarity": "mental clarity and focus enhancement",
-        "calm": "calm and balance restoration"
-    }
-    
-    focus_goal = focus_prompts.get(focus, "mental reset")
-    duration_mins = max(int(duration or 5), 2)
+def generate_mind_reset(desired_effect: str, total_time: str) -> dict:
+    """Generate a safe, beginner-friendly Mind Reset routine as structured JSON."""
+    effect = (desired_effect or "CALM").strip().upper()
+    if effect not in {"CALM", "FOCUSED", "ENERGIZED"}:
+        effect = "CALM"
+    time_label = "5 minutes" if str(total_time).strip().startswith("5") else "2 minutes"
+    as_of = datetime.now(ET_ZONE).strftime("%Y-%m-%d %H:%M ET")
+    collapsed_title = f"⚡ {time_label.split()[0]}-Minute Mind Reset"
+    collapsed_subtitle = "Ease stress and reset your focus"
+    if effect == "FOCUSED":
+        collapsed_subtitle = "Restore clarity and steady attention"
+    elif effect == "ENERGIZED":
+        collapsed_subtitle = "Gently lift alertness and readiness"
 
-    user = (
-        f"Create a {duration_mins}-minute Mind Reset exercise focused on {focus_goal}. "
-        "Target: busy professionals at their desk (no equipment needed, office-friendly). "
-        "Start with a one-line title that includes a light emoji. "
-        "Then give 4-6 short steps, each on its own line, starting with an emoji + 2-3 word label. "
-        "Include breathing techniques, mental exercises, or light desk-friendly movements. "
-        "Keep it professional, practical, and instantly actionable."
+    system = (
+        "You create short, safe, practical “Mind Reset” routines for everyday people.\n\n"
+        "Audience:\n"
+        "- All ages\n"
+        "- Beginners welcome\n"
+        "- No fitness or financial background required\n\n"
+        "Rules:\n"
+        "- No medical or therapeutic claims\n"
+        "- No spiritual language\n"
+        "- No hype or pressure\n"
+        "- Exercises must be gentle and optional\n"
+        "- Everything must be doable seated or standing safely\n\n"
+        "Tone:\n"
+        "- Calm, clear, respectful\n"
+        "- Simple language\n"
+        "- Encouraging, not demanding\n\n"
+        "Adapt the routine based on the desired_effect parameter:\n"
+        "- CALM → reduce stress and slow the body\n"
+        "- FOCUSED → restore clarity and steady attention\n"
+        "- ENERGIZED → gently increase alertness (never intense)"
     )
-    
-    return health_complete(system, user, source="health_mind_reset")
+    user = (
+        "Create a short “Mind Reset” routine.\n\n"
+        "Context:\n"
+        f"- desired_effect: {effect}\n"
+        f"- total_time: {time_label}\n"
+        "- environment: desk, chair, or home\n"
+        "- accessibility: suitable for older adults and beginners\n\n"
+        "Requirements:\n"
+        "1) Provide a COLLAPSED summary (1–2 lines).\n"
+        "2) Provide an EXPANDED routine with:\n"
+        "   - A friendly title\n"
+        "   - Total time\n"
+        "   - 3–4 simple steps\n"
+        "   - Each step with a short instruction and time estimate\n"
+        "3) Include ONE optional step (clearly marked optional).\n"
+        "4) Keep instructions safe, gentle, and easy to follow.\n"
+        "5) Avoid financial, medical, or performance language.\n\n"
+        "Return valid JSON ONLY in this exact format:\n\n"
+        "{\n"
+        '  "as_of": "YYYY-MM-DD HH:MM ET",\n'
+        '  "collapsed": {\n'
+        '    "title": "",\n'
+        '    "subtitle": ""\n'
+        "  },\n"
+        '  "expanded": {\n'
+        '    "title": "",\n'
+        '    "total_time": "",\n'
+        '    "steps": [\n'
+        "      {\n"
+        '        "step": 1,\n'
+        '        "title": "",\n'
+        '        "time": "",\n'
+        '        "instruction": ""\n'
+        "      }\n"
+        "    ],\n"
+        '    "optional_step": {\n'
+        '      "title": "",\n'
+        '      "time": "",\n'
+        '      "instruction": ""\n'
+        "    }\n"
+        "  }\n"
+        "}"
+    )
+
+    raw = health_complete(system, user, source="health_mind_reset")
+    parsed = _extract_structured_json_block(_clean_json_text(raw))
+    if isinstance(parsed, dict):
+        parsed.setdefault("as_of", as_of)
+        parsed.setdefault("collapsed", {"title": collapsed_title, "subtitle": collapsed_subtitle})
+        parsed.setdefault(
+            "expanded",
+            {
+                "title": "Mind Reset",
+                "total_time": time_label,
+                "steps": [],
+                "optional_step": {"title": "", "time": "", "instruction": ""},
+            },
+        )
+        return parsed
+    return {
+        "as_of": as_of,
+        "collapsed": {"title": collapsed_title, "subtitle": collapsed_subtitle},
+        "expanded": {
+            "title": "Mind Reset",
+            "total_time": time_label,
+            "steps": [
+                {"step": 1, "title": "Arrive", "time": "30s", "instruction": "Sit tall or stand comfortably. Let your shoulders drop."},
+                {"step": 2, "title": "Breathe", "time": "60s", "instruction": "Inhale through the nose for 4, exhale for 4. Repeat."},
+                {"step": 3, "title": "Reset", "time": "30s", "instruction": "Notice one sound, one sensation, and one thing you can see."},
+            ],
+            "optional_step": {"title": "Optional stretch", "time": "30s", "instruction": "Gently roll your shoulders or turn your head side to side."},
+        },
+    }

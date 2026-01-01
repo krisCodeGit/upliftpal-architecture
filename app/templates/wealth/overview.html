@@ -52,7 +52,7 @@
             For long-term growth
           {% endif %}
         </p>
-        <p class="text-muted small mb-0">Holdings: {{ long_watchlist.replace(',', ' · ') }}</p>
+        <p class="text-muted small mb-0">Market snapshot + allocation guidance</p>
       </div>
       <div class="d-flex gap-2 align-items-center">
         <button class="btn btn-liquid" type="button"
@@ -68,75 +68,139 @@
       </div>
     </div>
     <div class="section-body collapsed" id="longBody">
-      <form method="post" class="card watchlist-panel" data-role="watchlist-form" data-watchlist-mode="long">
-        <input type="hidden" name="form_id" value="long">
-        <input type="hidden" name="ai_value" value="{{ long_ai_value }}">
+      {% if show_portfolio_strip %}
+      <div class="card mb-3">
         <div class="card-body">
-          <p class="eyebrow mb-2 text-muted text-uppercase small">Your Holdings</p>
-          <div class="row g-3 align-items-end">
-          <div class="col-12">
-            <label class="form-label visually-hidden">Holdings</label>
-            <input name="long_watchlist" class="form-control" value="{{ long_watchlist_value }}" placeholder="VTI,VOO,MSFT">
-            <p class="microcopy text-muted mb-0 mt-1 tip-muted">💡 Tip: use AI suggests as a starting point.</p>
-          </div>
-          <div class="col-6">
-            <label class="form-label">Capital (USD)</label>
-            <input name="capital" type="number" step="100" class="form-control" value="{{ '%.0f'|format(capital_value) }}">
-          </div>
-          <div class="col-6">
-            <label class="form-label">Risk tolerance</label>
-            <select name="risk_level" class="form-select">
-              <option value="low" {% if risk_pct_value <= 1.5 %}selected{% endif %}>Low</option>
-              <option value="medium" {% if risk_pct_value > 1.5 and risk_pct_value <= 3 %}selected{% endif %}>Medium</option>
-              <option value="high" {% if risk_pct_value > 3 %}selected{% endif %}>High</option>
-            </select>
-            <input type="hidden" name="risk_pct" value="{{ risk_pct_value }}">
-          </div>
-          <div class="col-12">
-            <input type="hidden" name="update_mode" value="custom">
-            <button class="btn btn-primary btn-glass w-100" type="submit">Update holdings</button>
-          </div>
-          </div>
-        </div>
-        <div class="alert alert-light border mb-0 py-2 px-3 ai-suggests">
-          <div class="d-flex align-items-start gap-2">
-            <span style="font-size: 1.1rem;">💡</span>
-            <div class="flex-grow-1">
-              <p class="small mb-1 ai-suggests-title"><strong>AI suggests</strong></p>
-              <span class="small ai-suggested-value" data-role="ai-suggested" data-mode="long">
-              {% if long_ai_error %}
-                <span class="text-muted">{{ long_ai_value }}{% if long_ai_value == long_watchlist_value %} (matches your list){% endif %}</span>
-              {% else %}
-                <span class="text-dark">{{ long_ai_value }}{% if long_ai_value == long_watchlist_value %} (matches your list){% endif %}</span>
-              {% endif %}
-              </span>
-              <p class="small text-muted mb-1 ai-suggests-rationale" data-role="ai-rationale" data-mode="long">
-                {% if long_ai_rationale %}
-                  {% for item in long_ai_rationale %}
-                    <strong>{{ item.ticker }}</strong> -- {{ item.reason }}{% if not loop.last %} · {% endif %}
-                  {% endfor %}
-                {% else %}
-                  Rationale pending; refresh for latest.
-                {% endif %}
-              </p>
-              <p class="microcopy text-muted mb-0 mt-1 d-flex justify-content-between align-items-center ai-suggests-meta">
-                <span data-role="ai-updated" data-mode="long">Updated {{ long_ai_time or "now" }}</span>
-                <span class="d-inline-flex align-items-center gap-2 ms-auto ai-refresh-wrap">
-                  <button type="button" class="btn btn-link btn-sm p-0 ai-refresh-link" data-role="ai-refresh" data-mode="long">Refresh for latest</button>
-                  <span class="ai-refresh-logo" aria-hidden="true"></span>
-                </span>
-              </p>
+          <form class="d-flex flex-column gap-2" method="post" action="{{ url_for('wealth.overview') }}" data-role="auto-save-settings">
+            <input type="hidden" name="form_id" value="portfolio_settings">
+            <div class="d-flex align-items-center gap-2">
+              <span class="microcopy text-muted">Capital:</span>
+              <input class="form-control form-control-sm" type="text" name="portfolio_capital" value="{{ '{:,.0f}'.format(portfolio_capital) if portfolio_capital else '' }}" placeholder="$25,000">
             </div>
+            <div class="d-flex align-items-center gap-2">
+              <span class="microcopy text-muted">Goal:</span>
+              <select class="form-select form-select-sm" name="risk_appetite">
+                {% set goal = (risk_appetite or '').lower() %}
+                <option value="Growth" {% if goal == 'growth' %}selected{% endif %}>Growth</option>
+                <option value="Balanced" {% if goal == 'balanced' %}selected{% endif %}>Balanced</option>
+                <option value="Income" {% if goal == 'income' %}selected{% endif %}>Income</option>
+              </select>
+            </div>
+            <p class="microcopy text-muted tiny-note mt-1 mb-0 d-none" data-role="autosave-status"></p>
+          </form>
+        </div>
+      </div>
+      {% else %}
+      <div class="card mb-3">
+        <div class="card-body">
+          <button class="btn btn-outline-primary btn-glass text-amber btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#portfolioSettingsCollapse" aria-expanded="false" aria-controls="portfolioSettingsCollapse">
+            Set capital &amp; risk to personalize guidance
+          </button>
+          <div class="collapse mt-2" id="portfolioSettingsCollapse">
+            <form class="d-flex flex-column gap-2" method="post" action="{{ url_for('wealth.overview') }}" data-role="auto-save-settings">
+              <input type="hidden" name="form_id" value="portfolio_settings">
+              <div class="d-flex align-items-center gap-2">
+                <span class="microcopy text-muted">Capital:</span>
+              <input class="form-control form-control-sm" type="text" name="portfolio_capital" value="" placeholder="$25,000">
+              </div>
+              <div class="d-flex align-items-center gap-2">
+                <span class="microcopy text-muted">Goal:</span>
+                <select class="form-select form-select-sm" name="risk_appetite">
+                  <option value="Growth">Growth</option>
+                  <option value="Balanced">Balanced</option>
+                  <option value="Income">Income</option>
+                </select>
+              </div>
+              <p class="microcopy text-muted tiny-note mt-1 mb-0 d-none" data-role="autosave-status"></p>
+            </form>
           </div>
         </div>
-      </form>
-
-      <div class="lazy-fragment" data-role="section-loader" data-cache-ttl-ms="{{ long_cache_ttl_ms }}" data-endpoint="{{ url_for('wealth.section_fragment', section_id='long', capital=capital_value, risk_pct=risk_pct_value) }}">
-        <p class="microcopy mb-0 text-muted">Expand to load your holdings and AI recommendations.</p>
+      </div>
+      {% endif %}
+      <div class="card mb-3">
+        <div class="card-body">
+          <form method="post" action="{{ url_for('wealth.overview') }}" data-role="watchlist-form" data-watchlist-mode="long">
+            <input type="hidden" name="form_id" value="long">
+            <input type="hidden" name="ai_value" value="{{ long_ai_value }}">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <label class="form-label mb-0">Your holdings</label>
+            </div>
+            <input class="form-control form-control-sm mb-2" type="text" name="long_watchlist" value="{{ long_watchlist_value }}" placeholder="VTI, VOO, MSFT">
+            <p class="microcopy text-warning mt-1 mb-2 d-none" data-role="watchlist-warning" data-mode="long">
+              Please separate tickers with commas, e.g., VTI, VOO, MSFT.
+            </p>
+            <p class="microcopy text-muted tiny-note mt-1 mb-2">*Changes are auto saved.</p>
+            <p class="microcopy text-muted mt-1 mb-0 d-none" data-role="autosave-status"></p>
+            <input type="hidden" name="update_mode" value="custom">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <button class="btn btn-link btn-sm p-0 section-refresh-link d-none" type="button" data-role="ai-refresh" data-mode="long">Refresh</button>
+              <button class="btn btn-outline-primary btn-glass text-amber btn-sm flex-shrink-0 ms-auto" type="button" data-role="apply-pal-suggests" data-mode="long">Use Pal suggests</button>
+            </div>
+            <span class="microcopy text-muted">
+              <strong class="text-amber">Pal suggests:</strong>
+              <span data-role="ai-suggested" data-mode="long">{{ long_ai_value }}</span>
+            </span>
+            {% if long_ai_time %}
+            <div class="d-flex justify-content-end">
+              <p class="microcopy text-muted tiny-note mt-1 mb-0">Updated <span data-role="ai-updated" data-mode="long">{{ long_ai_time }}</span></p>
+            </div>
+            {% endif %}
+            {% if long_ai_error %}
+              {% if long_ai_error.startswith("Pal's processing") %}
+              <p class="microcopy text-muted mt-1 mb-0" data-role="ai-error" data-mode="long">
+                Pal's processing... <span class="ai-refresh-logo" aria-hidden="true"></span>
+                <button class="btn btn-link btn-sm p-0 section-refresh-link" type="button" data-role="processing-refresh" data-mode="long">Refresh</button>
+              </p>
+              {% else %}
+              <p class="microcopy text-warning mt-1 mb-0" data-role="ai-error" data-mode="long">{{ long_ai_error }}</p>
+              {% endif %}
+            {% endif %}
+            {% if long_ai_rationale %}
+            <details class="mt-2">
+              <summary class="microcopy text-muted">Quick overview of Pal suggested buys</summary>
+              <p class="microcopy text-muted mt-2 mb-0" data-role="ai-rationale" data-mode="long">
+                {% for item in long_ai_rationale %}
+                  {{ item.ticker }} — {{ item.reason }}{% if not loop.last %} · {% endif %}
+                {% endfor %}
+              </p>
+            </details>
+            {% endif %}
+          </form>
+        </div>
+      </div>
+      <div class="lazy-fragment" data-role="section-loader" data-force-refresh="true" data-cache-ttl-ms="{{ long_cache_ttl_ms }}" data-endpoint="{{ url_for('wealth.section_fragment', section_id='long', capital=capital_value, risk_pct=risk_pct_value, ui='disclosures_v2') }}">
+        <p class="microcopy mb-0 text-muted">Expand to load market snapshot and allocation guidance.</p>
       </div>
 
     </div>
   </section>
+
+  {% if wealth_profile == "foundation" and foundation_disclosures and foundation_disclosures.get('items') %}
+  <section class="section-block" id="foundationDisclosures">
+    <details class="p-2">
+      <summary class="d-flex justify-content-between align-items-center">
+        <span class="microcopy text-muted">Notable institutional &amp; public disclosures</span>
+        <span class="microcopy text-muted">👆</span>
+      </summary>
+      <div class="mt-2">
+        <p class="microcopy text-muted tiny-note mb-2">Whale activity = big institutions or public figures making large moves that can shape longer-term market trends.</p>
+        <div class="row g-3">
+          {% for item in foundation_disclosures.get('items', [])[:5] %}
+          <div class="col-12">
+            <div class="border rounded p-3">
+              <p class="microcopy text-muted mb-1">{{ item.get('source_type', '').replace("_", " ") }}</p>
+              <p class="mb-1"><strong>{{ item.get('entity', '') }}</strong></p>
+              <p class="small mb-1"><strong>Theme:</strong> {{ item.get('theme', '') }}</p>
+              <p class="small mb-1"><strong>Tickers:</strong> {{ ", ".join(item.get('tickers', [])) }}</p>
+              <p class="microcopy text-muted mb-0">{{ item.get('reported_period', '') }} · {{ item.get('delay_note', '') }}</p>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </details>
+  </section>
+  {% endif %}
 
   {% if wealth_profile != "foundation" %}
   <!-- Desk 2: Swings -->
@@ -144,8 +208,7 @@
     <div class="section-header">
       <div>
         <h3 class="mb-0 section-title">Swings</h3>
-        <p class="text-muted small mb-0">For short-term (days) trades</p>
-        <p class="text-muted small mb-0">Watch: {{ swing_watchlist.replace(',', ' · ') }}</p>
+        <p class="text-muted small mb-0">Short-term trades (2 days–4 weeks)</p>
       </div>
       <div class="d-flex gap-2 align-items-center">
         <button class="btn btn-liquid" type="button"
@@ -161,57 +224,101 @@
       </div>
     </div>
     <div class="section-body collapsed" id="swingBody">
-      <form method="post" class="card watchlist-panel" data-role="watchlist-form" data-watchlist-mode="swing">
-        <input type="hidden" name="form_id" value="swing">
-        <input type="hidden" name="ai_value" value="{{ swing_ai_value }}">
+      {% if show_swing_strip %}
+      <div class="card mb-3">
         <div class="card-body">
-          <p class="eyebrow mb-2 text-muted text-uppercase small">Your Swing Watchlist</p>
-          <div class="row g-3 align-items-end">
-          <div class="col-12 col-lg-5">
-            <label class="form-label visually-hidden">Swing watchlist</label>
-            <input name="swing_watchlist" class="form-control" value="{{ swing_watchlist_value }}" placeholder="SMCI,LLY,AVGO">
-            <p class="microcopy text-muted mb-0 mt-1 tip-muted">💡 Tip: use AI suggests as a starting point.</p>
-          </div>
-          <div class="col-6 col-lg-2">
-            <label class="form-label">Capital (USD)</label>
-            <input name="capital" type="number" step="100" class="form-control" value="{{ '%.0f'|format(capital_value) }}">
-          </div>
-          <div class="col-6 col-lg-2">
-            <label class="form-label">Risk %</label>
-            <input name="risk_pct" type="number" step="0.25" class="form-control" value="{{ risk_pct_value }}">
-          </div>
-          <div class="col-12">
-            <input type="hidden" name="update_mode" value="custom">
-            <button class="btn btn-primary btn-glass w-100" type="submit">Update watchlist</button>
-          </div>
-          </div>
-        </div>
-        <div class="alert alert-light border mb-0 py-2 px-3 ai-suggests">
-          <div class="d-flex align-items-start gap-2">
-            <span style="font-size: 1.1rem;">💡</span>
-            <div class="flex-grow-1">
-              <p class="small mb-1 ai-suggests-title"><strong>AI suggests</strong></p>
-              <span class="small ai-suggested-value" data-role="ai-suggested" data-mode="swing">
-              {% if swing_ai_error %}
-                <span class="text-muted">{{ swing_ai_value }}{% if swing_ai_value == swing_watchlist_value %} (matches your list){% endif %}</span>
-              {% else %}
-                <span class="text-dark">{{ swing_ai_value }}{% if swing_ai_value == swing_watchlist_value %} (matches your list){% endif %}</span>
-              {% endif %}
-              </span>
-              <p class="microcopy text-muted mb-0 mt-1 d-flex justify-content-between align-items-center ai-suggests-meta">
-                <span data-role="ai-updated" data-mode="swing">Updated {{ swing_ai_time or "now" }}</span>
-                <span class="d-inline-flex align-items-center gap-2 ms-auto ai-refresh-wrap">
-                  <button type="button" class="btn btn-link btn-sm p-0 ai-refresh-link" data-role="ai-refresh" data-mode="swing">Refresh for latest</button>
-                  <span class="ai-refresh-logo" aria-hidden="true"></span>
-                </span>
-              </p>
+          <form class="d-flex flex-column gap-2" method="post" action="{{ url_for('wealth.overview') }}" data-role="auto-save-settings">
+            <input type="hidden" name="form_id" value="swing_settings">
+            <div class="d-flex align-items-center gap-2">
+              <span class="microcopy text-muted">Capital:</span>
+              <input class="form-control form-control-sm" type="text" name="swing_capital" value="{{ '{:,.0f}'.format(swing_capital) if swing_capital else '' }}" placeholder="$10,000">
             </div>
+            <div class="d-flex align-items-center gap-2">
+              <span class="microcopy text-muted">Risk/Trade:</span>
+              {% set risk_level = (swing_risk_level or 'medium').lower() %}
+              <select class="form-select form-select-sm" name="swing_risk_level">
+                <option value="Low" {% if risk_level == 'low' %}selected{% endif %}>Low</option>
+                <option value="Medium" {% if risk_level == 'medium' %}selected{% endif %}>Medium</option>
+                <option value="High" {% if risk_level == 'high' %}selected{% endif %}>High</option>
+              </select>
+            </div>
+            <p class="microcopy text-muted tiny-note mt-1 mb-0 d-none" data-role="autosave-status"></p>
+          </form>
+        </div>
+      </div>
+      {% else %}
+      <div class="card mb-3">
+        <div class="card-body">
+          <button class="btn btn-outline-primary btn-glass text-amber btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#swingSettingsCollapse" aria-expanded="false" aria-controls="swingSettingsCollapse">
+            Set capital &amp; risk to personalize guidance
+          </button>
+          <div class="collapse mt-2" id="swingSettingsCollapse">
+            <form class="d-flex flex-wrap gap-2 align-items-center" method="post" action="{{ url_for('wealth.overview') }}" data-role="auto-save-settings">
+              <input type="hidden" name="form_id" value="swing_settings">
+              <span class="microcopy text-muted">Capital:</span>
+              <input class="form-control form-control-sm w-auto" type="text" name="swing_capital" value="" placeholder="$10,000">
+              <span class="microcopy text-muted">Risk per trade:</span>
+              <select class="form-select form-select-sm w-auto" name="swing_risk_level">
+                <option value="Low">Low</option>
+                <option value="Medium" selected>Medium</option>
+                <option value="High">High</option>
+              </select>
+              <p class="microcopy text-muted tiny-note mt-1 mb-0 d-none" data-role="autosave-status"></p>
+            </form>
           </div>
         </div>
-      </form>
-
-      <div class="lazy-fragment" data-role="section-loader" data-cache-ttl-ms="{{ swing_cache_ttl_ms }}" data-endpoint="{{ url_for('wealth.section_fragment', section_id='swing', capital=capital_value, risk_pct=risk_pct_value) }}">
-        <p class="microcopy mb-0 text-muted">Expand to load swing positions and AI sizing.</p>
+      </div>
+      {% endif %}
+      <div class="card mb-3">
+        <div class="card-body">
+          <form method="post" action="{{ url_for('wealth.overview') }}" data-role="watchlist-form" data-watchlist-mode="swing">
+            <input type="hidden" name="form_id" value="swing">
+            <input type="hidden" name="ai_value" value="{{ swing_ai_value }}">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <label class="form-label mb-0">Your watchlist</label>
+            </div>
+            <input class="form-control form-control-sm mb-2" type="text" name="swing_watchlist" value="{{ swing_watchlist_value }}" placeholder="SPY, QQQ, NVDA">
+            <p class="microcopy text-warning mt-1 mb-2 d-none" data-role="watchlist-warning" data-mode="swing">
+              Please separate tickers with commas, e.g., SPY, QQQ, NVDA.
+            </p>
+            <p class="microcopy text-muted tiny-note mt-1 mb-2">*Changes are auto saved.</p>
+            <p class="microcopy text-muted mt-1 mb-0 d-none" data-role="autosave-status"></p>
+            <input type="hidden" name="update_mode" value="custom">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <button class="btn btn-link btn-sm p-0 section-refresh-link d-none" type="button" data-role="ai-refresh" data-mode="swing">Refresh</button>
+              <button class="btn btn-outline-primary btn-glass text-amber btn-sm flex-shrink-0 ms-auto" type="button" data-role="apply-pal-suggests" data-mode="swing">Use Pal suggests</button>
+            </div>
+            <span class="microcopy text-muted">
+              <strong class="text-amber">Pal suggests:</strong>
+              <span data-role="ai-suggested" data-mode="swing">{{ swing_ai_value }}</span>
+            </span>
+            {% if swing_ai_time %}
+            <div class="d-flex justify-content-end">
+              <p class="microcopy text-muted tiny-note mt-1 mb-0">Updated <span data-role="ai-updated" data-mode="swing">{{ swing_ai_time }}</span></p>
+            </div>
+            {% endif %}
+            {% if swing_ai_error %}
+              {% if swing_ai_error.startswith("Pal's processing") %}
+              <p class="microcopy text-muted mt-1 mb-0" data-role="ai-error" data-mode="swing">
+                Pal's processing... <span class="ai-refresh-logo" aria-hidden="true"></span>
+                <button class="btn btn-link btn-sm p-0 section-refresh-link" type="button" data-role="processing-refresh" data-mode="swing">Refresh</button>
+              </p>
+              {% else %}
+              <p class="microcopy text-warning mt-1 mb-0" data-role="ai-error" data-mode="swing">{{ swing_ai_error }}</p>
+              {% endif %}
+            {% endif %}
+            {% if swing_ai_rationale %}
+            <p class="microcopy text-muted mt-1 mb-0" data-role="ai-rationale" data-mode="swing">
+              {% for item in swing_ai_rationale %}
+                {{ item.ticker }} — {{ item.reason }}{% if not loop.last %} · {% endif %}
+              {% endfor %}
+            </p>
+            {% endif %}
+          </form>
+        </div>
+      </div>
+      <div class="lazy-fragment" data-role="section-loader" data-force-refresh="true" data-cache-ttl-ms="{{ swing_cache_ttl_ms }}" data-endpoint="{{ url_for('wealth.section_fragment', section_id='swing', capital=capital_value, risk_pct=risk_pct_value) }}">
+        <p class="microcopy mb-0 text-muted">Expand to load watchlist updates and swing ideas.</p>
       </div>
 
     </div>
@@ -221,10 +328,13 @@
   <section class="section-block collapsed" id="optionsSection">
     <div class="section-header">
       <div>
-        <h2 class="mb-0 section-title">Same-Day Options <span class="badge bg-warning text-dark ms-2" style="font-size: 0.6em; vertical-align: middle;">Advanced</span></h2>
-        <p class="text-muted small mb-0">
-          A+ setups live · Cache ≤5 min ·
-          <button class="btn btn-link btn-sm p-0 ms-1 section-refresh-link" type="button" data-role="options-refresh">Refresh now</button>
+        <h2 class="mb-0 section-title">Same-Day Options</h2>
+        <p class="text-muted small mb-0 d-flex align-items-center flex-wrap gap-1">
+          <span>A+ setups live · Cache ≤90s</span>
+          <span class="d-inline-flex align-items-center gap-1 section-refresh-wrap">
+            <button class="btn btn-link btn-sm p-0 section-refresh-link" type="button" data-role="options-refresh">Refresh</button>
+            <span class="ai-refresh-logo" aria-hidden="true"></span>
+          </span>
         </p>
       </div>
       <div class="d-flex gap-2 align-items-center">
@@ -242,7 +352,7 @@
     </div>
     <div class="section-body collapsed" id="optionsBody">
       <div class="lazy-fragment" data-role="section-loader" data-preload="true" data-preload-delay="600" data-cache-ttl-ms="{{ options_cache_ttl_ms }}" data-endpoint="{{ url_for('wealth.section_fragment', section_id='options', capital=capital_value, risk_pct=risk_pct_value) }}">
-        <p class="microcopy mb-0 text-muted">Expand to load AI 0DTE setups.</p>
+        <p class="microcopy mb-0 text-muted">Expand to load Pal 0DTE setups.</p>
       </div>
     </div>
   </section>

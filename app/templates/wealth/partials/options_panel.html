@@ -1,61 +1,52 @@
-<!-- Options Desk (0DTE) Panel - AI-Driven Setups -->
+<!-- Options Desk (0DTE) Panel - Pal Scout + Levels + Plan -->
 
-<!-- AI 0DTE Watchlist (3 Tickers - Calls & Puts) -->
+<!-- Pal Scout -->
 <div class="card">
   <div class="card-body">
-    <div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex justify-content-between align-items-center">
       <div>
-        <p class="eyebrow mb-1">AI 0DTE SETUPS</p>
-        <h5 class="card-title mb-0">Today's A+ opportunities</h5>
-        <p class="microcopy text-muted mb-0">3 tickers selected by AI based on momentum, VWAP, trend, volume, and key levels.</p>
+        <h6 class="card-title mb-1">A+ 0DTE opportunities</h6>
       </div>
     </div>
+    {% if options_as_of_time %}
+    <div class="d-flex justify-content-end mb-2">
+      <p class="microcopy text-muted tiny-note mb-0">{{ options_as_of_time }}</p>
+    </div>
+    {% endif %}
     {% if options_notice %}
     <p class="microcopy text-warning mb-2">* {{ options_notice }}</p>
     {% endif %}
+    {% if options_subtext %}
+    <p class="microcopy text-muted mb-2">{{ options_subtext }}</p>
+    {% endif %}
 
     <div class="row g-3">
-      {% for setup in options_setups[:6] %}
+      {% for candidate in options_candidates[:3] %}
       <div class="col-12">
-        <div class="border rounded p-3 {{ 'border-success' if 'bull' in setup.bias|lower else 'border-danger' if 'bear' in setup.bias|lower else '' }}">
-          <div class="d-flex justify-content-between align-items-start mb-3">
+        <div class="border rounded p-3">
+          <div class="d-flex justify-content-between align-items-start mb-2">
             <div>
-              <h6 class="mb-1"><strong>{{ setup.ticker }}</strong></h6>
-              <span class="badge {{ 'bg-success' if 'bull' in setup.bias|lower else 'bg-danger' if 'bear' in setup.bias|lower else 'bg-secondary' }}">
-                {{ setup.bias|title }} Bias
+              <h6 class="mb-1"><strong>{{ candidate.ticker }}</strong></h6>
+              <span class="badge {{ 'bg-success' if candidate.bias == 'CALL' else 'bg-danger' }}">
+                {{ candidate.bias }} bias
               </span>
             </div>
+            {% if options_tier == "NEXT_BEST" %}
+            <span class="badge bg-secondary">NEXT BEST</span>
+            {% endif %}
           </div>
-
-          <!-- Call Setup -->
-          {% if setup.call_plan and setup.call_plan != 'N/A' %}
-          <div class="mb-3 p-2 bg-success bg-opacity-10 rounded">
-            <div class="d-flex align-items-center gap-2 mb-2">
-              <span class="badge bg-success">📈 CALL SETUP</span>
-            </div>
-            <p class="small mb-0">{{ setup.call_plan }}</p>
-          </div>
-          {% endif %}
-
-          <!-- Put Setup -->
-          {% if setup.put_plan and setup.put_plan != 'N/A' %}
-          <div class="mb-3 p-2 bg-danger bg-opacity-10 rounded">
-            <div class="d-flex align-items-center gap-2 mb-2">
-              <span class="badge bg-danger">📉 PUT SETUP</span>
-            </div>
-            <p class="small mb-0">{{ setup.put_plan }}</p>
+          <p class="small mb-2"><strong>Why now:</strong> {{ candidate.why_now }}</p>
+          <p class="small mb-2 text-muted"><strong>Liquidity:</strong> {{ candidate.liquidity_note }}</p>
+          <p class="small mb-0 text-muted"><strong>Invalidation:</strong> {{ candidate.invalidation }}</p>
+          {% if candidate.confidence %}
+          <div class="mt-2">
+            <span class="badge bg-dark">Confidence {{ (candidate.confidence * 100)|round|int }}%</span>
           </div>
           {% endif %}
-
-          <!-- Why This Setup -->
-          <div class="border-top pt-2 mt-2">
-            <p class="microcopy mb-1"><strong>Why recommended:</strong></p>
-            <p class="small text-muted mb-0">{{ setup.summary }}</p>
-          </div>
         </div>
       </div>
       {% endfor %}
-      {% if not options_setups %}
+      {% if not options_candidates %}
       <div class="col-12">
         {% if is_market_open %}
         <p class="text-muted text-center py-4 mb-0">No 0DTE setups right now. Check back soon for new opportunities.</p>
@@ -71,7 +62,7 @@
 </div>
 
 <!-- Key Levels (Support & Resistance) -->
-{% if levels and levels|length > 0 %}
+{% if options_levels and options_levels|length > 0 %}
 <div class="card mt-3">
   <div class="card-body">
     <div class="d-flex justify-content-between align-items-center mb-3">
@@ -85,13 +76,15 @@
     {% endif %}
 
     <div class="row g-3">
-      {% for level in levels[:3] %}
+      {% for level in options_levels[:3] %}
       <div class="col-md-4">
         <div class="border rounded p-3">
           <strong class="d-block mb-2">{{ level.ticker }}</strong>
-          <p class="microcopy mb-1"><strong>High/Low:</strong> {{ level.high }} / {{ level.low }}</p>
-          <p class="microcopy mb-1"><strong>R1/S1:</strong> {{ level.resistance }} / {{ level.support }}</p>
-          <p class="microcopy mb-0"><strong>VWAP:</strong> {{ level.vwap }}</p>
+          <p class="microcopy mb-1"><strong>Price:</strong> {{ level.price }}</p>
+          <p class="microcopy mb-1"><strong>High/Low:</strong> {{ level.ph if level.ph is not none else "N/A" }} / {{ level.pl if level.pl is not none else "N/A" }}</p>
+          <p class="microcopy mb-1"><strong>R1/S1:</strong> {{ level.r1 if level.r1 is not none else "N/A" }} / {{ level.s1 if level.s1 is not none else "N/A" }}</p>
+          <p class="microcopy mb-1"><strong>VWAP:</strong> {{ level.vwap if level.vwap is not none else "N/A" }}</p>
+          <p class="microcopy mb-0 text-muted">As of {{ level.as_of_et }}</p>
         </div>
       </div>
       {% endfor %}
@@ -100,35 +93,70 @@
 </div>
 {% endif %}
 
-<!-- Momentum Check (PUMP or DUMP) -->
-{% if pump_dump_signals and pump_dump_signals|length > 0 %}
+<!-- 0DTE Plans -->
 <div class="card mt-3">
   <div class="card-body">
     <div class="d-flex justify-content-between align-items-center mb-3">
       <div>
-        <p class="eyebrow mb-1">MOMENTUM CHECK</p>
-        <h6 class="card-title mb-0">Current trend direction</h6>
+        <p class="eyebrow mb-1">0DTE SCALP PLANS</p>
+        <h6 class="card-title mb-0">Executable trade plans</h6>
       </div>
     </div>
-
+    {% if plans_notice %}
+    <p class="microcopy text-warning mb-2">* {{ plans_notice }}</p>
+    {% endif %}
     <div class="row g-3">
-      {% for signal in pump_dump_signals[:3] %}
-      <div class="col-md-4">
-        <div class="border rounded p-3 {{ 'border-success' if signal.tag == 'PUMP' else 'border-danger' if signal.tag == 'DUMP' else '' }}">
-          <div class="d-flex justify-content-between align-items-center mb-2">
-            <strong>{{ signal.ticker }}</strong>
-            <span class="badge {{ 'bg-success' if signal.tag == 'PUMP' else 'bg-danger' if signal.tag == 'DUMP' else 'bg-secondary' }}">
-              {{ signal.tag }}
-            </span>
+      {% for plan in options_plans[:3] %}
+      <div class="col-12">
+        <div class="border rounded p-3">
+          <div class="d-flex justify-content-between align-items-start mb-2">
+            <div>
+              <strong>{{ plan.ticker }}</strong>
+              <span class="badge {{ 'bg-success' if plan.bias == 'CALL' else 'bg-danger' }} ms-2">{{ plan.bias }}</span>
+            </div>
+            <span class="microcopy text-muted">As of {{ plan.as_of_et }}</span>
           </div>
-          <p class="small text-muted mb-0">{{ signal.reason }}</p>
+          <p class="small mb-2"><strong>Thesis:</strong> {{ plan.thesis }}</p>
+          <p class="small mb-2"><strong>Entry:</strong> {{ plan.entry_trigger }}</p>
+          <p class="small mb-2"><strong>Stop:</strong> {{ plan.stop }}</p>
+          {% if plan.targets %}
+          <p class="small mb-2"><strong>Targets:</strong> {{ plan.targets|join(' · ') }}</p>
+          {% endif %}
+          {% if plan.trade_management %}
+          <p class="microcopy mb-1"><strong>Trade management:</strong></p>
+          <ul class="small text-muted mb-2">
+            {% for item in plan.trade_management %}
+            <li>{{ item }}</li>
+            {% endfor %}
+          </ul>
+          {% endif %}
+          {% if plan.confirm_on_chart_checklist %}
+          <p class="microcopy mb-1"><strong>Confirm on chart:</strong></p>
+          <ul class="small text-muted mb-2">
+            {% for item in plan.confirm_on_chart_checklist %}
+            <li>{{ item }}</li>
+            {% endfor %}
+          </ul>
+          {% endif %}
+          {% if plan.avoid_trade_if %}
+          <p class="microcopy mb-1"><strong>Avoid trade if:</strong></p>
+          <ul class="small text-muted mb-0">
+            {% for item in plan.avoid_trade_if %}
+            <li>{{ item }}</li>
+            {% endfor %}
+          </ul>
+          {% endif %}
         </div>
       </div>
       {% endfor %}
+      {% if not options_plans %}
+      <div class="col-12">
+        <p class="text-muted text-center py-4 mb-0">No 0DTE plans available yet. Try Refresh.</p>
+      </div>
+      {% endif %}
     </div>
   </div>
 </div>
-{% endif %}
 
 <!-- Risk Controls -->
 <div class="card mt-3">
@@ -174,7 +202,7 @@
         <p class="eyebrow mb-1">EXECUTION NOTE</p>
         <p class="small mb-2"><strong>Automated execution not enabled yet.</strong></p>
         <p class="small text-muted mb-0">
-          Use the AI setups above as your trading plan. Execute manually in your brokerage:
+          Use the Pal setups above as your trading plan. Execute manually in your brokerage:
         </p>
         <ul class="small text-muted mb-0 mt-2">
           <li>Watch your live chart for entry on pullbacks</li>
@@ -194,7 +222,7 @@
       <div>
         <p class="eyebrow mb-1">TRADINGVIEW INTEGRATION</p>
         <h6 class="card-title mb-1">Live chart indicators</h6>
-        <p class="microcopy mb-0">Download Pine scripts to mirror AI desk signals on your charts.</p>
+        <p class="microcopy mb-0">Download Pine scripts to mirror Pal desk signals on your charts.</p>
       </div>
       <a href="{{ url_for('wealth.indicators') }}" class="btn btn-outline-primary btn-glass text-amber">Download indicators</a>
     </div>

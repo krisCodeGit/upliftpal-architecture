@@ -1,148 +1,84 @@
-<!-- Swings Desk Panel - Simplified -->
+<!-- Swings Desk Panel - Watchlist + Sizing -->
 
-<!-- Your Swing Positions (matches watchlist) -->
 <div class="card">
   <div class="card-body">
-    <div class="d-flex justify-content-between align-items-start mb-3">
-      <div>
-        <h5 class="card-title mb-1">Your Positions + Risk</h5>
-        <p class="microcopy text-muted mb-0">Your swing watchlist with entry, targets, and sizing.</p>
-      </div>
+    <div class="mt-3">
+      <p class="microcopy text-muted mb-2">Key Levels &amp; details for your watchlist.</p>
+      {% if swing_watchlist_enabled %}
+      {% if swing_watchlist_updates %}
+        <div class="table-responsive swing-watchlist-scroll">
+          <table class="table table-sm table-hover align-middle mb-0 swing-watchlist-table">
+            <thead class="table-light">
+              <tr>
+                <th>Ticker</th>
+                <th>Bias</th>
+                <th>Key Level</th>
+                <th>Note</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for update in swing_watchlist_updates %}
+              <tr>
+                <td><strong>{{ update.ticker }}</strong></td>
+                <td>{{ update.bias }}</td>
+                <td>{{ update.key_level }}</td>
+                <td>{{ update.note }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p class="text-muted mb-0">No watchlist updates right now.</p>
+        {% endif %}
+      {% else %}
+        <div class="border rounded p-2 d-flex justify-content-between align-items-center" data-role="inline-cta" data-cta-key="swing-watchlist" data-cta-cooldown-days="7">
+          <span class="microcopy text-muted">No watchlist yet. <a class="link-accent" href="{{ url_for('settings.settings_home') }}">Create watchlist</a></span>
+          <button type="button" class="btn btn-link btn-sm text-muted" data-role="cta-dismiss">Dismiss</button>
+        </div>
+      {% endif %}
     </div>
-    {% if swing_notice %}
-    <p class="microcopy text-warning mb-3">* {{ swing_notice }}</p>
-    {% endif %}
 
-    <div class="table-responsive">
-      <table class="table table-sm table-hover align-middle mb-0">
-        <thead class="table-light">
-          <tr>
-            <th>Ticker</th>
-            <th>Entry</th>
-            <th>Target</th>
-            <th>Stop</th>
-            <th>Position Size</th>
-            <th>R:R</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for brief in swing_briefs %}
-          {% set sizing = sizing_cards[loop.index0].sizing if sizing_cards and loop.index0 < sizing_cards|length else {} %}
-          <tr>
-            <td><strong>{{ brief.ticker }}</strong></td>
-            <td>{{ brief.entry }}</td>
-            <td>{{ brief.target }}</td>
-            <td>{{ sizing.stop if sizing.stop else brief.entry }}</td>
-            <td>{{ sizing.position_size if sizing.position_size else '—' }} sh</td>
-            <td>{{ sizing.r_multiple if sizing.r_multiple else '—' }}R</td>
-          </tr>
-          {% endfor %}
-          {% if not swing_briefs %}
-          <tr>
-            <td colspan="6" class="text-muted text-center py-3">
-              Your watchlist tickers will appear here with AI sizing and levels.
-            </td>
-          </tr>
-          {% endif %}
-        </tbody>
-      </table>
-    </div>
-    {% if sizing_cards and sizing_cards|length > 0 %}
-    <div class="d-flex justify-content-between align-items-center mt-3">
-      <p class="microcopy text-muted mb-0">Need a deeper sizing breakdown?</p>
-      <button class="btn btn-link btn-sm p-0 sizing-toggle-link" type="button" data-role="sizing-toggle">Show sizing breakdown</button>
-    </div>
-    <div class="sizing-grid collapsed mt-3" data-role="sizing-grid">
+    <div class="mt-4">
+      <div class="d-flex align-items-center justify-content-between mb-2">
+        <h6 class="mb-0">Position Sizing</h6>
+        <span class="microcopy text-muted">(Uses your risk settings)</span>
+      </div>
+      {% if swing_sizing_enabled and swing_sizing_rows %}
       <div class="table-responsive">
-        <table class="table table-sm table-striped mb-0">
-          <thead>
+        <table class="table table-sm table-hover align-middle mb-0">
+          <thead class="table-light">
             <tr>
               <th>Ticker</th>
               <th>Entry</th>
               <th>Stop</th>
-              <th>Target</th>
-              <th>Risk %</th>
-              <th>Size (shares)</th>
-              <th>Risk $</th>
-              <th>Reward (R)</th>
+              <th>Risk/Share</th>
+              <th>Shares</th>
+              <th>Position $</th>
+              <th>Max Loss</th>
             </tr>
           </thead>
           <tbody>
-            {% for block in sizing_cards %}
+            {% for row in swing_sizing_rows %}
             <tr>
-              <td>{{ block.ticker }}</td>
-              <td>{{ block.sizing.entry }}</td>
-              <td>{{ block.sizing.stop }}</td>
-              <td>{{ block.sizing.target }}</td>
-              <td>{{ block.sizing.risk_pct }}%</td>
-              <td>{{ block.sizing.position_size }}</td>
-              <td>${{ "%.0f"|format(block.sizing.risk_per_trade) }}</td>
-              <td>{{ block.sizing.r_multiple }}R</td>
+              <td><strong>{{ row.ticker }}</strong></td>
+              <td>{{ row.entry_price }}</td>
+              <td>{{ row.stop_price }}</td>
+              <td>{{ row.risk_per_share }}</td>
+              <td>{{ row.recommended_shares }}</td>
+              <td>${{ "%.0f"|format(row.position_dollars) }}</td>
+              <td>${{ "%.0f"|format(row.max_loss) }}</td>
             </tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
-    </div>
-    {% endif %}
-  </div>
-</div>
-
-<!-- Action - Current watchlist -->
-<div class="card mt-3">
-  <div class="card-body">
-    <div class="d-flex justify-content-between align-items-start mb-3">
-      <div>
-        <h5 class="card-title mb-1 action-watchlist-title">Action - Current watchlist</h5>
-        <p class="microcopy text-muted mb-0">Momentum cues for each ticker in your watchlist.</p>
-      </div>
-    </div>
-
-    {% if swing_briefs %}
-    <p class="small mb-0">
-      {% for brief in swing_briefs %}
-        <strong>{{ brief.ticker }}</strong> — {{ brief.momentum }}{% if not loop.last %} · {% endif %}
-      {% endfor %}
-    </p>
-    {% else %}
-    <p class="text-muted text-center py-3 mb-0">Update your watchlist above to see action cues.</p>
-    {% endif %}
-  </div>
-</div>
-
-<!-- Reference: Institutional Activity (Collapsed) -->
-<div class="card mt-3">
-  <div class="card-body">
-    <div class="d-flex justify-content-between align-items-center mb-2">
-      <div>
-        <p class="eyebrow mb-1">REFERENCE</p>
-        <h6 class="card-title mb-0">Institutional Activity</h6>
-      </div>
-      <button class="btn btn-liquid" type="button"
-              data-bs-toggle="collapse"
-              data-bs-target="#whalesReferenceSwing"
-              aria-expanded="false"
-              aria-controls="whalesReferenceSwing">
-        <span aria-hidden="true">&#x21B5;</span>
-      </button>
-    </div>
-    <div class="collapse" id="whalesReferenceSwing">
-      <p class="microcopy text-muted mb-3">Context only — not trade signals. Shows recent hedge fund and congressional activity.</p>
-      <ul class="list-tidy small">
-        {% if trackers %}
-          {% for tracker in trackers %}
-          <li>
-            <div class="d-flex justify-content-between align-items-center">
-              <strong>{{ tracker.entity }}</strong>
-              <span class="text-muted small">{{ tracker.alpha }}</span>
-            </div>
-            <small class="text-muted">{{ tracker.move }}</small>
-          </li>
-          {% endfor %}
-        {% else %}
-          <li class="text-muted">No institutional activity data available.</li>
-        {% endif %}
-      </ul>
+      <p class="microcopy text-muted tiny-note mt-2 mb-0">
+        *Positions are chosen from Pal suggests and/or your watchlist. Each position is capped at 15% of your capital.
+      </p>
+      {% else %}
+      <p class="text-muted mb-0">Sizing appears once swing settings are set and Pal ideas are ready.</p>
+      {% endif %}
     </div>
   </div>
 </div>

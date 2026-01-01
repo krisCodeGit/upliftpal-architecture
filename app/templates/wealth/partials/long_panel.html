@@ -1,99 +1,96 @@
-<!-- Investments (Long-Term) Desk Panel - Simplified -->
+<!-- Investments Desk Panel - Market Snapshot + Holdings + Allocation -->
 
-<!-- Your Holdings Summary -->
 <div class="card">
   <div class="card-body">
-    {% if long_notice %}
-    <p class="microcopy text-warning mb-3">* {{ long_notice }}</p>
-    {% endif %}
-
-      
-  </div>
-</div>
-
-<!-- AI Recommendations -->
-<div class="card mt-3">
-  <div class="card-body">
-    <div class="d-flex justify-content-between align-items-start mb-3">
-      <div>
-        <h5 class="card-title mb-1 action-holdings-title">Action - current holdings</h5>
-        <p class="microcopy text-muted mb-0">AI-suggested adjustments to your current holdings, based on market conditions.</p>
+    <div class="mt-2">
+      <p class="microcopy text-muted mb-2">Market snapshot.</p>
+      <div class="border rounded p-3">
+        <p class="small mb-2"><strong>Regime:</strong> {{ investments_market.regime or "Neutral" }}</p>
+        {% if investments_market.macro_bullets %}
+        <ul class="small text-muted mb-2">
+          {% for bullet in investments_market.macro_bullets %}
+          <li>{{ bullet }}</li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+        {% if investments_market.notes %}
+        <p class="small text-muted mb-0">{{ investments_market.notes }}</p>
+        {% endif %}
       </div>
     </div>
 
-    <div class="row g-3">
-      {% for item in long_term_outlook %}
-      <div class="col-md-6">
-        <div class="border rounded p-3">
-          <div class="d-flex justify-content-between align-items-center mb-2">
-            <strong>{{ item.ticker }}</strong>
-            <span class="badge
-              {% if 'add' in item.rating|lower %}bg-success
-              {% elif 'trim' in item.rating|lower %}bg-warning text-dark
-              {% else %}bg-secondary{% endif %}">
-              {{ item.rating }}
-            </span>
-          </div>
-          <p class="small mb-2">{{ item.thesis }}</p>
-
-          {% if item.allocation_pct and item.allocation_amount %}
-          <div class="bg-light rounded p-2 mb-2">
-            <p class="microcopy mb-1"><strong>Suggested allocation:</strong></p>
-            <p class="small mb-0">{{ item.allocation_pct }}% of portfolio ≈ ${{ item.allocation_amount }}</p>
-          </div>
-          {% endif %}
-
-          <p class="microcopy text-muted mb-0">
-            <strong>Strategy:</strong> Review quarterly and rebalance as needed.
-          </p>
+    <div class="mt-4">
+      <p class="microcopy text-muted mb-2">Holdings updates for your portfolio.</p>
+      {% if investments_has_holdings %}
+        {% if investments_holdings %}
+        <div class="table-responsive swing-watchlist-scroll">
+          <table class="table table-sm table-hover align-middle mb-0 swing-watchlist-table">
+            <thead class="table-light">
+              <tr>
+                <th>Ticker</th>
+                <th>Action</th>
+                <th>Reason</th>
+                <th>Risk Note</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in investments_holdings %}
+              <tr>
+                <td><strong>{{ item.ticker }}</strong></td>
+                <td>{{ item.action }}</td>
+                <td>{{ item.reason }}</td>
+                <td>{{ item.risk_note }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
         </div>
-      </div>
-      {% endfor %}
-      {% if not long_term_outlook %}
-      <div class="col-12">
-        <div class="text-center py-4">
-          <p class="text-muted mb-3">No holdings yet. Add your first investments above to get started.</p>
-          <p class="microcopy text-muted mb-0">💡 Try using AI suggests for a beginner-friendly portfolio</p>
+        {% else %}
+        <p class="text-muted mb-0">No holdings updates right now.</p>
+        {% endif %}
+      {% else %}
+        <div class="border rounded p-2 d-flex justify-content-between align-items-center" data-role="inline-cta" data-cta-key="investments-holdings" data-cta-cooldown-days="7">
+          <span class="microcopy text-muted">No holdings yet. <a class="link-accent" href="{{ url_for('settings.settings_home') }}">Add holdings</a></span>
+          <button type="button" class="btn btn-link btn-sm text-muted" data-role="cta-dismiss">Dismiss</button>
         </div>
-      </div>
       {% endif %}
     </div>
-  </div>
-</div>
 
-<!-- Reference: Whales & Lawmakers (Collapsed) -->
-<div class="card mt-3">
-  <div class="card-body">
-    <div class="d-flex justify-content-between align-items-center mb-2">
-      <div>
-        <p class="eyebrow mb-1">REFERENCE</p>
-        <h6 class="card-title mb-0">Institutional Activity</h6>
-      </div>
-      <button class="btn btn-liquid" type="button"
-              data-bs-toggle="collapse"
-              data-bs-target="#whalesReference"
-              aria-expanded="false"
-              aria-controls="whalesReference">
-        <span aria-hidden="true">&#x21B5;</span>
-      </button>
-    </div>
-    <div class="collapse" id="whalesReference">
-      <p class="microcopy text-muted mb-3">Context only — not trade signals. Shows recent hedge fund and congressional activity.</p>
-      <ul class="list-tidy small">
-        {% if trackers %}
-          {% for tracker in trackers %}
-          <li>
-            <div class="d-flex justify-content-between align-items-center">
-              <strong>{{ tracker.entity }}</strong>
-              <span class="text-muted small">{{ tracker.alpha }}</span>
-            </div>
-            <small class="text-muted">{{ tracker.move }}</small>
-          </li>
-          {% endfor %}
+    <div class="mt-4">
+      <p class="microcopy text-muted mb-2">Allocation overview.</p>
+      <div class="border rounded p-3">
+        {% if investments_allocation_rows %}
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Ticker</th>
+                <th>Target %</th>
+                <th>Target $</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in investments_allocation_rows %}
+              <tr>
+                <td><strong>{{ row.ticker }}</strong></td>
+                <td>{{ row.allocation_pct }}%</td>
+                <td>
+                  {% if row.allocation_amount is not none %}
+                    ${{ "{:,.0f}".format(row.allocation_amount) }}
+                  {% else %}
+                    —
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
         {% else %}
-          <li class="text-muted">No institutional activity data available.</li>
+        <p class="text-muted mb-0">Add holdings to see allocation targets.</p>
         {% endif %}
-      </ul>
+      </div>
     </div>
+
   </div>
 </div>

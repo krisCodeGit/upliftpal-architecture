@@ -5,7 +5,7 @@ import time
 import uuid
 from datetime import datetime, timedelta
 from typing import Optional
-from flask import render_template, request, jsonify, redirect, url_for, flash, current_app
+from flask import render_template, request, redirect, url_for, flash, current_app
 from flask_login import login_required, current_user
 from . import health_bp
 from .services import macro_targets, hydration_tip, physique_insight
@@ -458,14 +458,26 @@ def vision():
 @login_required
 def mind_reset():
     """Generate personalized Mind Reset exercises."""
-    focus = request.args.get("focus", "energy")  # stress/energy/clarity/calm
-    duration = request.args.get("duration", "5")  # 2/5/10 minutes
-    try:
-        duration_int = int(duration)
-    except (TypeError, ValueError):
-        duration_int = 5
+    desired_effect = (request.args.get("desired_effect") or "").strip().upper()
+    if not desired_effect:
+        legacy_focus = (request.args.get("focus") or "").strip().lower()
+        legacy_map = {
+            "stress": "CALM",
+            "energy": "ENERGIZED",
+            "clarity": "FOCUSED",
+            "calm": "CALM",
+        }
+        desired_effect = legacy_map.get(legacy_focus, "CALM")
+    total_time = request.args.get("total_time") or ""
+    if not total_time:
+        legacy_duration = request.args.get("duration") or "2"
+        total_time = "5 minutes" if str(legacy_duration).strip().startswith("5") else "2 minutes"
+    logger.info("mind reset request desired_effect=%s total_time=%s", desired_effect, total_time)
     from app.ai import generate_mind_reset
-    return {"exercise": _safe_ai(generate_mind_reset, focus, duration_int)}
+    result = _safe_ai(generate_mind_reset, desired_effect, total_time)
+    if isinstance(result, dict):
+        return result
+    return {"error": result or "Pal is unable to reach an external service at this time."}
 
 
 @health_bp.route("/socials")

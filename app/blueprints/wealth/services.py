@@ -1,21 +1,8 @@
-"""Helper utilities for desk-style signals, sentiment, and sizing math."""
+"""Helper utilities for desk-style signals and sizing math."""
 
 from __future__ import annotations
-from dataclasses import dataclass
 from typing import List, Dict
-import statistics as stats
-
-@dataclass
-class Level:
-    ticker: str
-    support: float
-    resistance: float
-
-SENTIMENT_NOTES = {
-    "Bullish": "Risk-on flows into AI and growth.",
-    "Cautious": "Chop expected until next macro print.",
-    "Bearish": "Defensive flows leading as tech pauses.",
-}
+import re
 
 TRACKERS = [
     {"entity": "Arcadia Macro Fund", "move": "Added +45k NVDA shares", "alpha": "+8.4% vs SPX (30d)"},
@@ -24,61 +11,41 @@ TRACKERS = [
     {"entity": "Sen. Gillibrand", "move": "Accumulated LLY equity for GLP-1 exposure", "alpha": "+2.1% w/w"},
 ]
 
-def naive_levels(prices: List[float]) -> tuple[float, float]:
-    if not prices:
-        return (0.0, 0.0)
-    avg = sum(prices) / len(prices)
-    std = stats.pstdev(prices) if len(prices) > 1 else 0.5
-    return (round(avg - std, 2), round(avg + std, 2))
 
-def vwap(price_volume: List[tuple[float, float]]) -> float:
-    if not price_volume:
-        return 0.0
-    numer = sum(p*v for p,v in price_volume)
-    denom = sum(v for _,v in price_volume) or 1.0
-    return round(numer/denom, 2)
-
-def _score_for(ticker: str) -> float:
-    base = sum(ord(c) for c in ticker.upper())
-    return round(40 + (base % 55), 1)
-
-def market_sentiment_snapshot(tickers: List[str]) -> Dict:
-    clean = [t.strip().upper() for t in tickers if t.strip()]
-    if not clean:
-        clean = ["SPY", "QQQ"]
-    entries = []
-    for t in clean:
-        score = _score_for(t)
-        if score >= 70:
-            bias = "Bullish"
-        elif score >= 55:
-            bias = "Cautious"
-        else:
-            bias = "Bearish"
-        entries.append({
-            "ticker": t,
-            "score": score,
-            "bias": bias,
-            "note": SENTIMENT_NOTES[bias],
-        })
-    avg = sum(item["score"] for item in entries) / len(entries)
-    tone = "risk-on" if avg >= 65 else "balanced" if avg >= 55 else "risk-off"
-    summary = f"Desk tone: {tone}. Watching {', '.join(item['ticker'] for item in entries)}."
-    bias_counts = {
-        "Bullish": len([e for e in entries if e["bias"] == "Bullish"]),
-        "Cautious": len([e for e in entries if e["bias"] == "Cautious"]),
-        "Bearish": len([e for e in entries if e["bias"] == "Bearish"]),
+def notable_disclosures(limit: int = 5) -> Dict:
+    items = []
+    theme_map = {
+        "NVDA": "AI infrastructure",
+        "SMCI": "AI infrastructure",
+        "AVGO": "AI infrastructure",
+        "MSFT": "Cloud & AI",
+        "TSLA": "EVs & autonomy",
+        "LLY": "Healthcare",
     }
-    return {
-        "summary": summary,
-        "tone": tone,
-        "avg_score": round(avg, 1),
-        "bias_counts": bias_counts,
-        "entries": entries,
-    }
-
-def hedge_congress_activity(limit: int = 4) -> List[Dict]:
-    return TRACKERS[:limit]
+    for entry in TRACKERS:
+        entity = entry.get("entity", "").strip()
+        move = entry.get("move", "")
+        tickers = re.findall(r"\b[A-Z]{2,5}\b", move or "")
+        tickers = [t for t in tickers if t not in {"AND", "THE", "FOR"}]
+        if not tickers:
+            continue
+        tickers = tickers[:3]
+        source_type = "PUBLIC_DISCLOSURE" if entity.startswith(("Rep.", "Sen.")) else "INSTITUTIONAL_13F"
+        label = f"Public disclosure: {entity}" if source_type == "PUBLIC_DISCLOSURE" else f"Institutional 13F: {entity}"
+        theme = theme_map.get(tickers[0], "Broad market exposure")
+        items.append(
+            {
+                "source_type": source_type,
+                "entity": label,
+                "theme": theme,
+                "tickers": tickers,
+                "reported_period": "Recent filings",
+                "delay_note": "Delayed disclosure",
+            }
+        )
+        if len(items) >= limit:
+            break
+    return {"enabled": bool(items), "items": items}
 
 def position_sizing_advice(capital: float, support: float, resistance: float, risk_pct: float = 0.02) -> Dict:
     if not capital or not resistance or resistance <= support:

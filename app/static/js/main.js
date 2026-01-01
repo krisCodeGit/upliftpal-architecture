@@ -1,13 +1,18 @@
 const fetchJSON = async (endpoint) => {
-  const res = await fetch(endpoint, { headers: { "X-Requested-With": "XMLHttpRequest" } });
+  const res = await fetch(endpoint, {
+    headers: { "X-Requested-With": "XMLHttpRequest" },
+    credentials: "same-origin",
+  });
   if (!res.ok) {
     throw new Error(`HTTP ${res.status}`);
   }
   return res.json();
 };
 
+const normalizeText = (value) => (value === null || value === undefined ? "" : String(value));
+
 const escapeHTML = (value = "") =>
-  value
+  normalizeText(value)
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
@@ -245,7 +250,7 @@ const attachForms = () => {
       const res = await fetch(mealForm.action, { method: "POST", body: fd });
       const data = await res.json();
       if (!res.ok) {
-        const message = data.error || "Unable to reach AI right now.";
+        const message = data.error || "Pal is unable to reach an external service at this time.";
       renderMealStatus(
         `<span class="microcopy text-warning">${message}. Try the text box below and tap “Analyze meal” instead.</span>`
       );
@@ -298,13 +303,13 @@ const hydrateIdeasBoard = async (board) => {
   if (!endpoint) return;
   board.dataset.hydrating = "true";
   if (!board.children.length) {
-    board.innerHTML = `<div class="idea-card"><p class="microcopy">Priming AI desk...</p></div>`;
+    board.innerHTML = `<div class="idea-card"><p class="microcopy">Priming Pal desk...</p></div>`;
   }
   try {
     const data = await fetchJSON(endpoint);
     const blocks = data.blocks || [];
     if (!blocks.length) {
-      board.innerHTML = `<div class="idea-card"><p>${data.raw || "[AI agents resting]"}</p></div>`;
+      board.innerHTML = `<div class="idea-card"><p>${data.raw || "[Pal is resting]"}</p></div>`;
       return;
     }
     board.innerHTML = "";
@@ -323,7 +328,7 @@ const hydrateIdeasBoard = async (board) => {
       board.appendChild(card);
     });
   } catch (error) {
-    board.innerHTML = `<div class="idea-card"><p class="microcopy">[AI delay] ${error.message}</p></div>`;
+    board.innerHTML = `<div class="idea-card"><p class="microcopy">Pal is unable to reach an external service at this time.</p></div>`;
   } finally {
     delete board.dataset.hydrating;
   }
@@ -423,10 +428,42 @@ const initSizingToggle = (root = document) => {
   });
 };
 
+const initInlineCtas = (root = document) => {
+  const ctas = root.querySelectorAll('[data-role="inline-cta"]');
+  if (!ctas.length) return;
+  ctas.forEach((cta) => {
+    if (cta.dataset.ctaInit === "true") return;
+    cta.dataset.ctaInit = "true";
+    const key = cta.dataset.ctaKey || "";
+    const days = parseInt(cta.dataset.ctaCooldownDays || "7", 10);
+    const storageKey = key ? `cta:dismissed:${key}` : "";
+    if (storageKey && window.localStorage) {
+      const stored = window.localStorage.getItem(storageKey);
+      if (stored) {
+        const ts = parseInt(stored, 10);
+        const ageDays = (Date.now() - ts) / (1000 * 60 * 60 * 24);
+        if (!Number.isNaN(ageDays) && ageDays < days) {
+          cta.style.display = "none";
+          return;
+        }
+      }
+    }
+    const dismiss = cta.querySelector('[data-role="cta-dismiss"]');
+    if (!dismiss) return;
+    dismiss.addEventListener("click", () => {
+      if (storageKey && window.localStorage) {
+        window.localStorage.setItem(storageKey, String(Date.now()));
+      }
+      cta.style.display = "none";
+    });
+  });
+};
+
 const initWealthControls = (root = document) => {
   initSentimentToggle(root);
   initIdeasToggle(root);
   initSizingToggle(root);
+  initInlineCtas(root);
   initWatchlistRefresh(root);
   initOptionsDeskRefresh(root);
   initWatchlistForms(root);
@@ -606,7 +643,7 @@ const cycleHeroFeed = () => {
   const line = liveTile.querySelector(".live-line");
   if (!line) return;
   const messages = [
-    "Agentic AI is scanning Mag7 price action...",
+    "Pal is scanning Mag7 price action...",
     "Health coach is sketching tomorrow’s workout...",
     "Trade desk mapping VWAP, options flow, and risk...",
     "Pal is drilling into the juiciest disclosures so you see what whales and lawmakers just did.",
@@ -700,17 +737,25 @@ const writeSectionCache = (key, html) => {
   }
 };
 
-const refreshSectionLoader = async (container) => {
+const refreshSectionLoader = async (container, options = {}) => {
   if (!container || container.dataset.loading === "true") return false;
   const endpoint = container.dataset.endpoint;
   if (!endpoint) return false;
   const cacheKey = `section:${endpoint}`;
+  const forceRefresh = options.force === true;
+  const requestEndpoint = forceRefresh
+    ? (() => {
+        const url = new URL(endpoint, window.location.origin);
+        url.searchParams.set("force", "1");
+        return url.toString();
+      })()
+    : endpoint;
   const refreshBtn = container.querySelector("[data-role='section-refresh']");
   container.dataset.loading = "true";
   container.classList.add("section-refreshing");
   if (refreshBtn) refreshBtn.classList.add("is-loading");
   try {
-    const res = await fetch(endpoint, { headers: { "X-Requested-With": "XMLHttpRequest" } });
+    const res = await fetch(requestEndpoint, { headers: { "X-Requested-With": "XMLHttpRequest" } });
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}`);
     }
@@ -722,7 +767,7 @@ const refreshSectionLoader = async (container) => {
     initIdeasBoard();
     return true;
   } catch (error) {
-    container.innerHTML = `<p class="microcopy text-warning">[AI delay] ${error.message}</p>`;
+    container.innerHTML = `<p class="microcopy text-warning">Pal is unable to reach an external service at this time.</p>`;
     return false;
   } finally {
     container.classList.remove("section-refreshing");
@@ -743,7 +788,7 @@ const initSectionLoaders = () => {
         const btn = event.target.closest("[data-role='section-refresh']");
         if (!btn) return;
         event.preventDefault();
-        refreshSectionLoader(container);
+        refreshSectionLoader(container, { force: container.dataset.forceRefresh === "true" });
       });
     }
     const endpoint = container.dataset.endpoint;
@@ -776,7 +821,7 @@ const initSectionLoaders = () => {
       try {
         loaded = await refreshSectionLoader(container);
       } catch (error) {
-        container.innerHTML = `<p class="microcopy text-warning">[AI delay] ${error.message}</p>`;
+        container.innerHTML = `<p class="microcopy text-warning">Pal is unable to reach an external service at this time.</p>`;
       } finally {
         container.classList.remove("section-refreshing");
         delete container.dataset.loading;
@@ -819,18 +864,31 @@ const initWatchlistRefresh = (root = document) => {
   buttons.forEach((btn) => {
     if (btn.dataset.refreshInit === "true") return;
     btn.dataset.refreshInit = "true";
+    const wireProcessingRefresh = () => {
+      const mode = btn.dataset.mode;
+      const errorLine = root.querySelector(`[data-role='ai-error'][data-mode='${mode}']`);
+      if (!errorLine) return;
+      const refreshBtn = errorLine.querySelector("[data-role='processing-refresh']");
+      if (!refreshBtn || refreshBtn.dataset.processingInit === "true") return;
+      refreshBtn.dataset.processingInit = "true";
+      refreshBtn.addEventListener("click", () => {
+        btn.click();
+      });
+    };
+    wireProcessingRefresh();
     btn.addEventListener("click", async () => {
       const mode = btn.dataset.mode;
       const span = root.querySelector(`[data-role='ai-suggested'][data-mode='${mode}']`);
       const rationale = root.querySelector(`[data-role='ai-rationale'][data-mode='${mode}']`);
       const updated = root.querySelector(`[data-role='ai-updated'][data-mode='${mode}']`);
+      const errorLine = root.querySelector(`[data-role='ai-error'][data-mode='${mode}']`);
       const refreshWrap = btn.closest(".ai-refresh-wrap");
       const form = btn.closest("form");
       const hiddenInput = form ? form.querySelector("input[name='ai_value']") : null;
       const originalLabel = btn.textContent;
       btn.disabled = true;
       btn.textContent = "Refreshing…";
-      if (span) span.textContent = "Refreshing AI suggestion…";
+      if (span) span.textContent = "Refreshing Pal suggestion…";
       if (rationale) rationale.textContent = "Refreshing rationale…";
       if (refreshWrap) refreshWrap.classList.add("is-loading");
       try {
@@ -841,14 +899,28 @@ const initWatchlistRefresh = (root = document) => {
         });
         const data = await res.json();
         if (!res.ok) {
-          throw new Error(data.error || "AI refresh failed");
+          throw new Error(data.error || "Pal is unable to reach an external service at this time.");
         }
         if (span) {
           const suffix = data.error ? ` (${data.error})` : "";
           span.textContent = `${data.tickers}${suffix}`;
         }
+        if (errorLine) {
+          if (data.error) {
+            if (data.error.startsWith("Pal's processing")) {
+              errorLine.innerHTML = `Pal's processing... <span class="ai-refresh-logo" aria-hidden="true"></span> <button class="btn btn-link btn-sm p-0 section-refresh-link" type="button" data-role="processing-refresh" data-mode="${mode}">Refresh</button>`;
+              wireProcessingRefresh();
+            } else {
+              errorLine.textContent = data.error;
+            }
+            errorLine.classList.remove("d-none");
+          } else {
+            errorLine.textContent = "";
+            errorLine.classList.add("d-none");
+          }
+        }
         if (updated && data.time) {
-          updated.textContent = `Updated ${data.time}`;
+          updated.textContent = data.time;
         }
         if (hiddenInput) {
           hiddenInput.value = (data.tickers || "").replace(/\s+/g, "");
@@ -881,6 +953,10 @@ const initWatchlistRefresh = (root = document) => {
         if (rationale) {
           rationale.textContent = `[Refresh error] ${error.message}`;
         }
+        if (errorLine) {
+          errorLine.textContent = `[Refresh error] ${error.message}`;
+          errorLine.classList.remove("d-none");
+        }
       } finally {
         btn.disabled = false;
         btn.textContent = originalLabel;
@@ -896,7 +972,20 @@ const initOptionsDeskRefresh = (root = document) => {
   button.dataset.optionsRefreshInit = "true";
   button.addEventListener("click", async () => {
     const originalLabel = button.textContent;
+    const refreshWrap = button.closest(".section-refresh-wrap");
+    const sectionBody = document.querySelector("#optionsBody");
+    const toggle = document.querySelector("[data-role='section-toggle'][data-target='#optionsBody']");
+    const section = document.querySelector("#optionsSection");
+    if (sectionBody && sectionBody.classList.contains("collapsed")) {
+      sectionBody.classList.remove("collapsed");
+      if (section) section.classList.remove("collapsed");
+      if (toggle) {
+        setToggleButtonVisual(toggle, false);
+      }
+    }
     button.disabled = true;
+    button.classList.add("is-loading");
+    if (refreshWrap) refreshWrap.classList.add("is-loading");
     button.textContent = "Refreshing…";
     try {
       const res = await fetch("/wealth/watchlist/refresh/options", {
@@ -906,7 +995,7 @@ const initOptionsDeskRefresh = (root = document) => {
       });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || "AI refresh failed");
+        throw new Error(data.error || "Pal is unable to reach an external service at this time.");
       }
       const optionsSection = document.querySelector("#optionsSection [data-role='section-loader']");
       if (optionsSection) {
@@ -915,11 +1004,15 @@ const initOptionsDeskRefresh = (root = document) => {
     } catch (error) {
       button.textContent = originalLabel;
       button.disabled = false;
+      button.classList.remove("is-loading");
+      if (refreshWrap) refreshWrap.classList.remove("is-loading");
       // Best effort: keep UI clean if refresh fails.
       return;
     }
     button.textContent = originalLabel;
     button.disabled = false;
+    button.classList.remove("is-loading");
+    if (refreshWrap) refreshWrap.classList.remove("is-loading");
   });
 };
 
@@ -927,110 +1020,105 @@ const initWatchlistForms = (root = document) => {
   const forms = root.querySelectorAll("[data-role='watchlist-form']");
   if (!forms.length) return;
 
-  const showWatchlistConfirm = (modeLabel) => {
-    let modal = document.querySelector("[data-role='watchlist-confirm']");
-    if (!modal) {
-      modal = document.createElement("div");
-      modal.className = "watchlist-confirm";
-      modal.setAttribute("data-role", "watchlist-confirm");
-      modal.innerHTML = `
-        <div class="watchlist-confirm__backdrop"></div>
-        <div class="watchlist-confirm__card" role="dialog" aria-modal="true">
-          <button type="button" class="watchlist-confirm__close" aria-label="Close" data-role="watchlist-confirm-close">✕</button>
-          <h6 class="watchlist-confirm__title">Update your ${modeLabel}</h6>
-          <p class="watchlist-confirm__body">Pick one option below.</p>
-          <div class="watchlist-confirm__actions">
-            <button type="button" class="btn btn-outline-secondary btn-sm" data-role="watchlist-confirm-custom"></button>
-            <button type="button" class="btn btn-primary btn-sm" data-role="watchlist-confirm-ai"></button>
-            <button type="button" class="btn btn-ghost btn-sm" data-role="watchlist-confirm-cancel">Cancel</button>
-          </div>
-        </div>
-      `;
-      document.body.appendChild(modal);
-    }
-    modal.classList.add("is-visible");
-    const customBtn = modal.querySelector("[data-role='watchlist-confirm-custom']");
-    const aiBtn = modal.querySelector("[data-role='watchlist-confirm-ai']");
-    const cancelBtn = modal.querySelector("[data-role='watchlist-confirm-cancel']");
-    const closeBtn = modal.querySelector("[data-role='watchlist-confirm-close']");
-    const backdrop = modal.querySelector(".watchlist-confirm__backdrop");
-    customBtn.textContent = "Update with my changes";
-    aiBtn.textContent = "Replace with AI suggests";
-    return new Promise((resolve) => {
-      const cleanup = () => {
-        modal.classList.remove("is-visible");
-        customBtn.onclick = null;
-        aiBtn.onclick = null;
-        cancelBtn.onclick = null;
-        closeBtn.onclick = null;
-        if (backdrop) backdrop.onclick = null;
-      };
-      customBtn.onclick = () => {
-        cleanup();
-        resolve("custom");
-      };
-      aiBtn.onclick = () => {
-        cleanup();
-        resolve("ai");
-      };
-      cancelBtn.onclick = () => {
-        cleanup();
-        resolve("cancel");
-      };
-      closeBtn.onclick = () => {
-        cleanup();
-        resolve("cancel");
-      };
-      if (backdrop) {
-        backdrop.onclick = () => {
-          cleanup();
-          resolve("cancel");
-        };
-      }
-    });
-  };
-
   forms.forEach((form) => {
     if (form.dataset.watchInit === "true") return;
     form.dataset.watchInit = "true";
     const manualInput = form.querySelector("input[name$='watchlist']");
-    if (manualInput) {
-      manualInput.dataset.initialValue = (manualInput.value || "").trim().toUpperCase();
-    }
-    form.addEventListener("submit", async (event) => {
-      if (form.dataset.forceSubmit === "true") {
-        delete form.dataset.forceSubmit;
-        return;
+    const warning = form.querySelector("[data-role='watchlist-warning']");
+    const applyBtn = form.querySelector("[data-role='apply-pal-suggests']");
+    const showStatus = (message, isError = false) => {
+      const status = form.querySelector("[data-role='autosave-status']");
+      if (!status) return;
+      status.textContent = message;
+      status.classList.toggle("text-warning", isError);
+      status.classList.toggle("text-muted", !isError);
+      status.classList.remove("d-none");
+      clearTimeout(status._timer);
+      status._timer = setTimeout(() => {
+        status.classList.add("d-none");
+      }, isError ? 2600 : 1200);
+    };
+    const hasCommaIssue = (value) => {
+      if (!value) return false;
+      const trimmed = value.trim();
+      if (!trimmed) return false;
+      if (trimmed.includes(",")) return false;
+      const parts = trimmed.split(/\s+/).filter(Boolean);
+      return parts.length > 1;
+    };
+    const updateWarning = () => {
+      if (!warning) return;
+      if (manualInput && hasCommaIssue(manualInput.value)) {
+        warning.classList.remove("d-none");
+      } else {
+        warning.classList.add("d-none");
       }
+    };
+    let timer;
+    const submitForm = async (mode) => {
       const modeInput = form.querySelector("input[name='update_mode']");
-      if (!modeInput) return;
-      const isLong = form.dataset.watchlistMode === "long";
-      const modeLabel = isLong ? "holdings" : "watchlist";
-      event.preventDefault();
-      const choice = await showWatchlistConfirm(modeLabel);
-      if (choice === "cancel") {
-        return;
-      }
-      modeInput.value = choice === "ai" ? "ai" : "custom";
-      const sectionSelector = isLong ? "#longSection" : "#swingSection";
-      const loader = document.querySelector(`${sectionSelector} [data-role='section-loader']`);
-      if (loader && loader.dataset.endpoint && window.sessionStorage) {
-        try {
-          sessionStorage.removeItem(`section:${loader.dataset.endpoint}`);
-        } catch (error) {
-          // Best effort; ignore storage errors.
+      if (modeInput) modeInput.value = mode;
+      const fd = new FormData(form);
+      try {
+        const res = await fetch(form.action, {
+          method: "POST",
+          headers: { "X-Requested-With": "XMLHttpRequest" },
+          body: fd,
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Save failed");
+        if (data && data.watchlist && manualInput) {
+          manualInput.value = data.watchlist;
         }
+        showStatus("Saved");
+        return data;
+      } catch (error) {
+        console.warn("Watchlist autosave failed", error);
+        showStatus("Couldn't save. Try again.", true);
+        return null;
       }
-      if (choice !== "ai" && manualInput) {
-        const current = (manualInput.value || "").trim().toUpperCase();
-        const initial = manualInput.dataset.initialValue || "";
-        if (!current || current === initial) {
+    };
+    const scheduleSave = () => {
+      if (!manualInput) return;
+      updateWarning();
+      if (hasCommaIssue(manualInput.value)) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        submitForm("custom");
+      }, 800);
+    };
+    if (manualInput) {
+      manualInput.addEventListener("input", scheduleSave);
+      manualInput.addEventListener("blur", scheduleSave);
+    }
+    if (applyBtn) {
+      applyBtn.addEventListener("click", async () => {
+        const mode = applyBtn.dataset.mode;
+        const span = root.querySelector(`[data-role='ai-suggested'][data-mode='${mode}']`);
+        const updated = root.querySelector(`[data-role='ai-updated'][data-mode='${mode}']`);
+        const res = await fetch(`/wealth/watchlist/refresh/${mode}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          console.warn("Pal suggests refresh failed", data.error);
+          showStatus("Couldn't refresh. Try again.", true);
           return;
         }
-      }
-      form.dataset.forceSubmit = "true";
-      form.submit();
-    });
+        if (manualInput) {
+          manualInput.value = data.tickers || "";
+        }
+        if (span) {
+          span.textContent = data.tickers || "";
+        }
+        if (updated && data.time) {
+          updated.textContent = data.time;
+        }
+        submitForm("custom");
+      });
+    }
   });
 };
 
@@ -1119,16 +1207,59 @@ const hydrateCoachPanels = () => {
   const setLoading = (panel, state) => {
     if (!panel) return;
     panel.classList.toggle("is-loading", state);
+    if (state && panel.dataset.type === "workout") {
+      const target = panel.querySelector("[data-role='workout-content']") || panel;
+      target.innerHTML = `
+        <div class="pal-chat-spinner">
+          <span class="refresh-logo" aria-hidden="true"></span>
+          <span class="microcopy">Agents crafting your sets...</span>
+        </div>
+      `;
+    }
   };
 
   const showError = (panel, error) => {
     if (!panel) return;
-    panel.innerHTML = `<span class="microcopy">[AI delay] ${error.message}</span>`;
+    panel.innerHTML = `<span class="microcopy">Pal is unable to reach an external service at this time.</span>`;
   };
 
   const updatePanel = (panel, text) => {
     if (!panel) return;
-    setPanelText(panel, text || "[Awaiting coach]");
+    const target = panel.querySelector("[data-role='workout-content']") || panel;
+    setPanelText(target, text || "[Awaiting coach]");
+  };
+
+  const renderWorkoutPanel = (panel, payload) => {
+    if (!panel) return;
+    if (!payload || typeof payload === "string") {
+      updatePanel(panel, payload);
+      return;
+    }
+    const target = panel.querySelector("[data-role='workout-content']") || panel;
+    const subtitle = cleanText(payload.subtitle || "");
+    const totalTime = cleanText(payload.total_time || "");
+    const sections = Array.isArray(payload.sections) ? payload.sections : [];
+    const notes = cleanText(payload.notes || "");
+    const parts = [];
+    if (subtitle) {
+      parts.push(`<p class="microcopy text-muted mb-2">${subtitle}</p>`);
+    }
+    if (totalTime) {
+      parts.push(`<p class="microcopy text-muted mb-2">Total time: ${totalTime}</p>`);
+    }
+    sections.forEach((section) => {
+      const name = cleanText(section.name || "");
+      const duration = cleanText(section.duration || "");
+      const instructions = cleanText(section.instructions || "");
+      if (!name && !instructions) return;
+      parts.push(
+        `<div class="mb-2"><strong>${name || "Section"}</strong>${duration ? ` <span class="microcopy text-muted">(${duration})</span>` : ""}<p class="microcopy mb-0">${instructions}</p></div>`
+      );
+    });
+    if (notes) {
+      parts.push(`<p class="microcopy text-muted mb-0">${notes}</p>`);
+    }
+    target.innerHTML = parts.join("");
   };
 
   const loadSingle = async (panel, endpoint, key, params) => {
@@ -1136,7 +1267,11 @@ const hydrateCoachPanels = () => {
     setLoading(panel, true);
     try {
       const data = await fetchJSON(buildEndpoint(endpoint, params));
-      updatePanel(panel, data[key]);
+      if (key === "workout") {
+        renderWorkoutPanel(panel, data.workout);
+      } else {
+        updatePanel(panel, data[key]);
+      }
     } catch (error) {
       showError(panel, error);
     } finally {
@@ -1173,7 +1308,7 @@ const hydrateCoachPanels = () => {
   setLoading(previewPanel, true);
   fetchJSON(buildEndpoint(combinedEndpoint, coachParams()))
     .then((data) => {
-      updatePanel(workoutPanel, data.workout);
+      renderWorkoutPanel(workoutPanel, data.workout);
       updatePanel(previewPanel, data.preview);
     })
     .catch((error) => {
@@ -1269,7 +1404,7 @@ const hydrateVision = () => {
       if (!res.ok || payload.error) {
         renderError(
           payload.error ||
-            "I'm experiencing issues with live AI analysis at this time. Please re-try with a photo of you that is well lit and under 10MB."
+            "Pal is unable to reach an external service at this time. Please re-try with a photo of you that is well lit and under 10MB."
         );
         return;
       }
@@ -1291,7 +1426,7 @@ const hydrateVision = () => {
       renderStatus(html);
     } catch (error) {
       if (status) status.hidden = true;
-      renderError(`[AI delay] ${error.message}`);
+      renderError("Pal is unable to reach an external service at this time.");
     } finally {
       form.dataset.visionBusy = "false";
     }
@@ -1945,7 +2080,7 @@ const hydrateDashboardCards = () => {
       .then(async (res) => {
         const data = await res.json();
         if (!res.ok) {
-          throw new Error(data.error || "AI delay");
+          throw new Error(data.error || "Pal is unable to reach an external service at this time.");
         }
         return data;
       })
@@ -1965,7 +2100,7 @@ const hydrateDashboardCards = () => {
       .then(async (res) => {
         const data = await res.json();
         if (!res.ok) {
-          throw new Error(data.error || "AI delay");
+          throw new Error(data.error || "Pal is unable to reach an external service at this time.");
         }
         return data;
       })
@@ -1979,18 +2114,17 @@ const hydrateDashboardCards = () => {
 };
 
 const hydrateMindReset = () => {
-  const mindToggle = document.querySelector("[data-role='mind-toggle']");
   const mindPanel = document.querySelector("[data-role='mind-panel']");
-  const mindFocusField = document.querySelector("[data-role='mind-focus']");
-  const mindDurationField = document.querySelector("[data-role='mind-duration']");
-  
-  if (!mindPanel || !mindFocusField || !mindDurationField) return;
-  
-  // Bind toggle button
-  if (mindToggle) {
-    bindPanelToggle(mindToggle, mindPanel);
-  }
-  
+  const mindToggle = document.querySelector("[data-role='mind-toggle']");
+  const effectButtons = document.querySelectorAll("[data-role='mind-effect']");
+  const timeButtons = document.querySelectorAll("[data-role='mind-time']");
+  const content = document.querySelector("[data-role='mind-content']");
+
+  if (!mindPanel || !mindToggle || !content) return;
+
+  let currentEffect = "CALM";
+  let currentTime = "2 minutes";
+
   const buildEndpoint = (params) => {
     const url = new URL("/health/ai/mind_reset", window.location.origin);
     Object.entries(params || {}).forEach(([key, value]) => {
@@ -1999,46 +2133,114 @@ const hydrateMindReset = () => {
     });
     return url.toString();
   };
-  
-  const mindParams = () => ({
-    focus: mindFocusField?.value || "energy",
-    duration: mindDurationField?.value || "5"
-  });
-  
+
   const setLoading = (state) => {
     mindPanel.classList.toggle("is-loading", state);
   };
-  
-  const showError = (error) => {
-    mindPanel.innerHTML = `<span class="microcopy">[AI delay] ${error.message}</span>`;
+
+  const setGenerating = () => {
+    content.innerHTML = `
+      <div class="pal-chat-spinner">
+        <span class="refresh-logo" aria-hidden="true"></span>
+        <span class="microcopy">Generating your personalized mind reset...</span>
+      </div>
+    `;
   };
-  
-  const updatePanel = (text) => {
-    setPanelText(mindPanel, text || "[Awaiting mind reset]");
+
+  const setActiveButton = (nodes, value) => {
+    nodes.forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.value === value);
+    });
   };
-  
+
+  const renderMindReset = (payload) => {
+    if (!payload) return;
+    const expanded = payload.expanded || {};
+    content.innerHTML = "";
+    const meta = document.createElement("p");
+    meta.className = "microcopy text-muted mb-2";
+    const effectLabel = currentEffect.charAt(0) + currentEffect.slice(1).toLowerCase();
+    const timeLabel = currentTime.replace("minutes", "min").replace("minute", "min");
+    meta.textContent = `${effectLabel} - ${timeLabel}`;
+    const list = document.createElement("ol");
+    list.className = "microcopy mb-2";
+    const steps = Array.isArray(expanded.steps) ? expanded.steps : [];
+    steps.forEach((step) => {
+      const li = document.createElement("li");
+      const stepTitle = step.title ? `${step.title}` : "Step";
+      const stepTime = step.time ? ` (${step.time})` : "";
+      const instruction = step.instruction ? ` — ${step.instruction}` : "";
+      li.textContent = `${stepTitle}${stepTime}${instruction}`;
+      list.appendChild(li);
+    });
+    const optional = expanded.optional_step || {};
+    const optionalLine = document.createElement("p");
+    optionalLine.className = "microcopy text-muted mb-0";
+    if (optional.title || optional.instruction) {
+      const optionalTime = optional.time ? ` (${optional.time})` : "";
+      optionalLine.textContent = `Optional: ${optional.title || "Extra"}${optionalTime} — ${optional.instruction || ""}`.trim();
+    } else {
+      optionalLine.textContent = "";
+    }
+    content.appendChild(meta);
+    if (list.children.length) {
+      content.appendChild(list);
+    }
+    if (optionalLine.textContent) {
+      content.appendChild(optionalLine);
+    }
+  };
+
+  const showError = () => {
+    content.innerHTML = `<span class="microcopy">Pal is unable to reach an external service at this time.</span>`;
+  };
+
   const loadMindReset = async () => {
     setLoading(true);
+    setGenerating();
     try {
-      const data = await fetchJSON(buildEndpoint(mindParams()));
-      updatePanel(data.exercise);
+      const data = await fetchJSON(
+        buildEndpoint({ desired_effect: currentEffect, total_time: currentTime })
+      );
+      if (data.error) {
+        showError();
+        return;
+      }
+      renderMindReset(data);
     } catch (error) {
-      showError(error);
+      showError();
     } finally {
       setLoading(false);
     }
   };
-  
-  // Auto-load on page load
-  loadMindReset();
-  
-  // Auto-submit on dropdown change
-  if (mindFocusField) {
-    mindFocusField.addEventListener("change", loadMindReset);
+
+  if (mindToggle) {
+    bindPanelToggle(mindToggle, mindPanel);
+    mindToggle.addEventListener("click", () => {
+      if (!mindPanel.classList.contains("collapsed")) {
+        loadMindReset();
+      }
+    });
   }
-  if (mindDurationField) {
-    mindDurationField.addEventListener("change", loadMindReset);
-  }
+
+  effectButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      currentEffect = btn.dataset.value || "CALM";
+      setActiveButton(effectButtons, currentEffect);
+      loadMindReset();
+    });
+  });
+
+  timeButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      currentTime = btn.dataset.value || "2 minutes";
+      setActiveButton(timeButtons, currentTime);
+      loadMindReset();
+    });
+  });
+
+  setActiveButton(effectButtons, currentEffect);
+  setActiveButton(timeButtons, currentTime);
 };
 
 const warmDashboardCards = () => {
@@ -2147,6 +2349,7 @@ const bootstrapApp = () => {
   initPalChat();
   initEventRsvp();
   initEventShare();
+  initSettingsAutosave();
   const macroToggle = document.querySelector("[data-role='macro-toggle']");
   const macroPanel = document.querySelector("[data-role='macro-panel']");
   if (macroToggle && macroPanel) {
@@ -2176,6 +2379,66 @@ const bootstrapApp = () => {
 };
 
 document.addEventListener("DOMContentLoaded", bootstrapApp);
+
+const initSettingsAutosave = () => {
+  const forms = document.querySelectorAll("[data-role='auto-save-settings']");
+  if (!forms.length) return;
+  const debounceMs = 800;
+  forms.forEach((form) => {
+    if (form.dataset.autoSaveInit === "true") return;
+    form.dataset.autoSaveInit = "true";
+    let timer;
+    let lastSnapshot = "";
+    const showStatus = (message, isError = false) => {
+      const status = form.querySelector("[data-role='autosave-status']");
+      if (!status) return;
+      status.textContent = message;
+      status.classList.toggle("text-warning", isError);
+      status.classList.toggle("text-muted", !isError);
+      status.classList.remove("d-none");
+      clearTimeout(status._timer);
+      status._timer = setTimeout(() => {
+        status.classList.add("d-none");
+      }, isError ? 2600 : 1200);
+    };
+    const snapshot = () => {
+      const fd = new FormData(form);
+      const entries = [];
+      for (const [key, value] of fd.entries()) {
+        entries.push(`${key}=${String(value).trim()}`);
+      }
+      return entries.sort().join("&");
+    };
+    lastSnapshot = snapshot();
+    const schedule = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        const nextSnapshot = snapshot();
+        if (!nextSnapshot || nextSnapshot === lastSnapshot) return;
+        lastSnapshot = nextSnapshot;
+        const fd = new FormData(form);
+        fetch(form.action, {
+          method: "POST",
+          headers: { "X-Requested-With": "XMLHttpRequest" },
+          body: fd,
+        })
+          .then((res) => res.json().then((data) => ({ res, data })))
+          .then(({ res, data }) => {
+            if (!res.ok) throw new Error(data.error || "Save failed");
+            showStatus("Saved");
+          })
+          .catch(() => {
+            showStatus("Couldn't save. Try again.", true);
+          });
+      }, debounceMs);
+    };
+    const inputs = form.querySelectorAll("input, select, textarea");
+    inputs.forEach((input) => {
+      input.addEventListener("input", schedule);
+      input.addEventListener("change", schedule);
+    });
+  });
+};
 
 const initPreferenceAutosave = () => {
   const fields = document.querySelectorAll("[data-pref-field]");

@@ -320,7 +320,8 @@ def _perplexity_market_context(
         "You are a real-time U.S. equities desk analyst producing intraday market color for active traders. "
         "Blend verified live headlines, macro prints, sector/ETF flows, and S&P 500 / Nasdaq leadership. "
         "Prioritize what matters right now—pre-market, open, mid-session rotations, or close-drive flows depending on the timestamp. "
-        "Tone = professional desk commentary, no filler, no clichés, no bracketed citations; use natural attributions only."
+        "Tone = professional desk commentary, no filler, no clichés, no bracketed citations; use natural attributions only. "
+        "Do not include citations, bracketed references, or source markers like [1]."
     )
     profile_value = (profile or "operator").strip().lower()
     if profile_value not in {"foundation", "operator"}:
@@ -388,7 +389,8 @@ def _perplexity_market_context_safe_lite(
     as_of = datetime.now(ET_ZONE)
     system_prompt = (
         "You are a concise U.S. market snapshot writer. "
-        "Use plain English, calm tone, and avoid predictions or technical jargon."
+        "Use plain English, calm tone, and avoid predictions or technical jargon. "
+        "Do not include citations, bracketed references, or source markers like [1]."
     )
     user_prompt = (
         f"Today is {as_of.strftime('%A, %B %d, %Y at %I:%M %p ET').lstrip('0')}. "
@@ -439,7 +441,8 @@ def _fallback_market_brief(profile: str | None = None) -> dict:
     system = (
         "You are a real-time U.S. equities desk analyst generating a concise intraday market pulse. "
         "Only discuss developments tied to current U.S. market action, index movement, sector rotation, or widely reported headlines. "
-        "Avoid speculative commentary."
+        "Avoid speculative commentary. "
+        "Do not include citations, bracketed references, or source markers like [1]."
     )
     profile_value = (profile or "operator").strip().lower()
     if profile_value not in {"foundation", "operator"}:
@@ -2965,6 +2968,7 @@ def _normalize_market_pulse(payload) -> dict:
             if not isinstance(item, dict):
                 continue
             reason = item.get("reason") or ""
+            reason = re.sub(r"\[\d+\]", "", reason).strip()
             reason = re.sub(r"\b(sonar|perplexity|openai)\b", "", reason, flags=re.IGNORECASE).strip()
             reason = re.sub(r"\s{2,}", " ", reason).strip()
             item["reason"] = reason

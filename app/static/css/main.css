@@ -1331,6 +1331,10 @@ textarea.form-control{ min-height:90px; }
 .wealth-shell .section-refresh-wrap.is-loading .section-refresh-link{
   color:#17c1bd;
 }
+.wealth-shell .ai-processing.is-loading .ai-refresh-logo,
+.wealth-shell [data-role='ai-error'].is-loading .ai-refresh-logo{
+  animation:sectionRefreshSpin 1s linear infinite;
+}
 
 .refresh-button{
   display:inline-flex;

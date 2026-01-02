@@ -904,15 +904,21 @@ const initWatchlistRefresh = (root = document) => {
       const rationale = root.querySelector(`[data-role='ai-rationale'][data-mode='${mode}']`);
       const updated = root.querySelector(`[data-role='ai-updated'][data-mode='${mode}']`);
       const errorLine = root.querySelector(`[data-role='ai-error'][data-mode='${mode}']`);
+      const processingBtn = errorLine ? errorLine.querySelector("[data-role='processing-refresh']") : null;
       const refreshWrap = btn.closest(".ai-refresh-wrap");
       const form = btn.closest("form");
       const hiddenInput = form ? form.querySelector("input[name='ai_value']") : null;
       const originalLabel = btn.textContent;
+      const processingLabel = processingBtn ? processingBtn.textContent : "";
       btn.disabled = true;
-      btn.textContent = "Refreshing";
+      btn.textContent = "Refreshing...";
+      if (processingBtn) {
+        processingBtn.textContent = "Refreshing...";
+      }
       if (span) span.textContent = "Refreshing Pal suggestion";
       if (rationale) rationale.textContent = "Refreshing rationale";
       if (refreshWrap) refreshWrap.classList.add("is-loading");
+      if (errorLine) errorLine.classList.add("is-loading");
       try {
         const res = await fetch(`/wealth/watchlist/refresh/${mode}`, {
           method: "POST",
@@ -982,7 +988,11 @@ const initWatchlistRefresh = (root = document) => {
       } finally {
         btn.disabled = false;
         btn.textContent = originalLabel;
+        if (processingBtn) {
+          processingBtn.textContent = processingLabel;
+        }
         if (refreshWrap) refreshWrap.classList.remove("is-loading");
+        if (errorLine) errorLine.classList.remove("is-loading");
       }
     });
   });

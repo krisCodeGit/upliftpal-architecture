@@ -87,6 +87,10 @@ def _env_int(name: str, default: int) -> int:
     except ValueError:
         return default
 
+def _env_flag(name: str) -> bool:
+    value = (os.getenv(name, "") or "").strip().lower()
+    return value in {"1", "true", "yes", "on"}
+
 def _dashboard_wealth_provider() -> str:
     return (os.getenv("DASHBOARD_WEALTH_CARD_FEED_PROVIDER") or "").strip().lower()
 
@@ -217,25 +221,51 @@ def _new_request_id(prefix: str) -> str:
 
 def _watchlist_cache_ttl(mode: str) -> int:
     if mode == "long":
-        return _env_int("INVESTMENT_DESK_CACHE", DESK_CONFIGS["long"]["cache_ttl"])
-    return _env_int("SWING_DESK_CACHE", DESK_CONFIGS["swing"]["cache_ttl"])
+        return _desk_cache_ttl("INVESTMENT_DESK_CACHE", DESK_CONFIGS["long"]["cache_ttl"])
+    return _desk_cache_ttl("SWING_DESK_CACHE", DESK_CONFIGS["swing"]["cache_ttl"])
 
 def watchlist_cache_ttl(mode: str) -> int:
     return _watchlist_cache_ttl(mode)
 
 def _options_cache_ttl_default() -> int:
-    return _env_int("OPTIONS_DESK_CACHE", DESK_CONFIGS["options"]["cache_ttl"])
+    base = _env_int("OPTIONS_DESK_CACHE", DESK_CONFIGS["options"]["cache_ttl"])
+    if _after_hours_cache_enabled() and _is_after_hours_window():
+        return max(base, _AFTER_HOURS_TTL_DEFAULT)
+    return base
 
 def _levels_cache_ttl_default() -> int:
-    return _env_int("OPTIONS_DESK_CACHE", DESK_CONFIGS["options"]["cache_ttl"])
+    base = _env_int("OPTIONS_DESK_CACHE", DESK_CONFIGS["options"]["cache_ttl"])
+    if _after_hours_cache_enabled() and _is_after_hours_window():
+        return max(base, _AFTER_HOURS_TTL_DEFAULT)
+    return base
 
 _BRIEF_TTL_DEFAULT = 1800  # 30 minutes
 _LAST_OPEN_TTL = 7 * 24 * 3600  # 7 days
+_AFTER_HOURS_TTL_DEFAULT = 8 * 3600  # 8 hours
+
+def _after_hours_cache_enabled() -> bool:
+    return _env_flag("AFTER_US_MKT_EXTENDED_HRS_CACHE")
+
+
+def _is_after_hours_window(now: Optional[datetime] = None) -> bool:
+    current = now or datetime.now(ET_ZONE)
+    hour = current.hour
+    return hour >= 20 or hour < 4
+
+
+def _apply_after_hours_ttl(ttl: int) -> int:
+    if _after_hours_cache_enabled() and _is_after_hours_window():
+        return max(ttl, _AFTER_HOURS_TTL_DEFAULT)
+    return ttl
+
+def _desk_cache_ttl(env_key: str, default_ttl: int) -> int:
+    base = _env_int(env_key, default_ttl)
+    return _apply_after_hours_ttl(base)
 
 def _brief_cache_ttl(key: str) -> int:
     base = (key or "").split(":", 1)[0]
     if base == "wealth_brief":
-        return _env_int("DASHBOARD_WEALTH_CARD_CACHE", _BRIEF_TTL_DEFAULT)
+        return _apply_after_hours_ttl(_env_int("DASHBOARD_WEALTH_CARD_CACHE", _BRIEF_TTL_DEFAULT))
     if base == "health_brief":
         return _env_int("DASHBOARD_HEALTH_CARD_CACHE", _BRIEF_TTL_DEFAULT)
     return _BRIEF_TTL_DEFAULT
@@ -1899,7 +1929,7 @@ def swings_desk_snapshot(force: bool = False, watchlist: list[str] | None = None
     watchlist_key = ",".join(_sanitize_options_ticker(t) for t in (watchlist or []) if _sanitize_options_ticker(t))
     cache_key = f"swings_overview_v1:{watchlist_key or 'none'}"
     now = time.time()
-    ttl = _env_int("SWING_DESK_CACHE", DESK_CONFIGS["swing"]["cache_ttl"])
+    ttl = _desk_cache_ttl("SWING_DESK_CACHE", DESK_CONFIGS["swing"]["cache_ttl"])
     cached = _SWINGS_DESK_V1_CACHE.get(cache_key)
     if not force and ttl > 0 and cached and (now - cached[0]) < ttl:
         return cached[1]
@@ -1968,7 +1998,7 @@ def investments_desk_snapshot(
             cache_key,
         )
     now = time.time()
-    ttl = _env_int("INVESTMENT_DESK_CACHE", DESK_CONFIGS["long"]["cache_ttl"])
+    ttl = _desk_cache_ttl("INVESTMENT_DESK_CACHE", DESK_CONFIGS["long"]["cache_ttl"])
     cached = _INVESTMENTS_DESK_V1_CACHE.get(cache_key)
     if not force and ttl > 0 and cached and (now - cached[0]) < ttl:
         return dict(cached[1])
@@ -2917,6 +2947,16 @@ def _normalize_market_pulse(payload) -> dict:
         long_watch = []
         short_watch = []
     if summary:
+        if summary.startswith("{") or summary.startswith("["):
+            parsed_summary = None
+            try:
+                parsed_summary = json.loads(_clean_json_text(summary))
+            except Exception:
+                parsed_summary = None
+            if isinstance(parsed_summary, dict):
+                summary = str(parsed_summary.get("pulse") or parsed_summary.get("summary") or "").strip()
+            elif parsed_summary is None:
+                summary = ""
         summary = re.sub(r"\[\d+\]", "", summary).strip()
         summary = re.sub(r"\b(sonar|perplexity|openai)\b", "", summary, flags=re.IGNORECASE).strip()
         summary = re.sub(r"\s{2,}", " ", summary).strip()

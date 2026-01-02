@@ -862,10 +862,13 @@ def create_app(test_config=None):
         from app.pal import pal_ai_guru_chat, pal_ai_guru_chat_stream
         from app.pal.classifier import needs_retrieval
         from flask_login import current_user
+        from app.ai import _ai_logging_enabled, _ai_log_info
         payload = request.get_json(silent=True) or {}
         message = (payload.get("message") or "").strip()
         if not message:
             return jsonify({"error": "Please enter a message."}), 400
+        if _ai_logging_enabled():
+            _ai_log_info("pal chat request user=%s chars=%s stream=%s", current_user.id, len(message), bool(payload.get("stream")))
         eastern_now = datetime.now(ZoneInfo("America/New_York"))
         member_clock = eastern_now.strftime("%a %b %d, %I:%M:%S %p %Z")
         tz_name = (payload.get("timezone") or "").strip()
@@ -892,7 +895,11 @@ def create_app(test_config=None):
             "Members use the app for Money moves (Wealth building) and Wellness wins (Health building); three zones of the app: Wealth Page (market tone, levels, long-term portfolios, swing setups, 0DTE clarity), Health Page (mind/body snapshots, workouts, macros, recovery cues), and Pal Chat (real-time support, fast answers, tactical next steps). "
             "Voice & Style: warm, plain-English, no jargon walls. Action-biased: give levels, reps, steps, mini-routines, triggers, rituals. Fitness tone = upbeat, supportive. Trading tone = crisp, disciplined, grounded in today’s tape. "
             "If asked how to use the app, reference the UpliftPal 3-step rhythm: (1) Visualize the goal — ask the user to read FAQ on upliftpal.com, (2) Review the plan (Wealth lane or Health routine), (3) Use Pal for real-time support. "
-            "Responsiveness Rules: prioritize clarity over length, avoid disclaimers unless safety-critical, and offer at least one clear, actionable next step in every response."
+            "Responsiveness Rules: prioritize clarity over length. Avoid disclaimers unless safety-critical. "
+            "Provide at most one clear, practical next step when appropriate. "
+            "Verbosity limits (CRITICAL): keep the main answer to 3–5 short sentences (<=500 characters). "
+            "Avoid long paragraphs. If using bullets, cap at 3 total. Prefer a short follow-up question instead of expanding. "
+            "Do not include citations, bracketed references, or source markers like [1]."
         )
         clock_lines = [f"Current US Eastern time: {member_clock}"]
         if user_clock_line:
@@ -936,7 +943,6 @@ def create_app(test_config=None):
                     _PAL_CHAT_HISTORY.pop(str(current_user.id), None)
                 if persist_session:
                     session.pop("pal_chat_history", None)
-
         stream = bool(payload.get("stream"))
         if stream:
             def generate():

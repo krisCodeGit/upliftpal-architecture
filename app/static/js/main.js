@@ -1584,6 +1584,14 @@ const initPalChat = () => {
   const output = document.querySelector("[data-role='pal-chat-output']");
   if (!form || !output) return;
   const textarea = form.querySelector("textarea");
+
+  // Debug logging helper - only logs when AI_LOGGING_ENABLED is true
+  const debugLog = (...args) => {
+    if (window.UPLIFTPAL_CONFIG && window.UPLIFTPAL_CONFIG.AI_LOGGING_ENABLED) {
+      console.log(...args);
+    }
+  };
+
   if (textarea) {
     try {
       textarea.enterKeyHint = "send";
@@ -1595,26 +1603,263 @@ const initPalChat = () => {
         form.requestSubmit();
       }
     });
+    // Scroll chat into view when keyboard appears on mobile
+    textarea.addEventListener("focus", () => {
+      setTimeout(() => {
+        const chatCard = document.getElementById("pal-chat");
+        if (chatCard) {
+          chatCard.scrollIntoView({ behavior: "smooth", block: "start" });
+
+        }
+      }, 300);
+    });
   }
-  const voiceBtn = form.querySelector("[data-role='pal-chat-voice']");
-  const basePrompt =
-    "Type or tap the mic—instant market tone, trade ideas, fitness cues, app tips, whatever’s on your mind.";
-  const renderReply = (html) => {
-    output.innerHTML = `<div class="ai-output small">${html}</div>`;
+  const voiceBtn = document.querySelector('#pal-chat').querySelector("[data-role='pal-chat-voice']");
+  const chatTitle = document.querySelector('.pal-chat-title');
+  const baseTitleText = chatTitle ? chatTitle.textContent : '';
+  const basePrompt = ""; // Keep blank after first interaction
+  let shouldSpeak = false;
+  let isSubmitting = false;
+  let speechGuard = false;
+  // Text-to-speech functionality
+  let lastSpokenText = "";
+  let lastSpokenAt = 0;
+  let isSpeaking = false; // Global flag to prevent any duplicate speaking
+  const normalizeSpeechText = (value) =>
+    (value || "")
+      .replace(/<[^>]*>/g, "")
+      .replace(/&nbsp;/g, " ")
+      .replace(/\[\d+\]/g, "")
+      .replace(/\*/g, "")  // Remove asterisks to prevent "asterisk" being spoken
+      .replace(/[_~`]/g, "")  // Remove markdown formatting characters
+      .replace(/\s+/g, " ")
+      .trim();
+  const normalizeForCompare = (value) => normalizeSpeechText(value).toLowerCase();
+  const dedupeChatReply = (text) => {
+    const raw = text || "";
+    const normalized = normalizeForCompare(raw);
+    if (!normalized || normalized.length < 120) return raw;
+    if (normalized.length % 2 === 0) {
+      const half = normalized.length / 2;
+      if (normalized.slice(0, half) === normalized.slice(half)) {
+        return raw.slice(0, Math.floor(raw.length / 2)).trim();
+      }
+    }
+    const parts = raw.split(/\n{2,}/).map((part) => part.trim()).filter(Boolean);
+    if (parts.length >= 2) {
+      const mid = Math.floor(parts.length / 2);
+      const first = parts.slice(0, mid).map(normalizeForCompare).join("||");
+      const second = parts.slice(mid).map(normalizeForCompare).join("||");
+      if (first && first === second) {
+        return parts.slice(0, mid).join("\n\n").trim();
+      }
+    }
+    return raw;
+  };
+  const normalizeChatReply = (text) => {
+    let raw = dedupeChatReply(text || "");
+    if (!raw) return raw;
+    const normalized = raw.replace(/\[\d+\]/g, "").replace(/\s+/g, " ").trim();
+    const sentences = normalized.split(/(?<=[.!?])\s+/);
+    const seen = new Set();
+    const cleaned = [];
+    sentences.forEach((sentence) => {
+      const key = sentence.trim().toLowerCase();
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      cleaned.push(sentence.trim());
+    });
+    let result = cleaned.slice(0, 5).join(" ");
+    if (result.length > 500) {
+      result = result.slice(0, 500);
+      const lastStop = Math.max(result.lastIndexOf("."), result.lastIndexOf("!"), result.lastIndexOf("?"));
+      if (lastStop > 120) {
+        result = result.slice(0, lastStop + 1);
+      }
+      result = result.trim();
+    }
+    return result || raw;
+  };
+  let speechReady = false;
+  let activeUtterance = null;
+  const primeSpeech = () => {
+    if (!("speechSynthesis" in window)) return;
+    try {
+      const primer = new SpeechSynthesisUtterance(" ");
+      primer.volume = 0;
+      window.speechSynthesis.speak(primer);
+      window.speechSynthesis.cancel();
+    } catch (err) {}
+  };
+  const speakText = (text) => {
+    const normalized = normalizeSpeechText(text);
+    if (!normalized || (normalized === lastSpokenText && Date.now() - lastSpokenAt < 10000)) {
+      debugLog('[Voice Debug] Skipping duplicate or empty text:', normalized === lastSpokenText ? 'duplicate' : 'empty');
+      return;
+    }
+
+    // Global speaking flag check
+    if (isSpeaking) {
+      debugLog('[Voice Debug] Already speaking (global flag), ignoring duplicate call');
+      return;
+    }
+
+    // Additional check: if we're currently speaking the same text, don't interrupt
+    if (activeUtterance && window.speechSynthesis.speaking) {
+      debugLog('[Voice Debug] Already speaking (synthesis check), ignoring duplicate call');
+      return;
+    }
+
+    // Set flags immediately to prevent duplicate calls
+    lastSpokenText = normalized;
+    lastSpokenAt = Date.now();
+    isSpeaking = true;
+
+    // Cancel any ongoing speech
+    if (window.speechSynthesis.speaking) {
+      window.speechSynthesis.cancel();
+    }
+    if (activeUtterance) {
+      activeUtterance.onend = null;
+      activeUtterance = null;
+    }
+
+    // Clean HTML tags for speech
+    const cleanText = normalized;
+    
+    if ('speechSynthesis' in window && cleanText.trim()) {
+      const doSpeak = () => {
+        const utterance = new SpeechSynthesisUtterance(cleanText);
+        // Optimize parameters for better quality with default iOS voices
+        utterance.rate = 1.0;    // Normal speed
+        utterance.pitch = 1.5;   // Higher pitch for less robotic tone (allowed range is 0-2)
+        utterance.volume = 0.25; // Low volume (25%)
+
+        // Use best available English voice (prefer modern/Enhanced/Siri voices on iOS)
+        const voices = window.speechSynthesis.getVoices();
+        if (voices.length > 0) {
+          const nameIncludes = (voice, terms) =>
+            voice && voice.name && terms.some((term) => voice.name.toLowerCase().includes(term));
+          const preferredVoice =
+            voices.find((v) => v.lang === "en-US" && nameIncludes(v, ["siri"])) ||
+            voices.find((v) => v.lang === "en-US" && nameIncludes(v, ["enhanced", "premium", "natural"])) ||
+            voices.find((v) => v.lang === "en-US" && v.name && !v.name.toLowerCase().includes("compact")) ||
+            voices.find((v) => v.lang && v.lang.startsWith("en") && nameIncludes(v, ["siri"])) ||
+            voices.find((v) => v.lang && v.lang.startsWith("en") && nameIncludes(v, ["enhanced", "premium", "natural"])) ||
+            voices.find((v) => v.lang && v.lang.startsWith("en") && v.name && !v.name.toLowerCase().includes("compact")) ||
+            voices.find((v) => v.lang === "en-US") ||
+            voices.find((v) => v.lang && v.lang.startsWith("en"));
+          if (preferredVoice) {
+            utterance.voice = preferredVoice;
+          }
+        }
+        utterance.onend = () => {
+          debugLog('[Voice Debug] Speech ended normally');
+          activeUtterance = null;
+          isSpeaking = false;
+          lastSpokenAt = Date.now();
+          if (chatTitle) chatTitle.textContent = baseTitleText; // Restore header title
+        };
+        utterance.onerror = (event) => {
+          debugLog('[Voice Debug] Speech error:', event.error);
+          activeUtterance = null;
+          isSpeaking = false;
+          lastSpokenAt = Date.now();
+          if (chatTitle) chatTitle.textContent = baseTitleText; // Restore header title
+        };
+        activeUtterance = utterance;
+        debugLog('[Voice] Speaking with voice:', utterance.voice ? utterance.voice.name + ' (' + utterance.voice.voiceURI + ')' : 'default', 'rate:', utterance.rate, 'text:', cleanText.substring(0, 50));
+        // Show tip to stop voice in header
+        if (chatTitle) chatTitle.textContent = "Double-tap mic to stop voice →";
+        window.speechSynthesis.speak(utterance);
+      };
+      
+      // iOS Safari needs voices to be loaded first
+      if (window.speechSynthesis.getVoices().length === 0 && !speechReady) {
+        window.speechSynthesis.onvoiceschanged = () => {
+          window.speechSynthesis.onvoiceschanged = null;
+          speechReady = true;
+          doSpeak();
+        };
+      } else {
+        doSpeak();
+      }
+    }
+  };
+  const scrollToOutput = () => {
+    setTimeout(() => {
+      if (output) {
+        output.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    }, 100);
+  };
+  const addUserMessage = (text) => {
+    const msgDiv = document.createElement("div");
+    msgDiv.className = "chat-message user-message mb-2";
+    msgDiv.innerHTML = `<p class="small mb-0"><strong>You:</strong> ${text}</p>`;
+    output.appendChild(msgDiv);
+    scrollToOutput();
+  };
+  const renderReply = (html, isStreaming = false) => {
+    // First try to find ai-message-current (actively streaming message)
+    let existing = output.querySelector(".ai-message-current");
+    debugLog('[Render Debug] renderReply called. isStreaming:', isStreaming, 'existing current:', !!existing, 'html length:', html.length);
+
+    // If streaming and no current marker, check if there's already an ai-message (safety check)
+    if (isStreaming && !existing) {
+      const allAiMessages = output.querySelectorAll('.ai-message');
+      if (allAiMessages.length > 0) {
+        // Use the last ai-message if it exists
+        existing = allAiMessages[allAiMessages.length - 1];
+        // Add the current marker to it
+        existing.classList.add('ai-message-current');
+        debugLog('[Render Debug] Found existing ai-message, reusing it for streaming');
+      }
+    }
+
+    if (existing) {
+      debugLog('[Render Debug] Updating existing message');
+      existing.innerHTML = html;
+      if (!isStreaming) {
+        debugLog('[Render Debug] Removing ai-message-current class');
+        existing.classList.remove("ai-message-current");
+      }
+    } else {
+      debugLog('[Render Debug] Creating new message div');
+      const msgDiv = document.createElement("div");
+      msgDiv.className = isStreaming ? "chat-message ai-message ai-message-current mb-2" : "chat-message ai-message mb-2";
+      msgDiv.innerHTML = html;
+      output.appendChild(msgDiv);
+      debugLog('[Render Debug] Total ai-message elements:', output.querySelectorAll('.ai-message').length);
+    }
+    scrollToOutput();
   };
   const renderReplyText = (text) => {
     const safe = (text || "").replace(/\n/g, "<br>");
-    renderReply(safe);
+    renderReply(`<p class="small mb-0"><strong>Pal:</strong> ${safe}</p>`, true);
   };
   const renderStatus = (text) => {
-    output.innerHTML = `
-      <div class="pal-chat-spinner">
-        <span class="refresh-logo" aria-hidden="true"></span>
-        <span>${text}</span>
-      </div>`;
+    const existing = output.querySelector(".ai-message-current");
+    if (existing) {
+      existing.innerHTML = `
+        <div class="pal-chat-spinner">
+          <span class="refresh-logo" aria-hidden="true"></span>
+          <span>${text}</span>
+        </div>`;
+    } else {
+      const msgDiv = document.createElement("div");
+      msgDiv.className = "chat-message ai-message ai-message-current mb-2";
+      msgDiv.innerHTML = `
+        <div class="pal-chat-spinner">
+          <span class="refresh-logo" aria-hidden="true"></span>
+          <span>${text}</span>
+        </div>`;
+      output.appendChild(msgDiv);
+    }
+    scrollToOutput();
   };
   const renderIdle = () => {
-    output.innerHTML = `<p class="microcopy mb-0">Your conversation with Pal will appear here.</p>`;
+    output.innerHTML = '';
   };
   const submitVoiceFile = async (file) => {
     if (!file) return;
@@ -1634,7 +1879,18 @@ const initPalChat = () => {
       }
       if (data && data.text) {
         textarea.value = data.text;
-        renderStatus("Transcribed. Tap Send to ask Pal.");
+        // Auto-submit with countdown
+        let countdown = 2;
+        const countdownInterval = setInterval(() => {
+          if (countdown > 0) {
+            renderStatus(`Sending in ${countdown}...`);
+            countdown--;
+          } else {
+            clearInterval(countdownInterval);
+            shouldSpeak = true;
+            form.requestSubmit();
+          }
+        }, 1000);
       } else {
         renderReply((data && data.error) || "No speech detected.");
       }
@@ -1644,11 +1900,22 @@ const initPalChat = () => {
   };
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    debugLog('[Submit Debug] Form submit triggered');
     const message = (textarea.value || "").trim();
     if (!message) {
       renderReply("Type a quick note first.");
       return;
     }
+    if (isSubmitting) {
+      debugLog('[Submit Debug] Already submitting, blocking duplicate');
+      return;
+    }
+    debugLog('[Submit Debug] Starting new submission');
+    isSubmitting = true;
+    speechGuard = false;
+    lastSpokenText = ""; // Reset for new question to allow voice response
+    output.innerHTML = ""; // Clear previous messages
+    textarea.placeholder = ""; // Clear placeholder after first use
     renderStatus("Pal is typing…");
     let timezone = null;
     try {
@@ -1658,6 +1925,8 @@ const initPalChat = () => {
     } catch (err) {
       timezone = null;
     }
+    const requestId = Date.now() + '-' + Math.random().toString(36).substr(2, 9);
+    debugLog('[Submit Debug] Request ID:', requestId, 'Message:', message.substring(0, 50));
     const payload = { message, timezone, stream: true };
     try {
       const res = await fetch("/chat", {
@@ -1666,9 +1935,11 @@ const initPalChat = () => {
         credentials: "same-origin",
         body: JSON.stringify(payload),
       });
+      debugLog('[Submit Debug] Request', requestId, 'received response');
       const contentType = res.headers.get("content-type") || "";
       if (res.redirected || res.status === 401) {
         renderReply("Session expired. Please log back in.");
+        isSubmitting = false;
         return;
       }
       if (!res.ok) {
@@ -1677,20 +1948,26 @@ const initPalChat = () => {
           data = await res.json();
         }
         renderReply((data && data.error) || "Pal is offline right now.");
+        isSubmitting = false;
         return;
       }
       if (contentType.includes("text/event-stream") && res.body) {
+        debugLog('[Stream Debug] Request', requestId, '- Starting event-stream processing');
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
         let buffer = "";
         let reply = "";
-        renderReplyText("");
+        let tokenCount = 0;
         while (true) {
           const { value, done } = await reader.read();
-          if (done) break;
+          if (done) {
+            debugLog('[Stream Debug] Stream done. Total tokens:', tokenCount, 'Final reply length:', reply.length);
+            break;
+          }
           buffer += decoder.decode(value, { stream: true });
           const parts = buffer.split("\n\n");
           buffer = parts.pop() || "";
+          debugLog('[Stream Debug] Processing', parts.length, 'parts');
           parts.forEach((part) => {
             const line = part.trim();
             if (!line.startsWith("data:")) return;
@@ -1700,27 +1977,76 @@ const initPalChat = () => {
             try {
               payload = JSON.parse(raw);
             } catch (err) {
+              debugLog('[Stream Debug] JSON parse error:', err);
               return;
             }
             if (payload.error) {
+              debugLog('[Stream Debug] Payload error:', payload.error);
               renderReply(payload.error);
+              isSubmitting = false;
               return;
             }
             if (payload.token) {
+              tokenCount++;
               reply += payload.token;
-              renderReplyText(reply);
+              debugLog('[Stream Debug] Request', requestId, '- Token #' + tokenCount + ', reply length now:', reply.length);
+              // Clear textarea on first token
+              if (reply.length === payload.token.length) {
+                textarea.value = "";
+              }
+              const safe = (reply || "").replace(/\n/g, "<br>");
+              renderReply(`<p class="small mb-0"><strong>Pal:</strong> ${safe}</p>`, true);
             }
           });
         }
+        // Speak the complete response after streaming finishes
+        const cleanedReply = normalizeChatReply(reply);
+        if (cleanedReply !== reply) {
+          const safe = cleanedReply.replace(/\n/g, "<br>");
+          renderReply(`<p class="small mb-0"><strong>Pal:</strong> ${safe}</p>`, false);
+          reply = cleanedReply;
+        }
+        debugLog('[Voice Debug] Streaming complete. shouldSpeak:', shouldSpeak, 'reply length:', reply?.length, 'speechGuard:', speechGuard, 'isSpeaking:', isSpeaking);
+        if (shouldSpeak && reply && !speechGuard && !isSpeaking) {
+          speechGuard = true;
+          debugLog('[Voice Debug] Calling speakText from streaming path with reply:', reply.substring(0, 50));
+          setTimeout(() => {
+            debugLog('[Voice Debug] setTimeout executing, isSpeaking:', isSpeaking, 'speechGuard:', speechGuard);
+            speakText(reply);
+          }, 100);
+        } else if (shouldSpeak) {
+          debugLog('[Voice Debug] Blocked duplicate voice - speechGuard:', speechGuard, 'isSpeaking:', isSpeaking);
+        }
+        shouldSpeak = false;
+        // Remove streaming marker after completion
+        const streamedMsg = output.querySelector(".ai-message-current");
+        if (streamedMsg) {
+          streamedMsg.classList.remove("ai-message-current");
+        }
+        isSubmitting = false;
         return;
       }
       let data = {};
       if (contentType.includes("application/json")) {
         data = await res.json();
       }
-      renderReply((data && data.reply) || "[No reply]");
+      const cleanedReply = normalizeChatReply((data && data.reply) || "");
+      renderReply(cleanedReply || "[No reply]");
+      debugLog('[Voice Debug] Non-streaming response. shouldSpeak:', shouldSpeak, 'speechGuard:', speechGuard);
+      if (shouldSpeak && cleanedReply) {
+        if (!speechGuard) {
+          speechGuard = true;
+          debugLog('[Voice Debug] Calling speakText from non-streaming path');
+          speakText(cleanedReply);
+        } else {
+          debugLog('[Voice Debug] speechGuard prevented duplicate call from non-streaming');
+        }
+        shouldSpeak = false;
+      }
+      isSubmitting = false;
     } catch (error) {
       renderReply(`[Network issue] ${error.message}`);
+      isSubmitting = false;
     }
   });
   if (voiceBtn) {
@@ -1770,8 +2096,6 @@ const initPalChat = () => {
         if (!textarea.value.trim()) {
           textarea.placeholder = basePrompt;
           renderIdle();
-        } else {
-          textarea.placeholder = "Tap Send to ask Pal…";
         }
       };
       const encodeWav = (rawSamples, sampleRate) => {
@@ -1815,6 +2139,7 @@ const initPalChat = () => {
         processor.connect(audioContext.destination);
       };
       voiceBtn.addEventListener("click", async () => {
+        primeSpeech();
         if (recording) {
           if (recorder) recorder.stop();
           else {
@@ -1872,11 +2197,19 @@ const initPalChat = () => {
         if (!textarea.value.trim()) {
           textarea.placeholder = basePrompt;
           renderIdle();
-        } else {
-          textarea.placeholder = "Tap Send to ask Pal…";
         }
       };
       voiceBtn.addEventListener("click", () => {
+        primeSpeech();
+        // Stop voice playback if currently speaking
+        if (isSpeaking && window.speechSynthesis.speaking) {
+          window.speechSynthesis.cancel();
+          isSpeaking = false;
+          activeUtterance = null;
+          lastSpokenText = ""; // Reset when manually stopped
+          if (chatTitle) chatTitle.textContent = baseTitleText; // Restore header title
+          return;
+        }
         if (listening && recognizer) {
           recognizer.stop();
           return;
@@ -1893,8 +2226,18 @@ const initPalChat = () => {
         recognizer.onresult = (event) => {
           const transcript = event.results[0][0].transcript;
           textarea.value = transcript;
-          textarea.placeholder = "Tap Send to ask Pal…";
-          renderStatus("Transcribing… tap Send to ask Pal.");
+          // Auto-submit with countdown
+          let countdown = 2;
+          const countdownInterval = setInterval(() => {
+            if (countdown > 0) {
+              renderStatus(`Sending in ${countdown}...`);
+              countdown--;
+            } else {
+              clearInterval(countdownInterval);
+              shouldSpeak = true;
+              form.requestSubmit();
+            }
+          }, 1000);
         };
         const reset = () => {
           listening = false;
@@ -1917,6 +2260,7 @@ const hydrateDashboardCards = () => {
   const wealthStepEl = document.querySelector("[data-role='wealth-step']");
   const wealthLearnEl = document.querySelector("[data-role='wealth-learn']");
   const wealthCloseEl = document.querySelector("[data-role='wealth-brief-close']");
+  const pulseProcessingEl = document.querySelector("[data-role='pulse-processing']");
   const pulseListsWrap = document.querySelector("[data-role='pulse-watchlists']");
   const longListEl = document.querySelector("[data-role='pulse-list'][data-type='long']");
   const shortListEl = document.querySelector("[data-role='pulse-list'][data-type='short']");
@@ -2062,7 +2406,18 @@ const hydrateDashboardCards = () => {
   const renderMarketPulse = (payload, updatedAt) => {
     if (!wealthSummaryEl && !wealthHeadlineEl) return;
     const summary = (payload && payload.summary) || "";
+    const trimmedSummary = summary.trim();
+    const minReadyLength = 48;
+    const isJsonish = trimmedSummary.startsWith("{") || trimmedSummary.startsWith("[");
+    const isProcessing = isJsonish || trimmedSummary.length < minReadyLength;
     const { lead, closing } = splitSummary(summary);
+    if (pulseProcessingEl) {
+      pulseProcessingEl.hidden = !isProcessing;
+    }
+    if (pulseScrollEl) {
+      pulseScrollEl.classList.toggle("is-processing", isProcessing);
+      pulseScrollEl.classList.toggle("is-jsonish", isProcessing && isJsonish);
+    }
     if (wealthHeadlineEl) {
       const fallback = wealthHeadlineEl.dataset.fallback || "Building your Wealth Snapshot…";
       wealthHeadlineEl.textContent = lead || (payload && payload.headline) || fallback;

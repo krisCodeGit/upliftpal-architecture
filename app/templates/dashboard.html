@@ -108,6 +108,10 @@
         {% set pulse_fallback = "Priming Pal's market pulse…" %}
         {% set foundation_fallback = "Building your Wealth Snapshot…" %}
         <div class="market-pulse-scroll flex-grow-1" data-role="market-pulse">
+          <div class="pal-chat-spinner microcopy text-muted mb-2" data-role="pulse-processing" hidden>
+            <span class="refresh-logo" aria-hidden="true"></span>
+            <span>Processing latest financials…</span>
+          </div>
           <p class="card-text mb-2" data-role="wealth-brief" data-fallback="{{ pulse_fallback }}">{{ pulse_summary or pulse_fallback }}</p>
           <div class="market-pulse-watchlists" data-role="pulse-watchlists" {% if not pulse_long and not pulse_short %}hidden{% endif %}>
             <div class="market-pulse-watch" data-role="pulse-watch" data-type="long" {% if not pulse_long %}hidden{% endif %}>
@@ -201,33 +205,27 @@
 </div>
 
 <div class="card card-dashboard mt-3" id="pal-chat">
-  <div class="card-body">
-      <div class="pal-chat-head d-flex align-items-center gap-2 mb-1">
+  <div class="card-body px-2 py-2">
+    <div class="pal-chat-head d-flex align-items-center justify-content-between gap-2 mb-2">
+      <div class="d-flex align-items-center gap-2">
         <div class="pal-chat-avatar">
           <img src="{{ url_for('static', filename='img/UpliftPal_logo_transparent.png') }}" alt="UpliftPal logo" width="28" height="28" loading="lazy" decoding="async">
         </div>
         <div class="flex-grow-1">
-          <p class="visually-hidden">Pal live chat</p>
-          <h6 class="pal-chat-title mb-0">Hi {{ user.username }}, how can I help?</h6>
+          <h6 class="pal-chat-title mb-0">Hi {{ user.username }} — talk or type, I'm here.</h6>
         </div>
       </div>
-    <form data-role="pal-chat-form" class="mb-3">
-      <textarea class="form-control" rows="3" placeholder="I'm Pal — here if you want help with money, health, or anything in between." required></textarea>
-      <div class="d-flex flex-wrap gap-2 mt-2 align-items-center justify-content-end">
-        <button class="btn btn-outline-secondary btn-icon btn-chat-send" type="submit" aria-label="Send message to Pal">
-          <span aria-hidden="true">⏎</span>
-          <span class="visually-hidden">Send</span>
-        </button>
-        <button class="btn btn-outline-secondary btn-icon" type="button" data-role="pal-chat-voice" aria-label="Speak to Pal">
-          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M8 1c1.1 0 2 .9 2 2v4c0 1.1-.9 2-2 2s-2-.9-2-2V3c0-1.1.9-2 2-2zM5 7c0 1.66 1.34 3 3 3s3-1.34 3-3h1c0 2.07-1.58 3.77-3.6 3.97V13h1.6v1H6v-1h1.6v-2.03C5.58 10.77 4 9.07 4 7h1z" fill="currentColor"/>
-          </svg>
-        </button>
-      </div>
+      <button class="btn-mic-steel" type="button" data-role="pal-chat-voice" aria-label="Speak to Pal">
+        <span class="mic-icon-emoji" aria-hidden="true">🎙️</span>
+      </button>
+    </div>
+    <form data-role="pal-chat-form" class="mb-2">
+      <textarea class="form-control pal-chat-textarea" rows="3" placeholder="I'm Pal — here if you want help with money, health, or anything in between." required></textarea>
     </form>
     <div data-role="pal-chat-output"></div>
   </div>
 </div>
+
 
 <style>
   .first-look-overlay {

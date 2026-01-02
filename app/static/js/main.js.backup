@@ -1,0 +1,2870 @@
+const fetchJSON = async (endpoint, options = {}) => {
+  const mergedHeaders = { "X-Requested-With": "XMLHttpRequest", ...(options.headers || {}) };
+  const res = await fetch(endpoint, {
+    credentials: "same-origin",
+    ...options,
+    headers: mergedHeaders,
+  });
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  return res.json();
+};
+
+const normalizeText = (value) => (value === null || value === undefined ? "" : String(value));
+
+const sanitizeAiText = (value = "") => {
+  const raw = normalizeText(value);
+  if (!raw) return "";
+  return raw.replace(/\b(sonar|perplexity|openai)\b/gi, "").replace(/\s{2,}/g, " ").trim();
+};
+
+const escapeHTML = (value = "") =>
+  normalizeText(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
+const applyInlineFormatting = (text) => text.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+
+const cleanText = (value = "") => applyInlineFormatting(escapeHTML(value));
+
+const formatMealCopy = (raw = "") => {
+  const lines = raw.split(/\r?\n/);
+  const html = [];
+  let listItems = [];
+  const flushList = () => {
+    if (!listItems.length) return;
+    const items = listItems.map((item) => `<li>${cleanText(item)}</li>`).join("");
+    html.push(`<ul class="meal-list">${items}</ul>`);
+    listItems = [];
+  };
+  lines.forEach((line) => {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      flushList();
+      return;
+    }
+    if (/^[-•]\s+/.test(trimmed)) {
+      listItems.push(trimmed.replace(/^[-•]\s+/, ""));
+      return;
+    }
+    flushList();
+    if (/^#{2,}\s+/i.test(trimmed)) {
+      const label = trimmed.replace(/^#+\s+/, "");
+      html.push(`<p class="meal-label">${cleanText(label)}</p>`);
+      return;
+    }
+    html.push(`<p>${cleanText(trimmed)}</p>`);
+  });
+  flushList();
+  return html.join("");
+};
+
+const formatMealTable = (block = "") => {
+  const rows = block
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith("|") && line.endsWith("|"))
+    .map((line) =>
+      line
+        .slice(1, -1)
+        .split("|")
+        .map((cell) => cleanText(cell.trim()))
+    )
+    .filter((cells) => cells.some((cell) => cell.replace(/[-\s]/g, "")));
+  if (!rows.length) return "";
+  const isSeparator = (cells) => cells.every((cell) => /^-+$/.test(cell.replace(/\s+/g, "")));
+  let header = rows[0];
+  let bodyRows = rows.slice(1).filter((row) => !isSeparator(row));
+  const quantityIndex = header.findIndex((cell) => /quantity/i.test(cell));
+  if (quantityIndex !== -1 && header.length > 1) {
+    const columnOrder = header.map((_, idx) => idx).filter((idx) => idx !== quantityIndex);
+    columnOrder.push(quantityIndex);
+    const reorder = (row) => columnOrder.map((idx) => row[idx] ?? "");
+    header = reorder(header);
+    bodyRows = bodyRows.map(reorder);
+  }
+  const colCount = Math.max(header.length, ...bodyRows.map((row) => row.length));
+  const normalize = (row) => {
+    const copy = [...row];
+    while (copy.length < colCount) {
+      copy.push("");
+    }
+    return copy;
+  };
+  const thead = `<thead><tr>${normalize(header)
+    .map((cell) => `<th>${cell || "&nbsp;"}</th>`)
+    .join("")}</tr></thead>`;
+  const tbody = bodyRows
+    .map((row) => {
+      const cells = normalize(row)
+        .map((cell) => `<td>${cell || "&nbsp;"}</td>`)
+        .join("");
+      return `<tr>${cells}</tr>`;
+    })
+    .join("");
+  return `<div class="meal-table-wrapper"><table class="meal-table">${thead}<tbody>${tbody}</tbody></table></div>`;
+};
+
+const formatMealAnalysis = (text = "") => {
+  if (!text.trim()) return "";
+  const tableMatch = text.match(/((?:^\|.*\n?)+)/m);
+  let before = text;
+  let after = "";
+  let tableHTML = "";
+  if (tableMatch) {
+    before = text.slice(0, tableMatch.index);
+    after = text.slice(tableMatch.index + tableMatch[0].length);
+    tableHTML = formatMealTable(tableMatch[0]);
+  }
+  const intro = formatMealCopy(before);
+  const outro = formatMealCopy(after);
+  const assembled = [intro, tableHTML, outro].filter(Boolean).join("");
+  if (assembled) return assembled;
+  return `<p>${cleanText(text)}</p>`;
+};
+
+const initMealTableScrollHints = (root = document) => {
+  const wrappers = root.querySelectorAll(".meal-table-wrapper");
+  wrappers.forEach((wrapper) => {
+    if (!wrapper || wrapper.dataset.scrollInit === "true") return;
+    wrapper.dataset.scrollInit = "true";
+    const updateHint = () => {
+      const overflow = wrapper.scrollWidth > wrapper.clientWidth + 2;
+      if (!overflow) {
+        delete wrapper.dataset.scrollable;
+        delete wrapper.dataset.scrollEnd;
+        return;
+      }
+      wrapper.dataset.scrollable = "true";
+      const atEnd = wrapper.scrollLeft + wrapper.clientWidth >= wrapper.scrollWidth - 4;
+      if (atEnd) {
+        wrapper.dataset.scrollEnd = "true";
+      } else {
+        delete wrapper.dataset.scrollEnd;
+      }
+    };
+    updateHint();
+    wrapper.addEventListener("scroll", updateHint);
+    if (typeof ResizeObserver !== "undefined") {
+      const observer = new ResizeObserver(updateHint);
+      observer.observe(wrapper);
+    } else {
+      window.addEventListener("resize", updateHint);
+    }
+  });
+};
+
+const renderMacroResult = (container, data) => {
+  if (!container) return;
+  const stats = data.macros || data;
+  const entries = [
+    { label: "Calories", value: `${stats.calories} kcal` },
+    { label: "Protein", value: `${stats.protein_g} g` },
+    { label: "Carbs", value: `${stats.carbs_g} g` },
+    { label: "Fats", value: `${stats.fats_g} g` },
+  ];
+  container.innerHTML = `
+    <div class="metric-grid">
+      ${entries
+        .map(
+          (item) => `
+        <div class="metric-chip">
+          <span>${item.label}</span>
+          <strong>${item.value}</strong>
+        </div>`
+        )
+        .join("")}
+    </div>
+  `;
+};
+
+const renderMealResult = (container, text, imageUrl) => {
+  if (!container) return;
+  const formatted = formatMealAnalysis(text || "");
+  let html = `<div class="ai-output ai-text reading-panel">${formatted || "<p>No analysis available.</p>"}</div>`;
+  if (imageUrl) {
+    html += `<div class="ai-image"><img src="data:image/png;base64,${imageUrl}" alt="Meal render"></div>`;
+  }
+  container.innerHTML = html;
+  initMealTableScrollHints(container);
+};
+
+const attachForms = () => {
+  const macroForm = document.querySelector('[data-role="macro-form"]');
+  const macroTarget = document.getElementById("macroResult");
+  if (macroForm) {
+    macroForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const submitBtn = macroForm.querySelector(".refresh-button");
+      if (submitBtn) submitBtn.classList.add("is-loading");
+      const fd = new FormData(macroForm);
+      const res = await fetch(macroForm.action, { method: "POST", body: fd });
+      let data = {};
+      try {
+        data = await res.json();
+      } catch (error) {
+        data = {};
+      }
+      if (!res.ok) {
+        if (macroTarget) {
+          macroTarget.innerHTML = `<span class="microcopy text-warning">${data.error || "Unable to refresh macros right now."}</span>`;
+        }
+        if (submitBtn) submitBtn.classList.remove("is-loading");
+        return;
+      }
+      renderMacroResult(macroTarget, data);
+      const insight = document.getElementById("physiqueInsight");
+      if (insight) {
+        insight.textContent = data.insight || "";
+      }
+      if (submitBtn) submitBtn.classList.remove("is-loading");
+    });
+  }
+
+  const mealForm = document.querySelector('[data-role="meal-form"]');
+  const mealTarget = document.getElementById("mealResult");
+  const mealPreviewWrapper = document.querySelector("[data-role='meal-upload-preview']");
+  const mealPreviewImg = mealPreviewWrapper ? mealPreviewWrapper.querySelector("img") : null;
+  const mealInput = mealForm ? mealForm.querySelector("#mealImage") : null;
+  const mealStatus = mealForm ? mealForm.querySelector("[data-role='meal-status']") : null;
+  const renderMealStatus = (html) => {
+    if (!mealStatus) return;
+    mealStatus.innerHTML = html;
+    mealStatus.hidden = !html;
+  };
+  if (mealStatus) {
+    renderMealStatus("");
+  }
+  const runMealAnalysis = async () => {
+    if (!mealForm) return;
+    if (mealForm.dataset.mealBusy === "true") return;
+    mealForm.dataset.mealBusy = "true";
+    const spinnerMarkup = `
+      <div class="pal-chat-spinner">
+        <div class="spinner-border spinner-border-sm" role="status"></div>
+        <span>Analyzing your meal… Pal is breaking down the nutrition.</span>
+      </div>
+    `;
+    renderMealStatus(`<span class="microcopy text-muted">Analyzing your meal… hang tight for the breakdown.</span>`);
+    if (mealTarget) {
+      mealTarget.innerHTML = spinnerMarkup;
+    }
+    const fd = new FormData(mealForm);
+    try {
+      const res = await fetch(mealForm.action, { method: "POST", body: fd });
+      const data = await res.json();
+      if (!res.ok) {
+        const message = data.error || "Pal is unable to reach an external service at this time.";
+      renderMealStatus(
+        `<span class="microcopy text-warning">${message}. Try the text box below and tap “Analyze meal” instead.</span>`
+      );
+      return;
+      }
+      renderMealStatus("");
+      renderMealResult(mealTarget, data.analysis || "No analysis available.", data.image);
+      const existing = mealTarget.querySelector(".microcopy.note");
+      if (existing) existing.remove();
+      if (data.note) {
+        mealTarget.insertAdjacentHTML("beforeend", `<p class="microcopy mt-2 note">${data.note}</p>`);
+      }
+    } catch (error) {
+      renderMealStatus(
+        `<span class="microcopy text-warning">[Meal delay] ${error.message}. Try manual entry below and tap Analyze meal.</span>`
+      );
+    } finally {
+      mealForm.dataset.mealBusy = "false";
+    }
+  };
+  if (mealInput && mealPreviewWrapper && mealPreviewImg) {
+    mealInput.addEventListener("change", (event) => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) {
+        mealPreviewWrapper.hidden = true;
+        mealPreviewImg.removeAttribute("src");
+        renderMealStatus("");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        mealPreviewImg.src = ev.target.result;
+        mealPreviewWrapper.hidden = false;
+      };
+      reader.readAsDataURL(file);
+      runMealAnalysis();
+    });
+  }
+  if (mealForm) {
+    mealForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      runMealAnalysis();
+    });
+  }
+};
+
+const hydrateIdeasBoard = async (board) => {
+  if (!board || board.dataset.hydrating === "true") return;
+  const endpoint = board.dataset.endpoint;
+  if (!endpoint) return;
+  board.dataset.hydrating = "true";
+  if (!board.children.length) {
+    board.innerHTML = `<div class="idea-card"><p class="microcopy">Priming Pal desk...</p></div>`;
+  }
+  try {
+    const data = await fetchJSON(endpoint);
+    const blocks = data.blocks || [];
+    if (!blocks.length) {
+      board.innerHTML = `<div class="idea-card"><p>${data.raw || "[Pal is resting]"}</p></div>`;
+      return;
+    }
+    board.innerHTML = "";
+    blocks.forEach((block) => {
+      const card = document.createElement("div");
+      card.className = "idea-card";
+      card.innerHTML = `
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <strong>${block.ticker || block.title || "Ticker"}</strong>
+          <span class="badge text-bg-dark">${(block.bias || "").toUpperCase()}</span>
+        </div>
+        <p class="microcopy mb-1">Levels: ${(block.levels || []).join(" • ")}</p>
+        <p class="microcopy mb-1">Momentum: ${block.momentum || ""}</p>
+        <p class="microcopy mb-0">Risk: ${block.risk || ""}</p>
+      `;
+      board.appendChild(card);
+    });
+  } catch (error) {
+    board.innerHTML = `<div class="idea-card"><p class="microcopy">Pal is unable to reach an external service at this time.</p></div>`;
+  } finally {
+    delete board.dataset.hydrating;
+  }
+};
+
+const initIdeasBoard = () => {
+  const boards = document.querySelectorAll('[data-role="ideas-board"]');
+  if (!boards.length) return;
+  boards.forEach((board) => {
+    if (board.dataset.ideasInit === "true") return;
+    board.dataset.ideasInit = "true";
+    let hydrated = false;
+    const hydrateOnce = () => {
+      if (hydrated) return;
+      hydrated = true;
+      hydrateIdeasBoard(board);
+    };
+    const sectionBody = board.closest(".section-body");
+    if (!sectionBody || !sectionBody.classList.contains("collapsed")) {
+      hydrateOnce();
+      return;
+    }
+    const sectionId = sectionBody.id ? `#${sectionBody.id}` : null;
+    if (!sectionId) return;
+    const toggle = document.querySelector(`[data-role='section-toggle'][data-target='${sectionId}']`);
+    if (!toggle) return;
+    toggle.addEventListener("click", () => {
+      if (!sectionBody.classList.contains("collapsed")) {
+        hydrateOnce();
+      }
+    });
+  });
+};
+
+const setToggleButtonVisual = (btn, collapsed, defaults = {}) => {
+  if (!btn) return;
+  const collapsedLabel = btn.dataset.collapsedLabel || defaults.collapsedText || "Show";
+  const expandedLabel = btn.dataset.expandedLabel || defaults.expandedText || "Hide";
+  const collapsedIcon = btn.dataset.collapsedIcon;
+  const expandedIcon = btn.dataset.expandedIcon;
+  const label = collapsed ? collapsedLabel : expandedLabel;
+  const icon = collapsed ? collapsedIcon : expandedIcon;
+  btn.setAttribute("aria-label", label);
+  if (icon) {
+    btn.innerHTML = `<span class="visually-hidden">${label}</span><span aria-hidden="true">${icon}</span>`;
+  } else {
+    btn.textContent = label;
+  }
+};
+
+const bindPanelToggle = (btn, panel, collapsedText = "Show", expandedText = "Hide") => {
+  if (!btn || !panel) return;
+  const updateLabel = () => {
+    const collapsed = panel.classList.contains("collapsed");
+    setToggleButtonVisual(btn, collapsed, { collapsedText, expandedText });
+  };
+  btn.addEventListener("click", () => {
+    panel.classList.toggle("collapsed");
+    updateLabel();
+  });
+  updateLabel();
+};
+
+const initSentimentToggle = (root = document) => {
+  const buttons = root.querySelectorAll('[data-role="sentiment-toggle"]');
+  buttons.forEach((btn) => {
+    if (btn.dataset.sentimentInit === "true") return;
+    const card = btn.closest(".card") || root;
+    const panel = card.querySelector('[data-role="sentiment-stream"]') || root.querySelector('[data-role="sentiment-stream"]');
+    if (!panel) return;
+    btn.dataset.sentimentInit = "true";
+    btn.addEventListener("click", () => panel.classList.toggle("collapsed"));
+  });
+};
+
+const initIdeasToggle = (root = document) => {
+  const buttons = root.querySelectorAll('[data-role="ideas-toggle"]');
+  buttons.forEach((btn) => {
+    if (btn.dataset.ideasToggleInit === "true") return;
+    const scope = btn.closest(".card") || root;
+    const panel = scope.querySelector('[data-role="ideas-board"]');
+    if (!panel) return;
+    btn.dataset.ideasToggleInit = "true";
+    bindPanelToggle(btn, panel);
+  });
+};
+
+const initSizingToggle = (root = document) => {
+  const buttons = root.querySelectorAll('[data-role="sizing-toggle"]');
+  buttons.forEach((btn) => {
+    if (btn.dataset.sizingToggleInit === "true") return;
+    const scope = btn.closest(".card") || root;
+    const panel = scope.querySelector('[data-role="sizing-grid"]') || root.querySelector('[data-role="sizing-grid"]');
+    if (!panel) return;
+    btn.dataset.sizingToggleInit = "true";
+    bindPanelToggle(btn, panel);
+  });
+};
+
+const initInlineCtas = (root = document) => {
+  const ctas = root.querySelectorAll('[data-role="inline-cta"]');
+  if (!ctas.length) return;
+  ctas.forEach((cta) => {
+    if (cta.dataset.ctaInit === "true") return;
+    cta.dataset.ctaInit = "true";
+    const key = cta.dataset.ctaKey || "";
+    const days = parseInt(cta.dataset.ctaCooldownDays || "7", 10);
+    const storageKey = key ? `cta:dismissed:${key}` : "";
+    if (storageKey && window.localStorage) {
+      const stored = window.localStorage.getItem(storageKey);
+      if (stored) {
+        const ts = parseInt(stored, 10);
+        const ageDays = (Date.now() - ts) / (1000 * 60 * 60 * 24);
+        if (!Number.isNaN(ageDays) && ageDays < days) {
+          cta.style.display = "none";
+          return;
+        }
+      }
+    }
+    const dismiss = cta.querySelector('[data-role="cta-dismiss"]');
+    if (!dismiss) return;
+    dismiss.addEventListener("click", () => {
+      if (storageKey && window.localStorage) {
+        window.localStorage.setItem(storageKey, String(Date.now()));
+      }
+      cta.style.display = "none";
+    });
+  });
+};
+
+const initWealthControls = (root = document) => {
+  initSentimentToggle(root);
+  initIdeasToggle(root);
+  initSizingToggle(root);
+  initInlineCtas(root);
+  initWatchlistRefresh(root);
+  initOptionsDeskRefresh(root);
+  initWatchlistForms(root);
+  initMomentumToggle(root);
+  initLevelsToggle(root);
+};
+
+const initHowItWorksVideo = () => {
+  const section = document.getElementById("how-it-works");
+  if (!section) return;
+  const videoContainer = section.querySelector(".howitworks-video-card") || section;
+  const videos = Array.from(videoContainer.querySelectorAll(".howitworks-video"));
+  const overlay = section.querySelector("[data-role='howitworks-overlay']");
+  if (!videos.length) return;
+
+  const loadVideoSource = (video) => {
+    if (!video) return;
+    if (video.dataset.srcLoaded === "true") return;
+    if (video.dataset.src) {
+      video.src = video.dataset.src;
+      video.dataset.srcLoaded = "true";
+      video.preload = video.dataset.preloadHint || "auto";
+      if (typeof video.load === "function") {
+        video.load();
+      }
+    }
+  };
+
+  let currentIndex = 0;
+  let started = false;
+
+  const showVideo = (index) => {
+    currentIndex = index % videos.length;
+    videos.forEach((vid, idx) => {
+      const isActive = idx === currentIndex;
+      vid.style.display = isActive ? "block" : "none";
+      vid.classList.toggle("active", isActive);
+      if (isActive) {
+        loadVideoSource(vid);
+        const playPromise = vid.play();
+        if (playPromise && typeof playPromise.catch === "function") playPromise.catch(() => {});
+      } else {
+        vid.pause();
+      }
+    });
+  };
+
+  const unmuteVideos = () => {
+    videos.forEach((v) => (v.muted = false));
+  };
+
+  const pauseAllVideos = () => {
+    videos.forEach((v) => v.pause());
+  };
+
+  const hideOverlay = () => {
+    if (!overlay) return;
+    overlay.classList.remove("show");
+    overlay.style.pointerEvents = "none";
+  };
+
+  const startPlayback = () => {
+    if (started) return;
+    started = true;
+    showVideo(currentIndex);
+    videos
+      .slice(1)
+      .forEach((vid, index) => setTimeout(() => loadVideoSource(vid), (index + 1) * 400));
+  };
+
+  const resumeActiveVideo = () => {
+    const activeVideo = section.querySelector(".howitworks-video.active");
+    if (activeVideo) {
+      loadVideoSource(activeVideo);
+      const playPromise = activeVideo.play();
+      if (playPromise && typeof playPromise.catch === "function") playPromise.catch(() => {});
+    }
+  };
+
+  loadVideoSource(videos[0]);
+
+  videos.forEach((vid, idx) => {
+    vid.addEventListener("ended", () => {
+      if (!started) return;
+      showVideo((idx + 1) % videos.length);
+    });
+  });
+
+  if (overlay) {
+    overlay.classList.add("show");
+    overlay.style.pointerEvents = "auto";
+    overlay.addEventListener("click", () => {
+      startPlayback();
+      unmuteVideos();
+      resumeActiveVideo();
+      hideOverlay();
+    });
+  }
+
+  const getVisibilityRatio = () => {
+    const rect = videoContainer.getBoundingClientRect();
+    const viewHeight = window.innerHeight || document.documentElement.clientHeight || 0;
+    const visibleHeight = Math.min(rect.bottom, viewHeight) - Math.max(rect.top, 0);
+    if (rect.height <= 0) return 0;
+    return Math.max(0, Math.min(visibleHeight / rect.height, 1));
+  };
+
+  const isSectionInViewport = () => getVisibilityRatio() > 0.3;
+
+  if ("IntersectionObserver" in window) {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.intersectionRatio >= 0.35) {
+            startPlayback();
+            resumeActiveVideo();
+          } else if (entry.intersectionRatio <= 0.2 && started) {
+            pauseAllVideos();
+          }
+        });
+      },
+      { threshold: [0, 0.2, 0.35], rootMargin: "0px 0px 0px 0px" }
+    );
+    observer.observe(videoContainer);
+  } else {
+    startPlayback();
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      pauseAllVideos();
+    } else if (started) {
+      if (isSectionInViewport()) {
+        resumeActiveVideo();
+      }
+    }
+  });
+
+  const handleScroll = () => {
+    if (isSectionInViewport()) {
+      startPlayback();
+      resumeActiveVideo();
+    } else if (started) {
+      pauseAllVideos();
+    }
+  };
+
+  window.addEventListener("scroll", handleScroll, { passive: true });
+  window.addEventListener(
+    "beforeunload",
+    () => {
+      pauseAllVideos();
+    },
+    { once: true }
+  );
+  if (!overlay) {
+    startPlayback();
+  }
+};
+
+const setPanelText = (panel, text) => {
+  panel.innerHTML = "";
+  const lines = (text || "").split("\n");
+  lines.forEach((line, index) => {
+    const span = document.createElement("span");
+    span.textContent = line;
+    panel.appendChild(span);
+    if (index !== lines.length - 1) {
+      panel.appendChild(document.createElement("br"));
+    }
+  });
+};
+
+const cycleHeroFeed = () => {
+  const liveTile = document.querySelector("[data-role='live-agent-feed']");
+  if (!liveTile) return;
+  const line = liveTile.querySelector(".live-line");
+  if (!line) return;
+  const messages = [
+    "Pal is scanning Mag7 price action...",
+    "Health coach is sketching tomorrow’s workout...",
+    "Trade desk mapping VWAP, options flow, and risk...",
+    "Pal is drilling into the juiciest disclosures so you see what whales and lawmakers just did.",
+    "Future-self preview warming up the render engines...",
+  ];
+  let index = 0;
+  const swap = () => {
+    index = (index + 1) % messages.length;
+    line.textContent = messages[index];
+  };
+  setInterval(swap, 4000);
+};
+
+const rotateQuotes = () => {
+  const line = document.querySelector("[data-role='quote-rotator'] .quote-line");
+  if (!line) return;
+  const quotes = [
+    "\"Discipline is choosing between what you want now and what you want most.\"",
+    "\"The market pays you to be disciplined, not right.\"",
+    "\"Your body keeps the score. Feed it wins.\"",
+  ];
+  let index = 0;
+  setInterval(() => {
+    index = (index + 1) % quotes.length;
+    line.textContent = quotes[index];
+  }, 8000);
+};
+
+const primeTicker = () => {
+  const ticker = document.querySelector("[data-role='social-ticker']");
+  if (!ticker) return;
+  if (ticker.dataset.duplicated === "true") return;
+  ticker.innerHTML += ticker.innerHTML;
+  ticker.dataset.duplicated = "true";
+};
+
+const initStickyCTA = () => {
+  const bar = document.querySelector("[data-role='sticky-premium']");
+  if (!bar) return;
+  let lastY = window.scrollY;
+  window.addEventListener("scroll", () => {
+    const current = window.scrollY;
+    if (current < lastY && current > 200) {
+      bar.classList.add("show");
+    } else {
+      bar.classList.remove("show");
+    }
+    lastY = current;
+  });
+};
+
+const DEFAULT_SECTION_CACHE_TTL_MS = 10 * 60 * 1000; // fallback if no per-section value
+
+const getSectionCacheTtlMs = (container) => {
+  if (!container) return DEFAULT_SECTION_CACHE_TTL_MS;
+  const raw = container.dataset.cacheTtlMs;
+  if (!raw) return DEFAULT_SECTION_CACHE_TTL_MS;
+  const ttl = parseInt(raw, 10);
+  if (Number.isNaN(ttl)) return DEFAULT_SECTION_CACHE_TTL_MS;
+  return ttl;
+};
+
+const readSectionCache = (key, ttlMs) => {
+  if (!key || typeof window === "undefined" || !window.sessionStorage) return null;
+  try {
+    const raw = sessionStorage.getItem(key);
+    if (!raw) return null;
+    const payload = JSON.parse(raw);
+    if (!payload || typeof payload !== "object") return null;
+    if (!payload.html || !payload.timestamp) return null;
+    if (ttlMs <= 0) {
+      sessionStorage.removeItem(key);
+      return null;
+    }
+    if (Date.now() - payload.timestamp > ttlMs) {
+      sessionStorage.removeItem(key);
+      return null;
+    }
+    return payload.html;
+  } catch (error) {
+    return null;
+  }
+};
+
+const writeSectionCache = (key, html) => {
+  if (!key || typeof window === "undefined" || !window.sessionStorage) return;
+  try {
+    sessionStorage.setItem(key, JSON.stringify({ html, timestamp: Date.now() }));
+  } catch (error) {
+    // Best effort; ignore quota errors in private browsing.
+  }
+};
+
+const SECTION_REQUEST_CONTROLLERS = {};
+
+const refreshSectionLoader = async (container, options = {}) => {
+  if (!container || container.dataset.loading === "true") return false;
+  const endpoint = container.dataset.endpoint;
+  if (!endpoint) return false;
+  const cacheKey = `section:${endpoint}`;
+  const forceRefresh = options.force === true;
+  const requestEndpoint = forceRefresh
+    ? (() => {
+        const url = new URL(endpoint, window.location.origin);
+        url.searchParams.set("force", "1");
+        return url.toString();
+      })()
+    : endpoint;
+  const refreshBtn = container.querySelector("[data-role='section-refresh']");
+  container.dataset.loading = "true";
+  container.classList.add("section-refreshing");
+  if (refreshBtn) refreshBtn.classList.add("is-loading");
+  if (SECTION_REQUEST_CONTROLLERS[endpoint]) {
+    SECTION_REQUEST_CONTROLLERS[endpoint].abort();
+  }
+  const controller = new AbortController();
+  SECTION_REQUEST_CONTROLLERS[endpoint] = controller;
+  try {
+    const res = await fetch(requestEndpoint, {
+      headers: { "X-Requested-With": "XMLHttpRequest" },
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+    const html = await res.text();
+    container.innerHTML = html;
+    container.dataset.hasWarmCache = "true";
+    writeSectionCache(cacheKey, html);
+    initWealthControls(container);
+    initIdeasBoard();
+    return true;
+  } catch (error) {
+    if (error.name === "AbortError") return false;
+    container.innerHTML = `<p class="microcopy text-warning">Pal is unable to reach an external service at this time.</p>`;
+    return false;
+  } finally {
+    container.classList.remove("section-refreshing");
+    delete container.dataset.loading;
+    if (refreshBtn) refreshBtn.classList.remove("is-loading");
+    if (SECTION_REQUEST_CONTROLLERS[endpoint] === controller) {
+      delete SECTION_REQUEST_CONTROLLERS[endpoint];
+    }
+  }
+};
+
+const initSectionLoaders = () => {
+  const containers = document.querySelectorAll("[data-role='section-loader']");
+  if (!containers.length) return;
+  containers.forEach((container) => {
+    if (container.dataset.loaderInit === "true") return;
+    container.dataset.loaderInit = "true";
+    if (container.dataset.refreshInit !== "true") {
+      container.dataset.refreshInit = "true";
+      container.addEventListener("click", (event) => {
+        const btn = event.target.closest("[data-role='section-refresh']");
+        if (!btn) return;
+        event.preventDefault();
+        refreshSectionLoader(container, { force: container.dataset.forceRefresh === "true" });
+      });
+    }
+    const endpoint = container.dataset.endpoint;
+    if (!endpoint) return;
+    const cacheKey = `section:${endpoint}`;
+    const cachedHtml = readSectionCache(cacheKey, getSectionCacheTtlMs(container));
+    if (cachedHtml) {
+      container.innerHTML = cachedHtml;
+      container.dataset.hasWarmCache = "true";
+      initWealthControls(container);
+      initIdeasBoard();
+    }
+    let loaded = false;
+    const loadSection = async () => {
+      if (loaded || container.dataset.loading === "true") return;
+      container.dataset.loading = "true";
+      if (container.dataset.hasWarmCache === "true") {
+        container.classList.add("section-refreshing");
+      } else {
+        container.innerHTML = `
+          <p class="microcopy mb-0 text-muted d-flex align-items-center gap-2">
+            <span>Syncing desk...</span>
+            <button type="button" class="btn btn-link btn-sm p-0 section-refresh-link" data-role="section-refresh">
+              <span class="refresh-logo" aria-hidden="true"></span>
+              Refresh
+            </button>
+          </p>
+        `;
+      }
+      try {
+        loaded = await refreshSectionLoader(container);
+      } catch (error) {
+        container.innerHTML = `<p class="microcopy text-warning">Pal is unable to reach an external service at this time.</p>`;
+      } finally {
+        container.classList.remove("section-refreshing");
+        delete container.dataset.loading;
+      }
+    };
+
+    const sectionBody = container.closest(".section-body");
+    const hookToggle = () => {
+      if (!sectionBody) return;
+      const sectionId = sectionBody.id ? `#${sectionBody.id}` : null;
+      if (!sectionId) return;
+      const toggle = document.querySelector(`[data-role='section-toggle'][data-target='${sectionId}']`);
+      if (!toggle) return;
+      toggle.addEventListener("click", () => {
+        if (!sectionBody.classList.contains("collapsed")) {
+          loadSection();
+        }
+      });
+    };
+
+    if (sectionBody) {
+      hookToggle();
+      if (!sectionBody.classList.contains("collapsed")) {
+        loadSection();
+      }
+    } else {
+      loadSection();
+    }
+
+    if (container.dataset.preload === "true") {
+      const delay = parseInt(container.dataset.preloadDelay || "400", 10);
+      setTimeout(loadSection, delay);
+    }
+  });
+};
+
+const initWatchlistRefresh = (root = document) => {
+  const buttons = root.querySelectorAll("[data-role='ai-refresh']");
+  if (!buttons.length) return;
+  buttons.forEach((btn) => {
+    if (btn.dataset.refreshInit === "true") return;
+    btn.dataset.refreshInit = "true";
+    const wireProcessingRefresh = () => {
+      const mode = btn.dataset.mode;
+      const errorLine = root.querySelector(`[data-role='ai-error'][data-mode='${mode}']`);
+      if (!errorLine) return;
+      const refreshBtn = errorLine.querySelector("[data-role='processing-refresh']");
+      if (!refreshBtn || refreshBtn.dataset.processingInit === "true") return;
+      refreshBtn.dataset.processingInit = "true";
+      refreshBtn.addEventListener("click", () => {
+        btn.click();
+      });
+    };
+    wireProcessingRefresh();
+    btn.addEventListener("click", async () => {
+      const mode = btn.dataset.mode;
+      const span = root.querySelector(`[data-role='ai-suggested'][data-mode='${mode}']`);
+      const rationale = root.querySelector(`[data-role='ai-rationale'][data-mode='${mode}']`);
+      const updated = root.querySelector(`[data-role='ai-updated'][data-mode='${mode}']`);
+      const errorLine = root.querySelector(`[data-role='ai-error'][data-mode='${mode}']`);
+      const refreshWrap = btn.closest(".ai-refresh-wrap");
+      const form = btn.closest("form");
+      const hiddenInput = form ? form.querySelector("input[name='ai_value']") : null;
+      const originalLabel = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "Refreshing";
+      if (span) span.textContent = "Refreshing Pal suggestion";
+      if (rationale) rationale.textContent = "Refreshing rationale";
+      if (refreshWrap) refreshWrap.classList.add("is-loading");
+      try {
+        const res = await fetch(`/wealth/watchlist/refresh/${mode}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Pal is unable to reach an external service at this time.");
+        }
+        if (span) {
+          const suffix = data.error ? ` (${data.error})` : "";
+          span.textContent = `${data.tickers}${suffix}`;
+        }
+        if (errorLine) {
+          if (data.error) {
+            if (data.error.startsWith("Pal's processing")) {
+              errorLine.innerHTML = `Pal's processing... <span class="ai-refresh-logo" aria-hidden="true"></span> <button class="btn btn-link btn-sm p-0 section-refresh-link" type="button" data-role="processing-refresh" data-mode="${mode}">Refresh</button>`;
+              wireProcessingRefresh();
+            } else {
+              errorLine.textContent = data.error;
+            }
+            errorLine.classList.remove("d-none");
+          } else {
+            errorLine.textContent = "";
+            errorLine.classList.add("d-none");
+          }
+        }
+        if (updated && data.time) {
+          updated.textContent = data.time;
+        }
+        if (hiddenInput) {
+          hiddenInput.value = (data.tickers || "").replace(/\s+/g, "");
+        }
+        if (rationale) {
+          if (Array.isArray(data.rationale) && data.rationale.length) {
+            rationale.textContent = data.rationale
+              .map((item) => `${item.ticker} — ${item.reason}`)
+              .join(" · ");
+          } else {
+            rationale.textContent = "Rationale pending; refresh for latest.";
+          }
+        }
+        if (mode === "long") {
+          const longSection = document.querySelector("#longSection [data-role='section-loader']");
+          if (longSection) {
+            await refreshSectionLoader(longSection);
+          }
+        }
+        if (mode === "swing") {
+          const swingSection = document.querySelector("#swingSection [data-role='section-loader']");
+          if (swingSection) {
+            await refreshSectionLoader(swingSection);
+          }
+        }
+      } catch (error) {
+        if (span) {
+          span.textContent = `[Refresh error] ${error.message}`;
+        }
+        if (rationale) {
+          rationale.textContent = `[Refresh error] ${error.message}`;
+        }
+        if (errorLine) {
+          errorLine.textContent = `[Refresh error] ${error.message}`;
+          errorLine.classList.remove("d-none");
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = originalLabel;
+        if (refreshWrap) refreshWrap.classList.remove("is-loading");
+      }
+    });
+  });
+};
+
+const initOptionsDeskRefresh = (root = document) => {
+  const button = root.querySelector("[data-role='options-refresh']");
+  if (!button || button.dataset.optionsRefreshInit === "true") return;
+  button.dataset.optionsRefreshInit = "true";
+  button.addEventListener("click", async () => {
+    const originalLabel = button.textContent;
+    const refreshWrap = button.closest(".section-refresh-wrap");
+    const sectionBody = document.querySelector("#optionsBody");
+    const toggle = document.querySelector("[data-role='section-toggle'][data-target='#optionsBody']");
+    const section = document.querySelector("#optionsSection");
+    if (sectionBody && sectionBody.classList.contains("collapsed")) {
+      sectionBody.classList.remove("collapsed");
+      if (section) section.classList.remove("collapsed");
+      if (toggle) {
+        setToggleButtonVisual(toggle, false);
+      }
+    }
+    button.disabled = true;
+    button.classList.add("is-loading");
+    if (refreshWrap) refreshWrap.classList.add("is-loading");
+    button.textContent = "Refreshing";
+    try {
+      const res = await fetch("/wealth/watchlist/refresh/options", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Pal is unable to reach an external service at this time.");
+      }
+      const optionsSection = document.querySelector("#optionsSection [data-role='section-loader']");
+      if (optionsSection) {
+        await refreshSectionLoader(optionsSection);
+      }
+    } catch (error) {
+      button.textContent = originalLabel;
+      button.disabled = false;
+      button.classList.remove("is-loading");
+      if (refreshWrap) refreshWrap.classList.remove("is-loading");
+      // Best effort: keep UI clean if refresh fails.
+      return;
+    }
+    button.textContent = originalLabel;
+    button.disabled = false;
+    button.classList.remove("is-loading");
+    if (refreshWrap) refreshWrap.classList.remove("is-loading");
+  });
+};
+
+const initWatchlistForms = (root = document) => {
+  const forms = root.querySelectorAll("[data-role='watchlist-form']");
+  if (!forms.length) return;
+
+  forms.forEach((form) => {
+    if (form.dataset.watchInit === "true") return;
+    form.dataset.watchInit = "true";
+    const manualInput = form.querySelector("input[name$='watchlist']");
+    const warning = form.querySelector("[data-role='watchlist-warning']");
+    const applyBtn = form.querySelector("[data-role='apply-pal-suggests']");
+    const showStatus = (message, isError = false) => {
+      const status = form.querySelector("[data-role='autosave-status']");
+      if (!status) return;
+      status.textContent = message;
+      status.classList.toggle("text-warning", isError);
+      status.classList.toggle("text-muted", !isError);
+      status.classList.remove("d-none");
+      clearTimeout(status._timer);
+      status._timer = setTimeout(() => {
+        status.classList.add("d-none");
+      }, isError ? 2600 : 1200);
+    };
+    const hasCommaIssue = (value) => {
+      if (!value) return false;
+      const trimmed = value.trim();
+      if (!trimmed) return false;
+      if (trimmed.includes(",")) return false;
+      const parts = trimmed.split(/\s+/).filter(Boolean);
+      return parts.length > 1;
+    };
+    const updateWarning = () => {
+      if (!warning) return;
+      if (manualInput && hasCommaIssue(manualInput.value)) {
+        warning.classList.remove("d-none");
+      } else {
+        warning.classList.add("d-none");
+      }
+    };
+    let timer;
+    let pendingSave = false;
+    let queuedValue = null;
+    let lastSavedValue = manualInput ? manualInput.value : "";
+    const submitForm = async (mode) => {
+      if (pendingSave) {
+        queuedValue = manualInput ? manualInput.value : "";
+        return null;
+      }
+      const modeInput = form.querySelector("input[name='update_mode']");
+      if (modeInput) modeInput.value = mode;
+      const fd = new FormData(form);
+      try {
+        pendingSave = true;
+        const res = await fetch(form.action, {
+          method: "POST",
+          headers: { "X-Requested-With": "XMLHttpRequest" },
+          body: fd,
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Save failed");
+        if (data && data.watchlist && manualInput) {
+          manualInput.value = data.watchlist;
+        }
+        if (manualInput) lastSavedValue = manualInput.value;
+        showStatus("Saved");
+        return data;
+      } catch (error) {
+        console.warn("Watchlist autosave failed", error);
+        showStatus("Couldn't save. Try again.", true);
+        return null;
+      } finally {
+        pendingSave = false;
+        if (queuedValue !== null && queuedValue !== lastSavedValue) {
+          const nextValue = queuedValue;
+          queuedValue = null;
+          if (manualInput) {
+            manualInput.value = nextValue;
+          }
+          setTimeout(() => {
+            submitForm("custom");
+          }, 0);
+        } else {
+          queuedValue = null;
+        }
+      }
+    };
+    const scheduleSave = () => {
+      if (!manualInput) return;
+      updateWarning();
+      if (hasCommaIssue(manualInput.value)) return;
+      if (manualInput.value === lastSavedValue) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        submitForm("custom");
+      }, 800);
+    };
+    if (manualInput) {
+      manualInput.addEventListener("input", scheduleSave);
+      manualInput.addEventListener("blur", scheduleSave);
+    }
+    if (applyBtn) {
+      applyBtn.addEventListener("click", async () => {
+        const mode = applyBtn.dataset.mode;
+        const span = root.querySelector(`[data-role='ai-suggested'][data-mode='${mode}']`);
+        const updated = root.querySelector(`[data-role='ai-updated'][data-mode='${mode}']`);
+        const res = await fetch(`/wealth/watchlist/refresh/${mode}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          console.warn("Pal suggests refresh failed", data.error);
+          showStatus("Couldn't refresh. Try again.", true);
+          return;
+        }
+        if (manualInput) {
+          manualInput.value = data.tickers || "";
+        }
+        if (span) {
+          span.textContent = data.tickers || "";
+        }
+        if (updated && data.time) {
+          updated.textContent = data.time;
+        }
+        submitForm("custom");
+      });
+    }
+  });
+};
+
+const initMomentumToggle = (root = document) => {
+  const buttons = root.querySelectorAll("[data-role='momentum-toggle']");
+  buttons.forEach((btn) => {
+    if (btn.dataset.momentumToggleInit === "true") return;
+    const scope = btn.closest(".card") || root;
+    const panel = scope.querySelector("[data-role='momentum-panel']");
+    if (!panel) return;
+    btn.dataset.momentumToggleInit = "true";
+    bindPanelToggle(btn, panel);
+  });
+};
+
+const initLevelsToggle = (root = document) => {
+  const buttons = root.querySelectorAll("[data-role='levels-toggle']");
+  buttons.forEach((btn) => {
+    if (btn.dataset.levelsToggleInit === "true") return;
+    const scope = btn.closest(".card") || root;
+    const panel = scope.querySelector("[data-role='levels-panel']");
+    if (!panel) return;
+    btn.dataset.levelsToggleInit = "true";
+    bindPanelToggle(btn, panel);
+  });
+};
+
+const initSectionToggles = () => {
+  const buttons = document.querySelectorAll("[data-role='section-toggle']");
+  if (!buttons.length) return;
+  buttons.forEach((btn) => {
+    const targetId = btn.dataset.target;
+    const target = document.querySelector(targetId);
+    const section = btn.closest(".section-block");
+    if (!target) return;
+    const updateLabel = () => {
+      const collapsed = target.classList.contains("collapsed");
+      setToggleButtonVisual(btn, collapsed);
+      if (section) {
+        section.classList.toggle("collapsed", collapsed);
+      }
+    };
+    btn.addEventListener("click", () => {
+      target.classList.toggle("collapsed");
+      updateLabel();
+    });
+    updateLabel();
+  });
+};
+
+const hydrateCoachPanels = () => {
+  const section = document.querySelector("[data-coach-workout], [data-coach-endpoint]");
+  if (!section) return;
+  const workoutPanel = section.querySelector("[data-role='coach-panel'][data-type='workout']");
+  const previewPanel = section.querySelector("[data-role='coach-panel'][data-type='preview']");
+  const workoutEndpoint = section.dataset.coachWorkout;
+  const previewEndpoint = section.dataset.coachPreview;
+  const combinedEndpoint = section.dataset.coachEndpoint;
+  const useSplit = Boolean(workoutEndpoint && previewEndpoint);
+  const goalField = document.querySelector("[data-pref-field='health_goal']");
+  const weightField = document.querySelector("[data-pref-field='target_weight']");
+  const weeksField = document.querySelector("[data-role='vision-weeks']");
+  const genderField = document.querySelector("[data-role='vision-gender']");
+  const workoutLevelField = section.querySelector("[data-role='workout-level']");
+  const workoutDurationField = section.querySelector("[data-role='workout-duration']");
+
+  const buildEndpoint = (endpoint, params) => {
+    if (!endpoint) return endpoint;
+    const url = new URL(endpoint, window.location.origin);
+    Object.entries(params || {}).forEach(([key, value]) => {
+      if (value === undefined || value === null || value === "") return;
+      url.searchParams.set(key, value);
+    });
+    return url.toString();
+  };
+
+  const coachParams = () => ({
+    goal: goalField?.value || section.dataset.goal,
+    level: workoutLevelField?.value || section.dataset.level,
+    weeks: weeksField?.value || section.dataset.weeks,
+    weight: weightField?.value || section.dataset.weight,
+    gender: genderField?.value || section.dataset.gender,
+    minutes: workoutDurationField?.value,
+  });
+
+  const setLoading = (panel, state) => {
+    if (!panel) return;
+    panel.classList.toggle("is-loading", state);
+    if (state && panel.dataset.type === "workout") {
+      const target = panel.querySelector("[data-role='workout-content']") || panel;
+      target.innerHTML = `
+        <div class="pal-chat-spinner">
+          <span class="refresh-logo" aria-hidden="true"></span>
+          <span class="microcopy">Agents crafting your sets...</span>
+        </div>
+      `;
+    }
+  };
+
+  const showError = (panel, error) => {
+    if (!panel) return;
+    panel.innerHTML = `<span class="microcopy">Pal is unable to reach an external service at this time.</span>`;
+  };
+
+  const updatePanel = (panel, text) => {
+    if (!panel) return;
+    const target = panel.querySelector("[data-role='workout-content']") || panel;
+    setPanelText(target, text || "[Awaiting coach]");
+  };
+
+  const renderWorkoutPanel = (panel, payload) => {
+    if (!panel) return;
+    if (!payload || typeof payload === "string") {
+      updatePanel(panel, payload);
+      return;
+    }
+    const target = panel.querySelector("[data-role='workout-content']") || panel;
+    const subtitle = cleanText(payload.subtitle || "");
+    const totalTime = cleanText(payload.total_time || "");
+    const sections = Array.isArray(payload.sections) ? payload.sections : [];
+    const notes = cleanText(payload.notes || "");
+    const parts = [];
+    if (subtitle) {
+      parts.push(`<p class="microcopy text-muted mb-2">${subtitle}</p>`);
+    }
+    if (totalTime) {
+      parts.push(`<p class="microcopy text-muted mb-2">Total time: ${totalTime}</p>`);
+    }
+    sections.forEach((section) => {
+      const name = cleanText(section.name || "");
+      const duration = cleanText(section.duration || "");
+      const instructions = cleanText(section.instructions || "");
+      if (!name && !instructions) return;
+      parts.push(
+        `<div class="mb-2"><strong>${name || "Section"}</strong>${duration ? ` <span class="microcopy text-muted">(${duration})</span>` : ""}<p class="microcopy mb-0">${instructions}</p></div>`
+      );
+    });
+    if (notes) {
+      parts.push(`<p class="microcopy text-muted mb-0">${notes}</p>`);
+    }
+    target.innerHTML = parts.join("");
+  };
+
+  const controllerStore = {};
+
+  const loadSingle = async (panel, endpoint, key, params) => {
+    if (!panel || !endpoint) return;
+    if (controllerStore[key]) {
+      controllerStore[key].abort();
+    }
+    const controller = new AbortController();
+    controllerStore[key] = controller;
+    setLoading(panel, true);
+    try {
+      const data = await fetchJSON(buildEndpoint(endpoint, params), { signal: controller.signal });
+      if (controllerStore[key] !== controller) return;
+      if (key === "workout") {
+        renderWorkoutPanel(panel, data.workout);
+      } else {
+        updatePanel(panel, data[key]);
+      }
+    } catch (error) {
+      if (error.name === "AbortError") return;
+      showError(panel, error);
+    } finally {
+      if (controllerStore[key] === controller) {
+        setLoading(panel, false);
+      }
+    }
+  };
+
+  if (useSplit) {
+    const params = coachParams();
+    loadSingle(workoutPanel, workoutEndpoint, "workout", params);
+    loadSingle(previewPanel, previewEndpoint, "preview", params);
+    if (workoutLevelField) {
+      workoutLevelField.addEventListener("change", () => {
+        loadSingle(workoutPanel, workoutEndpoint, "workout", coachParams());
+      });
+    }
+    if (workoutDurationField) {
+      workoutDurationField.addEventListener("change", () => {
+        loadSingle(workoutPanel, workoutEndpoint, "workout", coachParams());
+      });
+    }
+    [goalField, weightField, weeksField, genderField].forEach((field) => {
+      if (!field) return;
+      const eventName = field.tagName === "INPUT" ? "blur" : "change";
+      field.addEventListener(eventName, () => {
+        loadSingle(previewPanel, previewEndpoint, "preview", coachParams());
+      });
+    });
+    return;
+  }
+
+  if (!combinedEndpoint) return;
+  setLoading(workoutPanel, true);
+  setLoading(previewPanel, true);
+  fetchJSON(buildEndpoint(combinedEndpoint, coachParams()))
+    .then((data) => {
+      renderWorkoutPanel(workoutPanel, data.workout);
+      updatePanel(previewPanel, data.preview);
+    })
+    .catch((error) => {
+      showError(workoutPanel, error);
+      showError(previewPanel, error);
+    })
+    .finally(() => {
+      setLoading(workoutPanel, false);
+      setLoading(previewPanel, false);
+    });
+};
+
+const hydrateVision = () => {
+  const form = document.querySelector("[data-role='vision-form']");
+  const target = document.getElementById("visionResult");
+  if (!form || !target) return;
+  const fileInput = form.querySelector("#referencePhoto");
+  const weeksSelect = document.querySelector("[data-role='vision-weeks']");
+  const genderSelect = document.querySelector("[data-role='vision-gender']");
+  const status = document.querySelector("[data-role='vision-status']");
+  const defaultVisionMessage = "See your 4–24 week transformation in seconds.";
+  const previewWrapper = document.querySelector("[data-role='vision-upload-preview']");
+  const previewImg = previewWrapper ? previewWrapper.querySelector("img") : null;
+  const generatedWrapper = document.querySelector("[data-role='vision-generated']");
+  const generatedImg = generatedWrapper ? generatedWrapper.querySelector("img") : null;
+  const resetPreview = () => {
+    if (previewWrapper && previewImg) {
+      previewWrapper.hidden = true;
+      previewImg.removeAttribute("src");
+    }
+  };
+  const showPreview = (file) => {
+    if (!previewWrapper || !previewImg || !file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      previewImg.src = event.target.result;
+      previewWrapper.hidden = false;
+    };
+    reader.readAsDataURL(file);
+  };
+  const setGenerated = (src) => {
+    if (!generatedWrapper || !generatedImg) return;
+    if (src) {
+      generatedImg.src = src;
+      generatedWrapper.hidden = false;
+    } else {
+      generatedWrapper.hidden = true;
+      generatedImg.removeAttribute("src");
+    }
+  };
+  const renderStatus = (html) => {
+    target.innerHTML = html;
+  };
+  const renderAnalyzing = () => {
+    if (status) status.hidden = false;
+    renderStatus("");
+  };
+  const renderError = (message) => {
+    const fallback =
+      "Pal is having trouble with this photo. Please try a different, well-lit shot under 10MB or retry in a bit.";
+    if (status) status.hidden = true;
+    renderStatus(`<span class="microcopy text-warning">${message || fallback}</span>`);
+  };
+  const submitVision = async () => {
+    const file = fileInput && fileInput.files && fileInput.files[0];
+    if (!file) {
+      if (status) status.hidden = true;
+      renderStatus(`<span class="microcopy">${defaultVisionMessage}</span>`);
+      return;
+    }
+    const visionPanel = document.querySelector("[data-role='vision-panel']");
+    const visionToggle = document.querySelector("[data-role='vision-toggle']");
+    if (visionPanel && visionPanel.classList.contains("collapsed")) {
+      visionPanel.classList.remove("collapsed");
+      if (visionToggle) {
+        setToggleButtonVisual(visionToggle, false);
+      }
+    }
+    if (form.dataset.visionBusy === "true") return;
+    form.dataset.visionBusy = "true";
+    renderAnalyzing();
+    setGenerated(null);
+    const fd = new FormData(form);
+    if (weeksSelect) {
+      fd.set("weeks", weeksSelect.value || "12");
+    }
+    if (genderSelect) {
+      fd.set("gender", genderSelect.value || "");
+    }
+    try {
+      const res = await fetch(form.action, { method: "POST", body: fd });
+      const payload = await res.json();
+      if (!res.ok || payload.error) {
+        renderError(
+          payload.error ||
+            "Pal is unable to reach an external service at this time. Please re-try with a photo of you that is well lit and under 10MB."
+        );
+        return;
+      }
+      if (payload.image) {
+        setGenerated(`data:image/png;base64,${payload.image}`);
+      } else {
+        setGenerated(null);
+      }
+      let html = "";
+      if (payload.notice) {
+        html += `<div class="microcopy mb-2">${payload.notice}</div>`;
+      }
+      if (payload.preview) {
+        html += `<pre class="ai-output small">${payload.preview}</pre>`;
+      } else {
+        html += `<p class="microcopy mb-0">Pal is dialing in your plan.</p>`;
+      }
+      if (status) status.hidden = true;
+      renderStatus(html);
+    } catch (error) {
+      if (status) status.hidden = true;
+      renderError("Pal is unable to reach an external service at this time.");
+    } finally {
+      form.dataset.visionBusy = "false";
+    }
+  };
+  if (fileInput) {
+    fileInput.addEventListener("change", (event) => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) {
+        resetPreview();
+        setGenerated(null);
+        if (status) status.hidden = true;
+        renderStatus(`<span class="microcopy">${defaultVisionMessage}</span>`);
+        return;
+      }
+      showPreview(file);
+      submitVision();
+    });
+  }
+  const reactiveSelects = [weeksSelect, genderSelect].filter(Boolean);
+  reactiveSelects.forEach((select) => {
+    select.addEventListener("change", () => {
+      const file = fileInput && fileInput.files && fileInput.files[0];
+      if (file) submitVision();
+    });
+  });
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    submitVision();
+  });
+};
+
+const hydrateMealPreview = () => {
+  const form = document.querySelector("[data-role='meal-form']");
+  const input = form ? form.querySelector("#mealImage") : null;
+  const panel = document.querySelector("[data-role='meal-panel']");
+  const toggle = document.querySelector("[data-role='meal-toggle']");
+  const wrapper = document.querySelector("[data-role='meal-upload-preview']");
+  const img = wrapper ? wrapper.querySelector("img") : null;
+  if (!form || !input || !wrapper || !img) return;
+  const reset = () => {
+    wrapper.hidden = true;
+    img.removeAttribute("src");
+  };
+  const show = (file) => {
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      img.src = event.target.result;
+      wrapper.hidden = false;
+    };
+    reader.readAsDataURL(file);
+  };
+  input.addEventListener("change", (event) => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) {
+      reset();
+      return;
+    }
+    if (panel && panel.classList.contains("collapsed")) {
+      panel.classList.remove("collapsed");
+      if (toggle) {
+        setToggleButtonVisual(toggle, false);
+      }
+    }
+    show(file);
+  });
+};
+
+const hydrateMacroPreview = () => {
+  const form = document.querySelector("[data-role='macro-form']");
+  const input = form ? form.querySelector("#physiquePhoto") : null;
+  const wrapper = document.querySelector("[data-role='macro-upload-preview']");
+  const img = wrapper ? wrapper.querySelector("img") : null;
+  if (!form || !input || !wrapper || !img) return;
+  const reset = () => {
+    wrapper.hidden = true;
+    img.removeAttribute("src");
+  };
+  const show = (file) => {
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      img.src = event.target.result;
+      wrapper.hidden = false;
+    };
+    reader.readAsDataURL(file);
+  };
+  input.addEventListener("change", (event) => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) {
+      reset();
+      return;
+    }
+    show(file);
+  });
+};
+
+const initPalChat = () => {
+  const form = document.querySelector("[data-role='pal-chat-form']");
+  const output = document.querySelector("[data-role='pal-chat-output']");
+  if (!form || !output) return;
+  const textarea = form.querySelector("textarea");
+  if (textarea) {
+    try {
+      textarea.enterKeyHint = "send";
+    } catch (err) {}
+    textarea.addEventListener("keydown", (event) => {
+      const key = event.key || event.code || "";
+      if (!event.shiftKey && (key.toLowerCase() === "enter" || key.toLowerCase() === "return")) {
+        event.preventDefault();
+        form.requestSubmit();
+      }
+    });
+    // Scroll chat into view when keyboard appears on mobile
+    textarea.addEventListener("focus", () => {
+      setTimeout(() => {
+        const chatCard = document.getElementById("pal-chat");
+        if (chatCard) {
+          chatCard.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      }, 300);
+    });
+  }
+  const voiceBtn = form.querySelector("[data-role='pal-chat-voice']");
+  const basePrompt =
+    "Type or tap the mic—instant market tone, trade ideas, fitness cues, app tips, whatever’s on your mind.";
+  let shouldSpeak = false;
+  // Text-to-speech functionality
+  let lastSpokenText = "";
+  const speakText = (text) => {
+    if (!text || text === lastSpokenText) return;
+    
+    // Cancel any ongoing speech
+    if (window.speechSynthesis.speaking) {
+      window.speechSynthesis.cancel();
+    }
+    
+    // Clean HTML tags for speech
+    const cleanText = text.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ');
+    
+    if ('speechSynthesis' in window && cleanText.trim()) {
+      const utterance = new SpeechSynthesisUtterance(cleanText);
+      utterance.rate = 1.0;
+      utterance.pitch = 1.0;
+      utterance.volume = 1.0;
+      
+      // Try to use a pleasant voice if available
+      const voices = window.speechSynthesis.getVoices();
+      const preferredVoice = voices.find(v => 
+        v.name.includes('Samantha') || 
+        v.name.includes('Karen') || 
+        v.name.includes('Female') ||
+        v.lang.startsWith('en')
+      );
+      if (preferredVoice) {
+        utterance.voice = preferredVoice;
+      }
+      
+      window.speechSynthesis.speak(utterance);
+      lastSpokenText = text;
+    }
+  };
+  const scrollToOutput = () => {
+    setTimeout(() => {
+      if (output) {
+        output.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    }, 100);
+  };
+  const addUserMessage = (text) => {
+    const msgDiv = document.createElement("div");
+    msgDiv.className = "chat-message user-message mb-2";
+    msgDiv.innerHTML = `<p class="small mb-0"><strong>You:</strong> ${text}</p>`;
+    output.appendChild(msgDiv);
+    scrollToOutput();
+  };
+  const renderReply = (html) => {
+    const existing = output.querySelector(".ai-message-current");
+    if (existing) {
+      existing.innerHTML = html;
+      existing.classList.remove("ai-message-current");
+    } else {
+      const msgDiv = document.createElement("div");
+      msgDiv.className = "chat-message ai-message mb-2";
+      msgDiv.innerHTML = html;
+      output.appendChild(msgDiv);
+    }
+    scrollToOutput();
+  };
+  const renderReplyText = (text) => {
+    const safe = (text || "").replace(/\n/g, "<br>");
+    renderReply(`<p class="small mb-0"><strong>Pal:</strong> ${safe}</p>`);
+    if (shouldSpeak) {
+      speakText(text);
+      shouldSpeak = false;
+    }
+  };
+  const renderStatus = (text) => {
+    const existing = output.querySelector(".ai-message-current");
+    if (existing) {
+      existing.innerHTML = `
+        <div class="pal-chat-spinner">
+          <span class="refresh-logo" aria-hidden="true"></span>
+          <span>${text}</span>
+        </div>`;
+    } else {
+      const msgDiv = document.createElement("div");
+      msgDiv.className = "chat-message ai-message ai-message-current mb-2";
+      msgDiv.innerHTML = `
+        <div class="pal-chat-spinner">
+          <span class="refresh-logo" aria-hidden="true"></span>
+          <span>${text}</span>
+        </div>`;
+      output.appendChild(msgDiv);
+    }
+    scrollToOutput();
+  };
+  const renderIdle = () => {
+    output.innerHTML = `<p class="microcopy mb-0 text-muted">Your conversation with Pal will appear here.</p>`;
+  };
+  const submitVoiceFile = async (file) => {
+    if (!file) return;
+    const formData = new FormData();
+    formData.append("audio", file, file.name || "pal-voice.webm");
+    renderStatus("Transcribing…");
+    try {
+      const res = await fetch("/chat/voice", {
+        method: "POST",
+        credentials: "same-origin",
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        renderReply((data && data.error) || "Transcription failed.");
+        return;
+      }
+      if (data && data.text) {
+        textarea.value = data.text;
+        // Auto-submit with countdown
+        let countdown = 2;
+        const countdownInterval = setInterval(() => {
+          if (countdown > 0) {
+            renderStatus(`Sending in ${countdown}...`);
+            countdown--;
+          } else {
+            clearInterval(countdownInterval);
+            shouldSpeak = true;
+            form.requestSubmit();
+          }
+        }, 1000);
+      } else {
+        renderReply((data && data.error) || "No speech detected.");
+      }
+    } catch (error) {
+      renderReply(`[Network issue] ${error.message}`);
+    }
+  };
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const message = (textarea.value || "").trim();
+    if (!message) {
+      renderReply("Type a quick note first.");
+      return;
+    }
+    addUserMessage(message);
+    textarea.value = "";
+    renderStatus("Pal is typing…");
+    let timezone = null;
+    try {
+      if (typeof Intl !== "undefined" && Intl.DateTimeFormat) {
+        timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+      }
+    } catch (err) {
+      timezone = null;
+    }
+    const payload = { message, timezone, stream: true };
+    try {
+      const res = await fetch("/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify(payload),
+      });
+      const contentType = res.headers.get("content-type") || "";
+      if (res.redirected || res.status === 401) {
+        renderReply("Session expired. Please log back in.");
+        return;
+      }
+      if (!res.ok) {
+        let data = {};
+        if (contentType.includes("application/json")) {
+          data = await res.json();
+        }
+        renderReply((data && data.error) || "Pal is offline right now.");
+        return;
+      }
+      if (contentType.includes("text/event-stream") && res.body) {
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let reply = "";
+        renderReplyText("");
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const parts = buffer.split("\n\n");
+          buffer = parts.pop() || "";
+          parts.forEach((part) => {
+            const line = part.trim();
+            if (!line.startsWith("data:")) return;
+            const raw = line.slice(5).trim();
+            if (!raw) return;
+            let payload = null;
+            try {
+              payload = JSON.parse(raw);
+            } catch (err) {
+              return;
+            }
+            if (payload.error) {
+              renderReply(payload.error);
+              return;
+            }
+            if (payload.token) {
+              reply += payload.token;
+              renderReplyText(reply);
+            }
+          });
+        }
+        return;
+      }
+      let data = {};
+      if (contentType.includes("application/json")) {
+        data = await res.json();
+      }
+      renderReply((data && data.reply) || "[No reply]");
+    } catch (error) {
+      renderReply(`[Network issue] ${error.message}`);
+    }
+  });
+  if (voiceBtn) {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      const supportsGetUserMedia =
+        navigator.mediaDevices &&
+        navigator.mediaDevices.getUserMedia;
+      if (!supportsGetUserMedia) {
+        voiceBtn.disabled = true;
+        voiceBtn.innerHTML = "🎤";
+        return;
+      }
+      let recorder = null;
+      let recording = false;
+      let stream = null;
+      let audioContext = null;
+      let processor = null;
+      let sourceNode = null;
+      const samples = [];
+      const stopStream = () => {
+        if (stream) {
+          stream.getTracks().forEach((track) => track.stop());
+          stream = null;
+        }
+        if (processor) {
+          processor.disconnect();
+          processor = null;
+        }
+        if (sourceNode) {
+          sourceNode.disconnect();
+          sourceNode = null;
+        }
+        if (audioContext) {
+          audioContext.close();
+          audioContext = null;
+        }
+      };
+      const reset = () => {
+        recording = false;
+        if (recorder && recorder.state !== "inactive") {
+          recorder.stop();
+        }
+        voiceBtn.innerHTML = voiceBtn.dataset.originalLabel || "🎤";
+        voiceBtn.classList.remove("is-listening");
+        stopStream();
+        if (!textarea.value.trim()) {
+          textarea.placeholder = basePrompt;
+          renderIdle();
+        } else {
+          textarea.placeholder = "Tap Send to ask Pal…";
+        }
+      };
+      const encodeWav = (rawSamples, sampleRate) => {
+        const buffer = new ArrayBuffer(44 + rawSamples.length * 2);
+        const view = new DataView(buffer);
+        const writeString = (offset, string) => {
+          for (let i = 0; i < string.length; i++) {
+            view.setUint8(offset + i, string.charCodeAt(i));
+          }
+        };
+        writeString(0, "RIFF");
+        view.setUint32(4, 36 + rawSamples.length * 2, true);
+        writeString(8, "WAVE");
+        writeString(12, "fmt ");
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeString(36, "data");
+        view.setUint32(40, rawSamples.length * 2, true);
+        let offset = 44;
+        for (let i = 0; i < rawSamples.length; i++) {
+          const s = Math.max(-1, Math.min(1, rawSamples[i]));
+          view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+          offset += 2;
+        }
+        return new Blob([view], { type: "audio/wav" });
+      };
+      const startWebAudio = async () => {
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        sourceNode = audioContext.createMediaStreamSource(stream);
+        processor = audioContext.createScriptProcessor(4096, 1, 1);
+        processor.onaudioprocess = (event) => {
+          const input = event.inputBuffer.getChannelData(0);
+          samples.push(new Float32Array(input));
+        };
+        sourceNode.connect(processor);
+        processor.connect(audioContext.destination);
+      };
+      voiceBtn.addEventListener("click", async () => {
+        if (recording) {
+          if (recorder) recorder.stop();
+          else {
+            const flat = samples.reduce((acc, chunk) => acc + chunk.length, 0);
+            const merged = new Float32Array(flat);
+            let offset = 0;
+            samples.forEach((chunk) => {
+              merged.set(chunk, offset);
+              offset += chunk.length;
+            });
+            const wav = encodeWav(merged, audioContext ? audioContext.sampleRate : 44100);
+            const file = new File([wav], "pal-voice.wav", { type: "audio/wav" });
+            submitVoiceFile(file).finally(reset);
+          }
+          return;
+        }
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        } catch (err) {
+          renderReply("Mic permission denied. Please allow microphone access.");
+          reset();
+          return;
+        }
+        voiceBtn.classList.add("is-listening");
+        voiceBtn.dataset.originalLabel = voiceBtn.innerHTML;
+        voiceBtn.innerHTML = "⏹️";
+        textarea.placeholder = "Recording…";
+        renderStatus("Recording… tap again to stop.");
+        recording = true;
+        if (window.MediaRecorder) {
+          recorder = new MediaRecorder(stream);
+          const chunks = [];
+          recorder.addEventListener("dataavailable", (event) => {
+            if (event.data && event.data.size > 0) {
+              chunks.push(event.data);
+            }
+          });
+          recorder.addEventListener("stop", async () => {
+            const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+            const extension = blob.type.includes("mp4") ? "mp4" : "webm";
+            const file = new File([blob], `pal-voice.${extension}`, { type: blob.type });
+            submitVoiceFile(file).finally(reset);
+          });
+          recorder.start();
+        } else {
+          samples.length = 0;
+          startWebAudio();
+        }
+      });
+    } else {
+      let recognizer = null;
+      let listening = false;
+      const setIdleState = () => {
+        voiceBtn.classList.remove("is-listening");
+        if (!textarea.value.trim()) {
+          textarea.placeholder = basePrompt;
+          renderIdle();
+        } else {
+          textarea.placeholder = "Tap Send to ask Pal…";
+        }
+      };
+      voiceBtn.addEventListener("click", () => {
+        if (listening && recognizer) {
+          recognizer.stop();
+          return;
+        }
+        recognizer = new SpeechRecognition();
+        recognizer.lang = "en-US";
+        listening = true;
+        voiceBtn.classList.add("is-listening");
+        voiceBtn.dataset.originalLabel = voiceBtn.innerHTML;
+        voiceBtn.innerHTML = "⏹️";
+        textarea.placeholder = "Pal is listening...";
+        renderStatus("Listening… speak your question.");
+        recognizer.start();
+        recognizer.onresult = (event) => {
+          const transcript = event.results[0][0].transcript;
+          textarea.value = transcript;
+          textarea.placeholder = "Tap Send to ask Pal…";
+          renderStatus("Transcribing… tap Send to ask Pal.");
+        };
+        const reset = () => {
+          listening = false;
+          voiceBtn.innerHTML = voiceBtn.dataset.originalLabel || "🎤";
+          voiceBtn.classList.remove("is-listening");
+          setIdleState();
+        };
+        recognizer.onerror = reset;
+        recognizer.onend = reset;
+      });
+    }
+  }
+};
+
+const hydrateDashboardCards = () => {
+  const wealthSummaryEl = document.querySelector("[data-role='wealth-brief']");
+  const wealthHeadlineEl = document.querySelector("[data-role='wealth-headline']");
+  const wealthWhatEl = document.querySelector("[data-role='wealth-what']");
+  const wealthWhyEl = document.querySelector("[data-role='wealth-why']");
+  const wealthStepEl = document.querySelector("[data-role='wealth-step']");
+  const wealthLearnEl = document.querySelector("[data-role='wealth-learn']");
+  const wealthCloseEl = document.querySelector("[data-role='wealth-brief-close']");
+  const pulseListsWrap = document.querySelector("[data-role='pulse-watchlists']");
+  const longListEl = document.querySelector("[data-role='pulse-list'][data-type='long']");
+  const shortListEl = document.querySelector("[data-role='pulse-list'][data-type='short']");
+  const pulseScrollEl = document.querySelector("[data-role='market-pulse']");
+  const wealthUpdatedEl = document.querySelector("[data-role='dashboard-wealth-updated']");
+  const healthTipEl = document.querySelector("[data-role='health-tip']");
+  const healthScrollEl = document.querySelector("[data-role='health-scroll']");
+  const healthExtraEl = document.querySelector("[data-role='health-extra']");
+  const healthStatEl = document.querySelector("[data-role='health-stat']");
+  const healthRoutineWrap = document.querySelector("[data-role='health-routine']");
+  const healthRoutineList = document.querySelector("[data-role='health-routine-list']");
+  const healthTrendWrap = document.querySelector("[data-role='health-trend']");
+  const healthTrendTitle = document.querySelector("[data-role='health-trend-title']");
+  const healthTrendText = document.querySelector("[data-role='health-trend-text']");
+  const healthTrendBonus = document.querySelector("[data-role='health-trend-bonus']");
+  const healthTrendColor = document.querySelector("[data-role='health-trend-color']");
+  const healthUpdatedEl = document.querySelector("[data-role='dashboard-health-updated']");
+  if (!wealthSummaryEl && !wealthHeadlineEl && !healthTipEl) return;
+
+  const DASHBOARD_CACHE_TTL_MS = 60 * 1000;
+  const canCache = typeof window !== "undefined" && window.sessionStorage;
+  const readDashboardCache = (key) => {
+    if (!canCache) return null;
+    try {
+      const raw = sessionStorage.getItem(key);
+      if (!raw) return null;
+      const payload = JSON.parse(raw);
+      if (!payload || typeof payload !== "object") return null;
+      if (!payload.timestamp || !payload.data) return null;
+      return payload;
+    } catch (error) {
+      return null;
+    }
+  };
+  const writeDashboardCache = (key, data) => {
+    if (!canCache) return;
+    try {
+      sessionStorage.setItem(key, JSON.stringify({ timestamp: Date.now(), data }));
+    } catch (error) {
+      // Best effort cache.
+    }
+  };
+  const isFresh = (payload) => Date.now() - payload.timestamp < DASHBOARD_CACHE_TTL_MS;
+
+  const renderWatchList = (listEl, items) => {
+    if (!listEl) return false;
+    const host = listEl.closest("[data-role='pulse-watch']");
+    listEl.innerHTML = "";
+    const entries = Array.isArray(items)
+      ? items
+          .map((item) => ({
+            ticker: (item?.ticker || "").toUpperCase(),
+            reason: item?.reason || "",
+          }))
+          .filter((item) => item.ticker && item.reason)
+      : [];
+    if (!entries.length) {
+      if (host) host.hidden = true;
+      return false;
+    }
+    entries.slice(0, 3).forEach((entry) => {
+      const li = document.createElement("li");
+      const tickerSpan = document.createElement("span");
+      tickerSpan.className = "ticker";
+      tickerSpan.textContent = entry.ticker;
+      const reasonSpan = document.createElement("span");
+      reasonSpan.className = "reason text-muted";
+      reasonSpan.textContent = sanitizeAiText(entry.reason);
+      li.appendChild(tickerSpan);
+      li.appendChild(reasonSpan);
+      listEl.appendChild(li);
+    });
+    if (host) host.hidden = false;
+    return true;
+  };
+
+  const updatePulseScrollState = () => {
+    if (!pulseScrollEl) return;
+    const scrollable = pulseScrollEl.scrollHeight - 2 > pulseScrollEl.clientHeight;
+    pulseScrollEl.dataset.scrollable = scrollable ? "true" : "false";
+    if (!scrollable) {
+      pulseScrollEl.dataset.scrollEnd = "true";
+      return;
+    }
+    const atBottom = pulseScrollEl.scrollTop + pulseScrollEl.clientHeight >= pulseScrollEl.scrollHeight - 4;
+    pulseScrollEl.dataset.scrollEnd = atBottom ? "true" : "false";
+  };
+
+  const splitSummary = (text) => {
+    let raw = (text || "").trim().replace(/^"+|"+$/g, "");
+    if (raw.startsWith("{") || raw.startsWith("[")) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object" && parsed.pulse) {
+          raw = String(parsed.pulse || "").trim();
+        }
+      } catch (error) {
+        // Keep raw when JSON parsing fails.
+      }
+    }
+    raw = raw.replace(/\[\d+\]/g, "");
+    raw = sanitizeAiText(raw);
+    if (!raw) return { lead: "", closing: "" };
+    const replacements = [
+      { token: "__US__", value: "U.S." },
+      { token: "__UK__", value: "U.K." },
+      { token: "__EU__", value: "E.U." },
+      { token: "__EG__", value: "e.g." },
+      { token: "__IE__", value: "i.e." },
+      { token: "__DR__", value: "Dr." },
+      { token: "__MR__", value: "Mr." },
+      { token: "__MS__", value: "Ms." },
+      { token: "__MRS__", value: "Mrs." },
+      { token: "__SP__", value: "S&P." },
+    ];
+    let safeRaw = raw;
+    replacements.forEach(({ token, value }) => {
+      safeRaw = safeRaw.replace(new RegExp(value.replace(".", "\\."), "g"), token);
+    });
+    const parts = safeRaw.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [safeRaw];
+    const restore = (value) =>
+      replacements.reduce((acc, { token, value }) => acc.replace(new RegExp(token, "g"), value), value);
+    if (parts.length === 1) {
+      return { lead: restore(parts[0].trim()), closing: "" };
+    }
+    let leadRaw = parts[0].trim();
+    if (leadRaw.length < 8 && parts.length > 1) {
+      leadRaw = `${leadRaw} ${parts[1].trim()}`;
+    }
+    const clampLine = (value) => {
+      const max = 140;
+      if (value.length <= max) return value;
+      const trimmed = value.slice(0, max);
+      const lastSpace = trimmed.lastIndexOf(" ");
+      return `${trimmed.slice(0, Math.max(lastSpace, max - 1)).trim()}…`;
+    };
+    return {
+      lead: clampLine(restore(leadRaw)),
+      closing: clampLine(restore(parts[parts.length - 1].trim())),
+    };
+  };
+
+  const renderMarketPulse = (payload, updatedAt) => {
+    if (!wealthSummaryEl && !wealthHeadlineEl) return;
+    const summary = (payload && payload.summary) || "";
+    const { lead, closing } = splitSummary(summary);
+    if (wealthHeadlineEl) {
+      const fallback = wealthHeadlineEl.dataset.fallback || "Building your Wealth Snapshot…";
+      wealthHeadlineEl.textContent = lead || (payload && payload.headline) || fallback;
+      [wealthWhatEl, wealthWhyEl, wealthStepEl, wealthLearnEl].forEach((el) => {
+        if (!el) return;
+        el.textContent = "";
+        el.classList.add("d-none");
+      });
+      if (wealthCloseEl) {
+        wealthCloseEl.textContent = "";
+        wealthCloseEl.hidden = true;
+      }
+    } else if (wealthSummaryEl) {
+      const fallback = wealthSummaryEl.dataset.fallback || "Priming Pal’s market pulse…";
+      wealthSummaryEl.textContent = lead || fallback;
+    }
+    if (wealthUpdatedEl && updatedAt) {
+      wealthUpdatedEl.textContent = `Updated ${updatedAt}`;
+    }
+    if (wealthHeadlineEl) {
+      if (pulseListsWrap) pulseListsWrap.hidden = true;
+      requestAnimationFrame(() => updatePulseScrollState());
+      return;
+    }
+    const hasLong = renderWatchList(longListEl, payload?.long_watch || []);
+    const hasShort = renderWatchList(shortListEl, payload?.short_watch || []);
+    if (pulseListsWrap) {
+      pulseListsWrap.hidden = !(hasLong || hasShort);
+    }
+    if (pulseScrollEl) {
+      pulseScrollEl.classList.toggle("pulse-compact", !(hasLong || hasShort));
+    }
+    if (wealthCloseEl) {
+      if (closing && closing !== lead && (hasLong || hasShort)) {
+        wealthCloseEl.textContent = closing;
+        wealthCloseEl.hidden = false;
+      } else {
+        wealthCloseEl.textContent = "";
+        wealthCloseEl.hidden = true;
+      }
+    }
+    requestAnimationFrame(() => updatePulseScrollState());
+  };
+
+  let pulseScrollTimer = null;
+  if (pulseScrollEl) {
+    const handlePulseScroll = () => {
+      if (!pulseScrollEl) return;
+      pulseScrollEl.dataset.interacting = "true";
+      if (pulseScrollTimer) clearTimeout(pulseScrollTimer);
+      pulseScrollTimer = setTimeout(() => {
+        if (pulseScrollEl) {
+          pulseScrollEl.dataset.interacting = "false";
+        }
+      }, 400);
+      updatePulseScrollState();
+    };
+    pulseScrollEl.addEventListener("scroll", handlePulseScroll);
+    window.addEventListener("resize", () => updatePulseScrollState());
+  }
+
+  const updateHealthScrollState = () => {
+    if (!healthScrollEl) return;
+    const scrollable = healthScrollEl.scrollHeight - 2 > healthScrollEl.clientHeight;
+    healthScrollEl.dataset.scrollable = scrollable ? "true" : "false";
+    if (!scrollable) {
+      healthScrollEl.dataset.scrollEnd = "true";
+      return;
+    }
+    const atBottom = healthScrollEl.scrollTop + healthScrollEl.clientHeight >= healthScrollEl.scrollHeight - 4;
+    healthScrollEl.dataset.scrollEnd = atBottom ? "true" : "false";
+  };
+
+  let healthScrollTimer = null;
+  if (healthScrollEl) {
+    const handleHealthScroll = () => {
+      if (!healthScrollEl) return;
+      healthScrollEl.dataset.interacting = "true";
+      if (healthScrollTimer) clearTimeout(healthScrollTimer);
+      healthScrollTimer = setTimeout(() => {
+        if (healthScrollEl) {
+          healthScrollEl.dataset.interacting = "false";
+        }
+      }, 400);
+      updateHealthScrollState();
+    };
+    healthScrollEl.addEventListener("scroll", handleHealthScroll);
+    window.addEventListener("resize", () => updateHealthScrollState());
+  }
+
+  const renderHealthBrief = (payload, updatedAt) => {
+    if (!healthTipEl) return;
+    const fallback = healthTipEl.dataset.fallback || "Loading your momentum cue…";
+    const tip = (payload && payload.tip) || fallback;
+    healthTipEl.textContent = tip;
+    if (healthUpdatedEl && updatedAt) {
+      healthUpdatedEl.textContent = `Updated ${updatedAt}`;
+    }
+    if (healthExtraEl) {
+      const extra = (payload && payload.extra) || "";
+      if (extra) {
+        healthExtraEl.hidden = false;
+        healthExtraEl.textContent = extra;
+      } else {
+        healthExtraEl.hidden = true;
+      }
+    }
+    if (healthTrendWrap) {
+      const trend = payload?.trend;
+      const title = (trend && trend.title) || "";
+      const copy = (trend && trend.insight) || "";
+      const bonus = (trend && trend.bonus) || "";
+      const color = (trend && trend.color) || "";
+      if (title || copy || bonus || color) {
+        healthTrendWrap.hidden = false;
+        if (healthTrendTitle) healthTrendTitle.textContent = title;
+        if (healthTrendText) healthTrendText.textContent = copy;
+        if (healthTrendBonus) {
+          if (bonus) {
+            healthTrendBonus.hidden = false;
+            healthTrendBonus.textContent = bonus;
+          } else {
+            healthTrendBonus.hidden = true;
+          }
+        }
+        if (healthTrendColor) {
+          if (color) {
+            healthTrendColor.hidden = false;
+            healthTrendColor.textContent = color;
+          } else {
+            healthTrendColor.hidden = true;
+          }
+        }
+      } else {
+        healthTrendWrap.hidden = true;
+      }
+    }
+    if (healthStatEl) {
+      const stat = (payload && payload.stat) || "";
+      if (stat) {
+        healthStatEl.hidden = false;
+        healthStatEl.textContent = stat;
+      } else {
+        healthStatEl.hidden = true;
+      }
+    }
+    if (healthRoutineWrap && healthRoutineList) {
+      const routine = Array.isArray(payload?.routine) ? payload.routine.filter((item) => item) : [];
+      if (routine.length) {
+        healthRoutineWrap.hidden = false;
+        healthRoutineList.innerHTML = "";
+        routine.slice(0, 3).forEach((item) => {
+          const li = document.createElement("li");
+          li.textContent = item;
+          healthRoutineList.appendChild(li);
+        });
+      } else {
+        healthRoutineWrap.hidden = true;
+        healthRoutineList.innerHTML = "";
+      }
+    }
+    requestAnimationFrame(() => updateHealthScrollState());
+  };
+
+  const needsWealth = Boolean(wealthSummaryEl || wealthHeadlineEl);
+  const needsHealth = Boolean(healthTipEl);
+
+  const renderCombined = (data) => {
+    if (needsWealth) {
+      renderMarketPulse(data.wealth_brief || null, data.wealth_updated_at || data.updated_at);
+    }
+    if (needsHealth) {
+      renderHealthBrief(data.health_brief || null, data.health_updated_at || data.updated_at);
+    }
+  };
+
+  if (needsWealth && needsHealth) {
+    const cacheKey = "dashboard:cards";
+    const cached = readDashboardCache(cacheKey);
+    if (cached) {
+      renderCombined(cached.data);
+      if (isFresh(cached)) {
+        return;
+      }
+    }
+    fetchJSON("/dashboard/cards")
+      .then((data) => {
+        renderCombined(data);
+        writeDashboardCache(cacheKey, data);
+      })
+      .catch((error) => {
+        if (!cached) {
+          renderMarketPulse({ summary: `[Dashboard delay] ${error.message}` });
+          renderHealthBrief({ tip: `[Dashboard delay] ${error.message}` });
+        }
+      });
+    return;
+  }
+
+  if (needsWealth) {
+    const cacheKey = "dashboard:wealth";
+    const cached = readDashboardCache(cacheKey);
+    if (cached) {
+      renderMarketPulse(cached.data.wealth_brief || null, cached.data.wealth_updated_at || cached.data.updated_at);
+      if (isFresh(cached)) {
+        return;
+      }
+    }
+    fetchJSON("/dashboard/cards/wealth")
+      .then((data) => {
+        renderMarketPulse(data.wealth_brief || null, data.wealth_updated_at || data.updated_at);
+        writeDashboardCache(cacheKey, data);
+      })
+      .catch((error) => {
+        if (!cached) {
+          renderMarketPulse({ summary: `[Dashboard delay] ${error.message}` });
+        }
+      });
+  }
+
+  if (needsHealth) {
+    const cacheKey = "dashboard:health";
+    const cached = readDashboardCache(cacheKey);
+    if (cached) {
+      renderHealthBrief(cached.data.health_brief || null, cached.data.health_updated_at || cached.data.updated_at);
+      if (isFresh(cached)) {
+        return;
+      }
+    }
+    fetchJSON("/dashboard/cards/health")
+      .then((data) => {
+        renderHealthBrief(data.health_brief || null, data.health_updated_at || data.updated_at);
+        writeDashboardCache(cacheKey, data);
+      })
+      .catch((error) => {
+        if (!cached) {
+          renderHealthBrief({ tip: `[Dashboard delay] ${error.message}` });
+        }
+      });
+  }
+};
+
+const hydrateMindReset = () => {
+  const mindPanel = document.querySelector("[data-role='mind-panel']");
+  const mindToggle = document.querySelector("[data-role='mind-toggle']");
+  const effectButtons = document.querySelectorAll("[data-role='mind-effect']");
+  const timeButtons = document.querySelectorAll("[data-role='mind-time']");
+  const content = document.querySelector("[data-role='mind-content']");
+
+  if (!mindPanel || !mindToggle || !content) return;
+
+  let currentEffect = "CALM";
+  let currentTime = "2 minutes";
+
+  const buildEndpoint = (params) => {
+    const url = new URL("/health/ai/mind_reset", window.location.origin);
+    Object.entries(params || {}).forEach(([key, value]) => {
+      if (value === undefined || value === null || value === "") return;
+      url.searchParams.set(key, value);
+    });
+    return url.toString();
+  };
+
+  const setLoading = (state) => {
+    mindPanel.classList.toggle("is-loading", state);
+  };
+
+  const setGenerating = () => {
+    content.innerHTML = `
+      <div class="pal-chat-spinner">
+        <span class="refresh-logo" aria-hidden="true"></span>
+        <span class="microcopy">Generating your personalized mind reset...</span>
+      </div>
+    `;
+  };
+
+  const setActiveButton = (nodes, value) => {
+    nodes.forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.value === value);
+    });
+  };
+
+  const renderMindReset = (payload) => {
+    if (!payload) return;
+    const expanded = payload.expanded || {};
+    content.innerHTML = "";
+    const meta = document.createElement("p");
+    meta.className = "microcopy text-muted mb-2";
+    const effectLabel = currentEffect.charAt(0) + currentEffect.slice(1).toLowerCase();
+    const timeLabel = currentTime.replace("minutes", "min").replace("minute", "min");
+    meta.textContent = `${effectLabel} - ${timeLabel}`;
+    const list = document.createElement("ol");
+    list.className = "microcopy mb-2";
+    const steps = Array.isArray(expanded.steps) ? expanded.steps : [];
+    steps.forEach((step) => {
+      const li = document.createElement("li");
+      const stepTitle = step.title ? `${step.title}` : "Step";
+      const stepTime = step.time ? ` (${step.time})` : "";
+      const instruction = step.instruction ? ` — ${step.instruction}` : "";
+      li.textContent = `${stepTitle}${stepTime}${instruction}`;
+      list.appendChild(li);
+    });
+    const optional = expanded.optional_step || {};
+    const optionalLine = document.createElement("p");
+    optionalLine.className = "microcopy text-muted mb-0";
+    if (optional.title || optional.instruction) {
+      const optionalTime = optional.time ? ` (${optional.time})` : "";
+      optionalLine.textContent = `Optional: ${optional.title || "Extra"}${optionalTime} — ${optional.instruction || ""}`.trim();
+    } else {
+      optionalLine.textContent = "";
+    }
+    content.appendChild(meta);
+    if (list.children.length) {
+      content.appendChild(list);
+    }
+    if (optionalLine.textContent) {
+      content.appendChild(optionalLine);
+    }
+  };
+
+  const showError = () => {
+    content.innerHTML = `<span class="microcopy">Pal is unable to reach an external service at this time.</span>`;
+  };
+
+  let mindController = null;
+
+  const loadMindReset = async () => {
+    setLoading(true);
+    setGenerating();
+    if (mindController) {
+      mindController.abort();
+    }
+    const controller = new AbortController();
+    mindController = controller;
+    try {
+      const data = await fetchJSON(
+        buildEndpoint({ desired_effect: currentEffect, total_time: currentTime }),
+        { signal: controller.signal }
+      );
+      if (mindController !== controller) return;
+      if (data.error) {
+        showError();
+        return;
+      }
+      renderMindReset(data);
+    } catch (error) {
+      if (error.name === "AbortError") return;
+      showError();
+    } finally {
+      if (mindController === controller) {
+        setLoading(false);
+      }
+    }
+  };
+
+  if (mindToggle) {
+    bindPanelToggle(mindToggle, mindPanel);
+    mindToggle.addEventListener("click", () => {
+      if (!mindPanel.classList.contains("collapsed")) {
+        loadMindReset();
+      }
+    });
+  }
+
+  effectButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      currentEffect = btn.dataset.value || "CALM";
+      setActiveButton(effectButtons, currentEffect);
+      loadMindReset();
+    });
+  });
+
+  timeButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      currentTime = btn.dataset.value || "2 minutes";
+      setActiveButton(timeButtons, currentTime);
+      loadMindReset();
+    });
+  });
+
+  setActiveButton(effectButtons, currentEffect);
+  setActiveButton(timeButtons, currentTime);
+};
+
+const warmDashboardCards = () => {
+  const body = document.body;
+  if (!body || body.dataset.authenticated !== "true") return;
+  if (body.dataset.path === "/dashboard") return;
+  if (!window.sessionStorage) return;
+  try {
+    const key = "dashboardWarm:v1";
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, "1");
+    const headers = { "X-Requested-With": "XMLHttpRequest" };
+    fetch("/dashboard/cards", { headers, credentials: "same-origin" }).catch(() => {});
+  } catch (error) {
+    // Best effort: skip warming in restricted storage modes.
+  }
+};
+
+const initEventRsvp = () => {
+  const buttons = document.querySelectorAll("[data-role='event-rsvp']");
+  if (!buttons.length) return;
+  buttons.forEach((btn) => {
+    if (btn.dataset.rsvpInit === "true") return;
+    btn.dataset.rsvpInit = "true";
+    btn.addEventListener("click", async () => {
+      const eventId = btn.dataset.eventId;
+      const status = btn.dataset.status;
+      if (!eventId || !status) return;
+      const original = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "Saving...";
+      try {
+        const res = await fetch(`/api/events/${eventId}/rsvp`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ status }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "RSVP failed");
+        }
+        const goingEl = document.querySelector(`[data-role='event-going-count'][data-event-id='${eventId}']`);
+        const interestedEl = document.querySelector(`[data-role='event-interested-count'][data-event-id='${eventId}']`);
+        const statusEl = document.querySelector(`[data-role='event-rsvp-status'][data-event-id='${eventId}']`);
+        if (goingEl && typeof data.going_count === "number") goingEl.textContent = data.going_count;
+        if (interestedEl && typeof data.interested_count === "number") interestedEl.textContent = data.interested_count;
+        if (statusEl) statusEl.textContent = data.status ? `You marked: ${data.status}` : "";
+      } catch (error) {
+        console.warn("RSVP failed", error);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = original;
+      }
+    });
+  });
+};
+
+const initEventShare = () => {
+  const buttons = document.querySelectorAll("[data-role='event-copy-link']");
+  if (!buttons.length) return;
+  buttons.forEach((btn) => {
+    if (btn.dataset.copyInit === "true") return;
+    btn.dataset.copyInit = "true";
+    btn.addEventListener("click", async () => {
+      const url = window.location.href;
+      const original = btn.textContent;
+      try {
+        await navigator.clipboard.writeText(url);
+        btn.textContent = "Copied!";
+      } catch (error) {
+        console.warn("Copy failed", error);
+        btn.textContent = "Copy failed";
+      } finally {
+        setTimeout(() => {
+          btn.textContent = original;
+        }, 1200);
+      }
+    });
+  });
+};
+
+
+const bootstrapApp = () => {
+  attachForms();
+  initIdeasBoard();
+  initDashboardClock();
+  initEmailValidation();
+  initSectionLabelReveal();
+  hydrateCoachPanels();
+  hydrateVision();
+  hydrateMealPreview();
+  hydrateMindReset();
+  hydrateMacroPreview();
+  hydrateDashboardCards();
+  warmDashboardCards();
+  initHowItWorksVideo();
+  cycleHeroFeed();
+  rotateQuotes();
+  primeTicker();
+  initStickyCTA();
+  initSectionToggles();
+  initSectionLoaders();
+  initWealthControls();
+  initPalChat();
+  initEventRsvp();
+  initEventShare();
+  initSettingsAutosave();
+  const macroToggle = document.querySelector("[data-role='macro-toggle']");
+  const macroPanel = document.querySelector("[data-role='macro-panel']");
+  if (macroToggle && macroPanel) {
+    bindPanelToggle(macroToggle, macroPanel);
+  }
+  const workoutToggle = document.querySelector("[data-role='workout-toggle']");
+  const workoutPanel = document.querySelector("[data-role='coach-panel'][data-type='workout']");
+  if (workoutToggle && workoutPanel) {
+    bindPanelToggle(workoutToggle, workoutPanel);
+  }
+  const visionToggle = document.querySelector("[data-role='vision-toggle']");
+  const visionPanel = document.querySelector("[data-role='vision-panel']");
+  if (visionToggle && visionPanel) {
+    bindPanelToggle(visionToggle, visionPanel);
+  }
+  const previewToggle = document.querySelector("[data-role='preview-toggle']");
+  const previewPanel = document.querySelector("[data-role='coach-panel'][data-type='preview']");
+  if (previewToggle && previewPanel) {
+    bindPanelToggle(previewToggle, previewPanel);
+  }
+  const mealToggle = document.querySelector("[data-role='meal-toggle']");
+  const mealPanel = document.querySelector("[data-role='meal-panel']");
+  if (mealToggle && mealPanel) {
+    bindPanelToggle(mealToggle, mealPanel);
+  }
+  initPreferenceAutosave();
+};
+
+document.addEventListener("DOMContentLoaded", bootstrapApp);
+
+const initSettingsAutosave = () => {
+  const forms = document.querySelectorAll("[data-role='auto-save-settings']");
+  if (!forms.length) return;
+  const debounceMs = 800;
+  forms.forEach((form) => {
+    if (form.dataset.autoSaveInit === "true") return;
+    form.dataset.autoSaveInit = "true";
+    let timer;
+    let lastSnapshot = "";
+    const showStatus = (message, isError = false) => {
+      const status = form.querySelector("[data-role='autosave-status']");
+      if (!status) return;
+      status.textContent = message;
+      status.classList.toggle("text-warning", isError);
+      status.classList.toggle("text-muted", !isError);
+      status.classList.remove("d-none");
+      clearTimeout(status._timer);
+      status._timer = setTimeout(() => {
+        status.classList.add("d-none");
+      }, isError ? 2600 : 1200);
+    };
+    const validateWatchlist = () => {
+      if (form.dataset.validateWatchlist !== "true") return true;
+      const inputs = form.querySelectorAll("input[name='default_long_watchlist'], input[name='default_swing_watchlist']");
+      for (const input of inputs) {
+        const value = (input.value || "").trim();
+        if (!value) continue;
+        const normalized = value.replace(/\s+/g, " ");
+        if (!normalized.includes(",") && normalized.split(" ").length > 1) {
+          showStatus("Use commas between tickers.", true);
+          return false;
+        }
+        const parts = normalized.split(",").map((part) => part.trim()).filter(Boolean);
+        const invalid = parts.find((part) => !/^[A-Za-z0-9\.]{1,6}$/.test(part));
+        if (invalid) {
+          showStatus("Use comma-separated tickers only.", true);
+          return false;
+        }
+      }
+      return true;
+    };
+    const snapshot = () => {
+      const fd = new FormData(form);
+      const entries = [];
+      for (const [key, value] of fd.entries()) {
+        entries.push(`${key}=${String(value).trim()}`);
+      }
+      return entries.sort().join("&");
+    };
+    lastSnapshot = snapshot();
+    const schedule = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (!validateWatchlist()) return;
+        const nextSnapshot = snapshot();
+        if (!nextSnapshot || nextSnapshot === lastSnapshot) return;
+        lastSnapshot = nextSnapshot;
+        const fd = new FormData(form);
+        fetch(form.action, {
+          method: "POST",
+          headers: { "X-Requested-With": "XMLHttpRequest" },
+          body: fd,
+        })
+          .then((res) => res.json().then((data) => ({ res, data })))
+          .then(({ res, data }) => {
+            if (!res.ok) throw new Error(data.error || "Save failed");
+            showStatus("Saved");
+          })
+          .catch(() => {
+            showStatus("Couldn't save. Try again.", true);
+          });
+      }, debounceMs);
+    };
+    const inputs = form.querySelectorAll("input, select, textarea");
+    inputs.forEach((input) => {
+      input.addEventListener("input", schedule);
+      input.addEventListener("change", schedule);
+    });
+  });
+};
+
+const initPreferenceAutosave = () => {
+  const fields = document.querySelectorAll("[data-pref-field]");
+  fields.forEach((field) => {
+    let lastValue = field.value;
+    field.addEventListener("change", async () => {
+      const newValue = field.value;
+      if (newValue === lastValue) return;
+      lastValue = newValue;
+      try {
+        await fetch("/health/preferences", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ field: field.dataset.prefField, value: newValue }),
+        });
+      } catch (error) {
+        console.warn("Preference autosave failed", error);
+      }
+    });
+    if (field.tagName === "INPUT") {
+      field.addEventListener("blur", () => {
+        const newValue = field.value;
+        if (newValue === lastValue) return;
+        lastValue = newValue;
+        fetch("/health/preferences", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ field: field.dataset.prefField, value: newValue }),
+        }).catch((error) => console.warn("Preference autosave failed", error));
+      });
+    }
+  });
+};
+
+const initSectionLabelReveal = () => {
+  if (typeof IntersectionObserver === "undefined") return;
+  const labels = document.querySelectorAll(".section-label");
+  if (!labels.length) return;
+  const observer = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("visible");
+          observer.unobserve(entry.target);
+        }
+      });
+    },
+    { threshold: 0.2 }
+  );
+  labels.forEach((label) => observer.observe(label));
+};
+
+const initDashboardClock = () => {
+  const clock = document.querySelector("[data-role='dashboard-clock']");
+  if (!clock || typeof Intl === "undefined" || typeof Intl.DateTimeFormat === "undefined") return;
+  const startAttr = clock.dataset.startTime;
+  let currentMs = startAttr ? Date.parse(startAttr) : Date.now();
+  if (Number.isNaN(currentMs)) currentMs = Date.now();
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "numeric",
+    second: "numeric",
+    hour12: true,
+    timeZone: "America/New_York",
+  });
+  const formatValue = (date) => {
+    const parts = formatter.formatToParts(date);
+    const pick = (type) => parts.find((part) => part.type === type)?.value || "";
+    const weekday = pick("weekday");
+    const month = pick("month");
+    const day = pick("day");
+    const hour = pick("hour");
+    const minute = pick("minute");
+    const second = pick("second");
+    const period = (pick("dayPeriod") || "").toLowerCase();
+    return `${weekday} ${month} ${day}, ${hour}:${minute}:${second}${period} EST`;
+  };
+  const tick = () => {
+    clock.textContent = formatValue(new Date(currentMs));
+    currentMs += 1000;
+  };
+  tick();
+  setInterval(tick, 1000);
+};
+
+const initEmailValidation = () => {
+  const fields = document.querySelectorAll("[data-email-field='true']");
+  if (!fields.length) return;
+  const pattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/i;
+  fields.forEach((field) => {
+    const validate = () => {
+      const value = (field.value || "").trim();
+      if (!value || pattern.test(value)) {
+        field.setCustomValidity("");
+      } else {
+        field.setCustomValidity("Enter a valid email (ex: you@example.com).");
+      }
+    };
+    field.addEventListener("input", validate);
+    field.addEventListener("blur", validate);
+    validate();
+  });
+};

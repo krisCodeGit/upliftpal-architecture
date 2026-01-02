@@ -1018,7 +1018,7 @@ const initOptionsDeskRefresh = (root = document) => {
     button.disabled = true;
     button.classList.add("is-loading");
     if (refreshWrap) refreshWrap.classList.add("is-loading");
-    button.textContent = "Refreshing";
+    button.textContent = "Refreshing...";
     try {
       const res = await fetch("/wealth/watchlist/refresh/options", {
         method: "POST",

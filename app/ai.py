@@ -91,6 +91,9 @@ def _env_flag(name: str) -> bool:
     value = (os.getenv(name, "") or "").strip().lower()
     return value in {"1", "true", "yes", "on"}
 
+def _strip_citations(text: str) -> str:
+    return re.sub(r"\[\d+\]", "", text or "").strip()
+
 def _dashboard_wealth_provider() -> str:
     return (os.getenv("DASHBOARD_WEALTH_CARD_FEED_PROVIDER") or "").strip().lower()
 
@@ -1003,9 +1006,9 @@ def options_scout(count: int = 3, force: bool = False) -> dict:
             {
                 "ticker": ticker,
                 "bias": bias,
-                "why_now": (item.get("why_now") or "").strip(),
-                "liquidity_note": (item.get("liquidity_note") or "").strip(),
-                "invalidation": (item.get("invalidation") or "").strip(),
+                "why_now": _strip_citations(item.get("why_now") or ""),
+                "liquidity_note": _strip_citations(item.get("liquidity_note") or ""),
+                "invalidation": _strip_citations(item.get("invalidation") or ""),
                 "confidence": confidence,
             }
         )
@@ -1097,9 +1100,9 @@ def options_scout(count: int = 3, force: bool = False) -> dict:
                     {
                         "ticker": ticker,
                         "bias": bias,
-                        "why_now": (item.get("why_now") or "").strip(),
-                        "liquidity_note": (item.get("liquidity_note") or "").strip(),
-                        "invalidation": (item.get("invalidation") or "").strip(),
+                        "why_now": _strip_citations(item.get("why_now") or ""),
+                        "liquidity_note": _strip_citations(item.get("liquidity_note") or ""),
+                        "invalidation": _strip_citations(item.get("invalidation") or ""),
                         "confidence": confidence,
                     }
                 )
@@ -1320,7 +1323,7 @@ def options_plans(candidates: dict, levels: list[dict], force: bool = False) -> 
                 "ticker": ticker,
                 "as_of_et": (item.get("as_of_et") or level.get("as_of_et") or _options_as_of_et()).strip(),
                 "bias": bias,
-                "thesis": (item.get("thesis") or "").strip(),
+                "thesis": _strip_citations(item.get("thesis") or ""),
                 "key_levels": {
                     "price": level.get("price"),
                     "vwap": level.get("vwap"),
@@ -1329,16 +1332,18 @@ def options_plans(candidates: dict, levels: list[dict], force: bool = False) -> 
                     "ph": level.get("ph"),
                     "pl": level.get("pl"),
                 },
-                "entry_trigger": (item.get("entry_trigger") or "").strip(),
-                "stop": (item.get("stop") or "").strip(),
-                "targets": item.get("targets") if isinstance(item.get("targets"), list) else [],
-                "trade_management": item.get("trade_management")
+                "entry_trigger": _strip_citations(item.get("entry_trigger") or ""),
+                "stop": _strip_citations(item.get("stop") or ""),
+                "targets": [_strip_citations(t) for t in item.get("targets")] if isinstance(item.get("targets"), list) else [],
+                "trade_management": [_strip_citations(t) for t in item.get("trade_management")]
                 if isinstance(item.get("trade_management"), list)
                 else [],
-                "confirm_on_chart_checklist": item.get("confirm_on_chart_checklist")
+                "confirm_on_chart_checklist": [_strip_citations(t) for t in item.get("confirm_on_chart_checklist")]
                 if isinstance(item.get("confirm_on_chart_checklist"), list)
                 else [],
-                "avoid_trade_if": item.get("avoid_trade_if") if isinstance(item.get("avoid_trade_if"), list) else [],
+                "avoid_trade_if": [_strip_citations(t) for t in item.get("avoid_trade_if")]
+                if isinstance(item.get("avoid_trade_if"), list)
+                else [],
             }
         )
         if len(plans) >= DESK_CONFIGS["options"]["ticker_count"]:
@@ -1822,8 +1827,8 @@ def swings_watchlist_updates(watchlist: list[str]) -> dict:
             {
                 "ticker": ticker,
                 "bias": bias,
-                "key_level": (item.get("key_level") or "").strip(),
-                "note": (item.get("note") or "").strip(),
+                "key_level": _strip_citations(item.get("key_level") or ""),
+                "note": _strip_citations(item.get("note") or ""),
                 "confidence": _coerce_confidence(item.get("confidence")),
             }
         )
@@ -1906,11 +1911,11 @@ def swings_ai_suggestions(exclude: list[str] | None = None) -> dict:
             {
                 "ticker": ticker,
                 "direction": direction,
-                "entry_zone": (item.get("entry_zone") or "").strip(),
-                "stop": (item.get("stop") or "").strip(),
-                "targets": item.get("targets") if isinstance(item.get("targets"), list) else [],
-                "thesis": (item.get("thesis") or "").strip(),
-                "time_horizon": (item.get("time_horizon") or "").strip(),
+                "entry_zone": _strip_citations(item.get("entry_zone") or ""),
+                "stop": _strip_citations(item.get("stop") or ""),
+                "targets": [_strip_citations(t) for t in item.get("targets")] if isinstance(item.get("targets"), list) else [],
+                "thesis": _strip_citations(item.get("thesis") or ""),
+                "time_horizon": _strip_citations(item.get("time_horizon") or ""),
                 "confidence": _coerce_confidence(item.get("confidence")),
             }
         )
@@ -2190,6 +2195,7 @@ def investments_desk_snapshot(
             macro_bullets = []
     if not macro_bullets and isinstance(market_snapshot.get("macro_drivers"), list):
         macro_bullets = market_snapshot.get("macro_drivers") or []
+    macro_bullets = [_strip_citations(item) for item in macro_bullets if isinstance(item, str) and item.strip()]
     if _ai_logging_enabled():
         _ai_log_info(
             "investments market_snapshot keys=%s macro_bullets=%s",
@@ -2219,8 +2225,8 @@ def investments_desk_snapshot(
             {
                 "ticker": ticker,
                 "action": action,
-                "reason": (item.get("reason") or "").strip(),
-                "risk_note": (item.get("risk_note") or "").strip(),
+                "reason": _strip_citations(item.get("reason") or ""),
+                "risk_note": _strip_citations(item.get("risk_note") or ""),
                 "confidence": _coerce_confidence(item.get("confidence")),
             }
         )
@@ -2250,12 +2256,12 @@ def investments_desk_snapshot(
         "market_snapshot": {
             "regime": (market_snapshot.get("regime") or "Neutral").strip(),
             "macro_bullets": macro_bullets[:3],
-            "notes": (market_snapshot.get("notes") or "").strip(),
+            "notes": _strip_citations(market_snapshot.get("notes") or ""),
         },
         "holdings": filtered_items,
         "allocation": {
             "biases": filtered_biases[:4],
-            "rationale": (allocation_section.get("rationale") or "").strip(),
+            "rationale": _strip_citations(allocation_section.get("rationale") or ""),
         },
     }
     profile = (wealth_profile or "foundation").strip().lower()
@@ -2461,7 +2467,7 @@ def _parse_watchlist_rationale(raw: str, size: int) -> Tuple[List[str], List[dic
         rationale.append(
             {
                 "ticker": symbol,
-                "reason": reason.strip() or "Strong liquidity and quality fit for this strategy.",
+                "reason": _strip_citations(reason) or "Strong liquidity and quality fit for this strategy.",
             }
         )
         if len(tickers) >= size:

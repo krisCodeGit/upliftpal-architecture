@@ -1,6 +1,7 @@
 """Health blueprint routes leveraging Agentic AI for coaching and visualization."""
 
 import logging
+import os
 import time
 import uuid
 from datetime import datetime, timedelta
@@ -190,6 +191,7 @@ def overview():
         else []
     )
     rsvp_map = {rsvp.event_id: rsvp.status for rsvp in rsvps}
+    cache_seconds = int(os.getenv("HEALTH_PAGE_CARDS_CACHE") or os.getenv("DASHBOARD_HEALTH_CARD_CACHE", "3600"))
     return render_template(
         "health/overview.html",
         prefs=prefs,
@@ -213,6 +215,7 @@ def overview():
         socials_category_labels=SOCIAL_CATEGORY_LABELS,
         first_visit_health=first_visit_health,
         has_seen_first_look=current_user.has_seen_first_look,
+        health_cache_ttl_ms=cache_seconds * 1000,
     )
 
 @health_bp.route("/macros", methods=["POST"])

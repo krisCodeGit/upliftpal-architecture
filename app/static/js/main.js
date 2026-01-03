@@ -1255,6 +1255,38 @@ const hydrateCoachPanels = () => {
     return url.toString();
   };
 
+  const readCoachCache = (panel, cacheKey) => {
+    if (!panel || !cacheKey || typeof window === "undefined" || !window.sessionStorage) return null;
+    const ttlMs = getSectionCacheTtlMs(panel);
+    try {
+      const raw = sessionStorage.getItem(cacheKey);
+      if (!raw) return null;
+      const payload = JSON.parse(raw);
+      if (!payload || typeof payload !== "object") return null;
+      if (!payload.data || !payload.timestamp) return null;
+      if (ttlMs <= 0) {
+        sessionStorage.removeItem(cacheKey);
+        return null;
+      }
+      if (Date.now() - payload.timestamp > ttlMs) {
+        sessionStorage.removeItem(cacheKey);
+        return null;
+      }
+      return payload.data;
+    } catch (error) {
+      return null;
+    }
+  };
+
+  const writeCoachCache = (panel, cacheKey, data) => {
+    if (!panel || !cacheKey || typeof window === "undefined" || !window.sessionStorage) return;
+    try {
+      sessionStorage.setItem(cacheKey, JSON.stringify({ data, timestamp: Date.now() }));
+    } catch (error) {
+      // Best effort; ignore quota errors in private browsing.
+    }
+  };
+
   const coachParams = () => ({
     goal: goalField?.value || section.dataset.goal,
     level: workoutLevelField?.value || section.dataset.level,
@@ -1326,6 +1358,15 @@ const hydrateCoachPanels = () => {
 
   const loadSingle = async (panel, endpoint, key, params) => {
     if (!panel || !endpoint) return;
+    if (key === "workout") {
+      const cacheKey = `health-workout:${params.goal || ""}:${params.level || ""}:${params.minutes || ""}`;
+      const cached = readCoachCache(panel, cacheKey);
+      if (cached) {
+        renderWorkoutPanel(panel, cached);
+        return;
+      }
+      panel.dataset.cacheKey = cacheKey;
+    }
     if (controllerStore[key]) {
       controllerStore[key].abort();
     }
@@ -1337,6 +1378,9 @@ const hydrateCoachPanels = () => {
       if (controllerStore[key] !== controller) return;
       if (key === "workout") {
         renderWorkoutPanel(panel, data.workout);
+        if (panel.dataset.cacheKey) {
+          writeCoachCache(panel, panel.dataset.cacheKey, data.workout);
+        }
       } else {
         updatePanel(panel, data[key]);
       }
@@ -2739,6 +2783,37 @@ const hydrateMindReset = () => {
 
   let currentEffect = "CALM";
   let currentTime = "2 minutes";
+  const mindCacheTtlMs = getSectionCacheTtlMs(mindPanel);
+  const readMindCache = (key) => {
+    if (!key || typeof window === "undefined" || !window.sessionStorage) return null;
+    try {
+      const raw = sessionStorage.getItem(key);
+      if (!raw) return null;
+      const payload = JSON.parse(raw);
+      if (!payload || typeof payload !== "object") return null;
+      if (!payload.data || !payload.timestamp) return null;
+      if (mindCacheTtlMs <= 0) {
+        sessionStorage.removeItem(key);
+        return null;
+      }
+      if (Date.now() - payload.timestamp > mindCacheTtlMs) {
+        sessionStorage.removeItem(key);
+        return null;
+      }
+      return payload.data;
+    } catch (error) {
+      return null;
+    }
+  };
+  const writeMindCache = (key, data) => {
+    if (!key || typeof window === "undefined" || !window.sessionStorage) return;
+    try {
+      sessionStorage.setItem(key, JSON.stringify({ data, timestamp: Date.now() }));
+    } catch (error) {
+      // Best effort; ignore quota errors in private browsing.
+    }
+  };
+  const mindCacheKey = () => `mind-reset:${currentEffect}:${currentTime}`;
 
   const buildEndpoint = (params) => {
     const url = new URL("/health/ai/mind_reset", window.location.origin);
@@ -2813,6 +2888,11 @@ const hydrateMindReset = () => {
   let mindController = null;
 
   const loadMindReset = async () => {
+    const cached = readMindCache(mindCacheKey());
+    if (cached) {
+      renderMindReset(cached);
+      return;
+    }
     setLoading(true);
     setGenerating();
     if (mindController) {
@@ -2830,6 +2910,7 @@ const hydrateMindReset = () => {
         showError();
         return;
       }
+      writeMindCache(mindCacheKey(), data);
       renderMindReset(data);
     } catch (error) {
       if (error.name === "AbortError") return;

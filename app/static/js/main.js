@@ -751,7 +751,8 @@ const refreshSectionLoader = async (container, options = {}) => {
   if (!container || container.dataset.loading === "true") return false;
   const endpoint = container.dataset.endpoint;
   if (!endpoint) return false;
-  const cacheKey = `section:${endpoint}`;
+  const userKey = document?.body?.dataset?.userKey || "anon";
+  const cacheKey = `section:${userKey}:${endpoint}`;
   const forceRefresh = options.force === true;
   const manualRefresh = options.manualRefresh === true;
   const requestEndpoint = forceRefresh
@@ -1359,7 +1360,8 @@ const hydrateCoachPanels = () => {
   const loadSingle = async (panel, endpoint, key, params) => {
     if (!panel || !endpoint) return;
     if (key === "workout") {
-      const cacheKey = `health-workout:${params.goal || ""}:${params.level || ""}:${params.minutes || ""}`;
+      const userKey = document?.body?.dataset?.userKey || "anon";
+      const cacheKey = `health-workout:${userKey}:${params.goal || ""}:${params.level || ""}:${params.minutes || ""}`;
       const cached = readCoachCache(panel, cacheKey);
       if (cached) {
         renderWorkoutPanel(panel, cached);
@@ -2384,6 +2386,7 @@ const hydrateDashboardCards = () => {
 
   const DASHBOARD_CACHE_TTL_MS = 60 * 1000;
   const canCache = typeof window !== "undefined" && window.sessionStorage;
+  const userKey = document?.body?.dataset?.userKey || "anon";
   const readDashboardCache = (key) => {
     if (!canCache) return null;
     try {
@@ -2707,7 +2710,7 @@ const hydrateDashboardCards = () => {
   };
 
   if (needsWealth && needsHealth) {
-    const cacheKey = "dashboard:cards";
+    const cacheKey = `dashboard:${userKey}:cards`;
     const cached = readDashboardCache(cacheKey);
     if (cached) {
       renderCombined(cached.data);
@@ -2730,7 +2733,7 @@ const hydrateDashboardCards = () => {
   }
 
   if (needsWealth) {
-    const cacheKey = "dashboard:wealth";
+    const cacheKey = `dashboard:${userKey}:wealth`;
     const cached = readDashboardCache(cacheKey);
     if (cached) {
       renderMarketPulse(cached.data.wealth_brief || null, cached.data.wealth_updated_at || cached.data.updated_at);
@@ -2751,7 +2754,7 @@ const hydrateDashboardCards = () => {
   }
 
   if (needsHealth) {
-    const cacheKey = "dashboard:health";
+    const cacheKey = `dashboard:${userKey}:health`;
     const cached = readDashboardCache(cacheKey);
     if (cached) {
       renderHealthBrief(cached.data.health_brief || null, cached.data.health_updated_at || cached.data.updated_at);
@@ -2783,6 +2786,7 @@ const hydrateMindReset = () => {
 
   let currentEffect = "CALM";
   let currentTime = "2 minutes";
+  const userKey = document?.body?.dataset?.userKey || "anon";
   const mindCacheTtlMs = getSectionCacheTtlMs(mindPanel);
   const readMindCache = (key) => {
     if (!key || typeof window === "undefined" || !window.sessionStorage) return null;
@@ -2813,7 +2817,7 @@ const hydrateMindReset = () => {
       // Best effort; ignore quota errors in private browsing.
     }
   };
-  const mindCacheKey = () => `mind-reset:${currentEffect}:${currentTime}`;
+  const mindCacheKey = () => `mind-reset:${userKey}:${currentEffect}:${currentTime}`;
 
   const buildEndpoint = (params) => {
     const url = new URL("/health/ai/mind_reset", window.location.origin);
@@ -2957,7 +2961,8 @@ const warmDashboardCards = () => {
   if (body.dataset.path === "/dashboard") return;
   if (!window.sessionStorage) return;
   try {
-    const key = "dashboardWarm:v1";
+    const userKey = body.dataset.userKey || "anon";
+    const key = `dashboardWarm:${userKey}:v1`;
     if (sessionStorage.getItem(key)) return;
     sessionStorage.setItem(key, "1");
     const headers = { "X-Requested-With": "XMLHttpRequest" };

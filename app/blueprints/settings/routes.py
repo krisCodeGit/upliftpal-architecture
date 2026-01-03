@@ -1,6 +1,7 @@
 """Settings routes for profile updates."""
 
 import os
+import json
 from datetime import datetime, timedelta
 
 from flask import render_template, request, redirect, url_for, flash, current_app, jsonify
@@ -15,6 +16,7 @@ from app.ai import (
     generate_watchlist_suggestion,
     investments_desk_snapshot,
     options_desk_snapshot,
+    refresh_notable_disclosures,
     swings_desk_snapshot,
 )
 from app.models import AdminSetting, Preference, User
@@ -189,7 +191,7 @@ def admin_clear_all_cache():
     return redirect(url_for("settings.settings_home") + "#admin")
 
 
-@settings_bp.route("/settings/admin/preload-dashboard-cache", methods=["POST", "GET"])
+@settings_bp.route("/settings/admin/preload-dashboard-cache", methods=["POST"])
 @login_required
 def admin_preload_dashboard_cache():
     if not _is_admin():
@@ -203,7 +205,7 @@ def admin_preload_dashboard_cache():
     return redirect(url_for("settings.settings_home") + "#admin")
 
 
-@settings_bp.route("/settings/admin/preload-wealth-cache", methods=["POST", "GET"])
+@settings_bp.route("/settings/admin/preload-wealth-cache", methods=["POST"])
 @login_required
 def admin_preload_wealth_cache():
     if not _is_admin():
@@ -217,7 +219,7 @@ def admin_preload_wealth_cache():
     return redirect(url_for("settings.settings_home") + "#admin")
 
 
-@settings_bp.route("/settings/admin/preload-all-cache", methods=["POST", "GET"])
+@settings_bp.route("/settings/admin/preload-all-cache", methods=["POST"])
 @login_required
 def admin_preload_all_cache():
     if not _is_admin():
@@ -271,6 +273,21 @@ def admin_generate_watchlist_defaults():
     if long_tickers:
         _set_admin_setting("default_long_watchlist", ",".join(long_tickers))
     flash("Pal has updated defaults with the most recent analysis.", "success")
+    return redirect(url_for("settings.settings_home") + "#admin")
+
+
+@settings_bp.route("/settings/admin/refresh-disclosures", methods=["POST"])
+@login_required
+def admin_refresh_disclosures():
+    if not _is_admin():
+        flash("Admin access required.", "warning")
+        return redirect(url_for("settings.settings_home"))
+    disclosures = refresh_notable_disclosures(limit=5)
+    if not disclosures or not disclosures.get("items"):
+        flash("Unable to refresh disclosures. Keeping existing list.", "warning")
+        return redirect(url_for("settings.settings_home") + "#admin")
+    _set_admin_setting("foundation_disclosures", json.dumps(disclosures))
+    flash("Notable disclosures refreshed with the latest analysis.", "success")
     return redirect(url_for("settings.settings_home") + "#admin")
 
 

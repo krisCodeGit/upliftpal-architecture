@@ -3028,6 +3028,75 @@ def _normalize_market_pulse(payload) -> dict:
     }
 
 
+def refresh_notable_disclosures(limit: int = 5) -> Optional[dict]:
+    if not _sonar_configured_for_wealth():
+        _ai_log_info("notable disclosures refresh skipped: sonar not configured")
+        return None
+    system = (
+        "You summarize notable institutional and public disclosure activity for beginner investors. "
+        "Be factual, calm, and non-promotional. Avoid prices, predictions, and hype."
+    )
+    user = (
+        "Return JSON only with this shape:\n"
+        "{\n"
+        '  "items": [\n'
+        "    {\n"
+        '      "source_type": "INSTITUTIONAL_13F" | "PUBLIC_DISCLOSURE",\n'
+        '      "entity": "Entity name",\n'
+        '      "theme": "Short theme",\n'
+        '      "tickers": ["AAA", "BBB"],\n'
+        '      "move": "Short description of the move",\n'
+        '      "alpha": "Short performance or context cue",\n'
+        '      "reported_period": "Recent filings",\n'
+        '      "delay_note": "Delayed disclosure"\n'
+        "    }\n"
+        "  ]\n"
+        "}\n\n"
+        f"Provide up to {limit} items. Use major U.S.-listed names. No prices."
+    )
+    payload = _perplexity_json_call(system, user, source="foundation_disclosures_refresh")
+    if not isinstance(payload, dict):
+        return None
+    items = payload.get("items")
+    if items is None and any(payload.get(key) for key in ("source_type", "entity", "theme", "tickers")):
+        items = [payload]
+    if items is None:
+        return None
+    if not isinstance(items, list):
+        return None
+    cleaned = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        tickers = item.get("tickers") or []
+        if isinstance(tickers, str):
+            tickers = [t.strip() for t in tickers.split(",")]
+        if not isinstance(tickers, list):
+            tickers = []
+        tickers = [_sanitize_options_ticker(t) for t in tickers if isinstance(t, str)]
+        tickers = [t for t in tickers if t]
+        entity = str(item.get("entity") or "").strip()
+        if not entity or not tickers:
+            continue
+        cleaned.append(
+            {
+                "source_type": str(item.get("source_type") or "").strip() or "INSTITUTIONAL_13F",
+                "entity": entity,
+                "theme": str(item.get("theme") or "").strip(),
+                "tickers": tickers[:3],
+                "move": str(item.get("move") or "").strip(),
+                "alpha": str(item.get("alpha") or "").strip(),
+                "reported_period": str(item.get("reported_period") or "Recent filings").strip(),
+                "delay_note": str(item.get("delay_note") or "Delayed disclosure").strip(),
+            }
+        )
+        if len(cleaned) >= limit:
+            break
+    if not cleaned:
+        return None
+    return {"enabled": True, "items": cleaned}
+
+
 def _normalize_foundation_wealth_brief(payload) -> dict:
     if isinstance(payload, dict):
         headline = str(payload.get("headline") or "").strip()

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 from typing import List, Dict
+import json
 import re
 
 TRACKERS = [
@@ -13,6 +14,17 @@ TRACKERS = [
 
 
 def notable_disclosures(limit: int = 5) -> Dict:
+    from app.models import AdminSetting
+
+    entry = AdminSetting.query.filter_by(key="foundation_disclosures").first()
+    if entry and entry.value:
+        try:
+            payload = json.loads(entry.value)
+            items = payload.get("items") if isinstance(payload, dict) else None
+            if isinstance(items, list) and items:
+                return {"enabled": True, "items": items[:limit]}
+        except Exception:
+            pass
     items = []
     theme_map = {
         "NVDA": "AI infrastructure",
@@ -39,6 +51,8 @@ def notable_disclosures(limit: int = 5) -> Dict:
                 "entity": label,
                 "theme": theme,
                 "tickers": tickers,
+                "move": entry.get("move", ""),
+                "alpha": entry.get("alpha", ""),
                 "reported_period": "Recent filings",
                 "delay_note": "Delayed disclosure",
             }

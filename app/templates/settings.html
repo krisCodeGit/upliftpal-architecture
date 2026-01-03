@@ -29,6 +29,16 @@
       </div>
     </div>
 
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="my-2" id="settings-flash">
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category }} mb-2">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
     <!-- Wealth Section -->
     <div class="card shadow-sm mb-3">
       <div class="card-body">
@@ -250,7 +260,7 @@
               </form>
             </div>
             <form method="post" action="{{ url_for('settings.admin_save_watchlist_defaults') }}" class="d-flex flex-column gap-2 mb-3" data-role="auto-save-settings" data-validate-watchlist="true">
-              <div class="microcopy text-muted" style="font-weight: 600;">Default watchlists</div>
+              <div class="microcopy text-muted" style="font-weight: 600;">Update default watchlists (or let Pal refresh them)</div>
               <div class="d-flex flex-column gap-2">
                 <div>
                   <label class="microcopy text-muted mb-1">Investments</label>
@@ -269,6 +279,7 @@
                 <span class="ms-1">Changes are auto-saved.</span>
               </div>
             </form>
+            <p class="microcopy text-muted mt-3 mb-2">Force the latest AI content for the respective sections.</p>
             <div class="d-flex gap-2 flex-wrap">
               <form method="post" action="{{ url_for('settings.admin_preload_dashboard_cache') }}">
                 <button class="btn btn-outline-secondary btn-glass text-white btn-sm" type="submit">Pre-load Dashboard cache</button>
@@ -280,11 +291,30 @@
                 <button class="btn btn-outline-secondary btn-glass text-white btn-sm" type="submit">Pre-load All cache</button>
               </form>
             </div>
+            <p class="microcopy text-muted mt-3 mb-2">Whale activity disclosures (manual refresh).</p>
+            <div class="d-flex gap-2 flex-wrap">
+              <form method="post" action="{{ url_for('settings.admin_refresh_disclosures') }}">
+                <button class="btn btn-outline-secondary btn-glass text-white btn-sm" type="submit">Refresh Whale activity / disclosures</button>
+              </form>
+            </div>
           </div>
         </details>
       </div>
     </div>
     {% endif %}
+
+    <script>
+      document.addEventListener("DOMContentLoaded", () => {
+        const flash = document.getElementById("settings-flash");
+        if (!flash) return;
+        if (window.location.hash === "#admin") {
+          const admin = document.getElementById("admin");
+          if (admin) {
+            admin.prepend(flash);
+          }
+        }
+      });
+    </script>
 
     <!-- Peace of Mind Footer -->
     <div class="card shadow-sm mb-3" style="background: rgba(23, 193, 189, 0.03); border: 1px solid rgba(23, 193, 189, 0.15);">

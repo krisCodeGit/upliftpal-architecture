@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Playfair+Display:ital,wght@1,500&display=swap">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css', v=asset_version) }}">
   </head>
-  <body data-authenticated="{{ 'true' if current_user.is_authenticated else 'false' }}" data-path="{{ request.path }}">
+  <body data-authenticated="{{ 'true' if current_user.is_authenticated else 'false' }}" data-path="{{ request.path }}" data-user-key="{{ current_user.id if current_user.is_authenticated else '' }}">
     <nav class="navbar navbar-expand-lg navbar-dark">
       <div class="container">
         <a class="navbar-brand fw-bold" href="/">UpliftPal</a>
@@ -45,15 +45,17 @@
       </div>
     </nav>
     <main class="container py-4">
-      {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
-          <div class="my-2">
-            {% for category, message in messages %}
-              <div class="alert alert-{{ category }} mb-2">{{ message }}</div>
-            {% endfor %}
-          </div>
-        {% endif %}
-      {% endwith %}
+      {% if not request.path.startswith('/settings') %}
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="my-2">
+              {% for category, message in messages %}
+                <div class="alert alert-{{ category }} mb-2">{{ message }}</div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+      {% endif %}
       {% block content %}{% endblock %}
     </main>
     <script>

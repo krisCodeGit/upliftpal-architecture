@@ -184,18 +184,31 @@
       </summary>
       <div class="mt-2">
         <p class="microcopy text-muted tiny-note mb-2">Whale activity = big institutions or public figures making large moves that can shape longer-term market trends.</p>
-        <div class="row g-3">
-          {% for item in foundation_disclosures.get('items', [])[:5] %}
-          <div class="col-12">
-            <div class="border rounded p-3">
-              <p class="microcopy text-muted mb-1">{{ item.get('source_type', '').replace("_", " ") }}</p>
-              <p class="mb-1"><strong>{{ item.get('entity', '') }}</strong></p>
-              <p class="small mb-1"><strong>Theme:</strong> {{ item.get('theme', '') }}</p>
-              <p class="small mb-1"><strong>Tickers:</strong> {{ ", ".join(item.get('tickers', [])) }}</p>
-              <p class="microcopy text-muted mb-0">{{ item.get('reported_period', '') }} · {{ item.get('delay_note', '') }}</p>
-            </div>
-          </div>
-          {% endfor %}
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Move</th>
+                <th>Tickers</th>
+                <th>Alpha</th>
+                <th>Entity</th>
+                <th>Theme</th>
+                <th>Period</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in foundation_disclosures.get('items', [])[:5] %}
+              <tr>
+                <td>{{ item.get('move') or "—" }}</td>
+                <td>{{ ", ".join(item.get('tickers', [])) }}</td>
+                <td>{{ item.get('alpha') or "—" }}</td>
+                <td><strong>{{ item.get('entity', '') }}</strong></td>
+                <td>{{ item.get('theme', '') }}</td>
+                <td class="text-muted">{{ item.get('reported_period', '') }} · {{ item.get('delay_note', '') }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
         </div>
       </div>
     </details>

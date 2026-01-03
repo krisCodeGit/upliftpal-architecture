@@ -22,6 +22,8 @@ from app.ai import (
     options_desk_snapshot,
     swings_desk_snapshot,
     investments_desk_snapshot,
+    _after_hours_cache_enabled,
+    _is_after_hours_window,
 )
 from app import db
 from app.models import Preference
@@ -319,7 +321,16 @@ def refresh_watchlist(mode):
     mode = (mode or "").lower()
     prefs = current_user.preferences
     if mode == "options":
-        payload = options_desk_snapshot(force=True)
+        now = datetime.now(ET_ZONE)
+        is_weekday = now.weekday() < 5
+        is_market_open = (
+            is_weekday
+            and (now.hour > 9 or (now.hour == 9 and now.minute >= 30))
+            and (now.hour < 16 or (now.hour == 16 and now.minute == 0))
+        )
+        is_after_hours_cache = _after_hours_cache_enabled() and (_is_after_hours_window(now) or not is_weekday)
+        cache_only = is_after_hours_cache and not is_market_open
+        payload = options_desk_snapshot(force=not cache_only, cache_only=cache_only)
         tickers = [
             item.get("ticker")
             for item in (payload.get("candidates") or [])
@@ -468,7 +479,7 @@ def _swing_sizing_rows(items: list[dict], capital_value: Optional[float], risk_f
     return rows
 
 
-def _options_section_context(tickers, swing_list, long_list, capital_value, risk_fraction):
+def _options_section_context(tickers, swing_list, long_list, capital_value, risk_fraction, manual_refresh: bool = False):
     now = datetime.now(ET_ZONE)
     is_weekday = now.weekday() < 5
     is_market_open = (
@@ -491,6 +502,7 @@ def _options_section_context(tickers, swing_list, long_list, capital_value, risk
     levels = snapshot.get("levels") or []
     plans = snapshot.get("plans") or []
     options_notice = None
+    options_closed_notice = None
     options_subtext = None
     levels_notice = None
     plans_notice = None
@@ -500,6 +512,17 @@ def _options_section_context(tickers, swing_list, long_list, capital_value, risk
             "No A+ 0DTE setups right now. Also, there are no other strong setups available. "
             "Please try again in a few minutes."
         )
+    if manual_refresh:
+        is_after_hours_cache = _after_hours_cache_enabled() and (_is_after_hours_window(now) or not is_weekday)
+        if is_after_hours_cache and not is_market_open:
+            if not snapshot.get("_cache_hit") and not candidates and not levels and not plans:
+                options_notice = (
+                    "U.S. markets are currently closed. Content will update automatically when markets reopen."
+                )
+            else:
+                options_closed_notice = (
+                    "U.S. markets are currently closed. Data shown reflects the most recent activity and may not be live."
+                )
     if snapshot.get("used_fallback") and not options_notice:
         options_notice = "No A+ 0DTE setups right now."
         options_subtext = "Here are the next-best liquid opportunities. Confirm on chart before entry."
@@ -516,6 +539,7 @@ def _options_section_context(tickers, swing_list, long_list, capital_value, risk
         "options_levels": levels,
         "options_plans": plans,
         "options_notice": options_notice,
+        "options_closed_notice": options_closed_notice,
         "options_subtext": options_subtext,
         "levels_notice": levels_notice,
         "plans_notice": plans_notice,
@@ -540,7 +564,16 @@ def _format_as_of_time(as_of: Optional[str]) -> Optional[str]:
 
 
 def _swing_section_context(options_list, swing_list, long_list, capital_value, risk_fraction, force: bool = False):
-    snapshot = swings_desk_snapshot(force=force, watchlist=swing_list)
+    now = datetime.now(ET_ZONE)
+    is_weekday = now.weekday() < 5
+    is_market_open = (
+        is_weekday
+        and (now.hour > 9 or (now.hour == 9 and now.minute >= 30))
+        and (now.hour < 16 or (now.hour == 16 and now.minute == 0))
+    )
+    is_after_hours_cache = _after_hours_cache_enabled() and (_is_after_hours_window(now) or not is_weekday)
+    cache_only = is_after_hours_cache and not is_market_open
+    snapshot = swings_desk_snapshot(force=force and not cache_only, watchlist=swing_list, cache_only=cache_only)
     watchlist_updates = snapshot.get("watchlist_updates") or []
     ai_items = snapshot.get("ai_suggestions") or []
     prefs = current_user.preferences
@@ -592,6 +625,14 @@ def _swing_section_context(options_list, swing_list, long_list, capital_value, r
             )
     watchlist_enabled = bool(swing_list)
     sizing_enabled = bool(sizing_rows)
+    swing_closed_notice = None
+    if cache_only and not is_market_open:
+        if not snapshot.get("_cache_hit") and not watchlist_updates and not ai_items:
+            swing_closed_notice = "U.S. markets are currently closed. Content will update automatically when markets reopen."
+        else:
+            swing_closed_notice = (
+                "U.S. markets are currently closed. Any data shown reflects the most recent activity and may not be live."
+            )
     return {
         "swing_as_of": snapshot.get("as_of_et"),
         "swing_watchlist_enabled": watchlist_enabled,
@@ -601,18 +642,29 @@ def _swing_section_context(options_list, swing_list, long_list, capital_value, r
         "swing_sizing_enabled": sizing_enabled,
         "swing_sizing_rows": sizing_rows,
         "swing_has_watchlist": watchlist_enabled,
+        "swing_closed_notice": swing_closed_notice,
     }
 
 
 def _long_section_context(options_list, swing_list, long_list, capital_value, risk_fraction, wealth_profile: Optional[str], force: bool = False):
     prefs = current_user.preferences
     portfolio_capital = prefs.portfolio_capital if prefs else None
+    now = datetime.now(ET_ZONE)
+    is_weekday = now.weekday() < 5
+    is_market_open = (
+        is_weekday
+        and (now.hour > 9 or (now.hour == 9 and now.minute >= 30))
+        and (now.hour < 16 or (now.hour == 16 and now.minute == 0))
+    )
+    is_after_hours_cache = _after_hours_cache_enabled() and (_is_after_hours_window(now) or not is_weekday)
+    cache_only = is_after_hours_cache and not is_market_open
     snapshot = investments_desk_snapshot(
-        force=force,
+        force=force and not cache_only,
         watchlist=long_list,
         portfolio_capital=portfolio_capital,
         risk_appetite=(prefs.risk_appetite if prefs else None),
         wealth_profile=wealth_profile,
+        cache_only=cache_only,
     )
     allocation_rows = []
     holdings_for_alloc = [ticker for ticker in (long_list or []) if ticker][:8]
@@ -629,6 +681,14 @@ def _long_section_context(options_list, swing_list, long_list, capital_value, ri
                     "allocation_amount": allocation_amount,
                 }
             )
+    investments_closed_notice = None
+    if cache_only and not is_market_open:
+        if not snapshot.get("_cache_hit"):
+            investments_closed_notice = "U.S. markets are currently closed. Content will update automatically when markets reopen."
+        else:
+            investments_closed_notice = (
+                "U.S. markets are currently closed. Any data shown reflects the most recent activity and may not be live."
+            )
     return {
         "investments_as_of": snapshot.get("as_of_et"),
         "investments_market": snapshot.get("market_snapshot") or {},
@@ -637,6 +697,7 @@ def _long_section_context(options_list, swing_list, long_list, capital_value, ri
         "investments_allocation_rows": allocation_rows,
         "investments_has_holdings": bool(long_list),
         "wealth_profile": wealth_profile,
+        "investments_closed_notice": investments_closed_notice,
     }
 
 @wealth_bp.route("/", methods=["GET", "POST"])
@@ -847,7 +908,15 @@ def section_fragment(section_id):
 
     try:
         if section_id == "options":
-            context = _options_section_context(options_list, swing_list, long_list, capital_value, risk_fraction)
+            manual_refresh = request.args.get("manual_refresh") == "1"
+            context = _options_section_context(
+                options_list,
+                swing_list,
+                long_list,
+                capital_value,
+                risk_fraction,
+                manual_refresh=manual_refresh,
+            )
             template = "wealth/partials/options_panel.html"
         elif section_id == "swing":
             context = _swing_section_context(

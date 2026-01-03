@@ -4,6 +4,9 @@
   <div class="card-body">
     <div class="mt-2">
       <p class="microcopy text-muted mb-2">Market snapshot.</p>
+      {% if investments_closed_notice %}
+      <p class="microcopy text-muted mb-2">{{ investments_closed_notice }}</p>
+      {% endif %}
       <div class="border rounded p-3">
         <p class="small mb-2"><strong>Regime:</strong> {{ investments_market.regime or "Neutral" }}</p>
         {% if investments_market.macro_bullets %}

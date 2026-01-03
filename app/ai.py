@@ -1358,13 +1358,29 @@ def options_plans(candidates: dict, levels: list[dict], force: bool = False) -> 
     return plans
 
 
-def options_desk_snapshot(force: bool = False) -> dict:
+def options_desk_snapshot(force: bool = False, cache_only: bool = False) -> dict:
     cache_key = "options_desk_v1"
     now = time.time()
     ttl = _options_cache_ttl_default()
     cached = _OPTIONS_DESK_V1_CACHE.get(cache_key)
-    if not force and ttl > 0 and cached and (now - cached[0]) < ttl:
-        return cached[1]
+    if cached:
+        cached_payload = cached[1]
+        cache_age = now - cached[0]
+        cache_valid = ttl > 0 and cache_age < ttl
+        if cache_only:
+            return {**cached_payload, "_cache_hit": True, "_cache_age": cache_age}
+        if not force and cache_valid:
+            return cached_payload
+    if cache_only:
+        return {
+            "as_of_et": _options_as_of_et(),
+            "tier": "A_PLUS",
+            "candidates": [],
+            "levels": [],
+            "plans": [],
+            "used_fallback": False,
+            "_cache_hit": False,
+        }
     if not _sonar_configured_for_wealth():
         if _ai_logging_enabled():
             _ai_log_info("options desk skipped: sonar not configured")
@@ -1933,14 +1949,27 @@ def swings_ai_suggestions(exclude: list[str] | None = None) -> dict:
     }
 
 
-def swings_desk_snapshot(force: bool = False, watchlist: list[str] | None = None) -> dict:
+def swings_desk_snapshot(force: bool = False, watchlist: list[str] | None = None, cache_only: bool = False) -> dict:
     watchlist_key = ",".join(_sanitize_options_ticker(t) for t in (watchlist or []) if _sanitize_options_ticker(t))
     cache_key = f"swings_overview_v1:{watchlist_key or 'none'}"
     now = time.time()
     ttl = _desk_cache_ttl("SWING_DESK_CACHE", DESK_CONFIGS["swing"]["cache_ttl"])
     cached = _SWINGS_DESK_V1_CACHE.get(cache_key)
-    if not force and ttl > 0 and cached and (now - cached[0]) < ttl:
-        return cached[1]
+    if cached:
+        cached_payload = cached[1]
+        cache_age = now - cached[0]
+        cache_valid = ttl > 0 and cache_age < ttl
+        if cache_only:
+            return {**cached_payload, "_cache_hit": True, "_cache_age": cache_age}
+        if not force and cache_valid:
+            return cached_payload
+    if cache_only:
+        return {
+            "as_of_et": _options_as_of_et(),
+            "watchlist_updates": [],
+            "ai_suggestions": [],
+            "_cache_hit": False,
+        }
     if not _sonar_configured_for_wealth():
         if _ai_logging_enabled():
             _ai_log_info("swings desk skipped: sonar not configured")
@@ -1987,6 +2016,7 @@ def investments_desk_snapshot(
     portfolio_capital: float | None = None,
     risk_appetite: str | None = None,
     wealth_profile: str | None = None,
+    cache_only: bool = False,
 ) -> dict:
     holdings = watchlist or []
     holdings_clean = [_sanitize_options_ticker(t) for t in holdings]
@@ -2008,8 +2038,16 @@ def investments_desk_snapshot(
     now = time.time()
     ttl = _desk_cache_ttl("INVESTMENT_DESK_CACHE", DESK_CONFIGS["long"]["cache_ttl"])
     cached = _INVESTMENTS_DESK_V1_CACHE.get(cache_key)
-    if not force and ttl > 0 and cached and (now - cached[0]) < ttl:
-        return dict(cached[1])
+    if cached:
+        cached_payload = dict(cached[1])
+        cache_age = now - cached[0]
+        cache_valid = ttl > 0 and cache_age < ttl
+        if cache_only:
+            cached_payload["_cache_hit"] = True
+            cached_payload["_cache_age"] = cache_age
+            return cached_payload
+        if not force and cache_valid:
+            return cached_payload
 
     def _minimal_snapshot() -> dict:
         return {
@@ -2017,7 +2055,7 @@ def investments_desk_snapshot(
             "market_snapshot": {
                 "regime": "Neutral",
                 "macro_bullets": ["Mixed signals; prioritize diversification"],
-                "notes": "Conservative summary without specific numbers.",
+                "notes": "No fresh macro context available; defaulting to a balanced view.",
             },
             "holdings": [],
             "allocation": {
@@ -2030,6 +2068,11 @@ def investments_desk_snapshot(
                 "rationale": "If live macro context cannot be verified, default to diversified neutrality and focus on risk control.",
             },
         }
+
+    if cache_only:
+        minimal = _minimal_snapshot()
+        minimal["_cache_hit"] = False
+        return minimal
 
     if not _sonar_configured_for_wealth():
         if _ai_logging_enabled():
@@ -3259,6 +3302,33 @@ def cached_brief_snapshot(key: str) -> Optional[Any]:
         _delete_brief_file_entry(key)
         return None
     return value
+
+def cached_brief_snapshot_allow_stale(key: str) -> Optional[Any]:
+    cached = _BRIEF_CACHE.get(key)
+    if cached:
+        return cached[1]
+    cache = _read_brief_file_cache()
+    entry = cache.get(key)
+    if not isinstance(entry, dict):
+        return None
+    ts = entry.get("timestamp")
+    value = entry.get("value")
+    if not isinstance(ts, (int, float)):
+        return value if value is not None else None
+    if value is not None:
+        _BRIEF_CACHE[key] = (ts, value)
+    return value
+
+def cached_brief_timestamp_allow_stale(key: str) -> Optional[float]:
+    cached = _BRIEF_CACHE.get(key)
+    if cached:
+        return cached[0]
+    cache = _read_brief_file_cache()
+    entry = cache.get(key)
+    if not isinstance(entry, dict):
+        return None
+    ts = entry.get("timestamp")
+    return ts if isinstance(ts, (int, float)) else None
 
 def _cached_brief(key: str, generator):
     snapshot = cached_brief_snapshot(key)

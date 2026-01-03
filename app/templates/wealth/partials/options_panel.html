@@ -13,6 +13,9 @@
       <p class="microcopy text-muted tiny-note mb-0">{{ options_as_of_time }}</p>
     </div>
     {% endif %}
+    {% if options_closed_notice %}
+    <p class="microcopy text-muted mb-2">{{ options_closed_notice }}</p>
+    {% endif %}
     {% if options_notice %}
     <p class="microcopy text-warning mb-2">* {{ options_notice }}</p>
     {% endif %}

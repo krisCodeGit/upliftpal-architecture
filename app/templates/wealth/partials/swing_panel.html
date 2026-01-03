@@ -4,6 +4,9 @@
   <div class="card-body">
     <div class="mt-3">
       <p class="microcopy text-muted mb-2">Key Levels &amp; details for your watchlist.</p>
+      {% if swing_closed_notice %}
+      <p class="microcopy text-muted mb-2">{{ swing_closed_notice }}</p>
+      {% endif %}
       {% if swing_watchlist_enabled %}
       {% if swing_watchlist_updates %}
         <div class="table-responsive swing-watchlist-scroll">

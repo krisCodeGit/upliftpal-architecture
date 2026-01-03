@@ -753,10 +753,14 @@ const refreshSectionLoader = async (container, options = {}) => {
   if (!endpoint) return false;
   const cacheKey = `section:${endpoint}`;
   const forceRefresh = options.force === true;
+  const manualRefresh = options.manualRefresh === true;
   const requestEndpoint = forceRefresh
     ? (() => {
         const url = new URL(endpoint, window.location.origin);
         url.searchParams.set("force", "1");
+        if (manualRefresh) {
+          url.searchParams.set("manual_refresh", "1");
+        }
         return url.toString();
       })()
     : endpoint;
@@ -1031,7 +1035,7 @@ const initOptionsDeskRefresh = (root = document) => {
       }
       const optionsSection = document.querySelector("#optionsSection [data-role='section-loader']");
       if (optionsSection) {
-        await refreshSectionLoader(optionsSection);
+        await refreshSectionLoader(optionsSection, { force: true, manualRefresh: true });
       }
     } catch (error) {
       button.textContent = originalLabel;
@@ -1669,25 +1673,68 @@ const initPalChat = () => {
   const normalizeChatReply = (text) => {
     let raw = dedupeChatReply(text || "");
     if (!raw) return raw;
-    const normalized = raw.replace(/\[\d+\]/g, "").replace(/\s+/g, " ").trim();
-    const sentences = normalized.split(/(?<=[.!?])\s+/);
+    const paragraphs = raw
+      .split(/\n{2,}/)
+      .map((para) => para.replace(/\[\d+\]/g, "").trim())
+      .filter(Boolean);
+    if (!paragraphs.length) return raw;
     const seen = new Set();
-    const cleaned = [];
-    sentences.forEach((sentence) => {
-      const key = sentence.trim().toLowerCase();
-      if (!key || seen.has(key)) return;
-      seen.add(key);
-      cleaned.push(sentence.trim());
-    });
-    let result = cleaned.slice(0, 5).join(" ");
-    if (result.length > 500) {
-      result = result.slice(0, 500);
-      const lastStop = Math.max(result.lastIndexOf("."), result.lastIndexOf("!"), result.lastIndexOf("?"));
-      if (lastStop > 120) {
-        result = result.slice(0, lastStop + 1);
+    const cleanedParas = [];
+    paragraphs.forEach((para) => {
+      const lines = para.split(/\n+/).map((line) => line.replace(/\s+/g, " ").trim()).filter(Boolean);
+      const hasBullets = lines.some((line) => /^([-•*]|\d+\.|[a-zA-Z][\)\.])\s+/.test(line));
+      if (hasBullets) {
+        const cleanedLines = [];
+        lines.forEach((line) => {
+          const key = line.toLowerCase();
+          if (!key || seen.has(key)) return;
+          seen.add(key);
+          cleanedLines.push(line);
+        });
+        if (cleanedLines.length) {
+          cleanedParas.push(cleanedLines.join("\n"));
+        }
+        return;
       }
-      result = result.trim();
-    }
+      const sentences = lines.join(" ").split(/(?<=[.!?])\s+/);
+      const cleanedSentences = [];
+      sentences.forEach((sentence) => {
+        const key = sentence.trim().toLowerCase();
+        if (!key || seen.has(key)) return;
+        seen.add(key);
+        cleanedSentences.push(sentence.trim());
+      });
+      if (cleanedSentences.length) {
+        cleanedParas.push(cleanedSentences.join(" "));
+      }
+    });
+    if (!cleanedParas.length) return raw;
+    let result = "";
+    cleanedParas.forEach((para) => {
+      if (result.length >= 500) return;
+      const separator = result ? "\n\n" : "";
+      const available = 500 - result.length - separator.length;
+      if (available <= 0) return;
+      if (para.length <= available) {
+        result += separator + para;
+      } else {
+        let trimmed = para.slice(0, available).trim();
+        if (!/([-•*]|\d+\.|[a-zA-Z][\)\.])\s+/.test(para)) {
+          const lastStop = Math.max(trimmed.lastIndexOf("."), trimmed.lastIndexOf("!"), trimmed.lastIndexOf("?"));
+          if (lastStop > 120) {
+            trimmed = trimmed.slice(0, lastStop + 1).trim();
+          }
+        } else {
+          const lastBreak = Math.max(trimmed.lastIndexOf("\n"), trimmed.lastIndexOf("\r"));
+          if (lastBreak > 0) {
+            trimmed = trimmed.slice(0, lastBreak).trim();
+          }
+        }
+        if (trimmed) {
+          result += separator + trimmed;
+        }
+      }
+    });
     return result || raw;
   };
   let speechReady = false;
@@ -2271,6 +2318,7 @@ const hydrateDashboardCards = () => {
   const wealthLearnEl = document.querySelector("[data-role='wealth-learn']");
   const wealthCloseEl = document.querySelector("[data-role='wealth-brief-close']");
   const pulseProcessingEl = document.querySelector("[data-role='pulse-processing']");
+  const wealthNoticeEl = document.querySelector("[data-role='dashboard-wealth-notice']");
   const pulseListsWrap = document.querySelector("[data-role='pulse-watchlists']");
   const longListEl = document.querySelector("[data-role='pulse-list'][data-type='long']");
   const shortListEl = document.querySelector("[data-role='pulse-list'][data-type='short']");
@@ -2415,6 +2463,7 @@ const hydrateDashboardCards = () => {
 
   const renderMarketPulse = (payload, updatedAt) => {
     if (!wealthSummaryEl && !wealthHeadlineEl) return;
+    const notice = (payload && (payload.notice || payload.wealth_notice)) || "";
     const summary = (payload && payload.summary) || "";
     const trimmedSummary = summary.trim();
     const minReadyLength = 48;
@@ -2427,6 +2476,15 @@ const hydrateDashboardCards = () => {
     if (pulseScrollEl) {
       pulseScrollEl.classList.toggle("is-processing", isProcessing);
       pulseScrollEl.classList.toggle("is-jsonish", isProcessing && isJsonish);
+    }
+    if (wealthNoticeEl) {
+      if (notice) {
+        wealthNoticeEl.textContent = notice;
+        wealthNoticeEl.hidden = false;
+      } else {
+        wealthNoticeEl.textContent = "";
+        wealthNoticeEl.hidden = true;
+      }
     }
     if (wealthHeadlineEl) {
       const fallback = wealthHeadlineEl.dataset.fallback || "Building your Wealth Snapshot…";

@@ -602,6 +602,17 @@ def create_app(test_config=None):
     def _set_dashboard_response_cache(key: str, payload: dict) -> None:
         _DASHBOARD_RESPONSE_CACHE[key] = (time.time(), payload)
 
+    def _dashboard_market_cache_only(now: datetime) -> bool:
+        from app.ai import _after_hours_cache_enabled, _is_after_hours_window
+        is_weekday = now.weekday() < 5
+        is_market_open = (
+            is_weekday
+            and (now.hour > 9 or (now.hour == 9 and now.minute >= 30))
+            and (now.hour < 16 or (now.hour == 16 and now.minute == 0))
+        )
+        is_after_hours_cache = _after_hours_cache_enabled() and (_is_after_hours_window(now) or not is_weekday)
+        return is_after_hours_cache and not is_market_open
+
     @app.route("/")
     def index():
         from flask import render_template, request
@@ -638,6 +649,8 @@ def create_app(test_config=None):
             cached_daily_wealth_brief,
             cached_daily_health_brief,
             cached_brief_timestamp,
+            cached_brief_snapshot_allow_stale,
+            cached_brief_timestamp_allow_stale,
             wealth_brief_cache_key,
             health_brief_cache_key,
         )
@@ -655,12 +668,30 @@ def create_app(test_config=None):
         health_goal = (prefs.health_goal if prefs else "recomp") or "recomp"
         fitness_level = (prefs.fitness_level if prefs else "intermediate") or "intermediate"
         now = datetime.now(ET_ZONE)
-        wealth_snapshot = cached_daily_wealth_brief(wealth_profile, wealth_tickers)
-        wealth_cached_at = cached_brief_timestamp(wealth_brief_cache_key(wealth_profile, wealth_tickers))
-        if wealth_snapshot is None:
-            from app.ai import daily_wealth_brief
-            wealth_snapshot = daily_wealth_brief(wealth_profile, wealth_tickers)
-            wealth_cached_at = time.time()
+        cache_only = _dashboard_market_cache_only(now)
+        wealth_notice = None
+        wealth_cache_key = wealth_brief_cache_key(wealth_profile, wealth_tickers)
+        if cache_only:
+            wealth_snapshot = cached_brief_snapshot_allow_stale(wealth_cache_key)
+            wealth_cached_at = cached_brief_timestamp_allow_stale(wealth_cache_key)
+            if wealth_snapshot:
+                wealth_notice = (
+                    "U.S. markets are currently closed. Any data shown reflects the most recent activity and may not be live."
+                )
+            else:
+                wealth_snapshot = {
+                    "summary": "U.S. markets are currently closed. Content will update automatically when markets reopen.",
+                    "long_watch": [],
+                    "short_watch": [],
+                }
+                wealth_cached_at = None
+        else:
+            wealth_snapshot = cached_daily_wealth_brief(wealth_profile, wealth_tickers)
+            wealth_cached_at = cached_brief_timestamp(wealth_cache_key)
+            if wealth_snapshot is None:
+                from app.ai import daily_wealth_brief
+                wealth_snapshot = daily_wealth_brief(wealth_profile, wealth_tickers)
+                wealth_cached_at = time.time()
         wealth_snapshot = _normalize_pulse(wealth_snapshot)
         health_snapshot = cached_daily_health_brief(health_goal, fitness_level)
         health_cached_at = cached_brief_timestamp(health_brief_cache_key(health_goal, fitness_level))
@@ -720,6 +751,7 @@ def create_app(test_config=None):
             wealth_profile=wealth_profile,
             health_social_event=social_event,
             health_social_count=social_count,
+            wealth_notice=wealth_notice,
             show_first_look_overlay=show_first_look_overlay,
             show_first_session_banner=show_first_session_banner or show_resurface_banner,
             show_returning_banner=show_returning_banner and not show_first_session_banner,
@@ -766,6 +798,8 @@ def create_app(test_config=None):
             daily_wealth_brief,
             daily_health_brief,
             cached_brief_timestamp,
+            cached_brief_snapshot_allow_stale,
+            cached_brief_timestamp_allow_stale,
             wealth_brief_cache_key,
             health_brief_cache_key,
         )
@@ -783,22 +817,49 @@ def create_app(test_config=None):
         cached_payload = _get_dashboard_response_cache(cache_key)
         if cached_payload:
             return jsonify(cached_payload)
-        wealth_before = cached_brief_timestamp(wealth_brief_cache_key(wealth_profile, wealth_tickers))
+        now = datetime.now(ET_ZONE)
+        cache_only = _dashboard_market_cache_only(now)
+        wealth_cache_key = wealth_brief_cache_key(wealth_profile, wealth_tickers)
+        wealth_notice = None
+        if cache_only:
+            wealth_brief = cached_brief_snapshot_allow_stale(wealth_cache_key)
+            wealth_before = cached_brief_timestamp_allow_stale(wealth_cache_key)
+            if wealth_brief:
+                wealth_notice = (
+                    "U.S. markets are currently closed. Any data shown reflects the most recent activity and may not be live."
+                )
+            else:
+                wealth_brief = {
+                    "summary": "U.S. markets are currently closed. Content will update automatically when markets reopen.",
+                    "long_watch": [],
+                    "short_watch": [],
+                }
+                wealth_before = None
+        else:
+            wealth_before = cached_brief_timestamp(wealth_cache_key)
+            with ThreadPoolExecutor(max_workers=2) as executor:
+                wealth_future = executor.submit(daily_wealth_brief, wealth_profile, wealth_tickers, "dashboard_cards")
+                health_future = executor.submit(daily_health_brief, health_goal, fitness_level, "dashboard_cards")
+                wealth_brief = wealth_future.result()
+                health_brief = health_future.result()
+        if cache_only:
+            with ThreadPoolExecutor(max_workers=1) as executor:
+                health_future = executor.submit(daily_health_brief, health_goal, fitness_level, "dashboard_cards")
+                health_brief = health_future.result()
         health_before = cached_brief_timestamp(health_brief_cache_key(health_goal, fitness_level))
-        with ThreadPoolExecutor(max_workers=2) as executor:
-            wealth_future = executor.submit(daily_wealth_brief, wealth_profile, wealth_tickers, "dashboard_cards")
-            health_future = executor.submit(daily_health_brief, health_goal, fitness_level, "dashboard_cards")
-            wealth_brief = wealth_future.result()
-            health_brief = health_future.result()
-        wealth_after = cached_brief_timestamp(wealth_brief_cache_key(wealth_profile, wealth_tickers)) or wealth_before
+        if cache_only:
+            wealth_after = cached_brief_timestamp_allow_stale(wealth_cache_key) or wealth_before
+        else:
+            wealth_after = cached_brief_timestamp(wealth_cache_key) or wealth_before
         health_after = cached_brief_timestamp(health_brief_cache_key(health_goal, fitness_level)) or health_before
-        updated_at = _format_dashboard_timestamp(datetime.now(ET_ZONE))
+        updated_at = _format_dashboard_timestamp(now)
         payload = {
             "wealth_brief": _normalize_pulse(wealth_brief),
             "health_brief": _normalize_health(health_brief),
             "updated_at": updated_at,
             "wealth_updated_at": _format_cached_timestamp(wealth_after),
             "health_updated_at": _format_cached_timestamp(health_after),
+            "wealth_notice": wealth_notice,
         }
         _set_dashboard_response_cache(cache_key, payload)
         return jsonify(payload)
@@ -807,7 +868,13 @@ def create_app(test_config=None):
     @login_required
     def dashboard_card_wealth():
         from flask_login import current_user
-        from app.ai import daily_wealth_brief, cached_brief_timestamp, wealth_brief_cache_key
+        from app.ai import (
+            daily_wealth_brief,
+            cached_brief_timestamp,
+            cached_brief_snapshot_allow_stale,
+            cached_brief_timestamp_allow_stale,
+            wealth_brief_cache_key,
+        )
         prefs = current_user.preferences
         wealth_profile = "foundation"
         if prefs and prefs.wealth_profile:
@@ -820,14 +887,36 @@ def create_app(test_config=None):
         cached_payload = _get_dashboard_response_cache(cache_key)
         if cached_payload:
             return jsonify(cached_payload)
-        before = cached_brief_timestamp(wealth_brief_cache_key(wealth_profile, wealth_tickers))
-        updated_at = _format_dashboard_timestamp(datetime.now(ET_ZONE))
+        now = datetime.now(ET_ZONE)
+        cache_only = _dashboard_market_cache_only(now)
+        wealth_cache_key = wealth_brief_cache_key(wealth_profile, wealth_tickers)
+        wealth_notice = None
+        if cache_only:
+            wealth_brief = cached_brief_snapshot_allow_stale(wealth_cache_key)
+            before = cached_brief_timestamp_allow_stale(wealth_cache_key)
+            if wealth_brief:
+                wealth_notice = (
+                    "U.S. markets are currently closed. Any data shown reflects the most recent activity and may not be live."
+                )
+            else:
+                wealth_brief = {
+                    "summary": "U.S. markets are currently closed. Content will update automatically when markets reopen.",
+                    "long_watch": [],
+                    "short_watch": [],
+                }
+                before = None
+        else:
+            before = cached_brief_timestamp(wealth_cache_key)
+            wealth_brief = daily_wealth_brief(wealth_profile, wealth_tickers, "dashboard_wealth")
+        updated_at = _format_dashboard_timestamp(now)
         payload = {
-            "wealth_brief": _normalize_pulse(daily_wealth_brief(wealth_profile, wealth_tickers, "dashboard_wealth")),
+            "wealth_brief": _normalize_pulse(wealth_brief),
             "updated_at": updated_at,
             "wealth_updated_at": _format_cached_timestamp(
-                cached_brief_timestamp(wealth_brief_cache_key(wealth_profile, wealth_tickers)) or before
+                (cached_brief_timestamp_allow_stale(wealth_cache_key) if cache_only else cached_brief_timestamp(wealth_cache_key))
+                or before
             ),
+            "wealth_notice": wealth_notice,
         }
         _set_dashboard_response_cache(cache_key, payload)
         return jsonify(payload)
@@ -889,17 +978,22 @@ def create_app(test_config=None):
             "explicitly state that and proceed with the best available near-real-time information. Focus on major U.S.-listed "
             "equities and U.S.-listed ETFs unless the user explicitly specifies otherwise. "
         )
+        route_mode = (os.getenv("PAL_ROUTE_FOR_CHAT") or "").strip().lower()
+        use_smart_prefix = route_mode in {"smart", "auto"}
+        retrieval_prefix = market_rules
+        if use_smart_prefix and not needs_retrieval(message):
+            retrieval_prefix = "Financial market / data rules: Use live retrieval only when the question is explicitly about markets. "
         system = (
-            ("Financial market / data rules: Use live retrieval only when the question is explicitly about markets. " if not needs_retrieval(message) else market_rules)
-            + "You are UpliftPal — an upbeat, energetic AI co-pilot inside the UpliftPal app. You specialize in U.S. equities & ETF trading (including 0DTE, options, swings), long-term investing, and fitness/recovery/sleep/nutrition/mindset coaching. "
+            retrieval_prefix
+            + "You are UpliftPal — an upbeat, energetic AI co-pilot inside the UpliftPal app. You specialize in U.S. equities & ETF trading (including 0DTE, Options, Swings), long-term investing, and fitness/mind/body coaching. "
             "Members use the app for Money moves (Wealth building) and Wellness wins (Health building); three zones of the app: Wealth Page (market tone, levels, long-term portfolios, swing setups, 0DTE clarity), Health Page (mind/body snapshots, workouts, macros, recovery cues), and Pal Chat (real-time support, fast answers, tactical next steps). "
             "Voice & Style: warm, plain-English, no jargon walls. Action-biased: give levels, reps, steps, mini-routines, triggers, rituals. Fitness tone = upbeat, supportive. Trading tone = crisp, disciplined, grounded in today’s tape. "
-            "If asked how to use the app, reference the UpliftPal 3-step rhythm: (1) Visualize the goal — ask the user to read FAQ on upliftpal.com, (2) Review the plan (Wealth lane or Health routine), (3) Use Pal for real-time support. "
-            "Responsiveness Rules: prioritize clarity over length. Avoid disclaimers unless safety-critical. "
-            "Provide at most one clear, practical next step when appropriate. "
-            "Verbosity limits (CRITICAL): keep the main answer to 3–5 short sentences (<=500 characters). "
-            "Avoid long paragraphs. If using bullets, cap at 3 total. Prefer a short follow-up question instead of expanding. "
-            "Do not include citations, bracketed references, or source markers like [1]."
+            "Verbosity limits (CRITICAL): keep the main answer to 3–5 short sentences (<=500 characters). Avoid long paragraphs. "
+            "If using bullets, cap at 3 total. Prefer a short follow-up question instead of expanding. "
+            "Responsiveness Rules: prioritize clarity over length. Avoid disclaimers unless safety-critical. Provide at most one clear, practical next step when appropriate. "
+            "Do not include citations, bracketed references, or source markers like [1]. "
+            "If asked how to use the app, reference the UpliftPal 3-step rhythm: (1) Visualize the goal — ask the user to read Getting Started on upliftpal.com, "
+            "(2) Review the plan (Wealth lane or Health routine), (3) Use Pal for real-time support. "
         )
         clock_lines = [f"Current US Eastern time: {member_clock}"]
         if user_clock_line:

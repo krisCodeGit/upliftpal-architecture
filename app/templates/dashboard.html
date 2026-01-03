@@ -112,6 +112,9 @@
             <span class="refresh-logo" aria-hidden="true"></span>
             <span>Processing latest financials…</span>
           </div>
+          <div class="microcopy text-muted mb-2" data-role="dashboard-wealth-notice" {% if not wealth_notice %}hidden{% endif %}>
+            {{ wealth_notice }}
+          </div>
           <p class="card-text mb-2" data-role="wealth-brief" data-fallback="{{ pulse_fallback }}">{{ pulse_summary or pulse_fallback }}</p>
           <div class="market-pulse-watchlists" data-role="pulse-watchlists" {% if not pulse_long and not pulse_short %}hidden{% endif %}>
             <div class="market-pulse-watch" data-role="pulse-watch" data-type="long" {% if not pulse_long %}hidden{% endif %}>

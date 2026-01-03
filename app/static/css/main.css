@@ -3178,3 +3178,28 @@ body[data-path^="/health/"] .health-shell{
 #pal-chat .btn-icon:active {
   transform: scale(0.95);
 }
+
+/* Institutional disclosures table - alternating column colors + row separation */
+#foundationDisclosures table tbody tr {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+#foundationDisclosures table tbody tr:hover {
+  background-color: rgba(255, 255, 255, 0.03);
+}
+
+#foundationDisclosures table td,
+#foundationDisclosures table th {
+  padding: 0.5rem 0.4rem;
+}
+
+/* Alternating column backgrounds - dark grey/black */
+#foundationDisclosures table td:nth-child(odd),
+#foundationDisclosures table th:nth-child(odd) {
+  background-color: rgba(0, 0, 0, 0.3);
+}
+
+#foundationDisclosures table td:nth-child(even),
+#foundationDisclosures table th:nth-child(even) {
+  background-color: rgba(50, 50, 50, 0.2);
+}

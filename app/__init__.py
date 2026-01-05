@@ -810,6 +810,7 @@ def create_app(test_config=None):
         from app.ai import (
             daily_wealth_brief,
             daily_health_brief,
+            cached_daily_wealth_brief,
             cached_brief_timestamp,
             cached_brief_snapshot_allow_stale,
             cached_brief_timestamp_allow_stale,
@@ -892,6 +893,7 @@ def create_app(test_config=None):
         from flask_login import current_user
         from app.ai import (
             daily_wealth_brief,
+            cached_daily_wealth_brief,
             cached_brief_timestamp,
             cached_brief_snapshot_allow_stale,
             cached_brief_timestamp_allow_stale,

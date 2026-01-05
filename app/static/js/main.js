@@ -1646,8 +1646,22 @@ const initPalChat = () => {
   const textarea = form.querySelector("textarea");
 
   // Debug logging helper - only logs when AI_LOGGING_ENABLED is true
+  // and the message matches a small allowlist of critical events.
   const debugLog = (...args) => {
-    if (window.UPLIFTPAL_CONFIG && window.UPLIFTPAL_CONFIG.AI_LOGGING_ENABLED) {
+    if (!(window.UPLIFTPAL_CONFIG && window.UPLIFTPAL_CONFIG.AI_LOGGING_ENABLED)) {
+      return;
+    }
+    const first = typeof args[0] === "string" ? args[0] : "";
+    const allowlist = [
+      "[Voice Debug] Already speaking",
+      "[Voice Debug] speechGuard prevented duplicate",
+      "[Voice Debug] Speech error",
+      "[Stream Debug] JSON parse error",
+      "[Stream Debug] Payload error",
+      "[Submit Debug] Already submitting",
+    ];
+    const shouldLog = allowlist.some((prefix) => first.startsWith(prefix));
+    if (shouldLog) {
       console.log(...args);
     }
   };

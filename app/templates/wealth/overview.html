@@ -28,7 +28,7 @@
     <div class="section-body">
       <div class="card border-0 shadow-sm">
         <div class="card-body">
-          <p class="eyebrow mb-2 text-muted text-uppercase small">Start here</p>
+          <p class="eyebrow mb-2 text-muted text-uppercase small" style="font-weight: 500; font-size: 0.7rem;">Start here</p>
           <ol class="mb-3">
             <li>Pick 1-3 long-term holdings you understand.</li>
             <li>Set a weekly auto-buy amount you can stick to.</li>
@@ -53,6 +53,14 @@
           {% endif %}
         </p>
         <p class="text-muted small mb-0">Market snapshot + allocation guidance</p>
+        {% if wealth_profile == "foundation" %}
+        <a class="microcopy link-accent text-decoration-underline d-inline-block mt-1" href="#"
+           data-bs-toggle="modal" data-bs-target="#helpModal"
+           data-desk-title="Investments desk — quick start"
+           data-desk-help="1) What it shows: a calm market snapshot, simple allocation guidance, and watchlist context.&#10;2) What you don’t need to do: no money, no trades, no linking accounts.&#10;3) How to read it: scan the headline, then glance at the key themes and examples.&#10;4) How often: check once a day, not all day.&#10;5) How Pal helps: context and clarity, never pressure.">
+          First time investing? Start here →
+        </a>
+        {% endif %}
       </div>
       <div class="d-flex gap-2 align-items-center">
         <button class="btn btn-liquid" type="button"
@@ -179,7 +187,10 @@
   <section class="section-block" id="foundationDisclosures">
     <details class="p-2">
       <summary class="d-flex justify-content-between align-items-center">
-        <span class="microcopy text-muted">Notable institutional &amp; public disclosures</span>
+        <div>
+          <span class="microcopy" style="font-weight: 600;">Who’s Making Big Moves</span>
+          <span class="microcopy text-muted d-block">Notable institutional &amp; public disclosures</span>
+        </div>
         <span class="microcopy text-muted">👆</span>
       </summary>
       <div class="mt-2">
@@ -381,7 +392,7 @@
         <h5 class="modal-title" id="helpModalLabel">Desk Help</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
-      <div class="modal-body text-dark" id="helpModalBody">
+      <div class="modal-body text-dark" id="helpModalBody" style="white-space: pre-line;">
         <!-- Content will be injected by JS -->
       </div>
     </div>

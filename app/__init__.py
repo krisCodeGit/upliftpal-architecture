@@ -692,20 +692,20 @@ def create_app(test_config=None):
                 }
                 wealth_cached_at = None
         else:
-        wealth_snapshot = cached_daily_wealth_brief(wealth_profile, wealth_tickers)
-        wealth_cached_at = cached_brief_timestamp(wealth_cache_key)
-        if wealth_snapshot is not None:
-            normalized_cached = _normalize_pulse(wealth_snapshot)
-            if _summary_mentions_closed(normalized_cached.get("summary") or ""):
-                wealth_snapshot = None
-                wealth_cached_at = None
-            else:
-                wealth_snapshot = normalized_cached
-        if wealth_snapshot is None:
-            from app.ai import daily_wealth_brief
-            wealth_snapshot = daily_wealth_brief(wealth_profile, wealth_tickers)
-            wealth_cached_at = time.time()
-            wealth_snapshot = _normalize_pulse(wealth_snapshot)
+            wealth_snapshot = cached_daily_wealth_brief(wealth_profile, wealth_tickers)
+            wealth_cached_at = cached_brief_timestamp(wealth_cache_key)
+            if wealth_snapshot is not None:
+                normalized_cached = _normalize_pulse(wealth_snapshot)
+                if _summary_mentions_closed(normalized_cached.get("summary") or ""):
+                    wealth_snapshot = None
+                    wealth_cached_at = None
+                else:
+                    wealth_snapshot = normalized_cached
+            if wealth_snapshot is None:
+                from app.ai import daily_wealth_brief
+                wealth_snapshot = daily_wealth_brief(wealth_profile, wealth_tickers)
+                wealth_cached_at = time.time()
+                wealth_snapshot = _normalize_pulse(wealth_snapshot)
         health_snapshot = cached_daily_health_brief(health_goal, fitness_level)
         health_cached_at = cached_brief_timestamp(health_brief_cache_key(health_goal, fitness_level))
         if health_snapshot is None:

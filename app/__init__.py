@@ -835,12 +835,12 @@ def create_app(test_config=None):
         wealth_cache_key = wealth_brief_cache_key(wealth_profile, wealth_tickers)
         wealth_notice = None
         if cache_only:
-        wealth_brief = cached_brief_snapshot_allow_stale(wealth_cache_key)
-        wealth_before = cached_brief_timestamp_allow_stale(wealth_cache_key)
-        if wealth_brief:
-            wealth_notice = (
-                "U.S. markets are currently closed. Any data shown reflects the most recent activity and may not be live."
-            )
+            wealth_brief = cached_brief_snapshot_allow_stale(wealth_cache_key)
+            wealth_before = cached_brief_timestamp_allow_stale(wealth_cache_key)
+            if wealth_brief:
+                wealth_notice = (
+                    "U.S. markets are currently closed. Any data shown reflects the most recent activity and may not be live."
+                )
             else:
                 wealth_brief = {
                     "summary": "U.S. markets are currently closed. Content will update automatically when markets reopen.",
@@ -849,15 +849,15 @@ def create_app(test_config=None):
                 }
                 wealth_before = None
         else:
-        wealth_brief = cached_daily_wealth_brief(wealth_profile, wealth_tickers)
-        wealth_before = cached_brief_timestamp(wealth_cache_key)
-        if wealth_brief is not None:
-            normalized_cached = _normalize_pulse(wealth_brief)
-            if _summary_mentions_closed(normalized_cached.get("summary") or ""):
-                wealth_brief = None
-                wealth_before = None
-            else:
-                wealth_brief = normalized_cached
+            wealth_brief = cached_daily_wealth_brief(wealth_profile, wealth_tickers)
+            wealth_before = cached_brief_timestamp(wealth_cache_key)
+            if wealth_brief is not None:
+                normalized_cached = _normalize_pulse(wealth_brief)
+                if _summary_mentions_closed(normalized_cached.get("summary") or ""):
+                    wealth_brief = None
+                    wealth_before = None
+                else:
+                    wealth_brief = normalized_cached
         with ThreadPoolExecutor(max_workers=2) as executor:
             wealth_future = executor.submit(daily_wealth_brief, wealth_profile, wealth_tickers, "dashboard_cards")
             health_future = executor.submit(daily_health_brief, health_goal, fitness_level, "dashboard_cards")

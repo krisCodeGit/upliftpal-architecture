@@ -3438,6 +3438,16 @@ def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = N
     tickers_value = (tickers or "").strip()
     cache_key = wealth_brief_cache_key(profile, tickers_value)
     market_open = _is_market_open()
+    if _ai_logging_enabled():
+        now_et = datetime.now(ET_ZONE).strftime("%Y-%m-%d %H:%M ET")
+        _ai_log_info(
+            "dashboard wealth market_open=%s now=%s profile=%s tickers=%s source=%s",
+            market_open,
+            now_et,
+            profile,
+            tickers_value or "none",
+            source or "dashboard_wealth",
+        )
 
     def _looks_like_refusal(note: str) -> bool:
         if not note:
@@ -3493,6 +3503,11 @@ def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = N
         normalized_note = _apply_last_open_lists(normalized_note, profile, tickers_value)
         summary = normalized_note.get("summary") or ""
         if market_open and _summary_mentions_closed(summary):
+            if _ai_logging_enabled():
+                _ai_log_info(
+                    "dashboard wealth summary flagged closed (sonar) summary=%r",
+                    summary[:180],
+                )
             normalized_note["summary"] = ""
             summary = ""
         if summary and not _looks_like_refusal(summary):
@@ -3531,6 +3546,11 @@ def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = N
         normalized_safe = _apply_last_open_lists(normalized_safe, profile, tickers_value)
         safe_summary = normalized_safe.get("summary") or ""
         if market_open and _summary_mentions_closed(safe_summary):
+            if _ai_logging_enabled():
+                _ai_log_info(
+                    "dashboard wealth summary flagged closed (sonar_safe_lite) summary=%r",
+                    safe_summary[:180],
+                )
             normalized_safe["summary"] = ""
             safe_summary = ""
         if safe_summary and not _looks_like_refusal(safe_summary):
@@ -3565,6 +3585,11 @@ def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = N
                 req_id,
             )
         if market_open and _summary_mentions_closed(fallback_note.get("summary") or ""):
+            if _ai_logging_enabled():
+                _ai_log_info(
+                    "dashboard wealth summary flagged closed (fallback) summary=%r",
+                    (fallback_note.get("summary") or "")[:180],
+                )
             fallback_note["summary"] = "Markets are open; snapshot updating now."
             return fallback_note, False
         return fallback_note, False

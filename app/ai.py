@@ -10,7 +10,8 @@ import uuid
 from typing import Optional
 import logging
 import time
-from datetime import datetime
+from datetime import date, datetime, timedelta
+from functools import lru_cache
 from io import BytesIO
 from typing import Any, Iterable, List, Optional, Tuple
 from zoneinfo import ZoneInfo
@@ -245,9 +246,64 @@ def _levels_cache_ttl_default() -> int:
 _BRIEF_TTL_DEFAULT = 1800  # 30 minutes
 _LAST_OPEN_TTL = 7 * 24 * 3600  # 7 days
 _AFTER_HOURS_TTL_DEFAULT = 8 * 3600  # 8 hours
+_FIXED_MARKET_HOLIDAYS = {(1, 1), (6, 19), (7, 4), (11, 11), (12, 25)}
+
+
+def _nth_weekday_of_month(year: int, month: int, weekday: int, n: int) -> date:
+    first_day = date(year, month, 1)
+    days_ahead = (weekday - first_day.weekday()) % 7
+    day = 1 + days_ahead + (n - 1) * 7
+    return date(year, month, day)
+
+
+def _last_weekday_of_month(year: int, month: int, weekday: int) -> date:
+    last_day = date(year, month + 1, 1) - timedelta(days=1) if month < 12 else date(year, 12, 31)
+    days_back = (last_day.weekday() - weekday) % 7
+    return last_day - timedelta(days=days_back)
+
+
+def _easter_sunday(year: int) -> date:
+    a = year % 19
+    b = year // 100
+    c = year % 100
+    d = b // 4
+    e = b % 4
+    f = (b + 8) // 25
+    g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i = c // 4
+    k = c % 4
+    l = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l) // 451
+    month = (h + l - 7 * m + 114) // 31
+    day = ((h + l - 7 * m + 114) % 31) + 1
+    return date(year, month, day)
+
+
+@lru_cache(maxsize=32)
+def _market_holidays_for_year(year: int) -> set[date]:
+    holidays = set()
+    for month, day in _FIXED_MARKET_HOLIDAYS:
+        base = date(year, month, day)
+        holidays.add(base)
+        if base.weekday() == 5:  # Saturday observed Friday
+            holidays.add(base - timedelta(days=1))
+        elif base.weekday() == 6:  # Sunday observed Monday
+            holidays.add(base + timedelta(days=1))
+    holidays.add(_nth_weekday_of_month(year, 1, 0, 3))  # MLK Day (3rd Monday Jan)
+    holidays.add(_nth_weekday_of_month(year, 2, 0, 3))  # Presidents' Day (3rd Monday Feb)
+    holidays.add(_last_weekday_of_month(year, 5, 0))    # Memorial Day (last Monday May)
+    holidays.add(_nth_weekday_of_month(year, 9, 0, 1))  # Labor Day (1st Monday Sep)
+    holidays.add(_nth_weekday_of_month(year, 11, 3, 4)) # Thanksgiving (4th Thursday Nov)
+    holidays.add(_easter_sunday(year) - timedelta(days=2))  # Good Friday
+    return holidays
 
 def _after_hours_cache_enabled() -> bool:
     return _env_flag("AFTER_US_MKT_EXTENDED_HRS_CACHE")
+
+
+def _is_market_holiday(day: date) -> bool:
+    return day in _market_holidays_for_year(day.year)
 
 
 def _is_after_hours_window(now: Optional[datetime] = None) -> bool:
@@ -265,6 +321,8 @@ def _is_market_open(now: Optional[datetime] = None) -> bool:
     current = now or datetime.now(ET_ZONE)
     is_weekday = current.weekday() < 5
     if not is_weekday:
+        return False
+    if _is_market_holiday(current.date()):
         return False
     return (
         (current.hour > 9 or (current.hour == 9 and current.minute >= 30))
@@ -336,6 +394,11 @@ def _perplexity_market_context(
     as_of = datetime.now(ET_ZONE)
     schema = '{"pulse":"Two one-line sentences: lead + closing.","topLong":["TICKER: catalyst"],"topShort":["TICKER: catalyst"]}'
     system_prompt = (
+        "Financial market / data rules (CRITICAL): "
+        "Whenever you provide any data related to finance or financial markets — including tickers (e.g., \"NVDA\"), "
+        "prices, trends, levels, volume, after-hours moves, trade context, or market status — you MUST retrieve the "
+        "freshest real-time data available (or the closest-to-real-time data). "
+        "Include extended-hours data (pre-market or after-hours) when outside the regular trading session. "
         "You are a real-time U.S. equities desk analyst producing intraday market color for active traders. "
         "Blend verified live headlines, macro prints, sector/ETF flows, and S&P 500 / Nasdaq leadership. "
         "Prioritize what matters right now—pre-market, open, mid-session rotations, or close-drive flows depending on the timestamp. "
@@ -934,6 +997,7 @@ def _coerce_float(value) -> float | None:
 
 def options_scout(count: int = 3, force: bool = False) -> dict:
     used_fallback = False
+    force_fallback = False
     def _coerce_candidates(value):
         if isinstance(value, list):
             return value
@@ -983,7 +1047,8 @@ def options_scout(count: int = 3, force: bool = False) -> dict:
     if not isinstance(payload, dict):
         if _ai_logging_enabled():
             _ai_log_info("options scout invalid payload type=%s", type(payload).__name__)
-        return {"as_of_et": now_label, "tier": "A_PLUS", "candidates": [], "used_fallback": False}
+        payload = {"as_of_et": now_label, "tier": "A_PLUS"}
+        force_fallback = True
     if _ai_logging_enabled():
         _ai_log_info(
             "options scout payload keys=%s candidates_type=%s",
@@ -1042,7 +1107,9 @@ def options_scout(count: int = 3, force: bool = False) -> dict:
             "options scout empty candidates as_of=%s",
             (payload.get("as_of_et") or now_label).strip() or now_label,
         )
-    if not candidates:
+    if not candidates or force_fallback:
+        if _ai_logging_enabled() and force_fallback:
+            _ai_log_info("options scout forcing fallback due to invalid payload")
         fallback_prompt = (
             "A+ filter returned zero candidates.\n\n"
             "Task: Return 1–3 NEXT BEST 0DTE tickers RIGHT NOW that are still realistic to trade.\n\n"
@@ -1083,7 +1150,11 @@ def options_scout(count: int = 3, force: bool = False) -> dict:
             source="options_desk_scout_fallback",
             temperature=DESK_CONFIGS["options"]["temperature"],
         )
-        if isinstance(payload, dict):
+        raw_candidates = []
+        fallback_payload = payload if isinstance(payload, dict) else {}
+        if isinstance(payload, list):
+            raw_candidates = payload
+        elif isinstance(payload, dict):
             if _ai_logging_enabled():
                 _ai_log_info(
                     "options scout fallback payload keys=%s candidates_type=%s",
@@ -1093,44 +1164,46 @@ def options_scout(count: int = 3, force: bool = False) -> dict:
             raw_candidates = _coerce_candidates(payload.get("candidates"))
             if not raw_candidates:
                 raw_candidates = _coerce_candidates(payload)
-            if not isinstance(raw_candidates, list):
-                raw_candidates = []
-            candidates = []
-            fallback_rejects = {"not_dict": 0, "bad_ticker": 0, "bad_bias": 0}
-            for item in raw_candidates:
-                if not isinstance(item, dict):
-                    fallback_rejects["not_dict"] += 1
-                    continue
-                ticker = _sanitize_options_ticker(item.get("ticker"))
-                bias = (item.get("bias") or "").upper().strip()
-                if not ticker or bias not in {"CALL", "PUT"}:
-                    if not ticker:
-                        fallback_rejects["bad_ticker"] += 1
-                    else:
-                        fallback_rejects["bad_bias"] += 1
-                    continue
-                confidence = _coerce_float(item.get("confidence"))
-                if confidence is not None and not (0.55 <= confidence <= 0.8):
-                    confidence = None
-                candidates.append(
-                    {
-                        "ticker": ticker,
-                        "bias": bias,
-                        "why_now": _strip_citations(item.get("why_now") or ""),
-                        "liquidity_note": _strip_citations(item.get("liquidity_note") or ""),
-                        "invalidation": _strip_citations(item.get("invalidation") or ""),
-                        "confidence": confidence,
-                    }
-                )
-                if len(candidates) >= count:
-                    break
-            if _ai_logging_enabled():
-                _ai_log_info(
-                    "options scout fallback parsed raw=%s kept=%s rejects=%s",
-                    len(raw_candidates),
-                    len(candidates),
-                    fallback_rejects,
-                )
+        if not isinstance(raw_candidates, list):
+            raw_candidates = []
+        candidates = []
+        fallback_rejects = {"not_dict": 0, "bad_ticker": 0, "bad_bias": 0}
+        for item in raw_candidates:
+            if not isinstance(item, dict):
+                fallback_rejects["not_dict"] += 1
+                continue
+            ticker = _sanitize_options_ticker(item.get("ticker"))
+            bias = (item.get("bias") or "").upper().strip()
+            if not ticker or bias not in {"CALL", "PUT"}:
+                if not ticker:
+                    fallback_rejects["bad_ticker"] += 1
+                else:
+                    fallback_rejects["bad_bias"] += 1
+                continue
+            confidence = _coerce_float(item.get("confidence"))
+            if confidence is not None and not (0.55 <= confidence <= 0.8):
+                confidence = None
+            candidates.append(
+                {
+                    "ticker": ticker,
+                    "bias": bias,
+                    "why_now": _strip_citations(item.get("why_now") or ""),
+                    "liquidity_note": _strip_citations(item.get("liquidity_note") or ""),
+                    "invalidation": _strip_citations(item.get("invalidation") or ""),
+                    "confidence": confidence,
+                }
+            )
+            if len(candidates) >= count:
+                break
+        if _ai_logging_enabled():
+            _ai_log_info(
+                "options scout fallback parsed raw=%s kept=%s rejects=%s",
+                len(raw_candidates),
+                len(candidates),
+                fallback_rejects,
+            )
+        if isinstance(fallback_payload, dict):
+            payload = fallback_payload
         used_fallback = True
         if _ai_logging_enabled():
             _ai_log_info("options scout fallback candidates=%s", len(candidates))
@@ -1167,16 +1240,35 @@ def options_levels(tickers: list[str], force: bool = False) -> list[dict]:
         "- ph, pl, r1, s1, vwap must be within ±15% of price (sanity bound).\n"
         "Return JSON only."
     )
-    payload = _perplexity_json_call(
-        _OPTIONS_DESK_SYSTEM_PROMPT,
-        user_prompt,
-        source="options_desk_levels",
-        temperature=0.2,
-    )
-    if not isinstance(payload, list):
+    try:
+        payload = _perplexity_json_call(
+            _OPTIONS_DESK_SYSTEM_PROMPT,
+            user_prompt,
+            source="options_desk_levels",
+            temperature=0.2,
+        )
+    except Exception as exc:
         if _ai_logging_enabled():
-            _ai_log_info("options levels invalid payload type=%s", type(payload).__name__)
-        return []
+            _ai_log_info("options levels first attempt failed; retrying error=%s", exc)
+        time.sleep(0.4)
+        try:
+            payload = _perplexity_json_call(
+                _OPTIONS_DESK_SYSTEM_PROMPT,
+                user_prompt,
+                source="options_desk_levels_retry",
+                temperature=0.2,
+            )
+        except Exception as retry_exc:
+            if _ai_logging_enabled():
+                _ai_log_info("options levels retry failed error=%s", retry_exc)
+            return []
+    if not isinstance(payload, list):
+        if isinstance(payload, dict) and payload.get("ticker"):
+            payload = [payload]
+        else:
+            if _ai_logging_enabled():
+                _ai_log_info("options levels invalid payload type=%s", type(payload).__name__)
+            return []
     levels = []
     now_label = _options_as_of_et()
     rejected = 0
@@ -1286,7 +1378,8 @@ def options_plans(candidates: dict, levels: list[dict], force: bool = False) -> 
         "Rules:\n"
         "- Never claim you observed L2, candle wicks, MACD cross, or EMA unless it’s explicitly in the provided data. "
         "Put those into checklist items instead.\n"
-        "- Keep it concise but executable."
+        "- Keep it concise but executable.\n"
+        "- Return a JSON array only. Do not include commentary or code fences."
     )
     payload = _perplexity_json_call(
         _OPTIONS_DESK_SYSTEM_PROMPT,
@@ -1820,50 +1913,83 @@ def swings_watchlist_updates(watchlist: list[str]) -> dict:
         source="swings_desk_watchlist_updates",
         temperature=0.2,
     )
+    def _filter_updates(raw_payload: dict) -> tuple[list[dict], dict, str]:
+        if "updates" not in raw_payload:
+            if all(key in raw_payload for key in ("ticker", "bias", "key_level", "note")):
+                raw_payload = {
+                    "as_of_et": raw_payload.get("as_of_et") or _options_as_of_et(),
+                    "updates": [raw_payload],
+                }
+        updates = raw_payload.get("updates") if isinstance(raw_payload.get("updates"), list) else []
+        if _ai_logging_enabled():
+            _ai_log_info(
+                "swings watchlist raw counts updates=%s keys=%s",
+                len(updates),
+                sorted(raw_payload.keys()),
+            )
+        used_watchlist = {t for t in clean}
+        filtered = []
+        rejects = {"not_dict": 0, "bad_ticker": 0, "bad_bias": 0, "not_in_watchlist": 0}
+        for item in updates:
+            if not isinstance(item, dict):
+                rejects["not_dict"] += 1
+                continue
+            ticker = _sanitize_options_ticker(item.get("ticker"))
+            bias = (item.get("bias") or "").upper().strip()
+            if not ticker or bias not in {"BULLISH", "BEARISH", "NEUTRAL"}:
+                if not ticker:
+                    rejects["bad_ticker"] += 1
+                else:
+                    rejects["bad_bias"] += 1
+                continue
+            if ticker not in used_watchlist:
+                rejects["not_in_watchlist"] += 1
+                continue
+            filtered.append(
+                {
+                    "ticker": ticker,
+                    "bias": bias,
+                    "key_level": _strip_citations(item.get("key_level") or ""),
+                    "note": _strip_citations(item.get("note") or ""),
+                    "confidence": _coerce_confidence(item.get("confidence")),
+                }
+            )
+        return filtered, rejects, (raw_payload.get("as_of_et") or _options_as_of_et()).strip()
+
+    if isinstance(payload, list):
+        payload = {"as_of_et": _options_as_of_et(), "updates": payload}
     if not isinstance(payload, dict):
         if _ai_logging_enabled():
             _ai_log_info("swings watchlist payload invalid type=%s", type(payload).__name__)
-        return {"as_of_et": _options_as_of_et(), "updates": []}
-    if "updates" not in payload:
-        if all(key in payload for key in ("ticker", "bias", "key_level", "note")):
-            payload = {
-                "as_of_et": payload.get("as_of_et") or _options_as_of_et(),
-                "updates": [payload],
-            }
-    updates = payload.get("updates") if isinstance(payload.get("updates"), list) else []
-    if _ai_logging_enabled():
-        _ai_log_info(
-            "swings watchlist raw counts updates=%s keys=%s",
-            len(updates),
-            sorted(payload.keys()),
+        payload = {}
+
+    filtered_updates, update_rejects, as_of_et = _filter_updates(payload)
+
+    if not filtered_updates and clean:
+        repair_user = (
+            "Return JSON only with one update per ticker in the watchlist. "
+            "No commentary, no prose, no markdown. "
+            "Watchlist: "
+            f"{tickers_str}\n\n"
+            "Return JSON only:\n"
+            "{\n"
+            '  "as_of_et": "YYYY-MM-DD HH:MM ET",\n'
+            '  "updates": [\n'
+            '    {"ticker":"AAPL","bias":"BULLISH","key_level":"195 support","note":"Holding above rising support.","confidence":0.62}\n'
+            "  ]\n"
+            "}"
         )
-    used_watchlist = {t for t in clean}
-    filtered_updates = []
-    update_rejects = {"not_dict": 0, "bad_ticker": 0, "bad_bias": 0, "not_in_watchlist": 0}
-    for item in updates:
-        if not isinstance(item, dict):
-            update_rejects["not_dict"] += 1
-            continue
-        ticker = _sanitize_options_ticker(item.get("ticker"))
-        bias = (item.get("bias") or "").upper().strip()
-        if not ticker or bias not in {"BULLISH", "BEARISH", "NEUTRAL"}:
-            if not ticker:
-                update_rejects["bad_ticker"] += 1
-            else:
-                update_rejects["bad_bias"] += 1
-            continue
-        if ticker not in used_watchlist:
-            update_rejects["not_in_watchlist"] += 1
-            continue
-        filtered_updates.append(
-            {
-                "ticker": ticker,
-                "bias": bias,
-                "key_level": _strip_citations(item.get("key_level") or ""),
-                "note": _strip_citations(item.get("note") or ""),
-                "confidence": _coerce_confidence(item.get("confidence")),
-            }
+        repair_payload = _perplexity_json_call(
+            _SWINGS_DESK_SYSTEM_PROMPT,
+            repair_user,
+            source="swings_desk_watchlist_updates_repair",
+            temperature=0.2,
         )
+        if isinstance(repair_payload, list):
+            repair_payload = {"as_of_et": _options_as_of_et(), "updates": repair_payload}
+        if isinstance(repair_payload, dict):
+            filtered_updates, update_rejects, as_of_et = _filter_updates(repair_payload)
+
     if _ai_logging_enabled():
         _ai_log_info(
             "swings watchlist filtered updates=%s update_rejects=%s",
@@ -1871,7 +1997,7 @@ def swings_watchlist_updates(watchlist: list[str]) -> dict:
             update_rejects,
         )
     return {
-        "as_of_et": (payload.get("as_of_et") or _options_as_of_et()).strip(),
+        "as_of_et": as_of_et,
         "updates": filtered_updates,
     }
 
@@ -1911,6 +2037,8 @@ def swings_ai_suggestions(exclude: list[str] | None = None) -> dict:
         source="swings_desk_ai_suggestions",
         temperature=0.2,
     )
+    if isinstance(payload, list):
+        payload = {"as_of_et": _options_as_of_et(), "items": payload}
     if not isinstance(payload, dict):
         if _ai_logging_enabled():
             _ai_log_info("swings suggestions payload invalid type=%s", type(payload).__name__)
@@ -2015,6 +2143,8 @@ def swings_desk_snapshot(force: bool = False, watchlist: list[str] | None = None
             "swings ai suggestions=%s",
             len(suggestions.get("items") or []),
         )
+    if _ai_logging_enabled() and not (watchlist_updates.get("updates") or []) and not (suggestions.get("items") or []):
+        _ai_log_info("swings desk empty response watchlist_updates=0 suggestions=0")
     as_of = suggestions.get("as_of_et") or watchlist_updates.get("as_of_et") or _options_as_of_et()
     payload = {
         "as_of_et": as_of,
@@ -2211,7 +2341,9 @@ def investments_desk_snapshot(
             temperature=DESK_CONFIGS["long"]["temperature"],
             skip_repair_if_keys={"ticker", "action", "reason", "risk_note", "confidence"},
         )
-        if isinstance(repair_payload, dict):
+        if isinstance(repair_payload, list):
+            holdings_updates = repair_payload
+        elif isinstance(repair_payload, dict):
             if not as_of_et:
                 as_of_et = repair_payload.get("as_of_et")
             if isinstance(repair_payload.get("holdings_updates"), list):
@@ -2224,6 +2356,135 @@ def investments_desk_snapshot(
                 holdings_updates = [repair_payload]
         if isinstance(sections.get("holdings"), dict):
             sections["holdings"]["items"] = holdings_updates
+
+    if holdings_clean and (len(holdings_updates) < len(holdings_clean)):
+        repair_attempted = True
+        force_user = (
+            f"Return one holdings update per ticker. Holdings are: {holdings_str}.\n\n"
+            "Do NOT return an empty list. Return JSON ONLY with:\n"
+            "{\n"
+            '  "as_of_et": "YYYY-MM-DD",\n'
+            '  "holdings_updates": [\n'
+            "    {\n"
+            '      "ticker": "AAPL",\n'
+            '      "action": "HOLD" | "ADD_SLOWLY" | "TRIM" | "REBALANCE" | "WATCH",\n'
+            '      "reason": "1–2 sentences",\n'
+            '      "risk_note": "1 short sentence",\n'
+            '      "confidence": 0.64\n'
+            "    }\n"
+            "  ]\n"
+            "}"
+        )
+        force_payload = _perplexity_json_call(
+            _INVESTMENTS_DESK_SYSTEM_PROMPT,
+            force_user,
+            source="investments_desk_holdings_force",
+            temperature=DESK_CONFIGS["long"]["temperature"],
+            skip_repair_if_keys={"ticker", "action", "reason", "risk_note", "confidence"},
+        )
+        if isinstance(force_payload, list):
+            holdings_updates = force_payload
+        elif isinstance(force_payload, dict):
+            if not as_of_et:
+                as_of_et = force_payload.get("as_of_et")
+            if isinstance(force_payload.get("holdings_updates"), list):
+                holdings_updates = force_payload.get("holdings_updates") or []
+            elif isinstance(force_payload.get("items"), list):
+                holdings_updates = force_payload.get("items") or []
+            elif isinstance(force_payload.get("holdings"), dict) and isinstance(force_payload.get("holdings", {}).get("items"), list):
+                holdings_updates = force_payload.get("holdings", {}).get("items") or []
+            elif force_payload.get("ticker"):
+                holdings_updates = [force_payload]
+        if isinstance(sections.get("holdings"), dict):
+            sections["holdings"]["items"] = holdings_updates
+
+    if holdings_clean and (len(holdings_updates) < len(holdings_clean)):
+        repair_attempted = True
+        strict_user = (
+            f"Return EXACTLY one update per ticker. Holdings are: {holdings_str}.\n\n"
+            "Return JSON ONLY with:\n"
+            "{\n"
+            '  "as_of_et": "YYYY-MM-DD",\n'
+            '  "holdings_updates": [\n'
+            "    {\n"
+            '      "ticker": "AAPL",\n'
+            '      "action": "HOLD" | "ADD_SLOWLY" | "TRIM" | "REBALANCE" | "WATCH",\n'
+            '      "reason": "1–2 sentences",\n'
+            '      "risk_note": "1 short sentence",\n'
+            '      "confidence": 0.64\n'
+            "    }\n"
+            "  ]\n"
+            "}"
+        )
+        strict_payload = _perplexity_json_call(
+            _INVESTMENTS_DESK_SYSTEM_PROMPT,
+            strict_user,
+            source="investments_desk_holdings_force_strict",
+            temperature=DESK_CONFIGS["long"]["temperature"],
+            skip_repair_if_keys={"ticker", "action", "reason", "risk_note", "confidence"},
+        )
+        if isinstance(strict_payload, list):
+            holdings_updates = strict_payload
+        elif isinstance(strict_payload, dict):
+            if not as_of_et:
+                as_of_et = strict_payload.get("as_of_et")
+            if isinstance(strict_payload.get("holdings_updates"), list):
+                holdings_updates = strict_payload.get("holdings_updates") or []
+            elif isinstance(strict_payload.get("items"), list):
+                holdings_updates = strict_payload.get("items") or []
+            elif isinstance(strict_payload.get("holdings"), dict) and isinstance(strict_payload.get("holdings", {}).get("items"), list):
+                holdings_updates = strict_payload.get("holdings", {}).get("items") or []
+            elif strict_payload.get("ticker"):
+                holdings_updates = [strict_payload]
+        if isinstance(sections.get("holdings"), dict):
+            sections["holdings"]["items"] = holdings_updates
+
+    allocation_missing = False
+    if not allocation_section:
+        allocation_missing = True
+    else:
+        biases = allocation_section.get("biases")
+        if not biases and isinstance(allocation_section.get("allocation"), list):
+            biases = allocation_section.get("allocation")
+        if not biases and not allocation_section.get("rationale"):
+            allocation_missing = True
+
+    if allocation_missing:
+        repair_attempted = True
+        allocation_user = (
+            "Return JSON ONLY with:\n"
+            "{\n"
+            '  "as_of_et": "YYYY-MM-DD",\n'
+            '  "allocation": {\n'
+            '    "biases": [\n'
+            '      {"asset":"US Equities","bias":"Neutral"},\n'
+            '      {"asset":"International","bias":"Neutral"},\n'
+            '      {"asset":"Bonds","bias":"Neutral"},\n'
+            '      {"asset":"Cash","bias":"Neutral"}\n'
+            "    ],\n"
+            '    "rationale": "1–2 sentences"\n'
+            "  }\n"
+            "}"
+        )
+        allocation_payload = _perplexity_json_call(
+            _INVESTMENTS_DESK_SYSTEM_PROMPT,
+            allocation_user,
+            source="investments_desk_allocation_repair",
+            temperature=DESK_CONFIGS["long"]["temperature"],
+            skip_repair_if_keys={"biases", "allocation", "rationale", "asset", "bias"},
+        )
+        if isinstance(allocation_payload, dict):
+            if not as_of_et:
+                as_of_et = allocation_payload.get("as_of_et") or as_of_et
+            if isinstance(allocation_payload.get("allocation"), dict):
+                allocation_section = allocation_payload.get("allocation") or {}
+            elif isinstance(allocation_payload.get("biases"), list):
+                allocation_section = {
+                    "biases": allocation_payload.get("biases") or [],
+                    "rationale": allocation_payload.get("rationale") or "",
+                }
+        if isinstance(sections.get("allocation"), dict):
+            sections["allocation"] = allocation_section
 
     if _ai_logging_enabled():
         _ai_log_info(
@@ -2241,6 +2502,8 @@ def investments_desk_snapshot(
             type(sections.get("holdings")).__name__,
             type(sections.get("allocation")).__name__,
         )
+        if holdings_clean and not holdings_updates:
+            _ai_log_info("investments fallback empty holdings updates after repair holdings=%s", holdings_str)
 
     market_snapshot = sections.get("market_snapshot") if isinstance(sections.get("market_snapshot"), dict) else {}
     holdings_section = sections.get("holdings") if isinstance(sections.get("holdings"), dict) else {}
@@ -2255,6 +2518,12 @@ def investments_desk_snapshot(
     if not macro_bullets and isinstance(market_snapshot.get("macro_drivers"), list):
         macro_bullets = market_snapshot.get("macro_drivers") or []
     macro_bullets = [_strip_citations(item) for item in macro_bullets if isinstance(item, str) and item.strip()]
+    if _ai_logging_enabled() and not market_snapshot and not allocation_section and not holdings_updates:
+        _ai_log_info(
+            "investments fallback empty sections raw_top_keys=%s holdings_input_count=%s",
+            raw_top_keys,
+            holdings_input_count,
+        )
     if _ai_logging_enabled():
         _ai_log_info(
             "investments market_snapshot keys=%s macro_bullets=%s",
@@ -2994,13 +3263,7 @@ def _normalize_market_pulse(payload) -> dict:
     """Ensure dashboard pulse payload always has summary + lists."""
     summary = ""
     now_et = datetime.now(ET_ZONE)
-    is_weekday = now_et.weekday() < 5
-    is_regular_hours = (
-        is_weekday
-        and (now_et.hour > 9 or (now_et.hour == 9 and now_et.minute >= 30))
-        and (now_et.hour < 16 or (now_et.hour == 16 and now_et.minute == 0))
-    )
-    is_market_closed = not is_regular_hours
+    is_market_closed = not _is_market_open(now_et)
     if isinstance(payload, str):
         raw = _clean_json_text(payload).strip()
         if raw.startswith("{") or raw.startswith("["):

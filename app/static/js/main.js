@@ -2470,6 +2470,7 @@ const hydrateDashboardCards = () => {
 
   const splitSummary = (text) => {
     let raw = (text || "").trim().replace(/^"+|"+$/g, "");
+    raw = raw.replace(/^\s*"?pulse"?\s*:\s*/i, "");
     if (raw.startsWith("{") || raw.startsWith("[")) {
       try {
         const parsed = JSON.parse(raw);
@@ -2528,7 +2529,10 @@ const hydrateDashboardCards = () => {
     const summary = (payload && payload.summary) || "";
     const trimmedSummary = summary.trim();
     const minReadyLength = 48;
-    const isJsonish = trimmedSummary.startsWith("{") || trimmedSummary.startsWith("[");
+    const isJsonish =
+      trimmedSummary.startsWith("{") ||
+      trimmedSummary.startsWith("[") ||
+      /^"?pulse"?\s*:/i.test(trimmedSummary);
     const isProcessing = isJsonish || trimmedSummary.length < minReadyLength;
     const { lead, closing } = splitSummary(summary);
     if (pulseProcessingEl) {

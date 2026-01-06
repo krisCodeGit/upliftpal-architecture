@@ -617,7 +617,7 @@ def create_app(test_config=None):
         lowered = (summary or "").lower()
         if "closed" not in lowered:
             return False
-        return "market" in lowered or "markets" in lowered or "holiday" in lowered
+        return "market" in lowered or "markets" in lowered
 
     @app.route("/")
     def index():
@@ -695,12 +695,7 @@ def create_app(test_config=None):
             wealth_snapshot = cached_daily_wealth_brief(wealth_profile, wealth_tickers)
             wealth_cached_at = cached_brief_timestamp(wealth_cache_key)
             if wealth_snapshot is not None:
-                normalized_cached = _normalize_pulse(wealth_snapshot)
-                if _summary_mentions_closed(normalized_cached.get("summary") or ""):
-                    wealth_snapshot = None
-                    wealth_cached_at = None
-                else:
-                    wealth_snapshot = normalized_cached
+                wealth_snapshot = _normalize_pulse(wealth_snapshot)
             if wealth_snapshot is None:
                 from app.ai import daily_wealth_brief
                 wealth_snapshot = daily_wealth_brief(wealth_profile, wealth_tickers)
@@ -853,12 +848,7 @@ def create_app(test_config=None):
             wealth_brief = cached_daily_wealth_brief(wealth_profile, wealth_tickers)
             wealth_before = cached_brief_timestamp(wealth_cache_key)
             if wealth_brief is not None:
-                normalized_cached = _normalize_pulse(wealth_brief)
-                if _summary_mentions_closed(normalized_cached.get("summary") or ""):
-                    wealth_brief = None
-                    wealth_before = None
-                else:
-                    wealth_brief = normalized_cached
+                wealth_brief = _normalize_pulse(wealth_brief)
         with ThreadPoolExecutor(max_workers=2) as executor:
             wealth_future = executor.submit(daily_wealth_brief, wealth_profile, wealth_tickers, "dashboard_cards")
             health_future = executor.submit(daily_health_brief, health_goal, fitness_level, "dashboard_cards")
@@ -933,12 +923,7 @@ def create_app(test_config=None):
             wealth_brief = cached_daily_wealth_brief(wealth_profile, wealth_tickers)
             before = cached_brief_timestamp(wealth_cache_key)
             if wealth_brief is not None:
-                normalized_cached = _normalize_pulse(wealth_brief)
-                if _summary_mentions_closed(normalized_cached.get("summary") or ""):
-                    wealth_brief = None
-                    before = None
-                else:
-                    wealth_brief = normalized_cached
+                wealth_brief = _normalize_pulse(wealth_brief)
             if wealth_brief is None:
                 wealth_brief = daily_wealth_brief(wealth_profile, wealth_tickers, "dashboard_wealth")
         updated_at = _format_dashboard_timestamp(now)

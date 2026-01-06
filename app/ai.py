@@ -275,7 +275,7 @@ def _summary_mentions_closed(summary: str) -> bool:
     lowered = (summary or "").lower()
     if "closed" not in lowered:
         return False
-    return "market" in lowered or "markets" in lowered or "holiday" in lowered
+    return "market" in lowered or "markets" in lowered
 
 def _desk_cache_ttl(env_key: str, default_ttl: int) -> int:
     base = _env_int(env_key, default_ttl)
@@ -2993,6 +2993,14 @@ def _pulse_watch_list(blocks) -> list[dict[str, str]]:
 def _normalize_market_pulse(payload) -> dict:
     """Ensure dashboard pulse payload always has summary + lists."""
     summary = ""
+    now_et = datetime.now(ET_ZONE)
+    is_weekday = now_et.weekday() < 5
+    is_regular_hours = (
+        is_weekday
+        and (now_et.hour > 9 or (now_et.hour == 9 and now_et.minute >= 30))
+        and (now_et.hour < 16 or (now_et.hour == 16 and now_et.minute == 0))
+    )
+    is_market_closed = not is_regular_hours
     if isinstance(payload, str):
         raw = _clean_json_text(payload).strip()
         if raw.startswith("{") or raw.startswith("["):
@@ -3028,6 +3036,12 @@ def _normalize_market_pulse(payload) -> dict:
         summary = re.sub(r"\[\d+\]", "", summary).strip()
         summary = re.sub(r"\b(sonar|perplexity|openai)\b", "", summary, flags=re.IGNORECASE).strip()
         summary = re.sub(r"\s{2,}", " ", summary).strip()
+        if _summary_mentions_closed(summary):
+            sentences = re.split(r"(?<=[.!?])\s+", summary)
+            cleaned = " ".join([s for s in sentences if not _summary_mentions_closed(s)]).strip()
+            summary = cleaned
+    if not summary and is_market_closed:
+        summary = "Markets are closed. Snapshot reflects the most recent session."
     for watch_list in (long_watch, short_watch):
         for item in watch_list:
             if not isinstance(item, dict):

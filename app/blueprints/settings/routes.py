@@ -127,7 +127,7 @@ def _dashboard_activity_snapshot(limit: int = 20) -> tuple[list[dict], dict, lis
     users = store.get("users", {}) if isinstance(store, dict) else {}
     now = time.time()
     active_cutoff = now - 300
-    recent_cutoff = now - 86400
+    recent_cutoff = 0
 
     def _format_age(seconds: float) -> str:
         if seconds < 60:

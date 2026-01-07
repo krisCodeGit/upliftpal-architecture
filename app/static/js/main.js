@@ -2528,7 +2528,7 @@ const hydrateDashboardCards = () => {
     const notice = (payload && (payload.notice || payload.wealth_notice)) || "";
     const summary = (payload && payload.summary) || "";
     const trimmedSummary = summary.trim();
-    const minReadyLength = 48;
+    const minReadyLength = 12;
     const isJsonish =
       trimmedSummary.startsWith("{") ||
       trimmedSummary.startsWith("[") ||

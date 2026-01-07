@@ -2379,6 +2379,9 @@ const hydrateDashboardCards = () => {
   const wealthCloseEl = document.querySelector("[data-role='wealth-brief-close']");
   const pulseProcessingEl = document.querySelector("[data-role='pulse-processing']");
   const wealthNoticeEl = document.querySelector("[data-role='dashboard-wealth-notice']");
+  const pulseProcessingTextEl = document.querySelector("[data-role='pulse-processing-text']");
+  const pulseRefreshBtn = document.querySelector("[data-role='dashboard-wealth-refresh']");
+  const pulseRefreshLabel = document.querySelector("[data-role='dashboard-wealth-refresh-label']");
   const pulseListsWrap = document.querySelector("[data-role='pulse-watchlists']");
   const longListEl = document.querySelector("[data-role='pulse-list'][data-type='long']");
   const shortListEl = document.querySelector("[data-role='pulse-list'][data-type='short']");
@@ -2523,8 +2526,11 @@ const hydrateDashboardCards = () => {
     };
   };
 
+  let processingOverride = null;
+  let lastWealthPayload = null;
   const renderMarketPulse = (payload, updatedAt) => {
     if (!wealthSummaryEl && !wealthHeadlineEl) return;
+    lastWealthPayload = payload || lastWealthPayload;
     const notice = (payload && (payload.notice || payload.wealth_notice)) || "";
     const summary = (payload && payload.summary) || "";
     const trimmedSummary = summary.trim();
@@ -2534,9 +2540,14 @@ const hydrateDashboardCards = () => {
       trimmedSummary.startsWith("[") ||
       /^"?pulse"?\s*:/i.test(trimmedSummary);
     const isProcessing = isJsonish || trimmedSummary.length < minReadyLength;
+    const processingText = processingOverride || "Processing latest financials…";
+    const showProcessing = Boolean(processingOverride) || isProcessing;
     const { lead, closing } = splitSummary(summary);
     if (pulseProcessingEl) {
-      pulseProcessingEl.hidden = !isProcessing;
+      pulseProcessingEl.hidden = !showProcessing;
+    }
+    if (pulseProcessingTextEl) {
+      pulseProcessingTextEl.textContent = processingText;
     }
     if (pulseScrollEl) {
       pulseScrollEl.classList.toggle("is-processing", isProcessing);
@@ -2726,6 +2737,39 @@ const hydrateDashboardCards = () => {
       renderHealthBrief(data.health_brief || null, data.health_updated_at || data.updated_at);
     }
   };
+
+  if (pulseRefreshBtn) {
+    pulseRefreshBtn.addEventListener("click", async () => {
+      if (pulseRefreshBtn.classList.contains("is-loading")) return;
+      processingOverride = "Processing latest financials…";
+      pulseRefreshBtn.classList.add("is-loading");
+      pulseRefreshBtn.disabled = true;
+      if (pulseRefreshLabel) {
+        pulseRefreshLabel.textContent = "Refreshing...";
+      }
+      if (lastWealthPayload) {
+        renderMarketPulse(lastWealthPayload);
+      }
+      try {
+        const data = await fetchJSON("/dashboard/cards/wealth");
+        processingOverride = null;
+        renderMarketPulse(data.wealth_brief || null, data.wealth_updated_at || data.updated_at);
+        const cacheKey = `dashboard:${userKey}:wealth`;
+        writeDashboardCache(cacheKey, data);
+      } catch (error) {
+        processingOverride = "Market data is temporarily delayed. Pal will update shortly.";
+        if (lastWealthPayload) {
+          renderMarketPulse(lastWealthPayload);
+        }
+      } finally {
+        pulseRefreshBtn.classList.remove("is-loading");
+        pulseRefreshBtn.disabled = false;
+        if (pulseRefreshLabel) {
+          pulseRefreshLabel.textContent = "Refresh";
+        }
+      }
+    });
+  }
 
   if (needsWealth && needsHealth) {
     const cacheKey = `dashboard:${userKey}:cards`;

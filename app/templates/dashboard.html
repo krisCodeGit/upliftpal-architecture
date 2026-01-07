@@ -109,8 +109,11 @@
         {% set foundation_fallback = "Building your Wealth Snapshot…" %}
         <div class="market-pulse-scroll flex-grow-1" data-role="market-pulse">
           <div class="pal-chat-spinner microcopy text-muted mb-2" data-role="pulse-processing" hidden>
-            <span class="refresh-logo" aria-hidden="true"></span>
-            <span>Processing latest financials…</span>
+            <span data-role="pulse-processing-text">Processing latest financials…</span>
+            <button class="btn btn-link btn-sm p-0 dashboard-wealth-refresh" type="button" data-role="dashboard-wealth-refresh">
+              <span class="refresh-logo" aria-hidden="true"></span>
+              <span data-role="dashboard-wealth-refresh-label">Refresh</span>
+            </button>
           </div>
           <div class="microcopy text-muted mb-2" data-role="dashboard-wealth-notice" {% if not wealth_notice %}hidden{% endif %}>
             {{ wealth_notice }}

@@ -2,6 +2,7 @@
 
 import os
 import json
+import time
 from datetime import datetime, timedelta
 
 from flask import render_template, request, redirect, url_for, flash, current_app, jsonify
@@ -63,6 +64,17 @@ def settings_home():
 
     default_swing_watchlist = _get_admin_setting("default_swing_watchlist", "SMCI,LLY,AVGO,XLE,XLF")
     default_long_watchlist = _get_admin_setting("default_long_watchlist", "VTI,VOO,XLK,LLY,MSFT")
+    active_dashboard_users = []
+    active_dashboard_meta = {"total": 0, "shown": 0}
+    recent_dashboard_users = []
+    recent_dashboard_meta = {"total": 0, "shown": 0}
+    if is_admin:
+        (
+            active_dashboard_users,
+            active_dashboard_meta,
+            recent_dashboard_users,
+            recent_dashboard_meta,
+        ) = _dashboard_activity_snapshot()
 
     return render_template(
         "settings.html",
@@ -80,6 +92,10 @@ def settings_home():
         is_admin=is_admin,
         default_swing_watchlist=default_swing_watchlist,
         default_long_watchlist=default_long_watchlist,
+        active_dashboard_users=active_dashboard_users,
+        active_dashboard_meta=active_dashboard_meta,
+        recent_dashboard_users=recent_dashboard_users,
+        recent_dashboard_meta=recent_dashboard_meta,
     )
 
 
@@ -104,6 +120,48 @@ def _set_admin_setting(key: str, value: str) -> None:
     else:
         entry.value = value
     db.session.commit()
+
+
+def _dashboard_activity_snapshot(limit: int = 20) -> tuple[list[dict], dict, list[dict], dict]:
+    store = current_app.extensions.get("dashboard_activity", {})
+    users = store.get("users", {}) if isinstance(store, dict) else {}
+    now = time.time()
+    active_cutoff = now - 300
+    recent_cutoff = now - 86400
+
+    def _format_age(seconds: float) -> str:
+        if seconds < 60:
+            return "just now"
+        minutes = int(seconds // 60)
+        if minutes < 60:
+            return f"{minutes}m ago"
+        hours = minutes // 60
+        return f"{hours}h ago"
+
+    active = []
+    recent = []
+    for entry in users.values():
+        if not isinstance(entry, dict):
+            continue
+        last_seen = entry.get("last_seen")
+        if not isinstance(last_seen, (int, float)):
+            continue
+        age_label = _format_age(now - last_seen)
+        payload = {
+            "name": entry.get("name") or "",
+            "email": entry.get("email") or "",
+            "last_seen": last_seen,
+            "age": age_label,
+        }
+        if last_seen >= active_cutoff:
+            active.append(payload)
+        if last_seen >= recent_cutoff:
+            recent.append(payload)
+    active.sort(key=lambda item: item["last_seen"], reverse=True)
+    recent.sort(key=lambda item: item["last_seen"], reverse=True)
+    active_meta = {"total": len(active), "shown": min(len(active), limit)}
+    recent_meta = {"total": len(recent), "shown": min(len(recent), limit)}
+    return active[:limit], active_meta, recent[:limit], recent_meta
 
 
 def _parse_watchlist(value: str) -> list[str]:

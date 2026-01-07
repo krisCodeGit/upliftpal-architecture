@@ -16,7 +16,7 @@ from datetime import datetime, timedelta
 from typing import Optional
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from zoneinfo import ZoneInfo
-from flask import Flask, request, jsonify, session, Response, stream_with_context, redirect, url_for, make_response
+from flask import Flask, request, jsonify, session, Response, stream_with_context, redirect, url_for, make_response, current_app
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager, login_required
 from dotenv import load_dotenv
@@ -321,6 +321,7 @@ def create_app(test_config=None):
     app.register_blueprint(settings_bp)
     app.register_blueprint(events_api_bp, url_prefix="/api")
     app.register_blueprint(wealth_api_bp, url_prefix="/api")
+    app.extensions.setdefault("dashboard_activity", {"users": {}})
 
     @app.context_processor
     def inject_template_globals():
@@ -613,6 +614,18 @@ def create_app(test_config=None):
         is_after_hours_cache = _after_hours_cache_enabled() and (_is_after_hours_window(now) or not is_weekday)
         return is_after_hours_cache and not is_market_open
 
+    def _record_dashboard_activity(user) -> None:
+        if not user or not getattr(user, "id", None):
+            return
+        store = current_app.extensions.setdefault("dashboard_activity", {"users": {}})
+        users = store.setdefault("users", {})
+        display_name = (getattr(user, "username", "") or "").strip() or (user.email or "")
+        users[user.id] = {
+            "name": display_name,
+            "email": user.email or "",
+            "last_seen": time.time(),
+        }
+
     def _summary_mentions_closed(summary: str) -> bool:
         lowered = (summary or "").lower()
         if "closed" not in lowered:
@@ -663,6 +676,7 @@ def create_app(test_config=None):
         from app.models import Event
         if not current_user.is_authenticated:
             return redirect(url_for("auth.login"))
+        _record_dashboard_activity(current_user)
         prefs = current_user.preferences
         wealth_profile = "foundation"
         if prefs and prefs.wealth_profile:

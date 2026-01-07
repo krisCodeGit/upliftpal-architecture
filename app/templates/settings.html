@@ -302,39 +302,21 @@
             </div>
             <hr class="my-3 border-secondary border-opacity-25">
             <div class="mt-3">
-              <p class="microcopy text-muted mb-1">Active on Dashboard now (last 5 min)</p>
-              {% if active_dashboard_users %}
+              <p class="microcopy text-muted mb-1">Dashboard visits since app restart (1 entry per user — only the first visit per user per hour is listed)</p>
+              {% if dashboard_visits %}
                 <div class="microcopy text-muted">
-                  {% for entry in active_dashboard_users %}
+                  {% for entry in dashboard_visits %}
                     <div class="d-flex justify-content-between gap-2">
                       <span>{{ entry.name }} — {{ entry.email }}</span>
                       <span class="text-muted">{{ entry.age }}</span>
                     </div>
                   {% endfor %}
-                  {% if active_dashboard_meta.total > active_dashboard_meta.shown %}
-                    <div class="text-muted mt-1">+ {{ active_dashboard_meta.total - active_dashboard_meta.shown }} more</div>
+                  {% if dashboard_visits_meta.total > dashboard_visits_meta.shown %}
+                    <div class="text-muted mt-1">+ {{ dashboard_visits_meta.total - dashboard_visits_meta.shown }} more</div>
                   {% endif %}
                 </div>
               {% else %}
-                <p class="microcopy text-muted mb-0">No active dashboard users right now.</p>
-              {% endif %}
-            </div>
-            <div class="mt-3">
-              <p class="microcopy text-muted mb-1">Dashboard access since app restart</p>
-              {% if recent_dashboard_users %}
-                <div class="microcopy text-muted">
-                  {% for entry in recent_dashboard_users %}
-                    <div class="d-flex justify-content-between gap-2">
-                      <span>{{ entry.name }} — {{ entry.email }}</span>
-                      <span class="text-muted">{{ entry.age }}</span>
-                    </div>
-                  {% endfor %}
-                  {% if recent_dashboard_meta.total > recent_dashboard_meta.shown %}
-                    <div class="text-muted mt-1">+ {{ recent_dashboard_meta.total - recent_dashboard_meta.shown }} more</div>
-                  {% endif %}
-                </div>
-              {% else %}
-                <p class="microcopy text-muted mb-0">No dashboard visits in the last 24 hours.</p>
+                <p class="microcopy text-muted mb-0">No dashboard visits logged yet.</p>
               {% endif %}
             </div>
           </div>

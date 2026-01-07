@@ -321,7 +321,6 @@ def create_app(test_config=None):
     app.register_blueprint(settings_bp)
     app.register_blueprint(events_api_bp, url_prefix="/api")
     app.register_blueprint(wealth_api_bp, url_prefix="/api")
-    app.extensions.setdefault("dashboard_activity", {"users": {}})
 
     @app.context_processor
     def inject_template_globals():
@@ -614,17 +613,56 @@ def create_app(test_config=None):
         is_after_hours_cache = _after_hours_cache_enabled() and (_is_after_hours_window(now) or not is_weekday)
         return is_after_hours_cache and not is_market_open
 
+    def _dashboard_activity_file_path() -> Path:
+        logs_dir = Path(current_app.root_path).parent / "logs"
+        logs_dir.mkdir(exist_ok=True)
+        return logs_dir / "dashboard_activity.json"
+
+    def _read_dashboard_activity() -> dict:
+        path = _dashboard_activity_file_path()
+        if not path.exists():
+            return {"users": {}}
+        try:
+            with path.open("r", encoding="utf-8") as handle:
+                data = json.load(handle)
+            return data if isinstance(data, dict) else {"users": {}}
+        except Exception:
+            return {"users": {}}
+
+    def _write_dashboard_activity(data: dict) -> None:
+        try:
+            path = _dashboard_activity_file_path()
+            tmp_path = path.with_suffix(".json.tmp")
+            with tmp_path.open("w", encoding="utf-8") as handle:
+                json.dump(data, handle)
+            tmp_path.replace(path)
+        except Exception:
+            return
+
     def _record_dashboard_activity(user) -> None:
         if not user or not getattr(user, "id", None):
             return
-        store = current_app.extensions.setdefault("dashboard_activity", {"users": {}})
-        users = store.setdefault("users", {})
+        now = time.time()
+        hour_bucket = int(now // 3600)
+        data = _read_dashboard_activity()
+        users = data.get("users")
+        if not isinstance(users, dict):
+            users = {}
+        key = str(user.id)
+        entry = users.get(key) or {}
+        if entry.get("last_seen_hour") == hour_bucket:
+            return
         display_name = (getattr(user, "username", "") or "").strip() or (user.email or "")
-        users[user.id] = {
+        entry = {
             "name": display_name,
             "email": user.email or "",
-            "last_seen": time.time(),
+            "last_seen": now,
+            "last_seen_hour": hour_bucket,
         }
+        users[key] = entry
+        data["users"] = users
+        data["updated_at"] = now
+        _write_dashboard_activity(data)
 
     def _summary_mentions_closed(summary: str) -> bool:
         lowered = (summary or "").lower()

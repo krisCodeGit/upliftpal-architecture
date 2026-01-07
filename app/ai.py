@@ -1480,6 +1480,14 @@ def options_desk_snapshot(force: bool = False, cache_only: bool = False) -> dict
             return {**cached_payload, "_cache_hit": True, "_cache_age": cache_age}
         if not force and cache_valid:
             return cached_payload
+    if not force:
+        file_cached = _read_desk_file_entry(cache_key, ttl)
+        if file_cached:
+            cached_payload = file_cached[1]
+            cache_age = now - file_cached[0]
+            if cache_only:
+                return {**cached_payload, "_cache_hit": True, "_cache_age": cache_age}
+            return cached_payload
     if cache_only:
         return {
             "as_of_et": _options_as_of_et(),
@@ -1521,6 +1529,7 @@ def options_desk_snapshot(force: bool = False, cache_only: bool = False) -> dict
     }
     if ttl > 0:
         _OPTIONS_DESK_V1_CACHE[cache_key] = (now, payload)
+        _write_desk_file_entry(cache_key, payload)
     return payload
 
 
@@ -2107,6 +2116,14 @@ def swings_desk_snapshot(force: bool = False, watchlist: list[str] | None = None
             return {**cached_payload, "_cache_hit": True, "_cache_age": cache_age}
         if not force and cache_valid:
             return cached_payload
+    if not force:
+        file_cached = _read_desk_file_entry(cache_key, ttl)
+        if file_cached:
+            cached_payload = file_cached[1]
+            cache_age = now - file_cached[0]
+            if cache_only:
+                return {**cached_payload, "_cache_hit": True, "_cache_age": cache_age}
+            return cached_payload
     if cache_only:
         return {
             "as_of_et": _options_as_of_et(),
@@ -2153,6 +2170,7 @@ def swings_desk_snapshot(force: bool = False, watchlist: list[str] | None = None
     }
     if ttl > 0:
         _SWINGS_DESK_V1_CACHE[cache_key] = (now, payload)
+        _write_desk_file_entry(cache_key, payload)
     return payload
 
 
@@ -2193,6 +2211,16 @@ def investments_desk_snapshot(
             cached_payload["_cache_age"] = cache_age
             return cached_payload
         if not force and cache_valid:
+            return cached_payload
+    if not force:
+        file_cached = _read_desk_file_entry(cache_key, ttl)
+        if file_cached:
+            cached_payload = dict(file_cached[1])
+            cache_age = now - file_cached[0]
+            if cache_only:
+                cached_payload["_cache_hit"] = True
+                cached_payload["_cache_age"] = cache_age
+                return cached_payload
             return cached_payload
 
     def _minimal_snapshot() -> dict:
@@ -2613,6 +2641,7 @@ def investments_desk_snapshot(
         )
     if ttl > 0:
         _INVESTMENTS_DESK_V1_CACHE[cache_key] = (now, result)
+        _write_desk_file_entry(cache_key, result)
     return result
 
 def _watchlist_cache_key(mode: str, base_tickers: List[str]) -> str:
@@ -3527,12 +3556,16 @@ def transformation_preview(
 
 _BRIEF_CACHE: dict[str, tuple[float, Any]] = {}
 _BRIEF_FILE_CACHE_NAME = "brief_cache.json"
+_DESK_FILE_CACHE_NAME = "desk_cache.json"
 
 def _brief_cache_dir() -> str:
     return os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "logs"))
 
 def _brief_cache_file_path() -> str:
     return os.path.join(_brief_cache_dir(), _BRIEF_FILE_CACHE_NAME)
+
+def _desk_cache_file_path() -> str:
+    return os.path.join(_brief_cache_dir(), _DESK_FILE_CACHE_NAME)
 
 def _read_brief_file_cache() -> dict:
     path = _brief_cache_file_path()
@@ -3549,6 +3582,28 @@ def _write_brief_file_cache(data: dict) -> None:
     try:
         os.makedirs(_brief_cache_dir(), exist_ok=True)
         path = _brief_cache_file_path()
+        tmp_path = f"{path}.tmp"
+        with open(tmp_path, "w", encoding="utf-8") as handle:
+            json.dump(data, handle)
+        os.replace(tmp_path, path)
+    except Exception:
+        return
+
+def _read_desk_file_cache() -> dict:
+    path = _desk_cache_file_path()
+    if not os.path.exists(path):
+        return {}
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            data = json.load(handle)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+def _write_desk_file_cache(data: dict) -> None:
+    try:
+        os.makedirs(_brief_cache_dir(), exist_ok=True)
+        path = _desk_cache_file_path()
         tmp_path = f"{path}.tmp"
         with open(tmp_path, "w", encoding="utf-8") as handle:
             json.dump(data, handle)
@@ -3574,7 +3629,9 @@ def clear_ai_cache() -> dict:
     _INVESTMENTS_DESK_V1_CACHE.clear()
     _SWINGS_WATCHLIST_CACHE.clear()
     _write_brief_file_cache({})
+    _write_desk_file_cache({})
     counts["brief_file_cache_cleared"] = True
+    counts["desk_file_cache_cleared"] = True
     return counts
 
 def _read_brief_file_entry(key: str) -> Optional[tuple[float, Any]]:
@@ -3602,6 +3659,31 @@ def _delete_brief_file_entry(key: str) -> None:
     if key in cache:
         cache.pop(key, None)
         _write_brief_file_cache(cache)
+
+def _read_desk_file_entry(key: str, ttl: float) -> Optional[tuple[float, Any]]:
+    cache = _read_desk_file_cache()
+    entry = cache.get(key)
+    if not isinstance(entry, dict):
+        return None
+    ts = entry.get("timestamp")
+    if not isinstance(ts, (int, float)):
+        return None
+    if ttl <= 0 or (time.time() - ts) >= ttl:
+        cache.pop(key, None)
+        _write_desk_file_cache(cache)
+        return None
+    return ts, entry.get("value")
+
+def _write_desk_file_entry(key: str, value: Any) -> None:
+    cache = _read_desk_file_cache()
+    cache[key] = {"timestamp": time.time(), "value": value}
+    _write_desk_file_cache(cache)
+
+def _delete_desk_file_entry(key: str) -> None:
+    cache = _read_desk_file_cache()
+    if key in cache:
+        cache.pop(key, None)
+        _write_desk_file_cache(cache)
 
 def _read_last_open_lists(key: str) -> Optional[dict]:
     cache = _read_brief_file_cache()

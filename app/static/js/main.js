@@ -2382,6 +2382,7 @@ const hydrateDashboardCards = () => {
   const pulseProcessingTextEl = document.querySelector("[data-role='pulse-processing-text']");
   const pulseRefreshBtn = document.querySelector("[data-role='dashboard-wealth-refresh']");
   const pulseRefreshLabel = document.querySelector("[data-role='dashboard-wealth-refresh-label']");
+  const pulseRefreshNote = document.querySelector("[data-role='dashboard-wealth-refresh-note']");
   const pulseListsWrap = document.querySelector("[data-role='pulse-watchlists']");
   const longListEl = document.querySelector("[data-role='pulse-list'][data-type='long']");
   const shortListEl = document.querySelector("[data-role='pulse-list'][data-type='short']");
@@ -2548,6 +2549,12 @@ const hydrateDashboardCards = () => {
     }
     if (pulseProcessingTextEl) {
       pulseProcessingTextEl.textContent = processingText;
+    }
+    if (pulseRefreshNote) {
+      pulseRefreshNote.classList.toggle("d-none", processingOverride !== "Market data is temporarily delayed. Pal will update shortly.");
+    }
+    if (pulseRefreshBtn) {
+      pulseRefreshBtn.classList.toggle("d-none", processingOverride === "Market data is temporarily delayed. Pal will update shortly.");
     }
     if (pulseScrollEl) {
       pulseScrollEl.classList.toggle("is-processing", isProcessing);
@@ -2760,6 +2767,12 @@ const hydrateDashboardCards = () => {
         processingOverride = "Market data is temporarily delayed. Pal will update shortly.";
         if (lastWealthPayload) {
           renderMarketPulse(lastWealthPayload);
+        }
+        if (pulseRefreshBtn) {
+          pulseRefreshBtn.classList.add("d-none");
+        }
+        if (pulseRefreshNote) {
+          pulseRefreshNote.classList.remove("d-none");
         }
       } finally {
         pulseRefreshBtn.classList.remove("is-loading");

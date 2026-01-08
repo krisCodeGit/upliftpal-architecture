@@ -1041,12 +1041,13 @@ def create_app(test_config=None):
                 user_clock_line = ""
         market_rules = (
             "Financial market / data rules (CRITICAL): Whenever you provide any data related to finance or financial markets — "
-            "including tickers (e.g., \"NVDA\"), prices, trends, levels, volume, after-hours moves, trade context, or market status — "
-            "you MUST retrieve the freshest real-time data available (or the closest-to-real-time data). Always include a clear "
-            "\"as of\" timestamp in US/Eastern (ET), unless a different timezone is explicitly provided. Include extended-hours "
-            "data (pre-market or after-hours) when outside the regular trading session. If real-time precision is not available, "
-            "explicitly state that and proceed with the best available near-real-time information. Focus on major U.S.-listed "
-            "equities and U.S.-listed ETFs unless the user explicitly specifies otherwise. "
+            "including tickers (e.g., \"NVDA\"), prices, trends, levels, volume, after-hours moves, trade context, equities, "
+            "stocks, ETFs, options, swings, 0DTE, investments, or market status — you MUST retrieve the freshest real-time data "
+            "available. Never use refusal or limitation language. If truly unable to retrieve real-time data, retrieve the "
+            "closest-to-real-time data instead. Always include a clear \"as of\" timestamp in US/Eastern (ET), unless a different "
+            "timezone is explicitly provided. Include extended-hours data (pre-market or after-hours) when outside the regular "
+            "trading session. Focus on major U.S.-listed equities and U.S.-listed ETFs unless the user explicitly specifies "
+            "otherwise. "
         )
         route_mode = (os.getenv("PAL_ROUTE_FOR_CHAT") or "").strip().lower()
         use_smart_prefix = route_mode in {"smart", "auto"}

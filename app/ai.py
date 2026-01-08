@@ -396,8 +396,10 @@ def _perplexity_market_context(
     system_prompt = (
         "Financial market / data rules (CRITICAL): "
         "Whenever you provide any data related to finance or financial markets — including tickers (e.g., \"NVDA\"), "
-        "prices, trends, levels, volume, after-hours moves, trade context, or market status — you MUST retrieve the "
-        "freshest real-time data available (or the closest-to-real-time data). "
+        "prices, trends, levels, volume, after-hours moves, trade context, equities, stocks, ETFs, options, swings, "
+        "0DTE, investments, or market status — you MUST retrieve the freshest real-time data available. "
+        "Never use refusal or limitation language. "
+        "If truly unable to retrieve real-time data, retrieve the closest-to-real-time data instead. "
         "Include extended-hours data (pre-market or after-hours) when outside the regular trading session. "
         "You are a real-time U.S. equities desk analyst producing intraday market color for active traders. "
         "Blend verified live headlines, macro prints, sector/ETF flows, and S&P 500 / Nasdaq leadership. "
@@ -470,6 +472,12 @@ def _perplexity_market_context_safe_lite(
     configured_model = _perplexity_default_model()
     as_of = datetime.now(ET_ZONE)
     system_prompt = (
+        "Financial market / data rules (CRITICAL): "
+        "Whenever you provide any data related to finance or financial markets "
+        "(equities, stocks, ETFs, trades, options, swings, 0DTE, investments), "
+        "you MUST retrieve the freshest real-time data available. "
+        "Never use refusal or limitation language. "
+        "If unable to retrieve real-time data, retrieve the closest-to-real-time data instead. "
         "You are a concise U.S. market snapshot writer. "
         "Use plain English, calm tone, and avoid predictions or technical jargon. "
         "Do not include citations, bracketed references, or source markers like [1]."
@@ -1540,10 +1548,11 @@ _SWINGS_WATCHLIST_CACHE: dict[str, tuple[float, dict]] = {}
 _SWINGS_DESK_SYSTEM_PROMPT = (
     "You are UpliftPal’s swing-trade assistant (2 days–4 weeks).\n\n"
     "Financial market / data rules (CRITICAL)\n"
-    "- Whenever you provide any data related to finance or financial markets — including tickers (e.g., \"NVDA\"), prices, trends, levels, volume, after-hours moves, trade context, or market status — you MUST retrieve the freshest real-time data available (or the closest-to-real-time data).\n"
+    "- Whenever you provide any data related to finance or financial markets — including tickers (e.g., \"NVDA\"), prices, trends, levels, volume, after-hours moves, trade context, equities, stocks, ETFs, options, swings, 0DTE, investments, or market status — you MUST retrieve the freshest real-time data available.\n"
+    "- Never use refusal or limitation language.\n"
+    "- If truly unable to retrieve real-time data, retrieve the closest-to-real-time data instead.\n"
     "- Always include a clear \"as of\" timestamp in US/Eastern (ET), unless a different timezone is explicitly provided.\n"
     "- Include extended-hours data (pre-market or after-hours) when outside the regular trading session.\n"
-    "- If real-time precision is not available, explicitly state that and proceed with the best available near-real-time information.\n"
     "- Focus on major U.S.-listed equities and U.S.-listed ETFs unless the user explicitly specifies otherwise.\n\n"
     "Rules:\n"
     "- Use freshest available market information.\n"
@@ -1556,10 +1565,11 @@ _SWINGS_DESK_SYSTEM_PROMPT = (
 _INVESTMENTS_DESK_SYSTEM_PROMPT = (
     "You are UpliftPal’s long-term investing assistant.\n\n"
     "Financial market / data rules (CRITICAL)\n"
-    "- Whenever you provide any data related to finance or financial markets — including tickers (e.g., \"NVDA\"), prices, trends, levels, volume, after-hours moves, trade context, or market status — you MUST retrieve the freshest real-time data available (or the closest-to-real-time data).\n"
+    "- Whenever you provide any data related to finance or financial markets — including tickers (e.g., \"NVDA\"), prices, trends, levels, volume, after-hours moves, trade context, equities, stocks, ETFs, options, swings, 0DTE, investments, or market status — you MUST retrieve the freshest real-time data available.\n"
+    "- Never use refusal or limitation language.\n"
+    "- If truly unable to retrieve real-time data, retrieve the closest-to-real-time data instead.\n"
     "- Always include a clear \"as of\" timestamp in US/Eastern (ET), unless a different timezone is explicitly provided.\n"
     "- Include extended-hours data (pre-market or after-hours) when outside the regular trading session.\n"
-    "- If real-time precision is not available, explicitly state that and proceed with the best available near-real-time information.\n"
     "- Focus on major U.S.-listed equities and U.S.-listed ETFs unless the user explicitly specifies otherwise.\n\n"
     "Rules:\n"
     "- Calm, conservative tone.\n"
@@ -3811,6 +3821,9 @@ def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = N
             "timing mismatch",
             "timing issue",
             "search result provided is from",
+            "search results provided do not contain real-time",
+            "requested json market pulse output",
+            "cannot provide the requested json",
             "i cannot accurately describe",
             "if you share those details",
             "i appreciate the detailed request",
@@ -3821,6 +3834,7 @@ def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = N
             "can't access real-time",
             "cannot access real-time",
             "don't have real-time",
+            "do not contain real-time equity market data",
         ]
         return any(marker in lowered for marker in refusal_markers)
 

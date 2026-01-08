@@ -881,6 +881,17 @@ def _perplexity_json_call(
                 direct = _extract_structured_json_block(blob)
                 if isinstance(direct, dict) and direct.get(key) is not None:
                     return direct
+                if isinstance(direct, dict) and key in {"items", "updates"}:
+                    if direct.get("ticker") and direct.get("direction"):
+                        return {
+                            "as_of_et": direct.get("as_of_et") or "",
+                            key: [direct],
+                        }
+                    if direct.get("ticker") and direct.get("bias"):
+                        return {
+                            "as_of_et": direct.get("as_of_et") or "",
+                            key: [direct],
+                        }
                 if isinstance(direct, list):
                     for item in direct:
                         if isinstance(item, dict) and item.get(key) is not None:
@@ -1387,7 +1398,13 @@ def options_plans(candidates: dict, levels: list[dict], force: bool = False) -> 
         if _ai_logging_enabled():
             _ai_log_info("options plans invalid payload type=%s", type(payload).__name__)
         return []
-    levels_map = {level["ticker"]: level for level in levels if level.get("ticker")}
+    levels_map = {}
+    for level in levels:
+        if not isinstance(level, dict):
+            continue
+        ticker = _sanitize_options_ticker(level.get("ticker"))
+        if ticker:
+            levels_map[ticker] = level
     candidate_map = {}
     if isinstance(candidates, dict):
         for item in candidates.get("candidates", []):
@@ -2420,7 +2437,7 @@ def investments_desk_snapshot(
         if isinstance(sections.get("holdings"), dict):
             sections["holdings"]["items"] = holdings_updates
 
-    if holdings_clean and (len(holdings_updates) < len(holdings_clean)):
+    if holdings_clean and not holdings_updates:
         repair_attempted = True
         strict_user = (
             f"Return EXACTLY one update per ticker. Holdings are: {holdings_str}.\n\n"

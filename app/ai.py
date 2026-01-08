@@ -883,12 +883,17 @@ def _perplexity_json_call(
                     _ai_log_info("perplexity parse incomplete source=%s; attempting repair", source)
                 repair_user = f"{user}\n\nReturn valid JSON only. No commentary."
                 repair_messages = [{"role": "system", "content": system}, {"role": "user", "content": repair_user}]
+                repair_started = time.monotonic()
                 raw = _perplexity_chat(
                     repair_messages,
                     model=_perplexity_default_model(),
                     temperature=temperature,
                     source=f"{source}_repair",
                 )
+                if _ai_logging_enabled():
+                    repair_ms = int((time.monotonic() - repair_started) * 1000)
+                    if repair_ms >= 8000:
+                        _ai_log_info("perplexity repair slow source=%s duration_ms=%s", source, repair_ms)
                 _ai_log_snippet(f"perplexity response source={source}_repair", raw)
                 repaired = _parse_json_payload(raw)
                 if repaired is not None:
@@ -897,12 +902,17 @@ def _perplexity_json_call(
     _ai_log_info("perplexity parse failed source=%s; attempting repair", source)
     repair_user = f"{user}\n\nReturn valid JSON only. No commentary."
     repair_messages = [{"role": "system", "content": system}, {"role": "user", "content": repair_user}]
+    repair_started = time.monotonic()
     raw = _perplexity_chat(
         repair_messages,
         model=_perplexity_default_model(),
         temperature=temperature,
         source=f"{source}_repair",
     )
+    if _ai_logging_enabled():
+        repair_ms = int((time.monotonic() - repair_started) * 1000)
+        if repair_ms >= 8000:
+            _ai_log_info("perplexity repair slow source=%s duration_ms=%s", source, repair_ms)
     _ai_log_snippet(f"perplexity response source={source}_repair", raw)
     return _parse_json_payload(raw)
 
@@ -971,6 +981,7 @@ def options_scout(count: int = 3, force: bool = False) -> dict:
         user_prompt,
         source="options_desk_scout",
         temperature=DESK_CONFIGS["options"]["temperature"],
+        skip_repair_if_keys={"candidates", "ticker"},
     )
     now_label = _options_as_of_et()
     if not isinstance(payload, dict):
@@ -1078,6 +1089,7 @@ def options_scout(count: int = 3, force: bool = False) -> dict:
             fallback_prompt,
             source="options_desk_scout_fallback",
             temperature=DESK_CONFIGS["options"]["temperature"],
+            skip_repair_if_keys={"candidates", "ticker"},
         )
         raw_candidates = []
         fallback_payload = payload if isinstance(payload, dict) else {}

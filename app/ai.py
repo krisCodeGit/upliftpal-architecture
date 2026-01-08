@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 import os
+import threading
 import json
 import re
 import ast
@@ -855,6 +856,56 @@ def _perplexity_json_call(
         source=source,
     )
     _ai_log_snippet(f"perplexity response source={source}", raw)
+    if source:
+        fast_keys = {
+            "swings_desk_ai_suggestions": "items",
+            "swings_desk_ai_suggestions_repair": "items",
+            "swings_desk_watchlist_updates": "updates",
+            "swings_desk_watchlist_updates_repair": "updates",
+            "investments_desk_overview": "sections",
+            "investments_desk_holdings_repair": "holdings_updates",
+            "investments_desk_holdings_force": "holdings_updates",
+            "investments_desk_holdings_force_strict": "holdings_updates",
+            "investments_desk_allocation_repair": "allocation",
+            "investments_desk_allocation_repair_repair": "allocation",
+        }
+        key = None
+        for prefix, required in fast_keys.items():
+            if source.startswith(prefix):
+                key = required
+                break
+        if key:
+            for blob in (raw, _clean_json_text(raw)):
+                if not blob:
+                    continue
+                direct = _extract_structured_json_block(blob)
+                if isinstance(direct, dict) and direct.get(key) is not None:
+                    return direct
+                if isinstance(direct, list):
+                    for item in direct:
+                        if isinstance(item, dict) and item.get(key) is not None:
+                            return item
+                if key == "sections":
+                    preferred = _extract_json_with_keys(blob, {"sections"})
+                    if isinstance(preferred, dict) and preferred.get("sections") is not None:
+                        return preferred
+    if source and source.startswith(("options_desk_plan", "options_desk_scout", "options_desk_scout_fallback")):
+        cleaned = _clean_json_text(raw)
+        for blob in (raw, cleaned):
+            if not blob:
+                continue
+            direct = _extract_structured_json_block(blob)
+            if source.startswith("options_desk_plan"):
+                list_direct = _extract_json_list_block(blob)
+                if isinstance(list_direct, list):
+                    return list_direct
+                if isinstance(direct, list):
+                    return direct
+                if isinstance(direct, dict) and direct.get("ticker") and direct.get("bias"):
+                    return [direct]
+            if source.startswith(("options_desk_scout", "options_desk_scout_fallback")) and isinstance(direct, dict):
+                if direct.get("candidates") is not None:
+                    return direct
     payload = _parse_json_payload(raw)
     if payload is not None:
         if _ai_logging_enabled():
@@ -3160,6 +3211,30 @@ def _extract_structured_json_block(text: str):
     return None
 
 
+def _extract_json_list_block(text: str):
+    if not text:
+        return None
+    decoder = json.JSONDecoder()
+    first_idx = text.find("[")
+    if first_idx != -1:
+        try:
+            data, _ = decoder.raw_decode(text[first_idx:])
+            if isinstance(data, list):
+                return data
+        except ValueError:
+            pass
+    for idx, char in enumerate(text):
+        if char != "[":
+            continue
+        try:
+            data, _ = decoder.raw_decode(text[idx:])
+        except ValueError:
+            continue
+        if isinstance(data, list):
+            return data
+    return None
+
+
 def _extract_json_with_keys(text: str, keys: set[str]):
     if not text:
         return None
@@ -3498,6 +3573,8 @@ def transformation_preview(
     return health_complete(system, user, temperature=0.5, source="health_preview")
 
 _BRIEF_CACHE: dict[str, tuple[float, Any]] = {}
+_BRIEF_INFLIGHT: dict[str, threading.Event] = {}
+_BRIEF_INFLIGHT_LOCK = threading.Lock()
 _BRIEF_FILE_CACHE_NAME = "brief_cache.json"
 _DESK_FILE_CACHE_NAME = "desk_cache.json"
 
@@ -3723,6 +3800,23 @@ def _cached_brief(key: str, generator):
         if _ai_logging_enabled():
             _ai_log_info("brief cache hit key=%s req_id=%s", key, _new_request_id("brief"))
         return snapshot
+    inflight = None
+    with _BRIEF_INFLIGHT_LOCK:
+        inflight = _BRIEF_INFLIGHT.get(key)
+    if inflight:
+        inflight.wait(6.0)
+        snapshot = cached_brief_snapshot(key)
+        if snapshot is not None:
+            if _ai_logging_enabled():
+                _ai_log_info("brief cache wait hit key=%s req_id=%s", key, _new_request_id("brief"))
+            return snapshot
+    created = False
+    with _BRIEF_INFLIGHT_LOCK:
+        inflight = _BRIEF_INFLIGHT.get(key)
+        if inflight is None:
+            inflight = threading.Event()
+            _BRIEF_INFLIGHT[key] = inflight
+            created = True
     result = generator()
     cacheable = True
     value = result
@@ -3732,6 +3826,10 @@ def _cached_brief(key: str, generator):
     if cacheable and ttl > 0:
         _BRIEF_CACHE[key] = (time.time(), value)
         _write_brief_file_entry(key, value)
+    if created:
+        inflight.set()
+        with _BRIEF_INFLIGHT_LOCK:
+            _BRIEF_INFLIGHT.pop(key, None)
     return value
 
 def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = None) -> dict:

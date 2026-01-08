@@ -613,6 +613,34 @@ def create_app(test_config=None):
         is_after_hours_cache = _after_hours_cache_enabled() and (_is_after_hours_window(now) or not is_weekday)
         return is_after_hours_cache and not is_market_open
 
+    def _dashboard_stale_brief(cache_key: str, grace_seconds: int = 60) -> tuple[Optional[dict], Optional[float]]:
+        from app.ai import cached_brief_snapshot_allow_stale, cached_brief_timestamp_allow_stale, _brief_cache_ttl
+        snapshot = cached_brief_snapshot_allow_stale(cache_key)
+        cached_at = cached_brief_timestamp_allow_stale(cache_key)
+        if snapshot is None or cached_at is None:
+            return None, None
+        ttl = _brief_cache_ttl(cache_key)
+        if ttl <= 0:
+            return None, None
+        age = time.time() - cached_at
+        if age > ttl and age <= (ttl + grace_seconds):
+            return snapshot, cached_at
+        return None, None
+
+    def _dashboard_stale_health(cache_key: str, grace_seconds: int = 60) -> tuple[Optional[dict], Optional[float]]:
+        from app.ai import cached_brief_snapshot_allow_stale, cached_brief_timestamp_allow_stale, _brief_cache_ttl
+        snapshot = cached_brief_snapshot_allow_stale(cache_key)
+        cached_at = cached_brief_timestamp_allow_stale(cache_key)
+        if snapshot is None or cached_at is None:
+            return None, None
+        ttl = _brief_cache_ttl(cache_key)
+        if ttl <= 0:
+            return None, None
+        age = time.time() - cached_at
+        if age > ttl and age <= (ttl + grace_seconds):
+            return snapshot, cached_at
+        return None, None
+
     def _dashboard_activity_file_path() -> Path:
         logs_dir = Path(current_app.root_path).parent / "logs"
         logs_dir.mkdir(exist_ok=True)
@@ -703,6 +731,8 @@ def create_app(test_config=None):
         from flask_login import current_user
         from flask import render_template, redirect, url_for
         from app.ai import (
+            _ai_logging_enabled,
+            _ai_log_info,
             cached_daily_wealth_brief,
             cached_daily_health_brief,
             cached_brief_timestamp,
@@ -714,6 +744,7 @@ def create_app(test_config=None):
         from app.models import Event
         if not current_user.is_authenticated:
             return redirect(url_for("auth.login"))
+        started = time.monotonic()
         _record_dashboard_activity(current_user)
         prefs = current_user.preferences
         wealth_profile = "foundation"
@@ -727,16 +758,20 @@ def create_app(test_config=None):
         fitness_level = (prefs.fitness_level if prefs else "intermediate") or "intermediate"
         now = datetime.now(ET_ZONE)
         cache_only = _dashboard_market_cache_only(now)
+        wealth_started = time.monotonic()
+        wealth_source = "cache"
         wealth_notice = None
         wealth_cache_key = wealth_brief_cache_key(wealth_profile, wealth_tickers)
         if cache_only:
             wealth_snapshot = cached_brief_snapshot_allow_stale(wealth_cache_key)
             wealth_cached_at = cached_brief_timestamp_allow_stale(wealth_cache_key)
             if wealth_snapshot:
+                wealth_source = "cache_only"
                 wealth_notice = (
                     "U.S. markets are currently closed. Any data shown reflects the most recent activity and may not be live."
                 )
             else:
+                wealth_source = "cache_only_empty"
                 wealth_snapshot = {
                     "summary": "U.S. markets are currently closed. Content will update automatically when markets reopen.",
                     "long_watch": [],
@@ -749,15 +784,41 @@ def create_app(test_config=None):
             if wealth_snapshot is not None:
                 wealth_snapshot = _normalize_pulse(wealth_snapshot)
             if wealth_snapshot is None:
-                from app.ai import daily_wealth_brief
-                wealth_snapshot = daily_wealth_brief(wealth_profile, wealth_tickers)
-                wealth_cached_at = time.time()
-                wealth_snapshot = _normalize_pulse(wealth_snapshot)
+                stale_snapshot, stale_ts = _dashboard_stale_brief(wealth_cache_key)
+                if stale_snapshot is not None:
+                    wealth_snapshot = _normalize_pulse(stale_snapshot)
+                    wealth_cached_at = stale_ts
+                    wealth_source = "stale_cache"
+                    from app.ai import daily_wealth_brief
+                    threading.Thread(
+                        target=daily_wealth_brief,
+                        args=(wealth_profile, wealth_tickers, "dashboard_stale_refresh"),
+                        daemon=True,
+                    ).start()
+                else:
+                    from app.ai import daily_wealth_brief
+                    wealth_source = "ai"
+                    wealth_snapshot = daily_wealth_brief(wealth_profile, wealth_tickers)
+                    wealth_cached_at = time.time()
+                    wealth_snapshot = _normalize_pulse(wealth_snapshot)
+        wealth_ms = int((time.monotonic() - wealth_started) * 1000)
         health_snapshot = cached_daily_health_brief(health_goal, fitness_level)
         health_cached_at = cached_brief_timestamp(health_brief_cache_key(health_goal, fitness_level))
         if health_snapshot is None:
-            health_snapshot = _normalize_health("")
-            health_cached_at = time.time()
+            health_cache_key = health_brief_cache_key(health_goal, fitness_level)
+            stale_snapshot, stale_ts = _dashboard_stale_health(health_cache_key)
+            if stale_snapshot is not None:
+                health_snapshot = _normalize_health(stale_snapshot)
+                health_cached_at = stale_ts
+                from app.ai import daily_health_brief
+                threading.Thread(
+                    target=daily_health_brief,
+                    args=(health_goal, fitness_level, "dashboard_stale_refresh"),
+                    daemon=True,
+                ).start()
+            else:
+                health_snapshot = _normalize_health("")
+                health_cached_at = time.time()
         else:
             health_snapshot = _normalize_health(health_snapshot)
         now_utc = datetime.utcnow()
@@ -800,6 +861,15 @@ def create_app(test_config=None):
         show_returning_banner = bool(first_login_at and hours_since_login is not None and 24 < hours_since_login <= 72)
         show_resurface_banner = resurface_first_look and not show_first_look_overlay
         show_dashboard_empty_state = bool(show_first_look_overlay)
+        if _ai_logging_enabled():
+            total_ms = int((time.monotonic() - started) * 1000)
+            _ai_log_info(
+                "dashboard render duration_ms=%s wealth_ms=%s wealth_source=%s cache_only=%s",
+                total_ms,
+                wealth_ms,
+                wealth_source,
+                cache_only,
+            )
         return render_template(
             "dashboard.html",
             user=current_user,
@@ -855,6 +925,8 @@ def create_app(test_config=None):
     def dashboard_cards():
         from flask_login import current_user
         from app.ai import (
+            _ai_logging_enabled,
+            _ai_log_info,
             daily_wealth_brief,
             daily_health_brief,
             cached_daily_wealth_brief,
@@ -878,18 +950,22 @@ def create_app(test_config=None):
         cached_payload = _get_dashboard_response_cache(cache_key)
         if cached_payload:
             return jsonify(cached_payload)
+        started = time.monotonic()
         now = datetime.now(ET_ZONE)
         cache_only = _dashboard_market_cache_only(now)
         wealth_cache_key = wealth_brief_cache_key(wealth_profile, wealth_tickers)
         wealth_notice = None
+        wealth_source = "cache"
         if cache_only:
             wealth_brief = cached_brief_snapshot_allow_stale(wealth_cache_key)
             wealth_before = cached_brief_timestamp_allow_stale(wealth_cache_key)
             if wealth_brief:
+                wealth_source = "cache_only"
                 wealth_notice = (
                     "U.S. markets are currently closed. Any data shown reflects the most recent activity and may not be live."
                 )
             else:
+                wealth_source = "cache_only_empty"
                 wealth_brief = {
                     "summary": "U.S. markets are currently closed. Content will update automatically when markets reopen.",
                     "long_watch": [],
@@ -901,16 +977,48 @@ def create_app(test_config=None):
             wealth_before = cached_brief_timestamp(wealth_cache_key)
             if wealth_brief is not None:
                 wealth_brief = _normalize_pulse(wealth_brief)
+            else:
+                stale_snapshot, stale_ts = _dashboard_stale_brief(wealth_cache_key)
+                if stale_snapshot is not None:
+                    wealth_brief = _normalize_pulse(stale_snapshot)
+                    wealth_before = stale_ts
+                    wealth_source = "stale_cache"
+                    threading.Thread(
+                        target=daily_wealth_brief,
+                        args=(wealth_profile, wealth_tickers, "dashboard_stale_refresh"),
+                        daemon=True,
+                    ).start()
+                else:
+                    wealth_source = "ai"
         with ThreadPoolExecutor(max_workers=2) as executor:
-            wealth_future = executor.submit(daily_wealth_brief, wealth_profile, wealth_tickers, "dashboard_cards")
+            wealth_future = None
+            if wealth_brief is None:
+                wealth_future = executor.submit(daily_wealth_brief, wealth_profile, wealth_tickers, "dashboard_cards")
             health_future = executor.submit(daily_health_brief, health_goal, fitness_level, "dashboard_cards")
             if wealth_brief is None:
-                wealth_brief = wealth_future.result()
+                wealth_brief = wealth_future.result() if wealth_future else None
             health_brief = health_future.result()
         if cache_only:
             with ThreadPoolExecutor(max_workers=1) as executor:
                 health_future = executor.submit(daily_health_brief, health_goal, fitness_level, "dashboard_cards")
                 health_brief = health_future.result()
+        if cache_only:
+            health_brief = _normalize_health(health_brief)
+        else:
+            if health_brief is None:
+                health_cache_key = health_brief_cache_key(health_goal, fitness_level)
+                stale_snapshot, stale_ts = _dashboard_stale_health(health_cache_key)
+                if stale_snapshot is not None:
+                    health_brief = stale_snapshot
+                    health_before = stale_ts
+                    threading.Thread(
+                        target=daily_health_brief,
+                        args=(health_goal, fitness_level, "dashboard_stale_refresh"),
+                        daemon=True,
+                    ).start()
+                else:
+                    health_brief = daily_health_brief(health_goal, fitness_level, "dashboard_cards")
+            health_brief = _normalize_health(health_brief)
         health_before = cached_brief_timestamp(health_brief_cache_key(health_goal, fitness_level))
         if cache_only:
             wealth_after = cached_brief_timestamp_allow_stale(wealth_cache_key) or wealth_before
@@ -927,6 +1035,14 @@ def create_app(test_config=None):
             "wealth_notice": wealth_notice,
         }
         _set_dashboard_response_cache(cache_key, payload)
+        if _ai_logging_enabled():
+            total_ms = int((time.monotonic() - started) * 1000)
+            _ai_log_info(
+                "dashboard cards duration_ms=%s wealth_source=%s cache_only=%s",
+                total_ms,
+                wealth_source,
+                cache_only,
+            )
         return jsonify(payload)
 
     @app.route("/dashboard/cards/wealth")
@@ -934,6 +1050,8 @@ def create_app(test_config=None):
     def dashboard_card_wealth():
         from flask_login import current_user
         from app.ai import (
+            _ai_logging_enabled,
+            _ai_log_info,
             daily_wealth_brief,
             cached_daily_wealth_brief,
             cached_brief_timestamp,
@@ -953,18 +1071,22 @@ def create_app(test_config=None):
         cached_payload = _get_dashboard_response_cache(cache_key)
         if cached_payload:
             return jsonify(cached_payload)
+        started = time.monotonic()
         now = datetime.now(ET_ZONE)
         cache_only = _dashboard_market_cache_only(now)
         wealth_cache_key = wealth_brief_cache_key(wealth_profile, wealth_tickers)
         wealth_notice = None
+        wealth_source = "cache"
         if cache_only:
             wealth_brief = cached_brief_snapshot_allow_stale(wealth_cache_key)
             before = cached_brief_timestamp_allow_stale(wealth_cache_key)
             if wealth_brief:
+                wealth_source = "cache_only"
                 wealth_notice = (
                     "U.S. markets are currently closed. Any data shown reflects the most recent activity and may not be live."
                 )
             else:
+                wealth_source = "cache_only_empty"
                 wealth_brief = {
                     "summary": "U.S. markets are currently closed. Content will update automatically when markets reopen.",
                     "long_watch": [],
@@ -977,7 +1099,19 @@ def create_app(test_config=None):
             if wealth_brief is not None:
                 wealth_brief = _normalize_pulse(wealth_brief)
             if wealth_brief is None:
-                wealth_brief = daily_wealth_brief(wealth_profile, wealth_tickers, "dashboard_wealth")
+                stale_snapshot, stale_ts = _dashboard_stale_brief(wealth_cache_key)
+                if stale_snapshot is not None:
+                    wealth_brief = _normalize_pulse(stale_snapshot)
+                    before = stale_ts
+                    wealth_source = "stale_cache"
+                    threading.Thread(
+                        target=daily_wealth_brief,
+                        args=(wealth_profile, wealth_tickers, "dashboard_stale_refresh"),
+                        daemon=True,
+                    ).start()
+                else:
+                    wealth_source = "ai"
+                    wealth_brief = daily_wealth_brief(wealth_profile, wealth_tickers, "dashboard_wealth")
         updated_at = _format_dashboard_timestamp(now)
         payload = {
             "wealth_brief": _normalize_pulse(wealth_brief),
@@ -989,6 +1123,14 @@ def create_app(test_config=None):
             "wealth_notice": wealth_notice,
         }
         _set_dashboard_response_cache(cache_key, payload)
+        if _ai_logging_enabled():
+            total_ms = int((time.monotonic() - started) * 1000)
+            _ai_log_info(
+                "dashboard wealth card duration_ms=%s wealth_source=%s cache_only=%s",
+                total_ms,
+                wealth_source,
+                cache_only,
+            )
         return jsonify(payload)
 
     @app.route("/dashboard/cards/health")
@@ -1005,12 +1147,26 @@ def create_app(test_config=None):
             return jsonify(cached_payload)
         before = cached_brief_timestamp(health_brief_cache_key(health_goal, fitness_level))
         updated_at = _format_dashboard_timestamp(datetime.now(ET_ZONE))
+        health_cache_key = health_brief_cache_key(health_goal, fitness_level)
+        health_brief = cached_daily_health_brief(health_goal, fitness_level)
+        health_before = cached_brief_timestamp(health_cache_key)
+        if health_brief is None:
+            stale_snapshot, stale_ts = _dashboard_stale_health(health_cache_key)
+            if stale_snapshot is not None:
+                health_brief = stale_snapshot
+                health_before = stale_ts
+                from app.ai import daily_health_brief
+                threading.Thread(
+                    target=daily_health_brief,
+                    args=(health_goal, fitness_level, "dashboard_stale_refresh"),
+                    daemon=True,
+                ).start()
+            else:
+                health_brief = daily_health_brief(health_goal, fitness_level, "dashboard_health")
         payload = {
-            "health_brief": _normalize_health(daily_health_brief(health_goal, fitness_level, "dashboard_health")),
+            "health_brief": _normalize_health(health_brief),
             "updated_at": updated_at,
-            "health_updated_at": _format_cached_timestamp(
-                cached_brief_timestamp(health_brief_cache_key(health_goal, fitness_level)) or before
-            ),
+            "health_updated_at": _format_cached_timestamp(cached_brief_timestamp(health_cache_key) or health_before),
         }
         _set_dashboard_response_cache(cache_key, payload)
         return jsonify(payload)

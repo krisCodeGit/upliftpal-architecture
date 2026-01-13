@@ -490,7 +490,7 @@ def _perplexity_market_context_safe_lite(
         "Rules: "
         "1 sentence describing overall market tone or context. "
         "If markets are closed or thin, say so calmly. "
-        "Optionally list up to 3 widely followed ETFs with brief context. "
+        "Optionally list up to 3 widely followed ETFs with brief context, formatted as 'TICKER: short context'. "
         "Plain English. No predictions. No complex formatting. "
         'Return valid JSON only with {"lead":"","longs":[],"shorts":[]}.'
     )
@@ -909,7 +909,23 @@ def _perplexity_json_call(
             if source.startswith("options_desk_plan"):
                 list_direct = _extract_json_list_block(blob)
                 if isinstance(list_direct, list):
-                    return list_direct
+                    normalized_items = []
+                    for item in list_direct:
+                        if isinstance(item, dict):
+                            normalized_items.append(item)
+                            continue
+                        if isinstance(item, str):
+                            parsed_item = _extract_structured_json_block(_clean_json_text(item))
+                            if not isinstance(parsed_item, dict):
+                                try:
+                                    parsed_item = json.loads(_clean_json_text(item))
+                                except Exception:
+                                    parsed_item = None
+                            if isinstance(parsed_item, dict):
+                                normalized_items.append(parsed_item)
+                                continue
+                        normalized_items.append(item)
+                    return normalized_items
                 if isinstance(direct, list):
                     return direct
                 if isinstance(direct, dict) and direct.get("ticker") and direct.get("bias"):
@@ -1278,12 +1294,16 @@ def options_levels(tickers: list[str], force: bool = False) -> list[dict]:
     reject_reasons = {"not_dict": 0, "bad_ticker": 0, "bad_price": 0, "bounds": 0}
     for item in payload:
         if isinstance(item, str):
-            try:
-                parsed_item = json.loads(item)
-            except Exception:
-                parsed_item = None
+            parsed_item = _extract_structured_json_block(_clean_json_text(item))
+            if not isinstance(parsed_item, dict):
+                try:
+                    parsed_item = json.loads(_clean_json_text(item))
+                except Exception:
+                    parsed_item = None
             if isinstance(parsed_item, dict):
                 item = parsed_item
+            elif _ai_logging_enabled():
+                _ai_log_info("options plans item parse failed type=str len=%s", len(item))
         if not isinstance(item, dict):
             reject_reasons["not_dict"] += 1
             rejected += 1
@@ -3360,7 +3380,7 @@ def _pulse_watch_list(blocks) -> list[dict[str, str]]:
         if not ticker:
             continue
         if not reason:
-            continue
+            reason = "Monitoring price action."
         normalized.append({"ticker": ticker, "reason": reason})
         if len(normalized) >= 3:
             break

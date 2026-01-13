@@ -1884,6 +1884,9 @@ body[data-path^="/health/"] .health-shell{
 .pal-chat-spinner .dashboard-wealth-refresh.is-loading .refresh-logo{
   animation:aiRefreshSpin 1s linear infinite;
 }
+.pal-chat-spinner.is-loading .refresh-logo{
+  animation:sectionRefreshSpin 1s linear infinite;
+}
 .is-loading .pal-chat-spinner .refresh-logo{
   animation:sectionRefreshSpin 1s linear infinite;
 }

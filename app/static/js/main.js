@@ -1959,7 +1959,7 @@ const initPalChat = () => {
     const existing = output.querySelector(".ai-message-current");
     if (existing) {
       existing.innerHTML = `
-        <div class="pal-chat-spinner">
+        <div class="pal-chat-spinner is-loading">
           <span class="refresh-logo" aria-hidden="true"></span>
           <span>${text}</span>
         </div>`;
@@ -1967,7 +1967,7 @@ const initPalChat = () => {
       const msgDiv = document.createElement("div");
       msgDiv.className = "chat-message ai-message ai-message-current mb-2";
       msgDiv.innerHTML = `
-        <div class="pal-chat-spinner">
+        <div class="pal-chat-spinner is-loading">
           <span class="refresh-logo" aria-hidden="true"></span>
           <span>${text}</span>
         </div>`;
@@ -2499,14 +2499,28 @@ const hydrateDashboardCards = () => {
       { token: "__MS__", value: "Ms." },
       { token: "__MRS__", value: "Mrs." },
       { token: "__SP__", value: "S&P." },
+      { token: "__JAN__", value: "Jan." },
+      { token: "__FEB__", value: "Feb." },
+      { token: "__MAR__", value: "Mar." },
+      { token: "__APR__", value: "Apr." },
+      { token: "__JUN__", value: "Jun." },
+      { token: "__JUL__", value: "Jul." },
+      { token: "__AUG__", value: "Aug." },
+      { token: "__SEP__", value: "Sep." },
+      { token: "__SEPT__", value: "Sept." },
+      { token: "__OCT__", value: "Oct." },
+      { token: "__NOV__", value: "Nov." },
+      { token: "__DEC__", value: "Dec." },
     ];
-    let safeRaw = raw;
+    let safeRaw = raw.replace(/(\d)\.(\d)/g, "$1__DECIMAL__$2");
     replacements.forEach(({ token, value }) => {
       safeRaw = safeRaw.replace(new RegExp(value.replace(".", "\\."), "g"), token);
     });
     const parts = safeRaw.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [safeRaw];
     const restore = (value) =>
-      replacements.reduce((acc, { token, value }) => acc.replace(new RegExp(token, "g"), value), value);
+      replacements
+        .reduce((acc, { token, value }) => acc.replace(new RegExp(token, "g"), value), value)
+        .replace(/__DECIMAL__/g, ".");
     if (parts.length === 1) {
       return { lead: restore(parts[0].trim()), closing: "" };
     }

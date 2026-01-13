@@ -518,7 +518,7 @@ def _rewrite_market_brief(raw_note: str) -> str:
     if not cleaned:
         return cleaned
     system_prompt = (
-        "You are the editorial voice of UpliftPal, translating desk-level intel into friendly English. "
+        "You are the editorial voice translating desk-level intel into friendly English. "
         "Keep it confident, hype but responsible, and limit to two sentences max."
     )
     user_prompt = (
@@ -786,7 +786,7 @@ _WATCHLIST_CACHE: dict[str, tuple[float, object]] = {}
 _OPTIONS_DESK_V1_CACHE: dict[str, tuple[float, dict]] = {}
 
 _OPTIONS_DESK_SYSTEM_PROMPT = (
-    "You are UpliftPal’s live 0DTE market scout for U.S. equities and index ETFs.\n\n"
+    "You are a live 0DTE market scout for U.S. equities and index ETFs.\n\n"
     "Financial market / data rules (CRITICAL)\n"
     "- Whenever you provide any data related to finance or financial markets — including tickers (e.g., \"NVDA\"), prices, trends, levels, volume, after-hours moves, trade context, or market status — you MUST retrieve the freshest real-time data available. Never use refusal or limitation language. If truly unable to retrieve real-time data, retrieve the closest-to-real-time data instead.\n"
     "- Always include a clear \"as of\" timestamp in US/Eastern (ET), unless a different timezone is explicitly provided.\n"
@@ -1277,6 +1277,13 @@ def options_levels(tickers: list[str], force: bool = False) -> list[dict]:
     rejected = 0
     reject_reasons = {"not_dict": 0, "bad_ticker": 0, "bad_price": 0, "bounds": 0}
     for item in payload:
+        if isinstance(item, str):
+            try:
+                parsed_item = json.loads(item)
+            except Exception:
+                parsed_item = None
+            if isinstance(parsed_item, dict):
+                item = parsed_item
         if not isinstance(item, dict):
             reject_reasons["not_dict"] += 1
             rejected += 1
@@ -1427,28 +1434,40 @@ def options_plans(candidates: dict, levels: list[dict], force: bool = False) -> 
             rejected += 1
             continue
         if ticker not in levels_map:
-            reject_reasons["missing_levels"] += 1
-            rejected += 1
-            continue
+            fallback_levels = item.get("key_levels") if isinstance(item.get("key_levels"), dict) else {}
+            if fallback_levels:
+                levels_map[ticker] = fallback_levels
+            else:
+                reject_reasons["missing_levels"] += 1
+                rejected += 1
+                continue
         bias = (item.get("bias") or candidate_map.get(ticker) or "").upper()
         if bias not in {"CALL", "PUT"}:
             reject_reasons["bad_bias"] += 1
             rejected += 1
             continue
         level = levels_map[ticker]
+        price_value = level.get("price") if isinstance(level, dict) else None
+        vwap_value = level.get("vwap") if isinstance(level, dict) else None
+        s1_value = level.get("s1") if isinstance(level, dict) else None
+        r1_value = level.get("r1") if isinstance(level, dict) else None
+        ph_value = level.get("ph") if isinstance(level, dict) else None
+        pl_value = level.get("pl") if isinstance(level, dict) else None
+        if price_value is None:
+            price_value = item.get("price") if isinstance(item.get("price"), (int, float)) else price_value
         plans.append(
             {
                 "ticker": ticker,
-                "as_of_et": (item.get("as_of_et") or level.get("as_of_et") or _options_as_of_et()).strip(),
+                "as_of_et": (item.get("as_of_et") or (level.get("as_of_et") if isinstance(level, dict) else None) or _options_as_of_et()).strip(),
                 "bias": bias,
                 "thesis": _strip_citations(item.get("thesis") or ""),
                 "key_levels": {
-                    "price": level.get("price"),
-                    "vwap": level.get("vwap"),
-                    "s1": level.get("s1"),
-                    "r1": level.get("r1"),
-                    "ph": level.get("ph"),
-                    "pl": level.get("pl"),
+                    "price": price_value,
+                    "vwap": vwap_value,
+                    "s1": s1_value,
+                    "r1": r1_value,
+                    "ph": ph_value,
+                    "pl": pl_value,
                 },
                 "entry_trigger": _strip_citations(item.get("entry_trigger") or ""),
                 "stop": _strip_citations(item.get("stop") or ""),
@@ -1547,7 +1566,7 @@ _INVESTMENTS_DESK_V1_CACHE: dict[str, tuple[float, dict]] = {}
 _SWINGS_WATCHLIST_CACHE: dict[str, tuple[float, dict]] = {}
 
 _SWINGS_DESK_SYSTEM_PROMPT = (
-    "You are UpliftPal’s swing-trade assistant (2 days–4 weeks).\n\n"
+    "You are a swing-trade assistant (2 days–4 weeks).\n\n"
     "Financial market / data rules (CRITICAL)\n"
     "- Whenever you provide any data related to finance or financial markets — including tickers (e.g., \"NVDA\"), prices, trends, levels, volume, after-hours moves, trade context, equities, stocks, ETFs, options, swings, 0DTE, investments, or market status — you MUST retrieve the freshest real-time data available.\n"
     "- Never use refusal or limitation language.\n"
@@ -1564,7 +1583,7 @@ _SWINGS_DESK_SYSTEM_PROMPT = (
 )
 
 _INVESTMENTS_DESK_SYSTEM_PROMPT = (
-    "You are UpliftPal’s long-term investing assistant.\n\n"
+    "You are a long-term investing assistant.\n\n"
     "Financial market / data rules (CRITICAL)\n"
     "- Whenever you provide any data related to finance or financial markets — including tickers (e.g., \"NVDA\"), prices, trends, levels, volume, after-hours moves, trade context, equities, stocks, ETFs, options, swings, 0DTE, investments, or market status — you MUST retrieve the freshest real-time data available.\n"
     "- Never use refusal or limitation language.\n"
@@ -2336,6 +2355,10 @@ def investments_desk_snapshot(
 
     if isinstance(payload, dict) and isinstance(payload.get("sections"), dict):
         sections = payload.get("sections") or {}
+        if isinstance(sections.get("holdings"), dict) and isinstance(sections.get("holdings", {}).get("items"), list):
+            holdings_updates = sections.get("holdings", {}).get("items") or []
+        if isinstance(sections.get("allocation"), dict):
+            allocation_section = sections.get("allocation") or {}
     else:
         market_snapshot = payload.get("market_snapshot")
         if not isinstance(market_snapshot, dict) and isinstance(payload, dict):
@@ -2396,7 +2419,7 @@ def investments_desk_snapshot(
         if isinstance(sections.get("holdings"), dict):
             sections["holdings"]["items"] = holdings_updates
 
-    if holdings_clean and (len(holdings_updates) < len(holdings_clean)):
+    if holdings_clean and not holdings_updates:
         repair_attempted = True
         force_user = (
             f"Return one holdings update per ticker. Holdings are: {holdings_str}.\n\n"
@@ -2512,6 +2535,8 @@ def investments_desk_snapshot(
             temperature=DESK_CONFIGS["long"]["temperature"],
             skip_repair_if_keys={"biases", "allocation", "rationale", "asset", "bias"},
         )
+        if isinstance(allocation_payload, str) and _looks_like_refusal(allocation_payload):
+            allocation_payload = {}
         if isinstance(allocation_payload, dict):
             if not as_of_et:
                 as_of_et = allocation_payload.get("as_of_et") or as_of_et
@@ -2522,6 +2547,16 @@ def investments_desk_snapshot(
                     "biases": allocation_payload.get("biases") or [],
                     "rationale": allocation_payload.get("rationale") or "",
                 }
+        if not allocation_section:
+            allocation_section = {
+                "biases": [
+                    {"asset": "US Equities", "bias": "Neutral"},
+                    {"asset": "International", "bias": "Neutral"},
+                    {"asset": "Bonds", "bias": "Neutral"},
+                    {"asset": "Cash", "bias": "Neutral"},
+                ],
+                "rationale": "Defaulting to a balanced view while fresh allocation context loads.",
+            }
         if isinstance(sections.get("allocation"), dict):
             sections["allocation"] = allocation_section
 
@@ -2681,7 +2716,7 @@ def _perplexity_watchlist(mode: str, base_tickers: List[str], request_id: str | 
         {
             "role": "system",
             "content": (
-                "You are UpliftPal's live market scout, using up-to-the-minute data to refresh watchlists."
+                "You are a live market scout, using up-to-the-minute data to refresh watchlists."
                 " Keep the list realistic and grounded in today's flows."
             ),
         },
@@ -2714,7 +2749,7 @@ def _perplexity_watchlist_with_rationale(mode: str, base_tickers: List[str], req
         {
             "role": "system",
             "content": (
-                "You are UpliftPal's live market scout, using up-to-the-minute data to refresh watchlists."
+                "You are a live market scout, using up-to-the-minute data to refresh watchlists."
                 " Keep the list realistic and grounded in today's flows."
             ),
         },
@@ -3240,6 +3275,15 @@ def _extract_json_list_block(text: str):
                 return data
         except ValueError:
             pass
+        last_idx = text.rfind("]")
+        if last_idx > first_idx:
+            snippet = text[first_idx : last_idx + 1]
+            try:
+                data = json.loads(snippet)
+                if isinstance(data, list):
+                    return data
+            except Exception:
+                pass
     for idx, char in enumerate(text):
         if char != "[":
             continue

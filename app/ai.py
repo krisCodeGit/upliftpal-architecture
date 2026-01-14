@@ -3924,6 +3924,24 @@ def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = N
     tickers_value = (tickers or "").strip()
     cache_key = wealth_brief_cache_key(profile, tickers_value)
     market_open = _is_market_open()
+    if market_open:
+        cached = cached_brief_snapshot_allow_stale(cache_key)
+        if isinstance(cached, dict):
+            cached_summary = (cached.get("summary") or "").strip()
+            cached_ts = cached_brief_timestamp_allow_stale(cache_key)
+            open_time = datetime.now(ET_ZONE).replace(hour=9, minute=30, second=0, microsecond=0)
+            stale_due_to_closed = _summary_mentions_closed(cached_summary) or "most recent session" in cached_summary.lower()
+            stale_due_to_time = isinstance(cached_ts, (int, float)) and cached_ts < open_time.timestamp()
+            if stale_due_to_closed or stale_due_to_time:
+                if _ai_logging_enabled():
+                    _ai_log_info(
+                        "dashboard wealth cache bypass market_open=true stale_closed=%s stale_time=%s ts=%s",
+                        stale_due_to_closed,
+                        stale_due_to_time,
+                        cached_ts,
+                    )
+                _BRIEF_CACHE.pop(cache_key, None)
+                _delete_brief_file_entry(cache_key)
 
     def _looks_like_refusal(note: str) -> bool:
         if not note:

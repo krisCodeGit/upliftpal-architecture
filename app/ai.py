@@ -3823,6 +3823,11 @@ def _apply_last_open_lists(note: dict, profile: str, tickers: str) -> dict:
             note["long_watch"] = last_open.get("long_watch") or []
             note["short_watch"] = last_open.get("short_watch") or []
         return note
+    if not (note.get("long_watch") or note.get("short_watch")):
+        last_open = _read_last_open_lists(key)
+        if last_open:
+            note["long_watch"] = last_open.get("long_watch") or []
+            note["short_watch"] = last_open.get("short_watch") or []
     if note.get("long_watch") or note.get("short_watch"):
         _write_last_open_lists(
             key,

@@ -314,6 +314,12 @@ def _is_after_hours_window(now: Optional[datetime] = None) -> bool:
     return hour >= 20 or hour < 4
 
 
+def _is_full_closed_window(now: Optional[datetime] = None) -> bool:
+    current = now or datetime.now(ET_ZONE)
+    hour = current.hour
+    return hour >= 20 or hour < 4
+
+
 def _apply_after_hours_ttl(ttl: int) -> int:
     if _after_hours_cache_enabled() and _is_after_hours_window():
         return max(ttl, _AFTER_HOURS_TTL_DEFAULT)
@@ -336,6 +342,66 @@ def _summary_mentions_closed(summary: str) -> bool:
     if "closed" not in lowered:
         return False
     return "market" in lowered or "markets" in lowered
+
+
+def _summary_as_of_date(summary: str) -> Optional[date]:
+    if not summary:
+        return None
+    lowered = summary.lower()
+    if "as of" not in lowered:
+        return None
+    iso_match = re.search(r"\bas of\s+(\d{4}-\d{2}-\d{2})", lowered)
+    if iso_match:
+        try:
+            return datetime.strptime(iso_match.group(1), "%Y-%m-%d").date()
+        except ValueError:
+            return None
+    month_map = {
+        "jan": 1,
+        "feb": 2,
+        "mar": 3,
+        "apr": 4,
+        "may": 5,
+        "jun": 6,
+        "jul": 7,
+        "aug": 8,
+        "sep": 9,
+        "sept": 9,
+        "oct": 10,
+        "nov": 11,
+        "dec": 12,
+    }
+    text = summary.replace(",", " ")
+    match = re.search(r"\bas of\s+([A-Za-z]{3,5})\s+(\d{1,2})(?:\s+(\d{4}))?", text, flags=re.IGNORECASE)
+    if not match:
+        return None
+    month = month_map.get(match.group(1).lower())
+    if not month:
+        return None
+    day = int(match.group(2))
+    year = int(match.group(3)) if match.group(3) else datetime.now(ET_ZONE).year
+    try:
+        return date(year, month, day)
+    except ValueError:
+        return None
+
+
+def _as_of_et_to_date(value: Optional[str]) -> Optional[date]:
+    if not value:
+        return None
+    cleaned = str(value).strip()
+    for fmt in ("%Y-%m-%d", "%Y-%m-%d %H:%M ET", "%Y-%m-%d %H:%M"):
+        try:
+            return datetime.strptime(cleaned, fmt).date()
+        except ValueError:
+            continue
+    match = re.search(r"(\d{4}-\d{2}-\d{2})", cleaned)
+    if match:
+        try:
+            return datetime.strptime(match.group(1), "%Y-%m-%d").date()
+        except ValueError:
+            return None
+    return None
 
 def _desk_cache_ttl(env_key: str, default_ttl: int) -> int:
     base = _env_int(env_key, default_ttl)
@@ -394,7 +460,7 @@ def _perplexity_market_context(
         return {}
     configured_model = _perplexity_default_model()
     as_of = datetime.now(ET_ZONE)
-    schema = '{"pulse":"Two one-line sentences: lead + closing.","topLong":["TICKER: catalyst"],"topShort":["TICKER: catalyst"]}'
+    schema = '{"pulse":"Two one-line sentences: lead + closing.","topLong":["TICKER: catalyst"],"topShort":["TICKER: catalyst"],"as_of_et":"YYYY-MM-DD HH:MM ET"}'
     system_prompt = (
         "Financial market / data rules (CRITICAL): "
         "Whenever you provide any data related to finance or financial markets — including tickers (e.g., \"NVDA\"), "
@@ -447,7 +513,8 @@ def _perplexity_market_context(
         "map closing line → last sentence, everything else unchanged. "
         f"{tone_rules}"
         "Avoid predictions; focus on what's moving and why. "
-        "topLong/topShort = top 3 tickers formatted as 'TICKER: ≤18-word catalyst'."
+        "topLong/topShort = top 3 tickers formatted as 'TICKER: ≤18-word catalyst'. "
+        "Include as_of_et in the JSON using US/Eastern (ET)."
     )
     messages = [
         {"role": "system", "content": system_prompt},
@@ -492,7 +559,7 @@ def _perplexity_market_context_safe_lite(
         "If markets are closed or thin, say so calmly. "
         "Optionally list up to 3 widely followed ETFs with brief context, formatted as 'TICKER: short context'. "
         "Plain English. No predictions. No complex formatting. "
-        'Return valid JSON only with {"lead":"","longs":[],"shorts":[]}.'
+        'Return valid JSON only with {"lead":"","longs":[],"shorts":[],"as_of_et":"YYYY-MM-DD HH:MM ET"}.'
     )
     messages = [
         {"role": "system", "content": system_prompt},
@@ -3390,6 +3457,7 @@ def _pulse_watch_list(blocks) -> list[dict[str, str]]:
 def _normalize_market_pulse(payload) -> dict:
     """Ensure dashboard pulse payload always has summary + lists."""
     summary = ""
+    as_of_et = ""
     now_et = datetime.now(ET_ZONE)
     is_market_closed = not _is_market_open(now_et)
     if isinstance(payload, str):
@@ -3406,6 +3474,7 @@ def _normalize_market_pulse(payload) -> dict:
             except Exception:
                 payload = payload
     if isinstance(payload, dict):
+        as_of_et = str(payload.get("as_of_et") or "").strip()
         summary = str(payload.get("summary") or payload.get("pulse") or "").strip()
         long_watch = _pulse_watch_list(payload.get("long_watch") or payload.get("topLong"))
         short_watch = _pulse_watch_list(payload.get("short_watch") or payload.get("topShort"))
@@ -3446,6 +3515,7 @@ def _normalize_market_pulse(payload) -> dict:
         "summary": summary,
         "long_watch": long_watch,
         "short_watch": short_watch,
+        "as_of_et": as_of_et,
     }
 
 
@@ -3923,7 +3993,10 @@ def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = N
     profile = (wealth_profile or "foundation").strip().lower() or "foundation"
     tickers_value = (tickers or "").strip()
     cache_key = wealth_brief_cache_key(profile, tickers_value)
-    market_open = _is_market_open()
+    now_et = datetime.now(ET_ZONE)
+    market_open = _is_market_open(now_et)
+    full_closed = _is_full_closed_window(now_et)
+    extended_session = not market_open and not full_closed
     if market_open:
         cached = cached_brief_snapshot_allow_stale(cache_key)
         if isinstance(cached, dict):
@@ -4000,6 +4073,7 @@ def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = N
         normalized_note = _normalize_market_pulse(sonar_note)
         normalized_note = _apply_last_open_lists(normalized_note, profile, tickers_value)
         summary = normalized_note.get("summary") or ""
+        as_of_et = normalized_note.get("as_of_et") or ""
         if market_open and _summary_mentions_closed(summary):
             if _ai_logging_enabled():
                 _ai_log_info(
@@ -4008,6 +4082,21 @@ def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = N
                 )
             normalized_note["summary"] = ""
             summary = ""
+        if market_open:
+            as_of_date = _as_of_et_to_date(as_of_et) or _summary_as_of_date(summary)
+            today = datetime.now(ET_ZONE).date()
+            if as_of_date and as_of_date < today:
+                if _ai_logging_enabled():
+                    _ai_log_info(
+                        "dashboard wealth stale_as_of_date source=sonar as_of=%s summary=%r",
+                        as_of_date.isoformat(),
+                        summary[:180],
+                    )
+                normalized_note["summary"] = ""
+                summary = ""
+        if not summary and extended_session:
+            normalized_note["summary"] = "Extended hours — showing the most recent session."
+            summary = normalized_note["summary"]
         if summary and not _looks_like_refusal(summary):
             if _ai_logging_enabled():
                 duration_ms = int((time.monotonic() - started) * 1000)
@@ -4043,6 +4132,7 @@ def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = N
         normalized_safe = _normalize_market_pulse(safe_note)
         normalized_safe = _apply_last_open_lists(normalized_safe, profile, tickers_value)
         safe_summary = normalized_safe.get("summary") or ""
+        safe_as_of_et = normalized_safe.get("as_of_et") or ""
         if market_open and _summary_mentions_closed(safe_summary):
             if _ai_logging_enabled():
                 _ai_log_info(
@@ -4051,6 +4141,21 @@ def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = N
                 )
             normalized_safe["summary"] = ""
             safe_summary = ""
+        if market_open:
+            as_of_date = _as_of_et_to_date(safe_as_of_et) or _summary_as_of_date(safe_summary)
+            today = datetime.now(ET_ZONE).date()
+            if as_of_date and as_of_date < today:
+                if _ai_logging_enabled():
+                    _ai_log_info(
+                        "dashboard wealth stale_as_of_date source=sonar_safe_lite as_of=%s summary=%r",
+                        as_of_date.isoformat(),
+                        safe_summary[:180],
+                    )
+                normalized_safe["summary"] = ""
+                safe_summary = ""
+        if not safe_summary and extended_session:
+            normalized_safe["summary"] = "Extended hours — showing the most recent session."
+            safe_summary = normalized_safe["summary"]
         if safe_summary and not _looks_like_refusal(safe_summary):
             if _ai_logging_enabled():
                 duration_ms = int((time.monotonic() - started) * 1000)
@@ -4090,6 +4195,21 @@ def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = N
                 )
             fallback_note["summary"] = "Snapshot updating now."
             return fallback_note, False
+        if market_open:
+            fallback_summary = (fallback_note.get("summary") or "").strip()
+            as_of_date = _as_of_et_to_date(fallback_note.get("as_of_et")) or _summary_as_of_date(fallback_summary)
+            today = datetime.now(ET_ZONE).date()
+            if as_of_date and as_of_date < today:
+                if _ai_logging_enabled():
+                    _ai_log_info(
+                        "dashboard wealth stale_as_of_date source=fallback as_of=%s summary=%r",
+                        as_of_date.isoformat(),
+                        fallback_summary[:180],
+                    )
+                fallback_note["summary"] = "Snapshot updating now."
+                return fallback_note, False
+        if extended_session and not (fallback_note.get("summary") or "").strip():
+            fallback_note["summary"] = "Extended hours — showing the most recent session."
         return fallback_note, False
     return _cached_brief(cache_key, _generate)
 

@@ -721,6 +721,30 @@ def create_app(test_config=None):
 
         return resp
 
+    @app.route("/sitemap.xml")
+    def sitemap():
+        lastmod = datetime.utcnow().date().isoformat()
+        urls = [
+            "https://upliftpal.com",
+            "https://upliftpal.com/faq",
+            "https://upliftpal.com/behind-upliftpal",
+        ]
+        rows = []
+        for loc in urls:
+            rows.append(
+                "  <url>\n"
+                f"    <loc>{loc}</loc>\n"
+                f"    <lastmod>{lastmod}</lastmod>\n"
+                "  </url>"
+            )
+        xml = (
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+            "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n"
+            + "\n".join(rows)
+            + "\n</urlset>\n"
+        )
+        return Response(xml, mimetype="application/xml")
+
     @app.route("/behind-upliftpal")
     def behind_upliftpal_page():
         from flask import render_template

@@ -725,7 +725,7 @@ def create_app(test_config=None):
     def sitemap():
         lastmod = datetime.utcnow().date().isoformat()
         urls = [
-            "https://upliftpal.com",
+            "https://upliftpal.com/",
             "https://upliftpal.com/faq",
             "https://upliftpal.com/behind-upliftpal",
         ]

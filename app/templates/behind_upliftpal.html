@@ -1,4 +1,7 @@
 {% extends "base.html" %}
+{% block extra_head %}
+<link rel="canonical" href="https://upliftpal.com/behind-upliftpal" />
+{% endblock %}
 {% block content %}
 {% if current_user.is_authenticated %}
 <section class="about-wrapper" id="about">

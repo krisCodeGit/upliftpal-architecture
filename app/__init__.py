@@ -721,6 +721,15 @@ def create_app(test_config=None):
 
         return resp
 
+    @app.route("/robots.txt")
+    def robots():
+        body = (
+            "User-agent: *\n"
+            "Allow: /\n"
+            "Sitemap: https://upliftpal.com/sitemap.xml\n"
+        )
+        return Response(body, mimetype="text/plain")
+
     @app.route("/sitemap.xml")
     def sitemap():
         lastmod = datetime.utcnow().date().isoformat()

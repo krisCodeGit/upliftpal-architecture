@@ -568,6 +568,12 @@ pre{
   height:auto;
   filter:drop-shadow(0 8px 16px rgba(0,0,0,.6));
 }
+.hero .hero-logo-image{
+  width:clamp(265px, 54vw, 430px);
+  filter:
+    drop-shadow(0 6px 16px rgba(246,163,33,.25))
+    drop-shadow(0 10px 24px rgba(0,0,0,.45));
+}
 .hero-canvas{
   position:relative;
   overflow:hidden;
@@ -2171,7 +2177,7 @@ body[data-path^="/health/"] .health-shell{
 /* Responsive tweaks */
 @media (max-width: 992px){
   .hero-canvas{
-    min-height:auto;
+    min-height:calc(100svh - 120px);
     margin-top:1rem;
     padding:3.75rem 1.25rem 3rem;
   }
@@ -2186,8 +2192,8 @@ body[data-path^="/health/"] .health-shell{
   .hero-subcopy{
     font-size:1.3rem;
   }
-  .hero-logo-shell img{
-    max-width:60vw;
+  .hero .hero-logo-image{
+    max-width:55vw;
   }
   .home-shell{
     padding:0 1rem 3rem;
@@ -2234,6 +2240,7 @@ body[data-path^="/health/"] .health-shell{
     padding:4.5rem .75rem 3rem;
   }
   .hero-canvas{
+    min-height:calc(100svh - 92px);
     padding:3.25rem 1rem 2.5rem;
     border-radius:24px;
     overflow:visible;
@@ -2248,6 +2255,10 @@ body[data-path^="/health/"] .health-shell{
   }
   .hero-logo-shell{
     margin:0 auto;
+  }
+  .hero .hero-logo-image{
+    width:clamp(248px, 54vw, 345px);
+    max-width:54vw;
   }
   .home-shell{
     padding:0 .85rem 3rem;
@@ -2285,6 +2296,10 @@ body[data-path^="/health/"] .health-shell{
   }
   .hero-logo-shell{
     padding:0;
+  }
+  .hero .hero-logo-image{
+    width:clamp(230px, 54vw, 320px);
+    max-width:54vw;
   }
   .hero-tagline{
     font-size:1.2rem;

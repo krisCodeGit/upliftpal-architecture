@@ -730,6 +730,10 @@ def create_app(test_config=None):
         )
         return Response(body, mimetype="text/plain")
 
+    @app.route("/favicon.ico")
+    def favicon():
+        return redirect(url_for("static", filename="img/favicon.ico"), code=301)
+
     @app.route("/sitemap.xml")
     def sitemap():
         lastmod = datetime.utcnow().date().isoformat()

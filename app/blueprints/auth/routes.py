@@ -64,6 +64,13 @@ def _verification_expiration_minutes() -> int:
     except (ValueError, TypeError):
         return 10
 
+def _initialize_session_timeout_tracking(now: Optional[datetime] = None) -> None:
+    current = now or datetime.utcnow()
+    ts = int(current.timestamp())
+    session.permanent = True
+    session["auth_login_ts"] = ts
+    session["auth_last_seen_ts"] = ts
+
 def _clear_pending_verifications(user_id: int):
     EmailVerificationChallenge.query.filter(
         EmailVerificationChallenge.user_id == user_id,
@@ -250,6 +257,7 @@ def login():
             db.session.commit()
             flash("Welcome back! Your account is reactivated.", "success")
         login_user(u)
+        _initialize_session_timeout_tracking(now)
         if u.first_login_at is None:
             u.first_login_at = now
             session["first_look_prompt"] = True
@@ -339,6 +347,7 @@ def verify_email():
     _complete_email_verification(challenge)
     login_user(challenge.user)
     now = datetime.utcnow()
+    _initialize_session_timeout_tracking(now)
     if challenge.user.first_login_at is None:
         challenge.user.first_login_at = now
         session["first_look_prompt"] = True
@@ -385,6 +394,7 @@ def verify_email_code():
         _complete_email_verification(challenge)
         login_user(user)
         now = datetime.utcnow()
+        _initialize_session_timeout_tracking(now)
         if user.first_login_at is None:
             user.first_login_at = now
             session["first_look_prompt"] = True
@@ -417,6 +427,8 @@ def change_password():
 @auth_bp.route("/logout")
 @login_required
 def logout():
+    session.pop("auth_login_ts", None)
+    session.pop("auth_last_seen_ts", None)
     logout_user()
     flash("Logged out.", "info")
     return redirect(url_for("auth.login"))

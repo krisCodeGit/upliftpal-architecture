@@ -16,9 +16,9 @@ from datetime import datetime, timedelta
 from typing import Optional
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from zoneinfo import ZoneInfo
-from flask import Flask, request, jsonify, session, Response, stream_with_context, redirect, url_for, make_response, current_app
+from flask import Flask, request, jsonify, session, Response, stream_with_context, redirect, url_for, make_response, current_app, flash
 from flask_sqlalchemy import SQLAlchemy
-from flask_login import LoginManager, login_required
+from flask_login import LoginManager, login_required, current_user, logout_user
 from dotenv import load_dotenv
 from sqlalchemy import event
 from werkzeug.exceptions import RequestEntityTooLarge
@@ -349,8 +349,51 @@ def create_app(test_config=None):
         return response
 
     @app.before_request
+    def enforce_session_timeouts():
+        if not current_user.is_authenticated:
+            return None
+        if request.path.startswith("/static") or request.path.startswith("/auth"):
+            return None
+
+        now_ts = int(time.time())
+        inactivity_seconds = int(app.config.get("SESSION_INACTIVITY_DAYS", 3)) * 86400
+        hard_timeout_seconds = int(app.config.get("SESSION_HARD_TIMEOUT_DAYS", 7)) * 86400
+
+        login_ts_raw = session.get("auth_login_ts")
+        last_seen_ts_raw = session.get("auth_last_seen_ts")
+        try:
+            login_ts = int(login_ts_raw) if login_ts_raw is not None else None
+            last_seen_ts = int(last_seen_ts_raw) if last_seen_ts_raw is not None else None
+        except (TypeError, ValueError):
+            login_ts = None
+            last_seen_ts = None
+
+        # Backfill old sessions created before timeout tracking existed.
+        if login_ts is None or last_seen_ts is None:
+            session.permanent = True
+            session["auth_login_ts"] = now_ts
+            session["auth_last_seen_ts"] = now_ts
+            return None
+
+        exceeded_hard_timeout = (now_ts - login_ts) >= hard_timeout_seconds
+        exceeded_inactivity = (now_ts - last_seen_ts) >= inactivity_seconds
+        if exceeded_hard_timeout or exceeded_inactivity:
+            logout_user()
+            session.clear()
+            message = "Session expired due to inactivity. Please log in again."
+            if request.path.startswith("/api") or request.accept_mimetypes.best == "application/json":
+                return jsonify({"error": message}), 401
+            flash(message, "warning")
+            return redirect(url_for("auth.login", next=request.full_path if request.query_string else request.path))
+
+        activity_touch_seconds = int(app.config.get("SESSION_ACTIVITY_TOUCH_SECONDS", 300))
+        if (now_ts - last_seen_ts) >= activity_touch_seconds:
+            session["auth_last_seen_ts"] = now_ts
+        session.permanent = True
+        return None
+
+    @app.before_request
     def track_page_interactions():
-        from flask_login import current_user
         if not current_user.is_authenticated:
             return None
         if request.method != "GET":

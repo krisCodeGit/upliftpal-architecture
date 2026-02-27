@@ -1,6 +1,7 @@
 """Kris - This is to load env variables or secrets (mostly in .env file) to the Flask/Gunicorn environment from _init_.py."""
 
 import os
+from datetime import timedelta
 
 class Config:
     SECRET_KEY = os.getenv("SECRET_KEY", "dev-secret")
@@ -44,3 +45,8 @@ class Config:
     STATIC_CACHE_TIMEOUT = int(os.getenv("STATIC_CACHE_TIMEOUT", "604800"))
     SEND_FILE_MAX_AGE_DEFAULT = STATIC_CACHE_TIMEOUT
     ASSET_VERSION = os.getenv("ASSET_VERSION", "1")
+
+    SESSION_INACTIVITY_DAYS = max(1, int(os.getenv("SESSION_INACTIVITY_DAYS", "3")))
+    SESSION_HARD_TIMEOUT_DAYS = max(1, int(os.getenv("SESSION_HARD_TIMEOUT_DAYS", "7")))
+    SESSION_ACTIVITY_TOUCH_SECONDS = max(60, int(os.getenv("SESSION_ACTIVITY_TOUCH_SECONDS", "300")))
+    PERMANENT_SESSION_LIFETIME = timedelta(days=SESSION_INACTIVITY_DAYS)

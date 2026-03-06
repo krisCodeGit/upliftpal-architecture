@@ -312,6 +312,7 @@ def create_app(test_config=None):
     from app.blueprints.onboarding.routes import onboarding_bp
     from app.blueprints.settings.routes import settings_bp
     from app.blueprints.events.routes import events_api_bp
+    from app.blueprints.blog.routes import blog_bp
 
     app.register_blueprint(auth_bp, url_prefix="/auth")
     app.register_blueprint(wealth_bp, url_prefix="/wealth")
@@ -321,6 +322,7 @@ def create_app(test_config=None):
     app.register_blueprint(settings_bp)
     app.register_blueprint(events_api_bp, url_prefix="/api")
     app.register_blueprint(wealth_api_bp, url_prefix="/api")
+    app.register_blueprint(blog_bp, url_prefix="/blog")
 
     @app.context_processor
     def inject_template_globals():
@@ -785,6 +787,11 @@ def create_app(test_config=None):
             ("https://upliftpal.com/",                "daily",   "1.0"),
             ("https://upliftpal.com/faq",             "monthly", "0.8"),
             ("https://upliftpal.com/behind-upliftpal", "monthly", "0.7"),
+            ("https://upliftpal.com/blog",            "weekly",  "0.8"),
+            ("https://upliftpal.com/blog/ai-personal-finance-beginners-guide",      "monthly", "0.7"),
+            ("https://upliftpal.com/blog/health-wealth-connection",                  "monthly", "0.7"),
+            ("https://upliftpal.com/blog/daily-market-brief-cut-through-noise",      "monthly", "0.7"),
+            ("https://upliftpal.com/blog/ai-body-transformation-see-your-future-self", "monthly", "0.7"),
         ]
         rows = []
         for loc, freq, pri in pages:

@@ -780,17 +780,20 @@ def create_app(test_config=None):
     @app.route("/sitemap.xml")
     def sitemap():
         lastmod = datetime.utcnow().date().isoformat()
-        urls = [
-            "https://upliftpal.com/",
-            "https://upliftpal.com/faq",
-            "https://upliftpal.com/behind-upliftpal",
+        # (loc, changefreq, priority)
+        pages = [
+            ("https://upliftpal.com/",                "daily",   "1.0"),
+            ("https://upliftpal.com/faq",             "monthly", "0.8"),
+            ("https://upliftpal.com/behind-upliftpal", "monthly", "0.7"),
         ]
         rows = []
-        for loc in urls:
+        for loc, freq, pri in pages:
             rows.append(
                 "  <url>\n"
                 f"    <loc>{loc}</loc>\n"
                 f"    <lastmod>{lastmod}</lastmod>\n"
+                f"    <changefreq>{freq}</changefreq>\n"
+                f"    <priority>{pri}</priority>\n"
                 "  </url>"
             )
         xml = (

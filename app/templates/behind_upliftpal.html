@@ -1,6 +1,20 @@
 {% extends "base.html" %}
+{% block title %}About UpliftPal | The Team Behind Your AI Wealth & Wellness Companion{% endblock %}
+{% block meta_description %}Meet the Wall Street technologists, elite coaches, and advisors building UpliftPal — an AI companion for clearer daily decisions in wealth and health.{% endblock %}
 {% block extra_head %}
 <link rel="canonical" href="https://upliftpal.com/behind-upliftpal" />
+<meta property="og:site_name" content="UpliftPal" />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://upliftpal.com/behind-upliftpal" />
+<meta property="og:title" content="About UpliftPal | The Team Behind Your AI Wealth & Wellness Companion" />
+<meta property="og:description" content="Meet the Wall Street technologists, elite coaches, and advisors building UpliftPal — an AI companion for clearer daily decisions in wealth and health." />
+<meta property="og:image" content="https://upliftpal.com/static/img/UpliftPal_logo_transparent_1536.png" />
+<meta property="og:image:alt" content="UpliftPal logo" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="About UpliftPal | The Team Behind Your AI Wealth & Wellness Companion" />
+<meta name="twitter:description" content="Meet the Wall Street technologists, elite coaches, and advisors building UpliftPal — an AI companion for clearer daily decisions in wealth and health." />
+<meta name="twitter:image" content="https://upliftpal.com/static/img/UpliftPal_logo_transparent_1536.png" />
+<meta name="twitter:image:alt" content="UpliftPal logo" />
 {% endblock %}
 {% block content %}
 {% if current_user.is_authenticated %}

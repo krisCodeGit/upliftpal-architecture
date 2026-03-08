@@ -3,14 +3,14 @@
 {% block content %}
 <div class="row justify-content-center auth-row">
   <div class="col-md-6 col-lg-5">
-    <div class="text-center mb-3">
-      <a href="/">
-        <img src="{{ url_for('static', filename='img/favicon-48x48.png') }}" alt="UpliftPal" width="48" height="48" style="border-radius: 12px;">
-      </a>
-    </div>
     <div class="card auth-card">
       <div class="card-body">
-        <h4 class="mb-1 mt-2">Create your account</h4>
+        <div class="d-flex align-items-center gap-2 mb-1 mt-1">
+          <a href="/">
+            <img src="{{ url_for('static', filename='img/favicon-48x48.png') }}" alt="UpliftPal" width="28" height="28" style="border-radius: 8px;">
+          </a>
+          <h4 class="mb-0">Create your account</h4>
+        </div>
         <p class="microcopy text-muted mb-3 signup-intro">First name, email, password — under 20 seconds. No payments, no pressure.</p>
         <form method="post" data-role="auth-form">
           {{ form.csrf_token }}

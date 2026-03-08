@@ -218,9 +218,9 @@ def register():
             flash("Account created ✔️ Check your email for a quick verification link.", "success")
         else:
             flash("Account created ✔️ but we couldn't send the verification email. Contact support if this continues.", "warning")
-        login_url = url_for("auth.login")
+        login_url = url_for("auth.login", just_registered="1")
         if next_page:
-            login_url = url_for("auth.login", next=next_page)
+            login_url = url_for("auth.login", next=next_page, just_registered="1")
         return redirect(login_url)
     return render_template("auth/register.html", form=form, next_page=next_page)
 

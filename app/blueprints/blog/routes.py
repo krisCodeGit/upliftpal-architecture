@@ -42,7 +42,7 @@ POSTS = [
 POSTS_BY_SLUG = {p["slug"]: p for p in POSTS}
 
 
-@blog_bp.route("/")
+@blog_bp.route("/", strict_slashes=False)
 def blog_index():
     return render_template("blog/index.html", posts=POSTS)
 

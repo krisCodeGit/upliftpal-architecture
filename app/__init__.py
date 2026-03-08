@@ -934,7 +934,7 @@ def create_app(test_config=None):
             {"loc": f"{SITE_URL}/", "changefreq": "daily", "priority": "1.0"},
             {"loc": f"{SITE_URL}/faq", "changefreq": "monthly", "priority": "0.8"},
             {"loc": f"{SITE_URL}/behind-upliftpal", "changefreq": "monthly", "priority": "0.7"},
-            {"loc": f"{SITE_URL}/blog", "changefreq": "weekly", "priority": "0.8"},
+            {"loc": f"{SITE_URL}/blog/", "changefreq": "weekly", "priority": "0.8"},
             {"loc": f"{SITE_URL}/blog/ai-personal-finance-beginners-guide", "changefreq": "monthly", "priority": "0.7"},
             {"loc": f"{SITE_URL}/blog/health-wealth-connection", "changefreq": "monthly", "priority": "0.7"},
             {"loc": f"{SITE_URL}/blog/daily-market-brief-cut-through-noise", "changefreq": "monthly", "priority": "0.7"},

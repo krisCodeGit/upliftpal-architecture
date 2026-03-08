@@ -8,14 +8,16 @@
 <meta property="og:url" content="https://upliftpal.com/blog/{{ post.slug }}" />
 <meta property="og:title" content="{{ post.title }}" />
 <meta property="og:description" content="{{ post.description }}" />
-<meta property="og:image" content="https://upliftpal.com/static/img/UpliftPal_logo_transparent_1536.png" />
-<meta property="og:image:alt" content="UpliftPal logo" />
+<meta property="og:image" content="https://upliftpal.com/static/img/social-preview.png" />
+<meta property="og:image:width" content="1536" />
+<meta property="og:image:height" content="1024" />
+<meta property="og:image:alt" content="UpliftPal — Smarter money moves. Better wellness wins." />
 <meta property="article:published_time" content="{{ post.date }}" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="{{ post.title }}" />
 <meta name="twitter:description" content="{{ post.description }}" />
-<meta name="twitter:image" content="https://upliftpal.com/static/img/UpliftPal_logo_transparent_1536.png" />
-<meta name="twitter:image:alt" content="UpliftPal logo" />
+<meta name="twitter:image" content="https://upliftpal.com/static/img/social-preview.png" />
+<meta name="twitter:image:alt" content="UpliftPal — Smarter money moves. Better wellness wins." />
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -36,7 +38,16 @@
       "url": "https://upliftpal.com/static/img/upliftpal_logo_entity_512.png"
     }
   },
-  "mainEntityOfPage": "https://upliftpal.com/blog/{{ post.slug }}"
+  "mainEntityOfPage": "https://upliftpal.com/blog/{{ post.slug }}",
+  "video": {
+    "@type": "VideoObject",
+    "name": "UpliftPal Wealth Demo — Calm market clarity in seconds",
+    "description": "See how UpliftPal delivers a calm market snapshot with signal, key levels, and one clear next step in seconds.",
+    "thumbnailUrl": "https://upliftpal.com/static/img/video-thumb-wealth.png",
+    "contentUrl": "https://upliftpal.com/static/video/video_upliftpal_wealth.mp4",
+    "uploadDate": "2026-03-07",
+    "duration": "PT6S"
+  }
 }
 </script>
 {% endblock %}
@@ -80,8 +91,19 @@
   <p>
     A good brief answers three questions in under five seconds: What moved? Why does it matter? What's the broader context? That's it. No clickbait. No panic-inducing headlines. No 45-minute podcast you'll never finish. Just a clear, grounded signal that lets you start your day informed and calm.
   </p>
+
+  <div class="card border-0 shadow-sm my-4" style="background: rgba(255,255,255,0.04);">
+    <div class="card-body">
+      <p class="microcopy text-uppercase text-muted mb-2">See it in action</p>
+      <video class="w-100 rounded-3" controls preload="metadata" playsinline poster="{{ url_for('static', filename='img/video-thumb-wealth.png') }}">
+        <source src="{{ url_for('static', filename='video/video_upliftpal_wealth.mp4') }}" type="video/mp4">
+      </video>
+      <p class="text-muted microcopy mt-2 mb-0"><a href="/videos/wealth" class="text-amber">Watch the full Wealth demo →</a></p>
+    </div>
+  </div>
+
   <p>
-    For beginners, the brief translates market movements into plain English — explaining concepts as they come up, not assuming prior knowledge. For experienced investors, it surfaces the institutional-level flows, momentum signals, and technical levels that actually drive price action.
+    For beginners, the brief translates market movements into plain English — explaining concepts as they come up, not assuming prior knowledge. For experienced investors, it surfaces the institutional-level flows, momentum signals, and technical levels that actually drive price action. If you're new to this space, our <a href="/blog/ai-personal-finance-beginners-guide" class="text-amber">beginner's guide to AI and personal finance</a> covers how these tools work from the ground up.
   </p>
 
   <h2 class="h5 mt-4 mb-2" style="color: #f5f5f5;">Why "less" beats "more" in market awareness</h2>
@@ -103,7 +125,7 @@
     A daily brief flips this dynamic. You start your day with context already in place. When news breaks later, you have a framework to evaluate it instead of reacting from scratch. You become the kind of investor who responds thoughtfully rather than reacts emotionally.
   </p>
   <p>
-    Over time, this shift — from reactive to proactive — is one of the most powerful changes you can make in your financial life. It doesn't require more knowledge or more time. It requires a better system for the information you're already consuming.
+    Over time, this shift — from reactive to proactive — is one of the most powerful changes you can make in your financial life. It doesn't require more knowledge or more time. It requires a better system for the information you're already consuming. When you pair that with the <a href="/blog/health-wealth-connection" class="text-amber">health-wealth connection</a> — reducing stress so your brain actually makes better calls — the whole system compounds.
   </p>
 
   <div class="mt-5 p-3 rounded" style="background: rgba(246, 163, 33, 0.08); border-left: 3px solid #f6a321;">

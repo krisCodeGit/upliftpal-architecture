@@ -8,14 +8,16 @@
 <meta property="og:url" content="https://upliftpal.com/blog/{{ post.slug }}" />
 <meta property="og:title" content="{{ post.title }}" />
 <meta property="og:description" content="{{ post.description }}" />
-<meta property="og:image" content="https://upliftpal.com/static/img/UpliftPal_logo_transparent_1536.png" />
-<meta property="og:image:alt" content="UpliftPal logo" />
+<meta property="og:image" content="https://upliftpal.com/static/img/social-preview.png" />
+<meta property="og:image:width" content="1536" />
+<meta property="og:image:height" content="1024" />
+<meta property="og:image:alt" content="UpliftPal — Smarter money moves. Better wellness wins." />
 <meta property="article:published_time" content="{{ post.date }}" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="{{ post.title }}" />
 <meta name="twitter:description" content="{{ post.description }}" />
-<meta name="twitter:image" content="https://upliftpal.com/static/img/UpliftPal_logo_transparent_1536.png" />
-<meta name="twitter:image:alt" content="UpliftPal logo" />
+<meta name="twitter:image" content="https://upliftpal.com/static/img/social-preview.png" />
+<meta name="twitter:image:alt" content="UpliftPal — Smarter money moves. Better wellness wins." />
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -36,7 +38,16 @@
       "url": "https://upliftpal.com/static/img/upliftpal_logo_entity_512.png"
     }
   },
-  "mainEntityOfPage": "https://upliftpal.com/blog/{{ post.slug }}"
+  "mainEntityOfPage": "https://upliftpal.com/blog/{{ post.slug }}",
+  "video": {
+    "@type": "VideoObject",
+    "name": "UpliftPal Health Demo — Fast wellness and transformation clarity",
+    "description": "See how UpliftPal previews physique progress, wellness insights, and daily direction in a few seconds.",
+    "thumbnailUrl": "https://upliftpal.com/static/img/video-thumb-health.png",
+    "contentUrl": "https://upliftpal.com/static/video/video_upliftpal_health.mp4",
+    "uploadDate": "2026-03-07",
+    "duration": "PT6S"
+  }
 }
 </script>
 {% endblock %}
@@ -81,6 +92,16 @@
     Each of these individually is modest. Together, they create a compounding effect — you think more clearly, react less emotionally, and make better decisions across every domain of your life, including money.
   </p>
 
+  <div class="card border-0 shadow-sm my-4" style="background: rgba(255,255,255,0.04);">
+    <div class="card-body">
+      <p class="microcopy text-uppercase text-muted mb-2">See it in action</p>
+      <video class="w-100 rounded-3" controls preload="metadata" playsinline poster="{{ url_for('static', filename='img/video-thumb-health.png') }}">
+        <source src="{{ url_for('static', filename='video/video_upliftpal_health.mp4') }}" type="video/mp4">
+      </video>
+      <p class="text-muted microcopy mt-2 mb-0"><a href="/videos/health" class="text-amber">Watch the full Health demo →</a></p>
+    </div>
+  </div>
+
   <h2 class="h5 mt-4 mb-2" style="color: #f5f5f5;">Why fragmented tools don't work</h2>
   <p>
     Most people try to address health and wealth separately: one app for the gym, another for meditation, a third for budgeting, a fourth for investing. The average person uses five to seven different tools that never talk to each other.
@@ -89,7 +110,7 @@
     The problem isn't the individual tools — many are excellent at what they do. The problem is that fragmentation creates friction. Every additional app is another login, another notification, another thing competing for your attention. Eventually, most people drop all of them.
   </p>
   <p>
-    What's missing is a unified approach that treats health and wealth as interconnected — because they are. A system that recognizes that a 2-minute breathing exercise before checking your portfolio isn't a wellness gimmick; it's a decision-quality upgrade.
+    What's missing is a unified approach that treats health and wealth as interconnected — because they are. A system that recognizes that a 2-minute breathing exercise before checking your portfolio isn't a wellness gimmick; it's a decision-quality upgrade. If you want to see what that calm, structured market check looks like in practice, <a href="/blog/daily-market-brief-cut-through-noise" class="text-amber">The 5-Second Market Read</a> walks through the daily habit.
   </p>
 
   <h2 class="h5 mt-4 mb-2" style="color: #f5f5f5;">Small daily habits, compounding results</h2>
@@ -100,7 +121,7 @@
     The same principle applies to wealth. You don't need to spend hours analyzing markets. A clear, concise daily briefing that keeps you informed without overwhelming you is far more sustainable — and effective — than doom-scrolling financial news.
   </p>
   <p>
-    When health and wealth practices live in the same place and reinforce each other, adherence goes up and outcomes improve across both. That's not theory — it's the fundamental insight behind building a life that compounds in the right direction.
+    When health and wealth practices live in the same place and reinforce each other, adherence goes up and outcomes improve across both. That's not theory — it's the fundamental insight behind building a life that compounds in the right direction. For the fitness side of this equation, <a href="/blog/ai-body-transformation-see-your-future-self" class="text-amber">see how AI body projections drive real results</a>.
   </p>
 
   <div class="mt-5 p-3 rounded" style="background: rgba(246, 163, 33, 0.08); border-left: 3px solid #f6a321;">

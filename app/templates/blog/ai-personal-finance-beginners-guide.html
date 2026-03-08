@@ -8,14 +8,16 @@
 <meta property="og:url" content="https://upliftpal.com/blog/{{ post.slug }}" />
 <meta property="og:title" content="{{ post.title }}" />
 <meta property="og:description" content="{{ post.description }}" />
-<meta property="og:image" content="https://upliftpal.com/static/img/UpliftPal_logo_transparent_1536.png" />
-<meta property="og:image:alt" content="UpliftPal logo" />
+<meta property="og:image" content="https://upliftpal.com/static/img/social-preview.png" />
+<meta property="og:image:width" content="1536" />
+<meta property="og:image:height" content="1024" />
+<meta property="og:image:alt" content="UpliftPal — Smarter money moves. Better wellness wins." />
 <meta property="article:published_time" content="{{ post.date }}" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="{{ post.title }}" />
 <meta name="twitter:description" content="{{ post.description }}" />
-<meta name="twitter:image" content="https://upliftpal.com/static/img/UpliftPal_logo_transparent_1536.png" />
-<meta name="twitter:image:alt" content="UpliftPal logo" />
+<meta name="twitter:image" content="https://upliftpal.com/static/img/social-preview.png" />
+<meta name="twitter:image:alt" content="UpliftPal — Smarter money moves. Better wellness wins." />
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -36,7 +38,16 @@
       "url": "https://upliftpal.com/static/img/upliftpal_logo_entity_512.png"
     }
   },
-  "mainEntityOfPage": "https://upliftpal.com/blog/{{ post.slug }}"
+  "mainEntityOfPage": "https://upliftpal.com/blog/{{ post.slug }}",
+  "video": {
+    "@type": "VideoObject",
+    "name": "UpliftPal Wealth Demo — Calm market clarity in seconds",
+    "description": "See how UpliftPal delivers a calm market snapshot with signal, key levels, and one clear next step in seconds.",
+    "thumbnailUrl": "https://upliftpal.com/static/img/video-thumb-wealth.png",
+    "contentUrl": "https://upliftpal.com/static/video/video_upliftpal_wealth.mp4",
+    "uploadDate": "2026-03-07",
+    "duration": "PT6S"
+  }
 }
 </script>
 {% endblock %}
@@ -66,8 +77,19 @@
   <p>
     Think of it as having a research analyst who reads everything — every earnings report, every Fed statement, every market movement — and gives you a concise briefing each morning. Not a recommendation to buy or sell, but genuine context: what's moving, why it matters, and what the broader picture looks like.
   </p>
+
+  <div class="card border-0 shadow-sm my-4" style="background: rgba(255,255,255,0.04);">
+    <div class="card-body">
+      <p class="microcopy text-uppercase text-muted mb-2">See it in action</p>
+      <video class="w-100 rounded-3" controls preload="metadata" playsinline poster="{{ url_for('static', filename='img/video-thumb-wealth.png') }}">
+        <source src="{{ url_for('static', filename='video/video_upliftpal_wealth.mp4') }}" type="video/mp4">
+      </video>
+      <p class="text-muted microcopy mt-2 mb-0"><a href="/videos/wealth" class="text-amber">Watch the full Wealth demo →</a></p>
+    </div>
+  </div>
+
   <p>
-    For beginners, this is transformative. Instead of spending hours trying to understand what a yield curve inversion means or whether a stock's P/E ratio is "good," you get the essential context in language you can actually understand.
+    For beginners, this is transformative. Instead of spending hours trying to understand what a yield curve inversion means or whether a stock's P/E ratio is "good," you get the essential context in language you can actually understand. We dig deeper into this daily habit in <a href="/blog/daily-market-brief-cut-through-noise" class="text-amber">The 5-Second Market Read</a>.
   </p>
 
   <h2 class="h5 mt-4 mb-2" style="color: #f5f5f5;">The beginner's real problem isn't knowledge — it's confidence</h2>
@@ -75,7 +97,7 @@
     Most new investors don't fail because they lack information. They fail because they lack confidence. They second-guess every decision, panic when markets dip, or freeze entirely because they're afraid of making a mistake.
   </p>
   <p>
-    Research consistently shows that emotional decision-making — driven by fear, FOMO, or stress — is the number one destroyer of long-term investment returns. The solution isn't more data. It's calmer, clearer context delivered at the right time.
+    Research consistently shows that emotional decision-making — driven by fear, FOMO, or stress — is the number one destroyer of long-term investment returns. The solution isn't more data. It's calmer, clearer context delivered at the right time. The <a href="/blog/health-wealth-connection" class="text-amber">health-wealth connection</a> runs deeper than most people realize — your physical state directly shapes your financial judgment.
   </p>
   <p>
     AI-powered tools can help here by providing steady, objective guidance that doesn't react emotionally to market swings. When the S&P drops 2% and every headline screams panic, an AI companion can show you the broader trend, historical context, and what actually changed versus what's just noise.
@@ -106,7 +128,7 @@
     AI tools can support that habit loop. A brief each morning. A question answered in plain English. A steady signal through the noise. Over time, those small daily inputs compound — not just financially, but in your understanding and confidence.
   </p>
   <p>
-    You don't need a finance background to start building wealth. You just need clarity, consistency, and a companion that meets you where you are.
+    You don't need a finance background to start building wealth. You just need clarity, consistency, and a companion that meets you where you are. Have questions about how it all works? Our <a href="/faq" class="text-amber">FAQ</a> covers the most common ones.
   </p>
 
   <div class="mt-5 p-3 rounded" style="background: rgba(246, 163, 33, 0.08); border-left: 3px solid #f6a321;">

@@ -14,6 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from datetime import datetime, timedelta
 from typing import Optional
+from xml.sax.saxutils import escape as xml_escape
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from zoneinfo import ZoneInfo
 from flask import Flask, request, jsonify, session, Response, stream_with_context, redirect, url_for, make_response, current_app, flash
@@ -30,6 +31,124 @@ login_manager.login_view = "auth.login"
 ET_ZONE = ZoneInfo("America/New_York")
 _PAL_CHAT_HISTORY: dict[str, list[dict[str, str]]] = {}
 _PAL_CHAT_LOCK = threading.Lock()
+SITE_URL = "https://upliftpal.com"
+VIDEO_LIBRARY = (
+    {
+        "slug": "wealth",
+        "name": "UpliftPal Wealth Demo - Calm market clarity in seconds",
+        "page_title": "UpliftPal Wealth Demo | Calm market clarity in seconds",
+        "description": "See how UpliftPal delivers a calm market snapshot with signal, key levels, and one clear next step in seconds.",
+        "filename": "video/video_upliftpal_wealth.mp4",
+        "thumbnail_path": "img/video-thumb-wealth.png",
+        "upload_date": "2026-03-07",
+        "published_at": "2026-03-07T00:00:00-05:00",
+        "duration": "PT6S",
+        "duration_seconds": 6,
+        "section_title": "Wealth demo",
+        "eyebrow": "Markets",
+        "summary_points": [
+            "Shows the market snapshot experience in a lightweight, watchable format.",
+            "Highlights how Pal reduces market noise into a single, calmer takeaway.",
+            "Creates a dedicated crawlable watch page for video search eligibility.",
+        ],
+    },
+    {
+        "slug": "health",
+        "name": "UpliftPal Health Demo - Fast wellness and transformation clarity",
+        "page_title": "UpliftPal Health Demo | Fast wellness and transformation clarity",
+        "description": "See how UpliftPal previews physique progress, wellness insights, and daily direction in a few seconds.",
+        "filename": "video/video_upliftpal_health.mp4",
+        "thumbnail_path": "img/video-thumb-health.png",
+        "upload_date": "2026-03-07",
+        "published_at": "2026-03-07T00:00:00-05:00",
+        "duration": "PT6S",
+        "duration_seconds": 6,
+        "section_title": "Health demo",
+        "eyebrow": "Wellness",
+        "summary_points": [
+            "Shows the future-physique and wellness positioning in a short product moment.",
+            "Reinforces that UpliftPal connects health habits to fast daily clarity.",
+            "Adds a dedicated watch page for the health experience instead of hiding it on the homepage.",
+        ],
+    },
+)
+
+
+def _build_video_catalog() -> list[dict[str, object]]:
+    videos: list[dict[str, object]] = []
+    for raw_video in VIDEO_LIBRARY:
+        page_url = f"{SITE_URL}/videos/{raw_video['slug']}"
+        content_url = f"{SITE_URL}/static/{raw_video['filename']}"
+        thumbnail_url = f"{SITE_URL}/static/{raw_video['thumbnail_path']}"
+        video = {
+            **raw_video,
+            "page_url": page_url,
+            "content_url": content_url,
+            "thumbnail_url": thumbnail_url,
+        }
+        videos.append(video)
+    return videos
+
+
+def _get_video_by_slug(slug: str) -> Optional[dict[str, object]]:
+    for video in _build_video_catalog():
+        if video["slug"] == slug:
+            return video
+    return None
+
+
+def _build_video_schema(video: dict[str, object], *, include_main_entity: bool = False) -> dict[str, object]:
+    schema = {
+        "@context": "https://schema.org",
+        "@type": "VideoObject",
+        "name": video["name"],
+        "description": video["description"],
+        "thumbnailUrl": video["thumbnail_url"],
+        "uploadDate": video["upload_date"],
+        "duration": video["duration"],
+        "contentUrl": video["content_url"],
+        "url": video["page_url"],
+        "publisher": {
+            "@type": "Organization",
+            "name": "UpliftPal",
+            "logo": {
+                "@type": "ImageObject",
+                "url": f"{SITE_URL}/static/img/upliftpal_logo_entity_512.png",
+            },
+        },
+        "potentialAction": {
+            "@type": "WatchAction",
+            "target": video["page_url"],
+        },
+    }
+    if include_main_entity:
+        schema["mainEntityOfPage"] = video["page_url"]
+    return schema
+
+
+def _build_video_collection_schema(videos: list[dict[str, object]]) -> list[dict[str, object]]:
+    return [
+        {
+            "@context": "https://schema.org",
+            "@type": "CollectionPage",
+            "name": "UpliftPal video demos",
+            "url": f"{SITE_URL}/videos",
+            "description": "Short UpliftPal product videos for wealth and health use cases.",
+        },
+        {
+            "@context": "https://schema.org",
+            "@type": "ItemList",
+            "itemListElement": [
+                {
+                    "@type": "ListItem",
+                    "position": index,
+                    "url": video["page_url"],
+                    "name": video["name"],
+                }
+                for index, video in enumerate(videos, start=1)
+            ],
+        },
+    ]
 
 def _configure_logging(app: Flask):
     flag = os.getenv("AI_LOGGING_ENABLED", "").lower()
@@ -751,13 +870,15 @@ def create_app(test_config=None):
         asset_version = app.config.get('ASSET_VERSION', '1.0.0')
         returning_user = request.cookies.get('upliftpal_returning') == 'true'
         last_seen_version = request.cookies.get('homepage_version')
+        videos = _build_video_catalog()
 
         # Show returning CTA only if they've seen this homepage version before
         show_returning_cta = returning_user and (last_seen_version == asset_version)
 
         resp = make_response(render_template(
             "index.html",
-            show_returning_cta=show_returning_cta
+            show_returning_cta=show_returning_cta,
+            homepage_video_schema=[_build_video_schema(video) for video in videos],
         ))
 
         # Update their homepage version tracking if they're a returning user
@@ -775,6 +896,33 @@ def create_app(test_config=None):
         )
         return Response(body, mimetype="text/plain")
 
+    @app.route("/videos")
+    def videos_page():
+        from flask import render_template
+
+        videos = _build_video_catalog()
+        return render_template(
+            "videos/index.html",
+            videos=videos,
+            videos_schema=_build_video_collection_schema(videos) + [_build_video_schema(video) for video in videos],
+        )
+
+    @app.route("/videos/<slug>")
+    def video_detail_page(slug):
+        from flask import abort, render_template
+
+        video = _get_video_by_slug(slug)
+        if video is None:
+            abort(404)
+
+        related_videos = [item for item in _build_video_catalog() if item["slug"] != slug]
+        return render_template(
+            "videos/detail.html",
+            video=video,
+            related_videos=related_videos,
+            video_schema=_build_video_schema(video, include_main_entity=True),
+        )
+
     @app.route("/favicon.ico")
     def favicon():
         return redirect(url_for("static", filename="img/favicon.ico"), code=301)
@@ -782,30 +930,54 @@ def create_app(test_config=None):
     @app.route("/sitemap.xml")
     def sitemap():
         lastmod = datetime.utcnow().date().isoformat()
-        # (loc, changefreq, priority)
         pages = [
-            ("https://upliftpal.com/",                "daily",   "1.0"),
-            ("https://upliftpal.com/faq",             "monthly", "0.8"),
-            ("https://upliftpal.com/behind-upliftpal", "monthly", "0.7"),
-            ("https://upliftpal.com/blog",            "weekly",  "0.8"),
-            ("https://upliftpal.com/blog/ai-personal-finance-beginners-guide",      "monthly", "0.7"),
-            ("https://upliftpal.com/blog/health-wealth-connection",                  "monthly", "0.7"),
-            ("https://upliftpal.com/blog/daily-market-brief-cut-through-noise",      "monthly", "0.7"),
-            ("https://upliftpal.com/blog/ai-body-transformation-see-your-future-self", "monthly", "0.7"),
+            {"loc": f"{SITE_URL}/", "changefreq": "daily", "priority": "1.0"},
+            {"loc": f"{SITE_URL}/faq", "changefreq": "monthly", "priority": "0.8"},
+            {"loc": f"{SITE_URL}/behind-upliftpal", "changefreq": "monthly", "priority": "0.7"},
+            {"loc": f"{SITE_URL}/blog", "changefreq": "weekly", "priority": "0.8"},
+            {"loc": f"{SITE_URL}/blog/ai-personal-finance-beginners-guide", "changefreq": "monthly", "priority": "0.7"},
+            {"loc": f"{SITE_URL}/blog/health-wealth-connection", "changefreq": "monthly", "priority": "0.7"},
+            {"loc": f"{SITE_URL}/blog/daily-market-brief-cut-through-noise", "changefreq": "monthly", "priority": "0.7"},
+            {"loc": f"{SITE_URL}/blog/ai-body-transformation-see-your-future-self", "changefreq": "monthly", "priority": "0.7"},
+            {"loc": f"{SITE_URL}/videos", "changefreq": "weekly", "priority": "0.8"},
         ]
+        for video in _build_video_catalog():
+            pages.append(
+                {
+                    "loc": video["page_url"],
+                    "changefreq": "monthly",
+                    "priority": "0.8",
+                    "video": video,
+                }
+            )
         rows = []
-        for loc, freq, pri in pages:
+        for page in pages:
+            video_xml = ""
+            video = page.get("video")
+            if video:
+                video_xml = (
+                    "    <video:video>\n"
+                    f"      <video:thumbnail_loc>{xml_escape(str(video['thumbnail_url']))}</video:thumbnail_loc>\n"
+                    f"      <video:title>{xml_escape(str(video['name']))}</video:title>\n"
+                    f"      <video:description>{xml_escape(str(video['description']))}</video:description>\n"
+                    f"      <video:content_loc>{xml_escape(str(video['content_url']))}</video:content_loc>\n"
+                    f"      <video:duration>{video['duration_seconds']}</video:duration>\n"
+                    f"      <video:publication_date>{video['published_at']}</video:publication_date>\n"
+                    "    </video:video>\n"
+                )
             rows.append(
                 "  <url>\n"
-                f"    <loc>{loc}</loc>\n"
+                f"    <loc>{page['loc']}</loc>\n"
                 f"    <lastmod>{lastmod}</lastmod>\n"
-                f"    <changefreq>{freq}</changefreq>\n"
-                f"    <priority>{pri}</priority>\n"
+                f"    <changefreq>{page['changefreq']}</changefreq>\n"
+                f"    <priority>{page['priority']}</priority>\n"
+                f"{video_xml}"
                 "  </url>"
             )
         xml = (
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
-            "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n"
+            "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" "
+            "xmlns:video=\"http://www.google.com/schemas/sitemap-video/1.1\">\n"
             + "\n".join(rows)
             + "\n</urlset>\n"
         )

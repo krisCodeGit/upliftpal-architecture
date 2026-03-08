@@ -1,21 +1,23 @@
 <!-- Hero / marketing splash for the landing experience -->
 {% extends "base.html" %}
-{% block title %}UpliftPal | AI Companion for Wealth & Wellness{% endblock %}
-{% block meta_description %}Your AI pal for money moves and wellness wins. Build wealth. Build health. One calm companion for clearer decisions.{% endblock %}
+{% block title %}UpliftPal — AI Companion for Wealth, Health & Decision Clarity{% endblock %}
+{% block meta_description %}AI companion for ambitious professionals. 5-second market clarity, behavioral guardrails, and mind-body performance insights to help you decide better every day.{% endblock %}
 {% block extra_head %}
 <link rel="canonical" href="https://upliftpal.com/" />
 <meta property="og:site_name" content="UpliftPal" />
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://upliftpal.com/" />
-<meta property="og:title" content="UpliftPal | AI Companion for Wealth & Wellness" />
-<meta property="og:description" content="Your AI pal for money moves and wellness wins. Build wealth. Build health. One calm companion for clearer decisions." />
-<meta property="og:image" content="https://upliftpal.com/static/img/UpliftPal_logo_transparent_1536.png" />
-<meta property="og:image:alt" content="UpliftPal logo" />
+<meta property="og:title" content="UpliftPal — AI Companion for Wealth, Health & Decision Clarity" />
+<meta property="og:description" content="Everyone optimizes tools. UpliftPal optimizes the operator. 5-second market clarity, behavioral guardrails, and mind-body performance insights." />
+<meta property="og:image" content="https://upliftpal.com/static/img/social-preview.png" />
+<meta property="og:image:width" content="1536" />
+<meta property="og:image:height" content="1024" />
+<meta property="og:image:alt" content="UpliftPal — Smarter money moves. Better wellness wins." />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="UpliftPal | AI Companion for Wealth & Wellness" />
-<meta name="twitter:description" content="Your AI pal for money moves and wellness wins. Build wealth. Build health. One calm companion for clearer decisions." />
-<meta name="twitter:image" content="https://upliftpal.com/static/img/UpliftPal_logo_transparent_1536.png" />
-<meta name="twitter:image:alt" content="UpliftPal logo" />
+<meta name="twitter:title" content="UpliftPal — AI Companion for Wealth, Health & Decision Clarity" />
+<meta name="twitter:description" content="Everyone optimizes tools. UpliftPal optimizes the operator. 5-second market clarity, behavioral guardrails, and mind-body performance insights." />
+<meta name="twitter:image" content="https://upliftpal.com/static/img/social-preview.png" />
+<meta name="twitter:image:alt" content="UpliftPal — Smarter money moves. Better wellness wins." />
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -23,7 +25,7 @@
   "name": "UpliftPal",
   "url": "https://upliftpal.com/",
   "logo": "https://upliftpal.com/static/img/upliftpal_logo_entity_512.png",
-  "description": "AI companion for wealth and wellness decisions.",
+  "description": "Everyone optimizes tools. UpliftPal optimizes the operator. AI companion for wealth, health, and decision clarity.",
   "sameAs": [
     "https://www.linkedin.com/company/upliftpal",
     "https://x.com/UpliftPal"
@@ -39,6 +41,9 @@
   "url": "https://upliftpal.com/"
 }
 </script>
+{% for schema in homepage_video_schema %}
+<script type="application/ld+json">{{ schema|tojson(indent=2) }}</script>
+{% endfor %}
 {% endblock %}
 {% block content %}
 <section class="hero hero-canvas text-center">
@@ -166,7 +171,7 @@
           id="video-wealth"
           class="howitworks-video active"
           data-src="{{ url_for('static', filename='video/video_upliftpal_wealth.mp4') }}"
-          poster="{{ url_for('static', filename='img/UpliftPal_logo_transparent_900.png') }}"
+          poster="{{ url_for('static', filename='img/video-thumb-wealth.png') }}"
           muted
           playsinline
           preload="none"
@@ -175,7 +180,7 @@
           id="video-health"
           class="howitworks-video"
           data-src="{{ url_for('static', filename='video/video_upliftpal_health.mp4') }}"
-          poster="{{ url_for('static', filename='img/UpliftPal_logo_transparent_900.png') }}"
+          poster="{{ url_for('static', filename='img/video-thumb-health.png') }}"
           muted
           playsinline
           preload="none"
@@ -186,6 +191,9 @@
           <img src="{{ url_for('static', filename='img/UpliftPal_logo_transparent_900.png') }}" alt="Enable JavaScript to watch the walkthrough" class="howitworks-video-fallback">
         </noscript>
       </div>
+      <p class="microcopy text-center mt-3 mb-0">
+        <a href="{{ url_for('videos_page') }}">Watch the dedicated demo pages for wealth and health →</a>
+      </p>
     </div>
 
     <div class="section-label section-label-space text-muted text-uppercase text-center mt-4">Wealth</div>
@@ -279,15 +287,15 @@
         </div>
       </article>
     </div>
-    <div class="section-divider text-center mt-4">Two engines. One calm companion. Wealth + Health in sync.</div>
+    <div class="section-divider text-center mt-4">Everyone optimizes tools. UpliftPal optimizes the operator.</div>
   </section>
 
 
   <section id="about" class="about-teaser mt-5">
     <p class="eyebrow mb-2 text-muted text-uppercase">Behind UpliftPal</p>
     <p class="about-copy mb-3">
-      Built by <strong>Wall Street technologists and high-performance coaches</strong>, UpliftPal is your AI pal for money moves and wellness wins.
-      Meet the founder, core team, and advisors behind the 0DTE Alpha Engine and Future-Self Generator.
+      Everyone optimizes tools. UpliftPal optimizes the operator.
+      Built by <strong>Wall Street technologists and high-performance coaches</strong> to help ambitious professionals decide better every day.
     </p>
     <a href="{{ url_for('behind_upliftpal_page') }}" class="btn btn-primary btn-glass text-amber mt-3">Meet the team</a>
   </section>

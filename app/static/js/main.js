@@ -1177,7 +1177,13 @@ const initWatchlistForms = (root = document) => {
         if (updated && data.time) {
           updated.textContent = data.time;
         }
-        submitForm("custom");
+        await submitForm("custom");
+        // Refresh the section loader so the panel reflects the new watchlist
+        const sectionId = mode === "swing" ? "#swingSection" : "#longSection";
+        const loader = document.querySelector(`${sectionId} [data-role='section-loader']`);
+        if (loader && typeof refreshSectionLoader === "function") {
+          await refreshSectionLoader(loader);
+        }
       });
     }
   });

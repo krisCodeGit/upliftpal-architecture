@@ -53,7 +53,7 @@
 {% endblock %}
 {% block article %}
 <header class="mb-4">
-  <p class="text-muted microcopy mb-1">{{ post.date }} · {{ post.reading_time }}</p>
+  <p class="text-muted microcopy mb-1">{{ post.author | default('UpliftPal Team') }} · {{ post.date }} · {{ post.reading_time }}</p>
   <h1 class="h2 mb-3">AI and Personal Finance: A Beginner's Guide to Smarter Money Decisions</h1>
   <p class="text-muted">How artificial intelligence is making personal finance accessible to everyone — no finance degree required.</p>
 </header>
@@ -132,9 +132,9 @@
   </p>
 
   <div class="mt-5 p-3 rounded" style="background: rgba(246, 163, 33, 0.08); border-left: 3px solid #f6a321;">
-    <p class="mb-1" style="color: #f5f5f5; font-weight: 600;">Ready to start?</p>
-    <p class="mb-2">UpliftPal gives you a free daily market brief in plain English — no finance background needed, no money required.</p>
-    <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-glass text-amber btn-sm">Start free</a>
+    <p class="mb-1" style="color: #f5f5f5; font-weight: 600;">Built for beginners</p>
+    <p class="mb-2">UpliftPal gives you a free daily market brief in plain English — no finance background needed. Ask Pal any question and get a clear, calm answer.</p>
+    <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-glass text-amber btn-sm">Start your first brief — free</a>
   </div>
 </div>
 {% endblock %}

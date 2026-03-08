@@ -4,60 +4,72 @@
 {% block robots_meta %}<meta name="robots" content="noindex, nofollow">{% endblock %}
 {% block content %}
 <section class="mx-auto" style="max-width: 680px;">
-  <h1 class="h3 mb-3">Getting started</h1>
-  <p class="text-muted mb-5">Five things to help you feel at home.</p>
+  <h1 class="h3 mb-2">Getting started</h1>
+  <p class="text-muted mb-4">Complete your first daily snapshot in 4 steps.</p>
 
-  <div class="mb-5 pb-3" style="border-bottom: 1px solid rgba(0,0,0,0.08);">
-    <h2 class="h5 mb-2">What should I do first?</h2>
-    <p class="text-muted mb-2">Open the Dashboard each day for your 5-second brief (real-time) on latest in Wealth and Health. Open Wealth or Health lanes for execution.</p>
-    <p class="text-muted mb-0">Ask Pal a question anytime to make the next step feel easier.</p>
-  </div>
-
-  <div class="mb-5 pb-3" style="border-bottom: 1px solid rgba(0,0,0,0.08);">
-    <h2 class="h5 mb-2">How does Wealth work?</h2>
-    <p class="text-muted mb-2">The Wealth page adapts to your experience.</p>
-    <p class="text-muted mb-2"><strong>Wealth Foundation</strong> - Long-term building, plain-English guidance (great for beginners)</p>
-    <p class="text-muted mb-2"><strong>Market Pulse</strong> - Real-time market context for active participants</p>
-    <p class="text-muted mb-0">Switch between modes anytime in Settings → Profile.</p>
-    <details class="mt-3" style="padding-left: 1rem; border-left: 2px solid rgba(0,0,0,0.1);">
-      <summary class="microcopy text-muted" style="cursor: pointer;">Getting started with Wealth</summary>
-      <p class="text-muted mt-2 mb-0">Add your first watchlist or holdings (stocks/ETFs), then hit Refresh for Pal suggestions. Or ask Pal for a starter list of 5 stocks/ETFs to begin.</p>
-    </details>
-  </div>
-
-  <div class="mb-5 pb-3" style="border-bottom: 1px solid rgba(0,0,0,0.08);">
-    <h2 class="h5 mb-2">How does Health work?</h2>
-    <p class="text-muted mb-2">Health insights fit your schedule - workouts, nutrition checks, Mind Reset exercises, and future-body projections.</p>
-    <p class="text-muted mb-0">Optional Fitness Socials (in-person or virtual events) help with accountability.</p>
-    <details class="mt-3" style="padding-left: 1rem; border-left: 2px solid rgba(0,0,0,0.1);">
-      <summary class="microcopy text-muted" style="cursor: pointer;">Getting started with Health</summary>
-      <p class="text-muted mt-2 mb-0">Get 2-min Mind Reset exercises or 5-min micro workouts (no equipment needed). Snap a meal photo for instant nutrition checks, or see your future physique. In Socials, browse events or host your own.</p>
-    </details>
-  </div>
-
-  <div class="mb-5 pb-3" style="border-bottom: 1px solid rgba(0,0,0,0.08);">
-    <h2 class="h5 mb-2">How do I use Pal?</h2>
-    <p class="text-muted mb-2">Pal is live at the bottom of Dashboard page, providing you with real-time answers to your questions.</p>
-    <p class="text-muted mb-0"><strong>Examples:</strong> "What would be a great investment right now?" or "Is NVDA a smart buy right now?"</p>
-  </div>
-
-  <div class="mb-4">
-    <h2 class="h5 mb-2">Can I change things later?</h2>
-    <p class="text-muted mb-2">Yes - all your preferences are in one place in <a href="{{ url_for('settings.settings_home') }}" class="link-accent">Settings</a> (top right menu).</p>
-    <details class="mt-3" style="padding-left: 1rem; border-left: 2px solid rgba(0,0,0,0.1);">
-      <summary class="microcopy text-muted" style="cursor: pointer;">What can I change in Settings?</summary>
-      <div class="text-muted mt-2">
-        <p class="mb-2"><strong>Profile:</strong> Change username or password</p>
-        <p class="mb-2"><strong>Wealth:</strong> Switch between Foundation Builder (long-term approach) and Market Operator (real-time decision making)</p>
-        <p class="mb-2"><strong>Health:</strong> Update target weight, goal, gender, fitness level, and projection weeks</p>
-        <p class="mb-0"><strong>Feature requests:</strong> Visit the Contact section in the <a href="{{ url_for('behind_upliftpal_page') }}" class="link-accent">Behind UpliftPal</a> page (top right menu) to share ideas or request customizations.</p>
+  <div class="card mb-3" style="border-left: 3px solid #f6a321;">
+    <div class="card-body">
+      <div class="d-flex align-items-start gap-3">
+        <span style="font-size: 1.4rem; line-height: 1; min-width: 28px; text-align: center; color: #f6a321;">1</span>
+        <div>
+          <h2 class="h6 mb-1">Read your Wealth brief</h2>
+          <p class="text-muted microcopy mb-2">Your Dashboard shows a real-time market snapshot. Read the brief — it takes 5 seconds.</p>
+          <a href="/dashboard" class="btn btn-outline-primary btn-glass text-amber btn-sm">Open Dashboard →</a>
+        </div>
       </div>
-    </details>
+    </div>
   </div>
 
-  <div class="mt-5 pt-4 text-center" style="border-top: 1px solid rgba(0,0,0,0.08);">
-    <p class="text-muted microcopy mb-2">Need more help?</p>
-    <a class="btn btn-outline-secondary btn-glass text-white btn-sm" href="/dashboard#pal-chat">Ask Pal</a>
+  <div class="card mb-3" style="border-left: 3px solid #4caf50;">
+    <div class="card-body">
+      <div class="d-flex align-items-start gap-3">
+        <span style="font-size: 1.4rem; line-height: 1; min-width: 28px; text-align: center; color: #4caf50;">2</span>
+        <div>
+          <h2 class="h6 mb-1">Check your Mind & Body tip</h2>
+          <p class="text-muted microcopy mb-2">The right side of Dashboard has your daily mind-body insight. Read it and try a 2-min Mind Reset if you want a quick boost.</p>
+          <a href="/health" class="btn btn-outline-success btn-glass btn-sm">Open Health →</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card mb-3" style="border-left: 3px solid #8dc5ff;">
+    <div class="card-body">
+      <div class="d-flex align-items-start gap-3">
+        <span style="font-size: 1.4rem; line-height: 1; min-width: 28px; text-align: center; color: #8dc5ff;">3</span>
+        <div>
+          <h2 class="h6 mb-1">Ask Pal one question</h2>
+          <p class="text-muted microcopy mb-2">Scroll to the bottom of Dashboard and ask Pal anything — beginner or advanced.</p>
+          <p class="text-muted microcopy mb-0"><strong>Try:</strong> "What would be a great investment right now?" or "Give me a 5-min workout."</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card mb-3" style="border-left: 3px solid rgba(255,255,255,0.2);">
+    <div class="card-body">
+      <div class="d-flex align-items-start gap-3">
+        <span style="font-size: 1.4rem; line-height: 1; min-width: 28px; text-align: center; color: rgba(255,255,255,0.5);">4</span>
+        <div>
+          <h2 class="h6 mb-1">Customize your experience</h2>
+          <p class="text-muted microcopy mb-2">In <a href="{{ url_for('settings.settings_home') }}" class="link-accent">Settings</a>, choose your Wealth profile (Foundation Builder or Market Operator), update Health goals, and set preferences.</p>
+          <details class="mt-2" style="padding-left: 1rem; border-left: 2px solid rgba(0,0,0,0.1);">
+            <summary class="microcopy text-muted" style="cursor: pointer;">What can I change in Settings?</summary>
+            <div class="text-muted mt-2">
+              <p class="mb-2"><strong>Profile:</strong> Change username or password</p>
+              <p class="mb-2"><strong>Wealth:</strong> Switch between Foundation Builder (long-term) and Market Operator (real-time)</p>
+              <p class="mb-2"><strong>Health:</strong> Update target weight, goal, gender, fitness level, and projection weeks</p>
+              <p class="mb-0"><strong>Feature requests:</strong> Visit <a href="{{ url_for('behind_upliftpal_page') }}" class="link-accent">Behind UpliftPal</a> to share ideas.</p>
+            </div>
+          </details>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="mt-4 text-center" style="border-top: 1px solid rgba(0,0,0,0.08); padding-top: 1.5rem;">
+    <p class="text-muted microcopy mb-2">Come back daily — small inputs compound into big results.</p>
+    <a class="btn btn-outline-secondary btn-glass text-white btn-sm" href="/dashboard#pal-chat">Ask Pal anything</a>
   </div>
 </section>
 {% endblock %}

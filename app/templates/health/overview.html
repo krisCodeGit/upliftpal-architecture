@@ -46,15 +46,34 @@
   </div>
 </div>
 
-{% if first_visit_health and not has_seen_first_look %}
-<div class="card mt-3">
-  <div class="card-body">
-    <h6 class="mb-1">Health that fits real life.</h6>
-    <p class="text-muted mb-2">A short overview can help you get oriented.</p>
-    <div class="d-flex gap-2 flex-wrap">
-      <a class="btn btn-primary btn-glass text-amber btn-sm" href="{{ url_for('first_look') }}">First Look</a>
-      <a class="btn btn-outline-secondary btn-glass text-white btn-sm" href="/dashboard#pal-chat">Ask Pal</a>
-    </div>
+{% if first_visit_health %}
+<div class="row g-2 mb-3 mt-2">
+  <div class="col-4">
+    <a href="#macros" class="card h-100 text-decoration-none" style="border-left: 3px solid #4caf50; cursor: pointer;">
+      <div class="card-body py-2 px-3">
+        <p class="mb-0" style="font-size: 1.2rem;">📷</p>
+        <p class="microcopy mb-0" style="color: #f5f5f5; font-weight: 600;">Snap a meal</p>
+        <p class="microcopy text-muted mb-0">Instant macros</p>
+      </div>
+    </a>
+  </div>
+  <div class="col-4">
+    <a href="#mindReset" class="card h-100 text-decoration-none" style="border-left: 3px solid #4caf50; cursor: pointer;">
+      <div class="card-body py-2 px-3">
+        <p class="mb-0" style="font-size: 1.2rem;">⚡</p>
+        <p class="microcopy mb-0" style="color: #f5f5f5; font-weight: 600;">2-min reset</p>
+        <p class="microcopy text-muted mb-0">Calm &amp; focus</p>
+      </div>
+    </a>
+  </div>
+  <div class="col-4">
+    <a href="#vision" class="card h-100 text-decoration-none" style="border-left: 3px solid #4caf50; cursor: pointer;">
+      <div class="card-body py-2 px-3">
+        <p class="mb-0" style="font-size: 1.2rem;">🔮</p>
+        <p class="microcopy mb-0" style="color: #f5f5f5; font-weight: 600;">See your future</p>
+        <p class="microcopy text-muted mb-0">Upload a photo</p>
+      </div>
+    </a>
   </div>
 </div>
 {% endif %}
@@ -318,8 +337,8 @@
                   <label class="form-label small text-muted">Time to train</label>
                   <select class="form-select input-visual" data-role="workout-duration">
                     <option value="5">5 min</option>
-                    <option value="15">15 min</option>
-                    <option value="30" selected>30+ min</option>
+                    <option value="15" selected>15 min</option>
+                    <option value="30">30+ min</option>
                   </select>
                 </div>
               </div>

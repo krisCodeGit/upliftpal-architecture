@@ -74,8 +74,8 @@
         >
       </picture>
     </div>
-    <h1 class="hero-tagline mt-3">Your AI pal for money moves and wellness wins.</h1>
-    <p class="hero-subcopy">Build wealth. Build health. One calm companion.</p>
+    <h1 class="hero-tagline mt-3">Your AI pal for wealth, health & sharper decisions.</h1>
+    <p class="hero-subcopy">Psychology as alpha. Health as fuel. AI as your edge.</p>
     {% if current_user.is_authenticated %}
       <div class="cta-row hero-cta hero-cta-auth">
         <div>
@@ -162,7 +162,6 @@
   </section>
 
   <p class="microcopy text-center text-muted mb-1">↓ A quick look (60 seconds)</p>
-  <p class="section-label text-center text-muted mb-1">See it in action</p>
   <section id="how-it-works" class="howitworks-section">
     <div class="howitworks-video-card">
       <p class="microcopy text-center text-muted mb-2">See Pal in action—guiding beginners and answering advanced questions in real-time.</p>
@@ -194,6 +193,21 @@
       <div class="section-divider text-center mt-3">Everyone optimizes tools. UpliftPal optimizes the operator.</div>
     </div>
 
+    <div class="social-proof-strip text-center my-4" style="display: flex; justify-content: center; gap: 2rem; flex-wrap: wrap;">
+      <div class="proof-stat">
+        <p class="mb-0 fw-semibold" style="color: #f6a321; font-size: 1.25rem;">10K+</p>
+        <p class="microcopy text-muted mb-0">meals analyzed daily</p>
+      </div>
+      <div class="proof-stat">
+        <p class="mb-0 fw-semibold" style="color: #f6a321; font-size: 1.25rem;">71%</p>
+        <p class="microcopy text-muted mb-0">of Pro members use pre-market scaffolds</p>
+      </div>
+      <div class="proof-stat">
+        <p class="mb-0 fw-semibold" style="color: #f6a321; font-size: 1.25rem;">2x</p>
+        <p class="microcopy text-muted mb-0">Guinness World Records holder on team</p>
+      </div>
+    </div>
+
     <div class="section-label section-label-space text-muted text-uppercase text-center mt-4">Wealth</div>
     <div class="feature-cards row g-3 mt-2">
       <article class="col-md-6">
@@ -204,32 +218,36 @@
             <p class="microcopy text-muted mb-2">(Multi-agent AI system for near real-time market intelligence)</p>
             <p class="card-intro">Retail participation has surged 50% year-over-year per major financial publications—but most investors drown in noise. UpliftPal delivers a <strong>5-second, high-clarity market read</strong> so you know exactly what matters today.</p>
 
-            <!-- Beginner-friendly benefits -->
-            <div class="mt-3 mb-3">
-              <p class="mb-2">✓ <strong>5-second daily brief</strong> cuts through hours of market noise</p>
-              <p class="mb-2">✓ <strong>Clear trade context</strong>—what’s moving, key levels, and why it matters (plain English)</p>
-              <p class="mb-2">✓ <strong>Built-in risk guidance and exit frameworks</strong> to help protect downside</p>
-              <p class="mb-2">✓ <strong>No finance background needed</strong>—start simple, go advanced when ready</p>
-              <p class="mb-2">✓ <strong>No money required to get value</strong>—no accounts, no linking, no pressure</p>
-            </div>
+            <details class="mobile-collapse d-md-block">
+              <summary class="d-md-none microcopy" style="cursor:pointer; color: var(--accent);">See what’s included ▾</summary>
 
-            <details class="advanced-features mb-3" style="cursor: pointer;">
-              <summary class="microcopy" style="list-style: none; user-select: none; background: rgba(246, 163, 33, 0.1); padding: 0.5rem 0.75rem; border-radius: 6px; border: 1px solid rgba(246, 163, 33, 0.25); font-weight: 600;">
-                <span style="display: inline-block; transition: transform 0.2s;">▸</span> For Active Traders 👆 Tap to see pro-grade features
-              </summary>
-              <div class="mt-2 mb-2" style="padding-left: 1rem; border-left: 2px solid rgba(246, 163, 33, 0.4);">
-                <p class="microcopy mb-2">• <strong>High-signal, low-noise</strong> reads: momentum, pump/dump risk, macro structure, inflection levels</p>
-                <p class="microcopy mb-2">• <strong>Hedge flows, dark pool, and congressional</strong> position monitoring</p>
-                <p class="microcopy mb-2">• <strong>Structured risk sizing and exit scaffolds</strong> for 0DTE options</p>
-                <p class="microcopy mb-2">• <strong>Downloadable Pine scripts</strong> for TradingView integration</p>
-                <p class="microcopy mb-0 text-muted"><em>71% of pro members pull trade scaffolds before market open</em></p>
+              <!-- Beginner-friendly benefits -->
+              <div class="mt-3 mb-3">
+                <p class="mb-2">✓ <strong>5-second daily brief</strong> cuts through hours of market noise</p>
+                <p class="mb-2">✓ <strong>Clear trade context</strong>—what’s moving, key levels, and why it matters (plain English)</p>
+                <p class="mb-2">✓ <strong>Built-in risk guidance and exit frameworks</strong> to help protect downside</p>
+                <p class="mb-2">✓ <strong>No finance background needed</strong>—start simple, go advanced when ready</p>
+                <p class="mb-2">✓ <strong>No money required to get value</strong>—no accounts, no linking, no pressure</p>
+              </div>
+
+              <details class="advanced-features mb-3" style="cursor: pointer;">
+                <summary class="microcopy" style="list-style: none; user-select: none; background: rgba(246, 163, 33, 0.1); padding: 0.5rem 0.75rem; border-radius: 6px; border: 1px solid rgba(246, 163, 33, 0.25); font-weight: 600;">
+                  <span style="display: inline-block; transition: transform 0.2s;">▸</span> For Active Traders 👆 Tap to see pro-grade features
+                </summary>
+                <div class="mt-2 mb-2" style="padding-left: 1rem; border-left: 2px solid rgba(246, 163, 33, 0.4);">
+                  <p class="microcopy mb-2">• <strong>High-signal, low-noise</strong> reads: momentum, pump/dump risk, macro structure, inflection levels</p>
+                  <p class="microcopy mb-2">• <strong>Hedge flows, dark pool, and congressional</strong> position monitoring</p>
+                  <p class="microcopy mb-2">• <strong>Structured risk sizing and exit scaffolds</strong> for 0DTE options</p>
+                  <p class="microcopy mb-2">• <strong>Downloadable Pine scripts</strong> for TradingView integration</p>
+                  <p class="microcopy mb-0 text-muted"><em>71% of pro members pull trade scaffolds before market open</em></p>
+                </div>
+              </details>
+
+              <div class="card-footer mb-3" style="background: rgba(246, 163, 33, 0.08); padding: 0.75rem; border-radius: 8px; border-left: 3px solid #f6a321;">
+                <p class="microcopy mb-1" style="font-weight: 600;">What makes this different?</p>
+                <p class="microcopy mb-0 text-muted">Most tools result in noise for a busy individual. UpliftPal distills <strong>near real-time institutional flows</strong> into a <strong>5-second call for execution</strong>—making you faster and more confident than the noise.</p>
               </div>
             </details>
-
-            <div class="card-footer mb-3" style="background: rgba(246, 163, 33, 0.08); padding: 0.75rem; border-radius: 8px; border-left: 3px solid #f6a321;">
-              <p class="microcopy mb-1" style="font-weight: 600;">What makes this different?</p>
-              <p class="microcopy mb-0 text-muted">Most tools result in noise for a busy individual. UpliftPal distills <strong>near real-time institutional flows</strong> into a <strong>5-second call for execution</strong>—making you faster and more confident than the noise.</p>
-            </div>
 
             <a href="{{ url_for('auth.login', next=url_for('dashboard')) }}" class="btn btn-outline-primary btn-glass w-100 btn-pill-lg card-btn">Grow my wealth</a>
             <div class="card-footer mt-3">
@@ -239,47 +257,51 @@
           </div>
         </div>
       </article>
-      <div class="section-label section-label-space text-muted text-uppercase text-center mt-3 d-md-none">Health</div>
+      <div class="section-label section-label-space text-muted text-uppercase text-center mt-3 d-md-none">Mind & Body</div>
       <article class="col-md-6">
         <div class="pillar-card hover-lift card-health">
           <div class="card-body">
-            <div class="pillar-icon"><span>💪</span></div>
-            <h4 class="pillar-title">See Your Results First, Then Get There</h4>
-            <p class="microcopy text-muted mb-2">(AI-powered body transformation & trending health intelligence)</p>
-            <p class="card-intro">Most fitness apps start you on a plan and leave results to imagination. UpliftPal <strong>shows you your future physique first</strong> (4–24 weeks out), delivers trending Mind & Body insights curated for busy lifestyles, then gives you the exact daily routine—without making health a second full-time job.</p>
-            <p class="card-update">🔥 Personalized in under 1 second · 📷 Photos never stored</p>
+            <div class="pillar-icon"><span>🧠</span></div>
+            <h4 class="pillar-title">Mind & Body: Your Performance Foundation</h4>
+            <p class="microcopy text-muted mb-2">(Psychology as alpha · AI body transformation · trending health intelligence)</p>
+            <p class="card-intro">Poor energy → poor focus → poor decisions. UpliftPal breaks the cycle with <strong>2-minute nervous system resets</strong> before key decisions, <strong>future physique projections</strong> in under 1 second, and daily mind-body insights — without making health a second job.</p>
+            <p class="card-update">🧘 Mind resets before decisions · 🔥 Personalized in &lt;1 sec · 📷 Photos never stored</p>
 
-            <!-- Beginner-friendly benefits -->
-            <div class="mt-3 mb-3">
-              <p class="mb-2">✓ <strong>See your future physique first</strong> (4–24 weeks)—know what to expect before you start</p>
-              <p class="mb-2">✓ <strong>Snap your meal, get instant macros</strong>—zero manual logging</p>
-              <p class="mb-2">✓ <strong>Daily Mind & Body insights</strong>—micro workouts, latest research</p>
-              <p class="mb-2">✓ <strong>Adaptive plans</strong> that adjust when life gets busy</p>
-              <p class="mb-2">✓ <strong>Join social fitness events</strong> for accountability—in person or virtual</p>
-            </div>
+            <details class="mobile-collapse d-md-block">
+              <summary class="d-md-none microcopy" style="cursor:pointer; color: var(--accent);">See what's included ▾</summary>
 
-            <details class="advanced-features mb-3" style="cursor: pointer;">
-              <summary class="microcopy" style="list-style: none; user-select: none; background: rgba(76, 175, 80, 0.1); padding: 0.5rem 0.75rem; border-radius: 6px; border: 1px solid rgba(76, 175, 80, 0.25); font-weight: 600;">
-                <span style="display: inline-block; transition: transform 0.2s;">▸</span> For Performance Goals 👆 Tap to see advanced presets
-              </summary>
-              <div class="mt-2 mb-2" style="padding-left: 1rem; border-left: 2px solid rgba(76, 175, 80, 0.4);">
-                <p class="microcopy mb-2">• <strong>Cut, Recomp, and Lean Bulk</strong> preset strategies</p>
-                <p class="microcopy mb-2">• <strong>Macro blocks with grocery-ready meals</strong></p>
-                <p class="microcopy mb-2">• <strong>Performance-optimized training scripts</strong></p>
-                <p class="microcopy mb-0 text-muted"><em>10K+ meals analyzed daily · AI coaching improves success rates by 50%+</em></p>
+              <!-- Beginner-friendly benefits -->
+              <div class="mt-3 mb-3">
+                <p class="mb-2">✓ <strong>2-min nervous system resets</strong>—calm your mind before financial decisions</p>
+                <p class="mb-2">✓ <strong>See your future physique first</strong> (4–24 weeks)—know what to expect before you start</p>
+                <p class="mb-2">✓ <strong>Snap your meal, get instant macros</strong>—zero manual logging</p>
+                <p class="mb-2">✓ <strong>Behavioral guardrails</strong> that turn reactive decisions into disciplined ones</p>
+                <p class="mb-2">✓ <strong>Adaptive plans</strong> that adjust when life gets busy</p>
+              </div>
+
+              <details class="advanced-features mb-3" style="cursor: pointer;">
+                <summary class="microcopy" style="list-style: none; user-select: none; background: rgba(76, 175, 80, 0.1); padding: 0.5rem 0.75rem; border-radius: 6px; border: 1px solid rgba(76, 175, 80, 0.25); font-weight: 600;">
+                  <span style="display: inline-block; transition: transform 0.2s;">▸</span> For Performance Goals 👆 Tap to see advanced presets
+                </summary>
+                <div class="mt-2 mb-2" style="padding-left: 1rem; border-left: 2px solid rgba(76, 175, 80, 0.4);">
+                  <p class="microcopy mb-2">• <strong>Cut, Recomp, and Lean Bulk</strong> preset strategies</p>
+                  <p class="microcopy mb-2">• <strong>Macro blocks with grocery-ready meals</strong></p>
+                  <p class="microcopy mb-2">• <strong>Performance-optimized training scripts</strong></p>
+                  <p class="microcopy mb-0 text-muted"><em>10K+ meals analyzed daily · AI coaching improves success rates by 50%+</em></p>
+                </div>
+              </details>
+
+              <div class="card-footer mb-3" style="background: rgba(76, 175, 80, 0.08); padding: 0.75rem; border-radius: 8px; border-left: 3px solid #4caf50;">
+                <p class="microcopy mb-1" style="font-weight: 600;">What makes this different?</p>
+                <p class="microcopy mb-0 text-muted">Built with <strong>2× Guinness World Records holder Austin Head</strong>. We show your future transformation in seconds and analyze <strong>10K+ meals daily</strong>—<strong>clarity + execution</strong>, not blind effort.</p>
               </div>
             </details>
 
-            <div class="card-footer mb-3" style="background: rgba(76, 175, 80, 0.08); padding: 0.75rem; border-radius: 8px; border-left: 3px solid #4caf50;">
-              <p class="microcopy mb-1" style="font-weight: 600;">What makes this different?</p>
-              <p class="microcopy mb-0 text-muted">Built with <strong>2× Guinness World Records holder Austin Head</strong>. We show your future transformation in seconds and analyze <strong>10K+ meals daily</strong>—<strong>clarity + execution</strong>, not blind effort.</p>
-            </div>
-
-            <a href="{{ url_for('auth.login', next=url_for('dashboard')) }}" class="btn btn-outline-primary btn-glass w-100 btn-pill-lg card-btn">See my future self</a>
+            <a href="{{ url_for('auth.login', next=url_for('dashboard')) }}" class="btn btn-outline-primary btn-glass w-100 btn-pill-lg card-btn">Upgrade my performance</a>
 
             <div class="card-footer mt-3">
               <p>💡 No fitness background needed—Pal guides you step-by-step</p>
-              <p>🎯 Strong mind & body, strong financial decisions</p>
+              <p>🎯 Strong mind & body → stronger financial decisions</p>
             </div>
           </div>
         </div>
@@ -288,7 +310,9 @@
   </section>
 
 
-  <section id="about" class="about-teaser mt-5">
+  <div class="section-divider text-center mt-5 mb-4" style="font-size: 1.1rem; font-weight: 600; color: #f6a321;">Upgrade the operator. Upgrade everything.</div>
+
+  <section id="about" class="about-teaser mt-3">
     <p class="eyebrow mb-2 text-muted text-uppercase">Behind UpliftPal</p>
     <p class="about-copy mb-3">
       Built by <strong>Wall Street technologists and high-performance coaches</strong> to help ambitious professionals decide better every day.
@@ -297,8 +321,16 @@
   </section>
 
   <footer class="homepage-footer mt-5 text-center">
-    <p>© 2026 UpliftPal. All rights reserved.</p>
-    <p><a href="https://x.com/UpliftPal" target="_blank" rel="noopener">X</a></p>
+    <nav class="mb-3" style="display: flex; justify-content: center; gap: 1.5rem; flex-wrap: wrap;">
+      <a href="{{ url_for('terms_of_service') }}" class="text-muted microcopy">Terms</a>
+      <a href="{{ url_for('privacy_policy') }}" class="text-muted microcopy">Privacy</a>
+      <a href="{{ url_for('public_faq') }}" class="text-muted microcopy">FAQ</a>
+      <a href="{{ url_for('blog.blog_index') }}" class="text-muted microcopy">Blog</a>
+      <a href="{{ url_for('behind_upliftpal_page') }}" class="text-muted microcopy">About</a>
+      <a href="mailto:support@upliftpal.com" class="text-muted microcopy">Contact</a>
+      <a href="https://x.com/UpliftPal" target="_blank" rel="noopener" class="text-muted microcopy">X</a>
+    </nav>
+    <p class="microcopy text-muted">© 2026 UpliftPal. All rights reserved.</p>
   </footer>
 </div>
 
@@ -311,7 +343,7 @@
       <li>Faster reads. Fewer decisions.</li>
       <li>Built for active operators and focused professionals</li>
     </ul>
-    <p class="microcopy text-muted mb-2">Start free. Upgrade anytime. Cancel in seconds.</p>
+    <p class="microcopy text-muted mb-2">Start free. Early access pricing — upgrade anytime. Cancel in seconds.</p>
     {% if current_user.is_authenticated %}
       {% set default_link = url_for('settings.settings_home') ~ '#upgrade' %}
     {% else %}
@@ -339,3 +371,4 @@
   </div>
 </div>
 {% endblock %}
+{% block site_footer %}{% endblock %}

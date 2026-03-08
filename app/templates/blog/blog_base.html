@@ -26,4 +26,17 @@
     </div>
   </footer>
 </article>
+
+<!-- Scroll-to-top button for long blog reads -->
+<button class="scroll-to-top" aria-label="Back to top" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
+<script>
+(function(){
+  var btn = document.querySelector('.scroll-to-top');
+  if (!btn) return;
+  window.addEventListener('scroll', function(){
+    if (window.scrollY > 500) btn.classList.add('visible');
+    else btn.classList.remove('visible');
+  }, {passive: true});
+})();
+</script>
 {% endblock %}

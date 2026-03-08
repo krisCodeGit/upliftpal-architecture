@@ -53,7 +53,7 @@
 {% endblock %}
 {% block article %}
 <header class="mb-4">
-  <p class="text-muted microcopy mb-1">{{ post.date }} · {{ post.reading_time }}</p>
+  <p class="text-muted microcopy mb-1">{{ post.author | default('UpliftPal Team') }} · {{ post.date }} · {{ post.reading_time }}</p>
   <h1 class="h2 mb-3">Why Your Health and Wealth Are More Connected Than You Think</h1>
   <p class="text-muted">The science behind how physical health, mental clarity, and financial decision-making are deeply linked — and what to do about it.</p>
 </header>
@@ -124,10 +124,10 @@
     When health and wealth practices live in the same place and reinforce each other, adherence goes up and outcomes improve across both. That's not theory — it's the fundamental insight behind building a life that compounds in the right direction. For the fitness side of this equation, <a href="/blog/ai-body-transformation-see-your-future-self" class="text-amber">see how AI body projections drive real results</a>.
   </p>
 
-  <div class="mt-5 p-3 rounded" style="background: rgba(246, 163, 33, 0.08); border-left: 3px solid #f6a321;">
-    <p class="mb-1" style="color: #f5f5f5; font-weight: 600;">Build both at once</p>
-    <p class="mb-2">UpliftPal is a single AI companion for wealth and health — daily market briefs, mind resets, nutrition checks, and fitness guidance in one calm place.</p>
-    <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-glass text-amber btn-sm">Start free</a>
+  <div class="mt-5 p-3 rounded" style="background: linear-gradient(135deg, rgba(246, 163, 33, 0.08), rgba(76, 175, 80, 0.08)); border-left: 3px solid #f6a321;">
+    <p class="mb-1" style="color: #f5f5f5; font-weight: 600;">One companion for both</p>
+    <p class="mb-2">UpliftPal connects wealth and health in a single AI — daily market briefs that sharpen your edge, plus mind resets, nutrition checks, and fitness plans that fuel the decisions behind the numbers.</p>
+    <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-glass text-amber btn-sm">Start building both — free</a>
   </div>
 </div>
 {% endblock %}

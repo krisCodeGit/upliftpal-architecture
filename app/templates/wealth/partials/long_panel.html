@@ -27,7 +27,7 @@
       {% if investments_has_holdings %}
         {% if investments_holdings %}
         <div class="table-responsive swing-watchlist-scroll">
-          <table class="table table-sm table-hover align-middle mb-0 swing-watchlist-table">
+          <table class="table table-sm table-hover align-middle mb-0 swing-watchlist-table table-mobile-cards">
             <thead class="table-light">
               <tr>
                 <th>Ticker</th>
@@ -39,10 +39,10 @@
             <tbody>
               {% for item in investments_holdings %}
               <tr>
-                <td><strong>{{ item.ticker }}</strong></td>
-                <td>{{ item.action }}</td>
-                <td>{{ item.reason }}</td>
-                <td>{{ item.risk_note }}</td>
+                <td data-label="Ticker"><strong>{{ item.ticker }}</strong></td>
+                <td data-label="Action">{{ item.action }}</td>
+                <td data-label="Reason">{{ item.reason }}</td>
+                <td data-label="Risk">{{ item.risk_note }}</td>
               </tr>
               {% endfor %}
             </tbody>
@@ -64,7 +64,7 @@
       <div class="border rounded p-3">
         {% if investments_allocation_rows %}
         <div class="table-responsive">
-          <table class="table table-sm table-hover align-middle mb-0">
+          <table class="table table-sm table-hover align-middle mb-0 table-mobile-cards">
             <thead class="table-light">
               <tr>
                 <th>Ticker</th>
@@ -75,9 +75,9 @@
             <tbody>
               {% for row in investments_allocation_rows %}
               <tr>
-                <td><strong>{{ row.ticker }}</strong></td>
-                <td>{{ row.allocation_pct }}%</td>
-                <td>
+                <td data-label="Ticker"><strong>{{ row.ticker }}</strong></td>
+                <td data-label="Target %">{{ row.allocation_pct }}%</td>
+                <td data-label="Target $">
                   {% if row.allocation_amount is not none %}
                     ${{ "{:,.0f}".format(row.allocation_amount) }}
                   {% else %}

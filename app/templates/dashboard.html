@@ -81,6 +81,13 @@
 </div>
 {% endif %}
 
+<div class="mb-2">
+  <span class="flywheel-badge" title="Pal adapts to your usage over time">
+    <span class="flywheel-badge__dot"></span>
+    Pal learns as you go
+  </span>
+</div>
+
 <div class="row g-3">
   <div class="col-lg-6">
     <div class="card card-dashboard">
@@ -156,7 +163,7 @@
       <div class="card-body d-flex flex-column gap-2">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
           <div>
-            <p class="eyebrow mb-0">Mind & body</p>
+            <p class="eyebrow mb-0">Mind & Body</p>
           </div>
           <a class="btn btn-outline-success btn-glass btn-pill-mini btn-pulse-mini" href="/health">
             <span class="btn-action">open</span> <span class="btn-destination">Health →</span>
@@ -206,6 +213,11 @@
                 <a class="btn btn-secondary btn-sm" href="{{ url_for('health.socials_list') }}">See Socials ({{ health_social_count }})</a>
               </div>
             </div>
+          {% elif health_social_count and health_social_count > 0 %}
+            <div class="mt-3 p-2" style="border: 1px dashed rgba(76,175,80,0.3); border-radius: 8px;">
+              <p class="microcopy text-muted mb-1">Fitness Socials are live — join a group workout or challenge near you.</p>
+              <a class="btn btn-outline-success btn-sm" href="{{ url_for('health.socials_list') }}">Browse {{ health_social_count }} events</a>
+            </div>
           {% endif %}
         </div>
       </div>
@@ -221,7 +233,7 @@
           <img src="{{ url_for('static', filename='img/UpliftPal_logo_transparent.png') }}" alt="UpliftPal logo" width="28" height="28" loading="lazy" decoding="async">
         </div>
         <div class="flex-grow-1">
-          <h6 class="pal-chat-title mb-0">Hi {{ user.username }} — talk or type, I'm here.</h6>
+          <h6 class="pal-chat-title mb-0" data-role="pal-greeting">Hi {{ user.username }} — talk or type, I'm here.</h6>
         </div>
       </div>
       <button class="btn-mic-steel" type="button" data-role="pal-chat-voice" aria-label="Speak to Pal">
@@ -229,8 +241,29 @@
       </button>
     </div>
     <form data-role="pal-chat-form" class="mb-2">
-      <textarea class="form-control pal-chat-textarea" rows="3" placeholder="I'm Pal — here if you want help with money, health, or anything in between." required></textarea>
+      <textarea class="form-control pal-chat-textarea" rows="3" data-role="pal-chat-input" placeholder="I'm Pal — here if you want help with money, health, or anything in between." required></textarea>
     </form>
+    <script>
+    (() => {
+      const input = document.querySelector('[data-role="pal-chat-input"]');
+      const greeting = document.querySelector('[data-role="pal-greeting"]');
+      if (!input) return;
+      const hour = new Date().getHours();
+      const username = {{ user.username | tojson }};
+      const prompts = [
+        "Markets are moving — want a quick read before your day?",
+        "Need a 2-min mind reset before a decision?",
+        "Want to check how your watchlist is doing?",
+        "Quick question about a trade idea or health goal?",
+      ];
+      const pick = prompts[Math.floor(Math.random() * prompts.length)];
+      input.placeholder = pick;
+      if (greeting) {
+        const timeGreeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+        greeting.textContent = timeGreeting + ", " + username + " — talk or type, I'm here.";
+      }
+    })();
+    </script>
     <div data-role="pal-chat-output"></div>
   </div>
 </div>
@@ -394,4 +427,7 @@
   });
 })();
 </script>
+
+<!-- Floating Ask Pal button — visible on mobile only -->
+<a href="#pal-chat" class="fab-ask-pal" aria-label="Ask Pal">💬</a>
 {% endblock %}

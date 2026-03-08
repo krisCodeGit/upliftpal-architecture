@@ -1122,7 +1122,14 @@ def create_app(test_config=None):
         )
         show_returning_banner = bool(first_login_at and hours_since_login is not None and 24 < hours_since_login <= 72)
         show_resurface_banner = resurface_first_look and not show_first_look_overlay
-        show_dashboard_empty_state = bool(show_first_look_overlay)
+        show_dashboard_empty_state = (
+            not show_first_look_overlay
+            and not (show_first_session_banner or show_resurface_banner)
+            and first_login_at is not None
+            and hours_since_login is not None
+            and hours_since_login <= 72
+            and (current_user.page_interaction_count or 0) < 5
+        )
         if _ai_logging_enabled():
             total_ms = int((time.monotonic() - started) * 1000)
             _ai_log_info(
@@ -1163,6 +1170,18 @@ def create_app(test_config=None):
         from flask import render_template
 
         return render_template("faq_public.html")
+
+    @app.route("/terms")
+    def terms_of_service():
+        from flask import render_template
+
+        return render_template("terms.html")
+
+    @app.route("/privacy")
+    def privacy_policy():
+        from flask import render_template
+
+        return render_template("privacy.html")
 
     @app.route("/first-look")
     @login_required

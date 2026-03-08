@@ -4,42 +4,68 @@
 <div class="row justify-content-center">
   <div class="col-lg-9">
     <div class="text-center mb-4">
+      <img src="{{ url_for('static', filename='img/favicon-48x48.png') }}" alt="UpliftPal" width="48" height="48" style="border-radius: 12px;" class="mb-3">
       <h1 class="h3 mb-2">Let's set your direction</h1>
-      <p class="text-muted mb-0">Choose your starting point. You can switch anytime.</p>
+      <p class="text-muted mb-0">Choose your starting point. You can switch anytime in Settings.</p>
     </div>
     <form method="post">
       <div class="row g-3">
         <div class="col-md-6">
-          <label class="card h-100 shadow-sm">
+          <label class="card h-100 shadow-sm onboarding-card" data-role="onboarding-card">
             <div class="card-body">
               <div class="form-check">
                 <input class="form-check-input" type="radio" name="wealth_profile" id="profileFoundation" value="foundation" {% if current_profile == "foundation" %}checked{% endif %} required>
                 <label class="form-check-label fw-semibold" for="profileFoundation">Foundation Builder</label>
               </div>
               <p class="text-muted small mt-2">New to finance or prefer a calm, long-term approach.</p>
-              <p class="small mb-0">Plain-English guidance focused on building confidence and consistency over time.</p>
+              <p class="small mb-2">Plain-English guidance focused on building confidence and consistency over time.</p>
+              <div class="microcopy text-muted" style="border-top: 1px solid rgba(255,255,255,0.06); padding-top: 0.5rem;">
+                <p class="mb-1">What you'll see:</p>
+                <p class="mb-1">&#10003; Daily market snapshot in plain English</p>
+                <p class="mb-1">&#10003; Long-term allocation guidance</p>
+                <p class="mb-0">&#10003; Beginner-friendly watchlist tools</p>
+              </div>
             </div>
           </label>
         </div>
         <div class="col-md-6">
-          <label class="card h-100 shadow-sm">
+          <label class="card h-100 shadow-sm onboarding-card" data-role="onboarding-card">
             <div class="card-body">
               <div class="form-check">
                 <input class="form-check-input" type="radio" name="wealth_profile" id="profileOperator" value="operator" {% if current_profile == "operator" %}checked{% endif %} required>
                 <label class="form-check-label fw-semibold" for="profileOperator">Market Operator</label>
               </div>
-              <p class="text-muted small mt-2">Comfortable with financial markets and real-time decision making</p>
-              <p class="small mb-0">Deeper, faster insights for active market participants.</p>
+              <p class="text-muted small mt-2">Comfortable with financial markets and real-time decision making.</p>
+              <p class="small mb-2">Deeper, faster insights for active market participants.</p>
+              <div class="microcopy text-muted" style="border-top: 1px solid rgba(255,255,255,0.06); padding-top: 0.5rem;">
+                <p class="mb-1">What you'll see:</p>
+                <p class="mb-1">&#10003; Real-time pulse with key levels + momentum</p>
+                <p class="mb-1">&#10003; Swing + options desks with position sizing</p>
+                <p class="mb-0">&#10003; Dark pool, hedge flows, congressional trades</p>
+              </div>
             </div>
           </label>
         </div>
       </div>
-      <div class="d-flex justify-content-center gap-2 mt-4">
-        <button class="btn btn-primary btn-glass text-amber btn-lg px-4" type="submit">Continue</button>
+      <div class="d-flex justify-content-center gap-2 mt-4 flex-wrap">
+        <button class="btn btn-primary btn-glass text-amber btn-lg px-4 btn-submit" type="submit">Continue</button>
         <button class="btn btn-outline-secondary btn-glass text-white btn-lg px-4" type="submit" name="skip" value="1">I'll decide later</button>
       </div>
-      <p class="text-muted text-center mt-3 mb-0">You can switch modes anytime.</p>
+      <p class="microcopy text-muted text-center mt-2 mb-0">"I'll decide later" starts you with Foundation Builder — you can switch anytime.</p>
     </form>
   </div>
 </div>
+<script>
+// Make onboarding cards visually respond to selection
+document.querySelectorAll('[data-role="onboarding-card"]').forEach(function(card){
+  var radio = card.querySelector('input[type="radio"]');
+  function update(){
+    document.querySelectorAll('[data-role="onboarding-card"]').forEach(function(c){ c.classList.remove('selected'); });
+    var checked = document.querySelector('input[name="wealth_profile"]:checked');
+    if (checked) checked.closest('[data-role="onboarding-card"]').classList.add('selected');
+  }
+  if (radio) radio.addEventListener('change', update);
+  update();
+});
+</script>
 {% endblock %}

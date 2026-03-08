@@ -10,7 +10,7 @@
       {% if swing_watchlist_enabled %}
       {% if swing_watchlist_updates %}
         <div class="table-responsive swing-watchlist-scroll">
-          <table class="table table-sm table-hover align-middle mb-0 swing-watchlist-table">
+          <table class="table table-sm table-hover align-middle mb-0 swing-watchlist-table table-mobile-cards">
             <thead class="table-light">
               <tr>
                 <th>Ticker</th>
@@ -22,10 +22,10 @@
             <tbody>
               {% for update in swing_watchlist_updates %}
               <tr>
-                <td><strong>{{ update.ticker }}</strong></td>
-                <td>{{ update.bias }}</td>
-                <td>{{ update.key_level }}</td>
-                <td>{{ update.note }}</td>
+                <td data-label="Ticker"><strong>{{ update.ticker }}</strong></td>
+                <td data-label="Bias">{{ update.bias }}</td>
+                <td data-label="Level">{{ update.key_level }}</td>
+                <td data-label="Note">{{ update.note }}</td>
               </tr>
               {% endfor %}
             </tbody>
@@ -49,7 +49,7 @@
       </div>
       {% if swing_sizing_enabled and swing_sizing_rows %}
       <div class="table-responsive">
-        <table class="table table-sm table-hover align-middle mb-0">
+        <table class="table table-sm table-hover align-middle mb-0 table-mobile-cards">
           <thead class="table-light">
             <tr>
               <th>Ticker</th>
@@ -64,13 +64,13 @@
           <tbody>
             {% for row in swing_sizing_rows %}
             <tr>
-              <td><strong>{{ row.ticker }}</strong></td>
-              <td>{{ row.entry_price }}</td>
-              <td>{{ row.stop_price }}</td>
-              <td>{{ row.risk_per_share }}</td>
-              <td>{{ row.recommended_shares }}</td>
-              <td>${{ "%.0f"|format(row.position_dollars) }}</td>
-              <td>${{ "%.0f"|format(row.max_loss) }}</td>
+              <td data-label="Ticker"><strong>{{ row.ticker }}</strong></td>
+              <td data-label="Entry">{{ row.entry_price }}</td>
+              <td data-label="Stop">{{ row.stop_price }}</td>
+              <td data-label="Risk/Shr">{{ row.risk_per_share }}</td>
+              <td data-label="Shares">{{ row.recommended_shares }}</td>
+              <td data-label="Position">${{ "%.0f"|format(row.position_dollars) }}</td>
+              <td data-label="Max Loss">${{ "%.0f"|format(row.max_loss) }}</td>
             </tr>
             {% endfor %}
           </tbody>

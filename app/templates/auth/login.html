@@ -6,12 +6,17 @@
 {% block content %}
 <div class="row justify-content-center auth-row">
   <div class="col-md-5">
+    <div class="text-center mb-3">
+      <a href="/">
+        <img src="{{ url_for('static', filename='img/favicon-48x48.png') }}" alt="UpliftPal" width="48" height="48" style="border-radius: 12px;">
+      </a>
+    </div>
     <div class="card auth-card">
       <div class="card-body">
-        <h4 class="mb-3 mt-2">Log in</h4>
-        <p class="microcopy text-muted mb-3 login-intro">Your data stays private and secure - Welcome back!</p>
+        <h4 class="mb-1 mt-2">Welcome back</h4>
+        <p class="microcopy text-muted mb-3 login-intro">Psychology as alpha. Health as fuel. AI as your edge.</p>
         {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
-        <form method="post">
+        <form method="post" data-role="auth-form">
           {{ form.csrf_token }}
           <div class="mb-3">
             {{ form.username.label(class="form-label") }}
@@ -30,21 +35,26 @@
           </div>
           <div class="mb-3">
             {{ form.password.label(class="form-label") }}
-            {{ form.password(
-              class="form-control",
-              placeholder="Your password",
-              aria_label="Password",
-              autocomplete="current-password"
-            ) }}
+            <div class="position-relative">
+              {{ form.password(
+                class="form-control",
+                placeholder="Your password",
+                aria_label="Password",
+                autocomplete="current-password",
+                style="padding-right: 2.8rem;"
+              ) }}
+              <button type="button" class="btn-password-toggle" data-role="password-toggle" aria-label="Show password" tabindex="-1">
+                <span data-role="toggle-icon">👁</span>
+              </button>
+            </div>
           </div>
-          {{ form.submit(class="btn btn-primary btn-glass w-100 text-amber") }}
+          {{ form.submit(class="btn btn-primary btn-glass w-100 text-amber btn-submit", data_role="auth-submit") }}
         </form>
         <div class="d-flex justify-content-between align-items-center mt-2 flex-wrap gap-2 login-links">
           <a href="{{ url_for('auth.forgot_password') }}" class="small">Forgot password?</a>
-          <a href="{{ url_for('auth.change_password') }}" class="small">Change password</a>
         </div>
         {% set register_link = next_page and url_for('auth.register', next=next_page) or url_for('auth.register') %}
-        <p class="microcopy mt-1 mb-1">New here? <a href="{{ register_link }}">Create an account.</a></p>
+        <p class="microcopy mt-2 mb-1">New here? <a href="{{ register_link }}"><strong>Create an account</strong></a></p>
         <p class="microcopy mt-1 mb-0">
           Verification email missing? <a href="{{ url_for('auth.verify_email_code') }}">Enter your code manually.</a>
         </p>

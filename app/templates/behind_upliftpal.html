@@ -187,7 +187,8 @@
     <div class="about-section-label">Founder</div>
     <h3 class="about-name">Kris Rajesh</h3>
     <div class="about-body">
-      <p>Kris built UpliftPal to make high-performance living - in wealth and health - accessible to anyone who wants steady progress.</p>
+      <p>Kris built UpliftPal to make high-performance living — in wealth and health — accessible to anyone who wants steady progress. He spent his career building mission-critical systems at top-tier investment banks, leading financing support and reliability engineering at institutional scale. That experience taught him one thing: the best tools quietly remove complexity so people can focus on what matters.</p>
+      <p>UpliftPal is that idea applied to everyday life — institutional-grade engineering rigor behind a product designed for real people.</p>
     </div>
   </article>
 
@@ -195,14 +196,19 @@
     <div class="about-section-label">Core Team & Advisors</div>
     <div class="row g-3">
       <div class="col-md-6">
+        <img src="{{ url_for('static', filename='img/about-sreej.png') }}" alt="Sreej Menon" class="about-avatar" loading="lazy" decoding="async">
+        <h3 class="about-name">Sreej Menon</h3>
+        <div class="about-role">Chief Strategy Officer. Former Wall Street investment banking CIO with 25+ years. Deep domain expertise in financial services strategy and enterprise architecture.</div>
+      </div>
+      <div class="col-md-6">
         <img src="{{ url_for('static', filename='img/about-austin.jpg') }}" alt="Austin Head" class="about-avatar" loading="lazy" decoding="async">
         <h3 class="about-name">Austin Head</h3>
-        <div class="about-role">2x Guinness World Records holder. Elite fitness coach. Makes performance accessible.</div>
+        <div class="about-role">Chief Product Officer. 2x Guinness World Records holder. Elite fitness coach and product mind behind the Future-Self Generator. Makes performance accessible.</div>
       </div>
       <div class="col-md-6">
         <img src="{{ url_for('static', filename='img/about-chai.jpg') }}" alt="Chai Kolavennu" class="about-avatar" loading="lazy" decoding="async">
         <h3 class="about-name">Chai Kolavennu</h3>
-        <div class="about-role">Senior investment banking executive. Heads collateral management and regulatory technology. Drives large-scale transformation programs.</div>
+        <div class="about-role">Senior Advisor. Senior investment banking executive. Heads collateral management and regulatory technology. Drives large-scale transformation programs.</div>
       </div>
     </div>
   </article>
@@ -224,16 +230,23 @@
 <section class="mx-auto" style="max-width: 760px;">
   <div class="mb-4">
     <h1 class="h3 mb-3">About UpliftPal</h1>
-    <p>UpliftPal is an adaptive AI companion designed to help people make better daily decisions - financially and physically.</p>
-    <p>It was created by people who have lived in high-pressure markets and performance environments, and wanted something calmer, clearer, and more human.</p>
-    <p>UpliftPal meets you where you are - and evolves as you do.</p>
+    <p>Ambitious professionals are running on empty. 72% make financial decisions under stress. Their tools are fragmented — separate apps for fitness, meditation, budgeting, and investing that never talk to each other.</p>
+    <p>UpliftPal exists to quietly remove the noise. One AI companion that connects mind, body, and financial clarity — so you decide better every day.</p>
+    <p>Built by people who have lived in high-pressure markets and performance environments, and wanted something calmer, clearer, and more human.</p>
   </div>
 
   <div class="card mb-4" style="border-left: 3px solid #f6a321;">
     <div class="card-body">
-      <h2 class="h5 mb-3">Want to meet the team behind UpliftPal?</h2>
-      <p class="mb-3">Sign up free to meet our founder, core team, and advisors—including <strong>2× Guinness World Record holder Austin Head</strong> and the <strong>Wall Street technologists</strong> building your AI companion.</p>
-      <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-glass text-amber">Start free — no commitment</a>
+      <h2 class="h5 mb-3">The team</h2>
+      <p class="mb-2">UpliftPal is built by a team with deep roots in institutional finance, AI systems, and elite human performance:</p>
+      <div class="mb-3">
+        <p class="mb-2"><strong>Founder</strong> — Built mission-critical systems at top-tier investment banks. Former head of financing support and reliability engineering. Brings institutional-grade rigor to a product designed for real people.</p>
+        <p class="mb-2"><strong>Chief Strategy Officer</strong> — Former Wall Street investment banking CIO with 25+ years in financial services strategy and enterprise architecture.</p>
+        <p class="mb-2"><strong>Chief Product Officer</strong> — 2× Guinness World Records holder. Elite fitness coach and the product mind behind the Future-Self Generator.</p>
+        <p class="mb-2"><strong>Senior Advisor</strong> — Senior investment banking executive. Heads collateral management and regulatory technology for large-scale transformation programs.</p>
+      </div>
+      <p class="text-muted microcopy mb-3">Decades of combined expertise in AI, institutional finance, and human performance.</p>
+      <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-glass text-amber">Start free to meet the full team</a>
     </div>
   </div>
 
@@ -241,7 +254,7 @@
     <div class="card-body">
       <h2 class="h5 mb-3">Contact</h2>
       <p class="mb-2">Have a question or need help?<br>We read every message.</p>
-      <p class="text-muted mb-3 small">Pal can answer most things instantly - and we are here if you need a human.</p>
+      <p class="text-muted mb-3 small">Pal can answer most things instantly — and we are here if you need a human.</p>
       <p class="mb-2"><a href="mailto:support@upliftpal.com">support@upliftpal.com</a></p>
     </div>
   </div>

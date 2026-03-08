@@ -4,14 +4,33 @@
 <div class="wealth-shell">
 
   {% if first_visit_wealth %}
-  <div class="card mb-3">
-    <div class="card-body">
-      <h6 class="mb-1">Wealth, without the noise.</h6>
-      <p class="text-muted mb-2">Start with a quick overview, or explore freely.</p>
-      <div class="d-flex gap-2 flex-wrap">
-        <a class="btn btn-primary btn-glass text-amber btn-sm" href="{{ url_for('first_look') }}">First Look</a>
-        <a class="btn btn-outline-secondary btn-glass text-white btn-sm" href="/dashboard#pal-chat">Ask Pal</a>
-      </div>
+  <div class="row g-2 mb-3">
+    <div class="col-4">
+      <a href="#longSection" class="card h-100 text-decoration-none" style="border-left: 3px solid #f6a321; cursor: pointer;" data-role="first-visit-tap" data-target="longSection">
+        <div class="card-body py-2 px-3">
+          <p class="mb-0" style="font-size: 1.2rem;">📊</p>
+          <p class="microcopy mb-0" style="color: #f5f5f5; font-weight: 600;">Market brief</p>
+          <p class="microcopy text-muted mb-0">5-sec read</p>
+        </div>
+      </a>
+    </div>
+    <div class="col-4">
+      <a href="#longSection" class="card h-100 text-decoration-none" style="border-left: 3px solid #f6a321; cursor: pointer;">
+        <div class="card-body py-2 px-3">
+          <p class="mb-0" style="font-size: 1.2rem;">➕</p>
+          <p class="microcopy mb-0" style="color: #f5f5f5; font-weight: 600;">Add tickers</p>
+          <p class="microcopy text-muted mb-0">Type a symbol</p>
+        </div>
+      </a>
+    </div>
+    <div class="col-4">
+      <a href="/dashboard#pal-chat" class="card h-100 text-decoration-none" style="border-left: 3px solid #f6a321; cursor: pointer;">
+        <div class="card-body py-2 px-3">
+          <p class="mb-0" style="font-size: 1.2rem;">💬</p>
+          <p class="microcopy mb-0" style="color: #f5f5f5; font-weight: 600;">Ask Pal</p>
+          <p class="microcopy text-muted mb-0">Any question</p>
+        </div>
+      </a>
     </div>
   </div>
   {% endif %}
@@ -19,29 +38,21 @@
   <!-- Desk 1: Investments (Long-Term) -->
   {% if wealth_profile == "foundation" %}
   <section class="section-block" id="foundationSection">
-    <div class="section-header">
-      <div>
-        <h2 class="mb-0 section-title">Foundations</h2>
-        <p class="text-muted small mb-0">A calm starting point for new investors</p>
-      </div>
-    </div>
-    <div class="section-body">
-      <div class="card border-0 shadow-sm">
-        <div class="card-body">
-          <p class="eyebrow mb-2 text-muted text-uppercase small" style="font-weight: 500; font-size: 0.7rem;">Start here</p>
-          <ol class="mb-3">
-            <li>Pick 1-3 long-term holdings you understand.</li>
-            <li>Set a weekly auto-buy amount you can stick to.</li>
-            <li>Check your dashboard snapshot once a day, not all day.</li>
-          </ol>
-          <p class="microcopy text-muted mb-0">Want more? Switch to Market Operator in Settings anytime.</p>
+    <div class="card border-0" style="background: rgba(246, 163, 33, 0.04); border: 1px solid rgba(246, 163, 33, 0.1) !important; border-radius: 12px;">
+      <div class="card-body py-3">
+        <p class="microcopy mb-2" style="color: #f6a321; font-weight: 600;">Your Foundation playbook</p>
+        <div class="d-flex flex-column gap-1">
+          <p class="microcopy text-muted mb-0">📌 Pick 1–3 long-term holdings you understand</p>
+          <p class="microcopy text-muted mb-0">📌 Set a weekly amount you can stick to</p>
+          <p class="microcopy text-muted mb-0">📌 Check your snapshot once a day, not all day</p>
         </div>
+        <p class="microcopy text-muted mt-2 mb-0">Advanced investor or trader? <a href="{{ url_for('settings.settings_home') }}" class="link-accent">Switch profiles</a> anytime.</p>
       </div>
     </div>
   </section>
   {% endif %}
 
-  <section class="section-block collapsed" id="longSection">
+  <section class="section-block {% if not first_visit_wealth %}collapsed{% endif %}" id="longSection">
     <div class="section-header">
       <div>
         <h2 class="mb-0 section-title">Investments</h2>
@@ -75,7 +86,7 @@
         </button>
       </div>
     </div>
-    <div class="section-body collapsed" id="longBody">
+    <div class="section-body {% if not first_visit_wealth %}collapsed{% endif %}" id="longBody">
       {% if show_portfolio_strip %}
       <div class="card mb-3">
         <div class="card-body">
@@ -160,7 +171,10 @@
                 <button class="btn btn-link btn-sm p-0 section-refresh-link" type="button" data-role="processing-refresh" data-mode="long">Refresh</button>
               </p>
               {% else %}
-              <p class="microcopy text-warning mt-1 mb-0" data-role="ai-error" data-mode="long">{{ long_ai_error }}</p>
+              <div class="error-recovery mt-1" data-role="ai-error" data-mode="long">
+                <p class="microcopy mb-1">{{ long_ai_error }}</p>
+                <p class="microcopy mb-0">Pal is warming up — <span class="error-recovery__action" onclick="location.reload()">try refreshing</span> in a few seconds.</p>
+              </div>
               {% endif %}
             {% endif %}
             {% if long_ai_rationale %}
@@ -177,7 +191,7 @@
         </div>
       </div>
       <div class="lazy-fragment" data-role="section-loader" data-force-refresh="true" data-cache-ttl-ms="{{ long_cache_ttl_ms }}" data-endpoint="{{ url_for('wealth.section_fragment', section_id='long', capital=capital_value, risk_pct=risk_pct_value, ui='disclosures_v2') }}">
-        <p class="microcopy mb-0 text-muted">Expand to load market snapshot and allocation guidance.</p>
+        <p class="microcopy mb-0 text-muted">Today's market snapshot, holdings updates, and allocation targets are ready.</p>
       </div>
 
     </div>
@@ -196,7 +210,7 @@
       <div class="mt-2">
         <p class="microcopy text-muted tiny-note mb-2">Whale activity = big institutions or public figures making large moves that can shape longer-term market trends.</p>
         <div class="table-responsive">
-          <table class="table table-sm table-hover align-middle mb-0">
+          <table class="table table-sm table-hover align-middle mb-0 table-mobile-cards">
             <thead class="table-light">
               <tr>
                 <th>Move</th>
@@ -210,12 +224,12 @@
             <tbody>
               {% for item in foundation_disclosures.get('items', [])[:5] %}
               <tr>
-                <td>{{ item.get('move') or "—" }}</td>
-                <td>{{ ", ".join(item.get('tickers', [])) }}</td>
-                <td>{{ item.get('alpha') or "—" }}</td>
-                <td><strong>{{ item.get('entity', '') }}</strong></td>
-                <td>{{ item.get('theme', '') }}</td>
-                <td class="text-muted">{{ item.get('reported_period', '') }} · {{ item.get('delay_note', '') }}</td>
+                <td data-label="Move">{{ item.get('move') or "—" }}</td>
+                <td data-label="Tickers">{{ ", ".join(item.get('tickers', [])) }}</td>
+                <td data-label="Alpha">{{ item.get('alpha') or "—" }}</td>
+                <td data-label="Entity"><strong>{{ item.get('entity', '') }}</strong></td>
+                <td data-label="Theme">{{ item.get('theme', '') }}</td>
+                <td data-label="Period" class="text-muted">{{ item.get('reported_period', '') }} · {{ item.get('delay_note', '') }}</td>
               </tr>
               {% endfor %}
             </tbody>
@@ -328,7 +342,10 @@
                 <button class="btn btn-link btn-sm p-0 section-refresh-link" type="button" data-role="processing-refresh" data-mode="swing">Refresh</button>
               </p>
               {% else %}
-              <p class="microcopy text-warning mt-1 mb-0" data-role="ai-error" data-mode="swing">{{ swing_ai_error }}</p>
+              <div class="error-recovery mt-1" data-role="ai-error" data-mode="swing">
+                <p class="microcopy mb-1">{{ swing_ai_error }}</p>
+                <p class="microcopy mb-0">Pal is warming up — <span class="error-recovery__action" onclick="location.reload()">try refreshing</span> in a few seconds.</p>
+              </div>
               {% endif %}
             {% endif %}
             {% if swing_ai_rationale %}
@@ -342,7 +359,7 @@
         </div>
       </div>
       <div class="lazy-fragment" data-role="section-loader" data-force-refresh="true" data-cache-ttl-ms="{{ swing_cache_ttl_ms }}" data-endpoint="{{ url_for('wealth.section_fragment', section_id='swing', capital=capital_value, risk_pct=risk_pct_value) }}">
-        <p class="microcopy mb-0 text-muted">Expand to load watchlist updates and swing ideas.</p>
+        <p class="microcopy mb-0 text-muted">Watchlist key levels and position sizing are ready.</p>
       </div>
 
     </div>
@@ -377,7 +394,7 @@
     </div>
     <div class="section-body collapsed" id="optionsBody">
       <div class="lazy-fragment" data-role="section-loader" data-preload="true" data-preload-delay="1200" data-cache-ttl-ms="{{ options_cache_ttl_ms }}" data-endpoint="{{ url_for('wealth.section_fragment', section_id='options', capital=capital_value, risk_pct=risk_pct_value) }}">
-        <p class="microcopy mb-0 text-muted">Expand to load Pal 0DTE setups.</p>
+        <p class="microcopy mb-0 text-muted">Live 0DTE setups, key levels, and trade plans are ready.</p>
       </div>
     </div>
   </section>

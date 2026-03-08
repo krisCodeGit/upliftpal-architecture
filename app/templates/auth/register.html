@@ -3,10 +3,16 @@
 {% block content %}
 <div class="row justify-content-center auth-row">
   <div class="col-md-6 col-lg-5">
+    <div class="text-center mb-3">
+      <a href="/">
+        <img src="{{ url_for('static', filename='img/favicon-48x48.png') }}" alt="UpliftPal" width="48" height="48" style="border-radius: 12px;">
+      </a>
+    </div>
     <div class="card auth-card">
       <div class="card-body">
-        <p class="microcopy mb-3 signup-intro">Sign up in three quick steps — first name, email, password. No extra forms, no payments.</p>
-        <form method="post">
+        <h4 class="mb-1 mt-2">Create your account</h4>
+        <p class="microcopy text-muted mb-3 signup-intro">First name, email, password — under 20 seconds. No payments, no pressure.</p>
+        <form method="post" data-role="auth-form">
           {{ form.csrf_token }}
           <input type="hidden" name="next" value="{{ next_page or request.args.get('next') or request.form.get('next') or '' }}">
           <div class="mb-3">
@@ -19,14 +25,30 @@
           </div>
           <div class="mb-3">
             {{ form.password.label(class="form-label") }}
-            {{ form.password(class="form-control", placeholder="At least 6 characters", aria_label="Password", autocomplete="new-password") }}
+            <div class="position-relative">
+              {{ form.password(class="form-control", placeholder="At least 6 characters", aria_label="Password", autocomplete="new-password", style="padding-right: 2.8rem;") }}
+              <button type="button" class="btn-password-toggle" data-role="password-toggle" aria-label="Show password" tabindex="-1">
+                <span data-role="toggle-icon">👁</span>
+              </button>
+            </div>
+            <div class="password-strength mt-1" data-role="password-strength" hidden>
+              <div class="password-strength-bar"><div class="password-strength-fill" data-role="strength-fill"></div></div>
+              <span class="microcopy" data-role="strength-label"></span>
+            </div>
           </div>
-          {{ form.submit(class="btn btn-primary btn-glass text-amber w-100 mt-1") }}
+          <div class="mb-3">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="agreeTerms" name="agree_terms" required>
+              <label class="form-check-label microcopy text-muted" for="agreeTerms">
+                I agree to the <a href="{{ url_for('terms_of_service') }}" target="_blank">Terms</a> and <a href="{{ url_for('privacy_policy') }}" target="_blank">Privacy Policy</a>
+              </label>
+            </div>
+          </div>
+          {{ form.submit(class="btn btn-primary btn-glass text-amber w-100 mt-1 btn-submit", data_role="auth-submit") }}
         </form>
-        <p class="microcopy text-muted mt-3 mb-1">Takes under 20 seconds.</p>
-        <p class="microcopy mb-3">We'll email you a quick verification link right after you create your account. UpliftPal protects your privacy — always.</p>
+        <p class="microcopy text-muted mt-3 mb-1">We'll email you a quick verification link. UpliftPal protects your privacy — always.</p>
         {% set login_target = next_page and url_for('auth.login', next=next_page) or (request.args.get('next') and url_for('auth.login', next=request.args.get('next'))) or url_for('auth.login') %}
-        <p class="microcopy mt-2 mb-0">Already have an account? <a href="{{ login_target }}">Log in instead.</a></p>
+        <p class="microcopy mt-2 mb-0">Already have an account? <a href="{{ login_target }}"><strong>Log in instead</strong></a></p>
       </div>
     </div>
   </div>

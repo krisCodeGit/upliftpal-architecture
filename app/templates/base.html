@@ -45,12 +45,10 @@
             {% if current_user.is_authenticated %}
             <li class="nav-item"><a class="nav-link" href="{{ url_for('settings.settings_home') }}">Settings</a></li>
             <li class="nav-item"><a class="nav-link" href="{{ url_for('getting_started') }}">Getting Started</a></li>
-            <li class="nav-item"><a class="nav-link" href="{{ url_for('videos_page') }}">Videos</a></li>
             <li class="nav-item"><a class="nav-link" href="{{ url_for('behind_upliftpal_page') }}">Behind UpliftPal</a></li>
             {% else %}
             <li class="nav-item"><a class="nav-link" href="{{ url_for('public_faq') }}">FAQ</a></li>
             <li class="nav-item"><a class="nav-link" href="{{ url_for('blog.blog_index') }}">Blog</a></li>
-            <li class="nav-item"><a class="nav-link" href="{{ url_for('videos_page') }}">Videos</a></li>
             <li class="nav-item"><a class="nav-link" href="{{ url_for('behind_upliftpal_page') }}">About & Contact</a></li>
             {% endif %}
             {% if current_user.is_authenticated %}

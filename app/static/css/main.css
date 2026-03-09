@@ -636,11 +636,12 @@ pre{
   max-width:760px;
   margin:0 auto;
   text-align:center;
+  color:rgba(255,255,255,.90);
 }
 .hero-subcopy{
   max-width:600px;
   width:min(92%, 600px);
-  color:rgba(255,255,255,.92);
+  color:rgba(255,255,255,1);
   font-family:'Caveat', cursive;
   font-size:clamp(1.1rem, 4vw, 1.5rem);
   font-weight:700;

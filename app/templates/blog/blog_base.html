@@ -2,7 +2,7 @@
 {% block robots_meta %}{% endblock %}
 {% block content %}
 <article class="blog-article mx-auto" style="max-width: 720px;">
-  <nav class="mb-3"><a href="/" class="text-muted microcopy text-decoration-none">← UpliftPal Home</a></nav>
+  <nav class="mb-3"><a href="/" class="microcopy" style="color: var(--accent); text-decoration: none; opacity: .85;">← UpliftPal Home</a></nav>
   {% block article %}{% endblock %}
   <footer class="blog-footer mt-5 pt-4" style="border-top: 1px solid rgba(255,255,255,0.08);">
     <p class="text-muted microcopy mb-2">More from UpliftPal</p>
@@ -24,6 +24,9 @@
     </div>
     <div class="text-center mb-4">
       <a href="{{ url_for('blog.blog_index') }}" class="btn btn-outline-secondary btn-glass text-white btn-sm">← All posts</a>
+    </div>
+    <div class="text-center mb-3">
+      <a href="https://www.upliftpal.com" class="microcopy" style="color: var(--accent); text-decoration: none;">www.upliftpal.com</a>
     </div>
   </footer>
 </article>

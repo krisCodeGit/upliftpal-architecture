@@ -890,8 +890,20 @@ def create_app(test_config=None):
     @app.route("/robots.txt")
     def robots():
         body = (
+            "User-agent: facebookexternalhit\n"
+            "Allow: /\n\n"
+            "User-agent: Facebot\n"
+            "Allow: /\n\n"
+            "User-agent: Twitterbot\n"
+            "Allow: /\n\n"
+            "User-agent: Slackbot-LinkExpanding\n"
+            "Allow: /\n\n"
+            "User-agent: Slackbot\n"
+            "Allow: /\n\n"
+            "User-agent: Google-InspectionTool\n"
+            "Allow: /\n\n"
             "User-agent: *\n"
-            "Allow: /\n"
+            "Allow: /\n\n"
             "Sitemap: https://upliftpal.com/sitemap.xml\n"
         )
         return Response(body, mimetype="text/plain")

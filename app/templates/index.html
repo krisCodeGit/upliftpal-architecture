@@ -159,10 +159,31 @@
           <img src="{{ url_for('static', filename='img/UpliftPal_logo_transparent_900.png') }}" alt="Enable JavaScript to watch the walkthrough" class="howitworks-video-fallback">
         </noscript>
       </div>
-      <div class="section-divider text-center mt-3">Everyone optimizes tools. UpliftPal optimizes the operator.</div>
     </div>
 
-    <p class="microcopy text-center text-muted mt-4 mb-1" style="max-width: 480px; margin-left: auto; margin-right: auto;">Fragmented apps. Emotional decisions. No feedback loop. You're running on 5–7 tools that never talk to each other — so nothing compounds.</p>
+    <p class="microcopy text-center text-muted mt-4 mb-2" style="max-width: 480px; margin-left: auto; margin-right: auto;">Fragmented apps. Emotional decisions. No feedback loop. You're running on 5–7 tools that never talk to each other — so nothing compounds.</p>
+
+    <section class="transformation-section mt-2 mb-2">
+      <div class="transformation-frame">
+        <div class="transformation-labels">
+          <span class="transformation-label label-before">Today</span>
+          <span class="transformation-label label-after">You in 6 months</span>
+        </div>
+        <picture>
+          <source type="image/webp" srcset="{{ url_for('static', filename='img/before_after_casual.webp') }}">
+          <img
+            src="{{ url_for('static', filename='img/before_after_casual.png') }}"
+            alt="Before and after: from overwhelmed to calm, fit, and in control"
+            class="transformation-img"
+            width="1536" height="1024"
+            loading="lazy"
+            decoding="async"
+          >
+        </picture>
+      </div>
+      <p class="transformation-tagline mt-3">UpliftPal shows you who you become — not just what to do.</p>
+      <div class="section-divider text-center mt-2">Everyone optimizes tools. UpliftPal optimizes the operator.</div>
+    </section>
 
     <div class="section-label section-label-space text-muted text-uppercase text-center mt-4">Wealth</div>
     <div class="feature-cards row g-3 mt-2">

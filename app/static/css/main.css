@@ -856,6 +856,52 @@ pre{
   letter-spacing:.1em;
   color:var(--muted);
 }
+
+/* ── Transformation before/after ── */
+.transformation-section{
+  text-align:center;
+  max-width:100%;
+  overflow:hidden;
+}
+.transformation-frame{
+  position:relative;
+  max-width:min(720px, 100%);
+  margin:0 auto;
+  border-radius:12px;
+  overflow:hidden;
+  box-shadow:0 4px 24px rgba(0,0,0,.35);
+}
+.transformation-labels{
+  position:absolute;
+  top:0;
+  left:0;
+  right:0;
+  display:flex;
+  justify-content:space-between;
+  z-index:2;
+  pointer-events:none;
+  padding:.75rem 1.25rem;
+}
+.transformation-label{
+  font-size:clamp(.75rem, 2.5vw, .95rem);
+  font-weight:700;
+  letter-spacing:.06em;
+  text-transform:uppercase;
+  color:#fff;
+  text-shadow:0 1px 6px rgba(0,0,0,.7);
+}
+.transformation-img{
+  width:100%;
+  max-width:100%;
+  height:auto;
+  display:block;
+}
+.transformation-tagline{
+  font-size:clamp(.85rem, 2.8vw, 1rem);
+  color:var(--accent);
+  font-weight:600;
+  letter-spacing:.02em;
+}
 .stat{
   color:#FFA500;
   font-weight:600;

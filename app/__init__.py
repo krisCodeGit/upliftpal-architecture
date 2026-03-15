@@ -17,7 +17,7 @@ from typing import Optional
 from xml.sax.saxutils import escape as xml_escape
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from zoneinfo import ZoneInfo
-from flask import Flask, request, jsonify, session, Response, stream_with_context, redirect, url_for, make_response, current_app, flash
+from flask import Flask, request, jsonify, session, Response, stream_with_context, redirect, url_for, make_response, current_app, flash, send_from_directory
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager, login_required, current_user, logout_user
 from dotenv import load_dotenv
@@ -937,7 +937,7 @@ def create_app(test_config=None):
 
     @app.route("/favicon.ico")
     def favicon():
-        return redirect(url_for("static", filename="img/favicon.ico"), code=301)
+        return send_from_directory("static/img", "favicon.ico", mimetype="image/x-icon")
 
     @app.route("/sitemap.xml")
     def sitemap():

@@ -3,7 +3,7 @@
 {% block title %}UpliftPal — Your AI Pal for Wealth, Wellness & Sharper Decisions{% endblock %}
 {% block meta_description %}Psychology as alpha. Health as fuel. AI as your edge. UpliftPal helps ambitious professionals upgrade how they think, perform, and build wealth.{% endblock %}
 {% block extra_head %}
-<link rel="preload" as="image" type="image/avif" href="{{ url_for('static', filename='img/UpliftPal_logo_transparent_480.avif') }}" imagesrcset="{{ url_for('static', filename='img/UpliftPal_logo_transparent_480.avif') }} 480w, {{ url_for('static', filename='img/UpliftPal_logo_transparent_900.avif') }} 900w" imagesizes="(max-width: 576px) 48vw, (max-width: 768px) 50vw, 340px">
+<link rel="preload" as="image" type="image/avif" href="{{ url_for('static', filename='img/hero_icon_320.avif') }}" imagesrcset="{{ url_for('static', filename='img/hero_icon_160.avif') }} 160w, {{ url_for('static', filename='img/hero_icon_320.avif') }} 320w, {{ url_for('static', filename='img/hero_icon_480.avif') }} 480w" imagesizes="(max-width: 576px) 80px, 120px">
 <link rel="canonical" href="https://upliftpal.com/" />
 <meta property="og:site_name" content="UpliftPal" />
 <meta property="og:type" content="website" />
@@ -54,24 +54,24 @@
       <picture>
         <source
           type="image/avif"
-          srcset="{{ url_for('static', filename='img/UpliftPal_logo_transparent_480.avif') }} 480w, {{ url_for('static', filename='img/UpliftPal_logo_transparent_900.avif') }} 900w, {{ url_for('static', filename='img/UpliftPal_logo_transparent_1536.avif') }} 1536w"
-          sizes="(max-width: 576px) 48vw, (max-width: 768px) 50vw, 340px"
+          srcset="{{ url_for('static', filename='img/hero_icon_160.avif') }} 160w, {{ url_for('static', filename='img/hero_icon_320.avif') }} 320w, {{ url_for('static', filename='img/hero_icon_480.avif') }} 480w"
+          sizes="(max-width: 576px) 80px, 120px"
         >
         <source
           type="image/webp"
-          srcset="{{ url_for('static', filename='img/UpliftPal_logo_transparent_480.webp') }} 480w, {{ url_for('static', filename='img/UpliftPal_logo_transparent_900.webp') }} 900w, {{ url_for('static', filename='img/UpliftPal_logo_transparent_1536.webp') }} 1536w"
-          sizes="(max-width: 576px) 48vw, (max-width: 768px) 50vw, 340px"
+          srcset="{{ url_for('static', filename='img/hero_icon_160.webp') }} 160w, {{ url_for('static', filename='img/hero_icon_320.webp') }} 320w, {{ url_for('static', filename='img/hero_icon_480.webp') }} 480w"
+          sizes="(max-width: 576px) 80px, 120px"
         >
         <img
-          src="{{ url_for('static', filename='img/UpliftPal_logo_transparent_900.png') }}"
-          srcset="{{ url_for('static', filename='img/UpliftPal_logo_transparent_480.png') }} 480w, {{ url_for('static', filename='img/UpliftPal_logo_transparent_900.png') }} 900w, {{ url_for('static', filename='img/UpliftPal_logo_transparent_1536.png') }} 1536w"
-          alt="UpliftPal logo"
-          class="hero-logo-image"
-          width="480"
-          height="270"
+          src="{{ url_for('static', filename='img/hero_icon_320.png') }}"
+          srcset="{{ url_for('static', filename='img/hero_icon_160.png') }} 160w, {{ url_for('static', filename='img/hero_icon_320.png') }} 320w, {{ url_for('static', filename='img/hero_icon_480.png') }} 480w"
+          alt="UpliftPal icon"
+          class="hero-logo-image hero-logo-image--icon"
+          width="320"
+          height="320"
           decoding="async"
           fetchpriority="high"
-          sizes="(max-width: 576px) 48vw, (max-width: 768px) 50vw, 340px"
+          sizes="(max-width: 576px) 80px, 120px"
         >
       </picture>
     </div>
@@ -80,14 +80,14 @@
     {% if current_user.is_authenticated %}
       <div class="cta-row hero-cta hero-cta-auth">
         <div>
-          <a href="/dashboard" class="btn btn-primary btn-glass btn-lg px-4 pulse-cta text-amber">Dashboard →</a>
+          <a href="/dashboard" class="btn btn-glass btn-lg px-4 text-amber">Dashboard →</a>
           <p class="microcopy text-muted mt-2 mb-0">Signed in as {{ current_user.username }}. <a href="/auth/logout">Log out</a></p>
         </div>
       </div>
     {% elif show_returning_cta %}
       <div class="cta-row hero-cta hero-cta-guest">
         <div>
-          <a href="{{ url_for('auth.login') }}" class="btn btn-primary btn-glass btn-lg px-4 pulse-cta text-amber">Sign in</a>
+          <a href="{{ url_for('auth.login') }}" class="btn btn-glass btn-lg px-4 text-amber">Sign in</a>
           <p class="microcopy text-muted mt-2 mb-0">No commitment. Simple guidance, with deeper power ready when you are.</p>
         </div>
         <a href="#how-it-works-start" class="btn btn-link px-3 text-muted">See how it works →</a>
@@ -95,7 +95,7 @@
     {% else %}
       <div class="cta-row hero-cta hero-cta-guest">
         <div>
-          <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-glass btn-lg px-4 pulse-cta text-amber">Start free</a>
+          <a href="{{ url_for('auth.register') }}" class="btn btn-glass btn-lg px-4 text-amber">Start free</a>
           <p class="microcopy text-muted mt-2 mb-0">No commitment. Simple guidance, with deeper power ready when you are.</p>
         </div>
         <a href="#how-it-works-start" class="btn btn-link px-3 text-muted">See how it works →</a>

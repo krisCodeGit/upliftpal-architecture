@@ -555,7 +555,7 @@ pre{
   flex-direction:column;
   align-items:stretch;
   justify-content:center;
-  padding:6rem 1rem 4rem;
+  padding:2rem 1rem 4rem;
   width:100%;
   background:
     radial-gradient(circle at 15% 20%, rgba(255,165,0,.22), transparent 60%),
@@ -574,6 +574,10 @@ pre{
     drop-shadow(0 6px 16px rgba(246,163,33,.25))
     drop-shadow(0 10px 24px rgba(0,0,0,.45));
 }
+.hero .hero-logo-image--icon{
+  width:clamp(110px, 20vw, 150px);
+  aspect-ratio:1/1;
+}
 .hero-canvas{
   position:relative;
   overflow:hidden;
@@ -589,8 +593,8 @@ pre{
     radial-gradient(circle at 80% 30%, rgba(255,215,0,.12), transparent 60%),
     linear-gradient(145deg, rgba(6,6,6,.98), rgba(15,14,18,.92));
   border-radius:32px;
-  margin-top:2rem;
-  padding:5rem 1.75rem 4rem;
+  margin-top:1rem;
+  padding:1.5rem 1.75rem 3rem;
 }
 .hero-overlay{
   position:absolute;
@@ -603,7 +607,7 @@ pre{
   width:min(100%, 820px);
   max-width:820px;
   margin:0 auto;
-  padding:3.5rem 1.5rem 4rem;
+  padding:1.75rem 1.5rem 3.5rem;
   display:flex;
   flex-direction:column;
   align-items:center;
@@ -626,7 +630,18 @@ pre{
   background:transparent;
   border:none;
   box-shadow:none;
-  margin-bottom:clamp(2rem, 5vw, 3.5rem);
+  margin-bottom:clamp(1rem, 2.5vw, 1.5rem);
+  position:relative;
+}
+.hero-logo-shell::after{
+  content:"";
+  position:absolute;
+  top:50%;left:50%;
+  width:160%;height:160%;
+  transform:translate(-50%,-50%);
+  background:radial-gradient(circle, rgba(242,140,40,.14) 0%, rgba(242,140,40,.04) 40%, transparent 55%);
+  pointer-events:none;
+  z-index:-1;
 }
 .hero-tagline{
   font-size:1.8rem;
@@ -641,7 +656,7 @@ pre{
 .hero-subcopy{
   max-width:600px;
   width:min(92%, 600px);
-  color:rgba(255,255,255,1);
+  color:rgba(255,255,255,.85);
   font-family:'Caveat', cursive;
   font-size:clamp(1.1rem, 4vw, 1.5rem);
   font-weight:700;
@@ -1256,12 +1271,16 @@ pre{
   to{ opacity:1; }
 }
 .animate-runner{
-  animation:runner 1.2s ease forwards;
-  transform:translateX(-40px);
+  animation:runner 1.2s ease forwards, heroFloat 3.5s ease-in-out 1.4s infinite;
+  transform:translateY(24px) scale(.92);
   opacity:0;
 }
 @keyframes runner{
-  to{ transform:translateX(0); opacity:1; }
+  to{ transform:translateY(0) scale(1); opacity:1; }
+}
+@keyframes heroFloat{
+  0%,100%{ transform:translateY(0) scale(1); }
+  50%{ transform:translateY(-6px) scale(1); }
 }
 
 /* Forms */
@@ -2226,10 +2245,10 @@ body[data-path^="/health/"] .health-shell{
   .hero-canvas{
     min-height:calc(100svh - 120px);
     margin-top:1rem;
-    padding:3.75rem 1.25rem 3rem;
+    padding:1.5rem 1.25rem 3rem;
   }
   .hero-content{
-    padding:2.25rem 1rem 3rem;
+    padding:1.5rem 1rem 3rem;
     gap:1.75rem;
   }
   .hero-tagline{
@@ -2241,6 +2260,10 @@ body[data-path^="/health/"] .health-shell{
   }
   .hero .hero-logo-image{
     max-width:55vw;
+  }
+  .hero .hero-logo-image--icon{
+    max-width:none;
+    width:clamp(100px, 18vw, 140px);
   }
   .home-shell{
     padding:0 1rem 3rem;
@@ -2284,18 +2307,18 @@ body[data-path^="/health/"] .health-shell{
 }
 @media (max-width: 768px){
   .hero{
-    padding:4.5rem .75rem 3rem;
+    padding:1.5rem .75rem 3rem;
   }
   .hero-canvas{
     min-height:calc(100svh - 92px);
-    padding:3.25rem 1rem 2.5rem;
+    padding:1.5rem 1rem 2.5rem;
     border-radius:24px;
     overflow:visible;
     width:100%;
     margin:0 auto;
   }
   .hero-content{
-    padding:1.5rem 0.25rem 2.5rem;
+    padding:1rem 0.25rem 2.5rem;
     gap:1.25rem;
     max-width:none;
     width:100%;
@@ -2306,6 +2329,10 @@ body[data-path^="/health/"] .health-shell{
   .hero .hero-logo-image{
     width:clamp(248px, 54vw, 345px);
     max-width:54vw;
+  }
+  .hero .hero-logo-image--icon{
+    width:clamp(95px, 18vw, 130px);
+    max-width:none;
   }
   .home-shell{
     padding:0 .85rem 3rem;
@@ -2347,6 +2374,10 @@ body[data-path^="/health/"] .health-shell{
   .hero .hero-logo-image{
     width:clamp(230px, 54vw, 320px);
     max-width:54vw;
+  }
+  .hero .hero-logo-image--icon{
+    width:clamp(88px, 22vw, 110px);
+    max-width:none;
   }
   .hero-tagline{
     font-size:1.2rem;

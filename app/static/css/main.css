@@ -612,7 +612,7 @@ pre{
   align-items:center;
   gap:clamp(1.5rem, 3vw, 2.5rem);
   border-radius:32px;
-  overflow:hidden;
+  overflow:visible;
 }
 .hero-content::before{
   content:"";
@@ -638,15 +638,17 @@ pre{
   animation:hero-float 6s ease-in-out infinite;
 }
 .hero-logo-image--icon{
-  filter:drop-shadow(0 -8px 30px rgba(255,160,40,.28)) drop-shadow(0 -16px 60px rgba(255,170,50,.12));
+  filter:drop-shadow(3px -6px 24px rgba(255,160,40,.22)) drop-shadow(6px -12px 48px rgba(255,170,50,.10));
 }
 .hero-logo-shell::after{
   content:"";
   position:absolute;
   top:50%;left:50%;
-  width:200%;height:200%;
-  transform:translate(-50%,-65%);
-  background:radial-gradient(ellipse 40% 45% at 55% 35%, rgba(255,160,40,.18) 0%, rgba(242,140,40,.06) 30%, transparent 55%);
+  width:260%;height:280%;
+  transform:translate(-36%,-68%) rotate(25deg);
+  background:
+    radial-gradient(ellipse 28% 45% at 48% 38%, rgba(255,165,40,.15) 0%, rgba(255,150,35,.06) 30%, transparent 52%),
+    radial-gradient(ellipse 18% 28% at 47% 42%, rgba(255,180,60,.08) 0%, transparent 45%);
   pointer-events:none;
   z-index:-1;
 }

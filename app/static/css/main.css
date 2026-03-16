@@ -614,6 +614,9 @@ pre{
   border-radius:32px;
   overflow:visible;
 }
+@media(min-width:992px){
+  .hero-content{ overflow:hidden; }
+}
 .hero-content::before{
   content:"";
   position:absolute;
@@ -697,7 +700,7 @@ pre{
 }
 @media (min-width: 992px){
   .hero-tagline{
-    white-space:nowrap;
+    white-space:normal;
   }
 }
 .hero-marquee{

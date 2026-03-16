@@ -623,6 +623,10 @@ pre{
   opacity:.95;
   z-index:-1;
 }
+@keyframes hero-float{
+  0%,100%{ transform:translateY(0); }
+  50%{ transform:translateY(-4px); }
+}
 .hero-logo-shell{
   padding:0;
   border-radius:0;
@@ -631,14 +635,18 @@ pre{
   box-shadow:none;
   margin-bottom:clamp(1rem, 2.5vw, 1.5rem);
   position:relative;
+  animation:hero-float 6s ease-in-out infinite;
+}
+.hero-logo-image--icon{
+  filter:drop-shadow(0 -8px 30px rgba(255,160,40,.28)) drop-shadow(0 -16px 60px rgba(255,170,50,.12));
 }
 .hero-logo-shell::after{
   content:"";
   position:absolute;
   top:50%;left:50%;
-  width:160%;height:160%;
-  transform:translate(-50%,-50%);
-  background:radial-gradient(circle, rgba(242,140,40,.14) 0%, rgba(242,140,40,.04) 40%, transparent 55%);
+  width:200%;height:200%;
+  transform:translate(-50%,-65%);
+  background:radial-gradient(ellipse 40% 45% at 55% 35%, rgba(255,160,40,.18) 0%, rgba(242,140,40,.06) 30%, transparent 55%);
   pointer-events:none;
   z-index:-1;
 }
@@ -3749,4 +3757,7 @@ html{
 }
 .site-footer__links a:hover {
   color: var(--accent);
+}
+@media(prefers-reduced-motion:reduce){
+  .hero-logo-shell{ animation:none; }
 }

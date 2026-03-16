@@ -2253,6 +2253,9 @@ body[data-path^="/health/"] .health-shell{
   .hero-tagline{
     font-size:1.45rem;
     white-space:normal;
+    max-width:380px;
+    margin-left:auto;
+    margin-right:auto;
   }
   .hero-subcopy{
     font-size:1.3rem;

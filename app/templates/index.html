@@ -170,10 +170,10 @@
           <span class="transformation-label label-after">You in 6 months</span>
         </div>
         <picture>
-          <source type="image/avif" srcset="{{ url_for('static', filename='img/before_after_casual_640.avif') }} 640w, {{ url_for('static', filename='img/before_after_casual.avif') }} 1536w" sizes="(max-width: 768px) 100vw, 720px">
-          <source type="image/webp" srcset="{{ url_for('static', filename='img/before_after_casual_640.webp') }} 640w, {{ url_for('static', filename='img/before_after_casual.webp') }} 1536w" sizes="(max-width: 768px) 100vw, 720px">
+          <source type="image/avif" srcset="{{ url_for('static', filename='img/before_after_casual_640.avif') }} 640w, {{ url_for('static', filename='img/before_after_casual_720.avif') }} 720w" sizes="(max-width: 768px) 100vw, 720px">
+          <source type="image/webp" srcset="{{ url_for('static', filename='img/before_after_casual_640.webp') }} 640w, {{ url_for('static', filename='img/before_after_casual_720.webp') }} 720w" sizes="(max-width: 768px) 100vw, 720px">
           <img
-            src="{{ url_for('static', filename='img/before_after_casual.png') }}"
+            src="{{ url_for('static', filename='img/before_after_casual_720.png') }}"
             alt="Before and after: from overwhelmed to calm, fit, and in control"
             class="transformation-img"
             width="720" height="480"

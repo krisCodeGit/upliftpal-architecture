@@ -260,7 +260,8 @@
       input.placeholder = pick;
       if (greeting) {
         const timeGreeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-        greeting.textContent = timeGreeting + ", " + username + " — talk or type, I'm here.";
+        const suffix = window.innerWidth < 576 ? "" : " — talk or type, I'm here.";
+        greeting.textContent = timeGreeting + ", " + username + suffix;
       }
     })();
     </script>

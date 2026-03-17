@@ -643,6 +643,7 @@ pre{
   margin-bottom:clamp(1rem, 2.5vw, 1.5rem);
   position:relative;
   animation:hero-float 6s ease-in-out infinite;
+  will-change:transform;
 }
 .hero-logo-image--icon{
   filter:none;
@@ -1163,6 +1164,7 @@ pre{
   animation:runner 1.2s ease forwards, heroFloat 3.5s ease-in-out 1.4s infinite;
   transform:translateY(24px) scale(.92);
   opacity:0;
+  will-change:transform,opacity;
 }
 @keyframes runner{
   to{ transform:translateY(0) scale(1); opacity:1; }

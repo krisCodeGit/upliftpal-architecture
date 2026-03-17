@@ -230,7 +230,25 @@
   <div class="pal-chat-head d-flex align-items-center justify-content-between gap-2 mb-0">
       <div class="d-flex align-items-center gap-2">
         <div class="pal-chat-avatar">
-          <img src="{{ url_for('static', filename='img/UpliftPal_logo_transparent.png') }}" alt="UpliftPal logo" width="28" height="28" loading="lazy" decoding="async">
+          <picture>
+            <source
+              srcset="{{ url_for('static', filename='img/hero_icon_160.avif') }} 160w, {{ url_for('static', filename='img/hero_icon_320.avif') }} 320w, {{ url_for('static', filename='img/hero_icon_480.avif') }} 480w"
+              sizes="28px"
+              type="image/avif">
+            <source
+              srcset="{{ url_for('static', filename='img/hero_icon_160.webp') }} 160w, {{ url_for('static', filename='img/hero_icon_320.webp') }} 320w, {{ url_for('static', filename='img/hero_icon_480.webp') }} 480w"
+              sizes="28px"
+              type="image/webp">
+            <img
+              src="{{ url_for('static', filename='img/hero_icon_160.png') }}"
+              srcset="{{ url_for('static', filename='img/hero_icon_160.png') }} 160w, {{ url_for('static', filename='img/hero_icon_320.png') }} 320w, {{ url_for('static', filename='img/hero_icon_480.png') }} 480w"
+              sizes="28px"
+              alt="UpliftPal icon"
+              width="28"
+              height="28"
+              loading="lazy"
+              decoding="async">
+          </picture>
         </div>
         <div class="flex-grow-1">
           <h6 class="pal-chat-title mb-0" data-role="pal-greeting">Hi {{ user.username }} — talk or type, I'm here.</h6>

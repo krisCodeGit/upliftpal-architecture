@@ -193,6 +193,21 @@ const renderMealResult = (container, text, imageUrl) => {
   initMealTableScrollHints(container);
 };
 
+const queueScrollIntoView = (element, offset = 12) => {
+  if (!element || typeof window === "undefined") return;
+  const behavior =
+    typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? "auto"
+      : "smooth";
+  const scroll = () => {
+    const nav = document.querySelector(".navbar");
+    const navHeight = nav ? nav.getBoundingClientRect().height : 0;
+    const top = Math.max(window.scrollY + element.getBoundingClientRect().top - navHeight - offset, 0);
+    window.scrollTo({ top, behavior });
+  };
+  window.requestAnimationFrame(() => window.requestAnimationFrame(scroll));
+};
+
 const attachForms = () => {
   const macroForm = document.querySelector('[data-role="macro-form"]');
   const macroTarget = document.getElementById("macroResult");
@@ -244,8 +259,8 @@ const attachForms = () => {
     if (mealForm.dataset.mealBusy === "true") return;
     mealForm.dataset.mealBusy = "true";
     const spinnerMarkup = `
-      <div class="pal-chat-spinner">
-        <div class="spinner-border spinner-border-sm" role="status"></div>
+      <div class="pal-chat-spinner is-loading" role="status">
+        <span class="refresh-logo" aria-hidden="true"></span>
         <span>Analyzing your meal… Pal is breaking down the nutrition.</span>
       </div>
     `;
@@ -1239,6 +1254,7 @@ const initSectionToggles = () => {
 const hydrateCoachPanels = () => {
   const section = document.querySelector("[data-coach-workout], [data-coach-endpoint]");
   if (!section) return;
+  const visionSection = document.getElementById("vision");
   const workoutPanel = section.querySelector("[data-role='coach-panel'][data-type='workout']");
   const previewPanel = section.querySelector("[data-role='coach-panel'][data-type='preview']");
   const workoutEndpoint = section.dataset.coachWorkout;
@@ -1247,8 +1263,8 @@ const hydrateCoachPanels = () => {
   const useSplit = Boolean(workoutEndpoint && previewEndpoint);
   const goalField = document.querySelector("[data-pref-field='health_goal']");
   const weightField = document.querySelector("[data-pref-field='target_weight']");
-  const weeksField = document.querySelector("[data-role='vision-weeks']");
-  const genderField = document.querySelector("[data-role='vision-gender']");
+  const weeksField = visionSection ? visionSection.querySelector("[data-role='vision-weeks']") : null;
+  const genderField = visionSection ? visionSection.querySelector("[data-role='vision-gender']") : null;
   const workoutLevelField = section.querySelector("[data-role='workout-level']");
   const workoutDurationField = section.querySelector("[data-role='workout-duration']");
 
@@ -1448,10 +1464,11 @@ const hydrateVision = () => {
   const form = document.querySelector("[data-role='vision-form']");
   const target = document.getElementById("visionResult");
   if (!form || !target) return;
+  const visionSection = document.getElementById("vision");
   const fileInput = form.querySelector("#referencePhoto");
-  const weeksSelect = document.querySelector("[data-role='vision-weeks']");
-  const genderSelect = document.querySelector("[data-role='vision-gender']");
-  const status = document.querySelector("[data-role='vision-status']");
+  const weeksSelect = visionSection ? visionSection.querySelector("[data-role='vision-weeks']") : null;
+  const genderSelect = visionSection ? visionSection.querySelector("[data-role='vision-gender']") : null;
+  const status = visionSection ? visionSection.querySelector("[data-role='vision-status']") : null;
   const defaultVisionMessage = "See your 4–24 week transformation in seconds.";
   const previewWrapper = document.querySelector("[data-role='vision-upload-preview']");
   const previewImg = previewWrapper ? previewWrapper.querySelector("img") : null;
@@ -1469,6 +1486,8 @@ const hydrateVision = () => {
     reader.onload = (event) => {
       previewImg.src = event.target.result;
       previewWrapper.hidden = false;
+      const previewTarget = status && !status.hidden ? status : previewWrapper;
+      queueScrollIntoView(previewTarget);
     };
     reader.readAsDataURL(file);
   };
@@ -1586,6 +1605,8 @@ const hydrateMealPreview = () => {
   const input = form ? form.querySelector("#mealImage") : null;
   const panel = document.querySelector("[data-role='meal-panel']");
   const toggle = document.querySelector("[data-role='meal-toggle']");
+  const status = form ? form.querySelector("[data-role='meal-status']") : null;
+  const result = document.getElementById("mealResult");
   const wrapper = document.querySelector("[data-role='meal-upload-preview']");
   const img = wrapper ? wrapper.querySelector("img") : null;
   if (!form || !input || !wrapper || !img) return;
@@ -1598,6 +1619,8 @@ const hydrateMealPreview = () => {
     reader.onload = (event) => {
       img.src = event.target.result;
       wrapper.hidden = false;
+      const previewTarget = status && !status.hidden ? status : result || wrapper;
+      queueScrollIntoView(previewTarget);
     };
     reader.readAsDataURL(file);
   };

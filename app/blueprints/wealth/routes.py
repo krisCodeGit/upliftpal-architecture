@@ -24,6 +24,7 @@ from app.ai import (
     investments_desk_snapshot,
     _after_hours_cache_enabled,
     _is_after_hours_window,
+    mask_provider_names_for_ui,
 )
 from app import db
 from app.models import Preference
@@ -234,7 +235,7 @@ def _cached_ai_watchlist(mode: str, user_list: str, fallback: str, size: int, al
         _AI_WATCHLIST_REFRESHING.add(mode)
         _schedule_ai_watchlist_refresh(mode, user_list, fallback, size)
     if cache:
-        error = cache.get("error")
+        error = mask_provider_names_for_ui(cache.get("error"))
         if error and cache.get("tickers") and error.startswith("Pal's processing"):
             error = None
         return (
@@ -355,6 +356,7 @@ def refresh_watchlist(mode):
     else:
         return jsonify({"error": "Unknown watchlist"}), 404
     tickers, error, raw_text, timestamp, rationale = _ai_watchlist_suggestion(mode, user_raw, fallback, size=size, force=True)
+    error = mask_provider_names_for_ui(error)
     if tickers and error and error.startswith("Pal is processing"):
         error = None
     _AI_WATCHLIST_CACHE[mode] = {

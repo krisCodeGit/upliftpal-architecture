@@ -17,6 +17,7 @@ from app.ai import (
     analyze_macro_photo,
     transformation_preview,
     generate_body_render,
+    mask_provider_names_for_ui,
 )
 from app import db
 from app.models import Preference, Event, EventRSVP, EventReport, User
@@ -375,7 +376,7 @@ def _safe_ai(callable_obj, *args):
     except Exception as exc:
         duration_ms = int((time.monotonic() - started) * 1000)
         logger.exception("AI call failed func=%s duration_ms=%s req_id=%s", callable_obj.__name__, duration_ms, req_id)
-        return f"[AI error: {exc}]"
+        return f"[AI error: {mask_provider_names_for_ui(str(exc))}]"
 
 @health_bp.route("/ai/coach")
 @login_required
@@ -450,9 +451,9 @@ def vision():
     )
     notice = None
     if render and render_error:
-        notice = render_error
+        notice = mask_provider_names_for_ui(render_error)
         render_error = None
-    response = {"preview": preview, "image": render, "error": render_error}
+    response = {"preview": preview, "image": render, "error": mask_provider_names_for_ui(render_error)}
     if notice:
         response["notice"] = notice
     return response
@@ -480,7 +481,7 @@ def mind_reset():
     result = _safe_ai(generate_mind_reset, desired_effect, total_time)
     if isinstance(result, dict):
         return result
-    return {"error": result or "Pal is unable to reach an external service at this time."}
+    return {"error": mask_provider_names_for_ui(result) or "Pal is unable to reach an external service at this time."}
 
 
 @health_bp.route("/socials")

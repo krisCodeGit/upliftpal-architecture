@@ -114,6 +114,26 @@ def _sonar_configured_for_wealth() -> bool:
 class KeyAIAuthError(RuntimeError):
     """Raised when KeyAI rejects our credentials."""
 
+
+_UI_PROVIDER_MASKS = (
+    (re.compile(r"\bkeyai\b", re.IGNORECASE), "K*AI"),
+    (re.compile(r"\bopenai\b", re.IGNORECASE), "O*AI"),
+    (re.compile(r"\bseedream\b", re.IGNORECASE), "S*Dream"),
+    (re.compile(r"\bperplexity\b", re.IGNORECASE), "P*XTY"),
+    (re.compile(r"\bsonar\b", re.IGNORECASE), "S*nar"),
+    (re.compile(r"\bgemini\b", re.IGNORECASE), "G*mini"),
+)
+
+
+def mask_provider_names_for_ui(text: str | None) -> str | None:
+    """Redact vendor names in user-facing copy while preserving internal logs."""
+    if not text:
+        return text
+    masked = text
+    for pattern, replacement in _UI_PROVIDER_MASKS:
+        masked = pattern.sub(replacement, masked)
+    return masked
+
 def _perplexity_headers() -> dict[str, str]:
     api_key = os.getenv("PERPLEXITY_API_KEY", "").strip()
     if not api_key:
@@ -4335,6 +4355,41 @@ def _downscale_image(image_bytes: bytes, *, max_dim: int) -> bytes:
         logger.warning("image resize failed: %s", err)
         return image_bytes
 
+
+def _prepare_keyai_upload_image(image_bytes: bytes, mime_type: str | None = None) -> Tuple[bytes, str]:
+    """Shrink KeyAI reference uploads to keep queue/upload overhead down."""
+    if not image_bytes:
+        return image_bytes, mime_type or "image/jpeg"
+    max_dim = _env_int("KEYAI_UPLOAD_MAX_DIM", 1600)
+    quality = max(60, min(95, _env_int("KEYAI_UPLOAD_JPEG_QUALITY", 82)))
+    try:
+        with Image.open(BytesIO(image_bytes)) as img:
+            original_size = img.size
+            img = img.convert("RGB")
+            resized = False
+            if max(img.size) > max_dim:
+                img.thumbnail((max_dim, max_dim), Image.LANCZOS)
+                resized = True
+            buffer = BytesIO()
+            img.save(buffer, format="JPEG", quality=quality, optimize=True)
+            optimized = buffer.getvalue()
+            optimized_mime = "image/jpeg"
+            should_use_optimized = resized or len(optimized) < len(image_bytes)
+            if _ai_logging_enabled():
+                _ai_log_info(
+                    "KeyAI upload prep original_bytes=%s optimized_bytes=%s original_size=%s final_size=%s resized=%s",
+                    len(image_bytes),
+                    len(optimized),
+                    original_size,
+                    img.size,
+                    resized,
+                )
+            if should_use_optimized:
+                return optimized, optimized_mime
+    except Exception as err:
+        logger.warning("KeyAI upload prep failed; using original image error=%s", err)
+    return image_bytes, mime_type or "image/jpeg"
+
 def _downscale_b64_image(image_b64: str, *, max_dim: int) -> str:
     if max_dim <= 0:
         return image_b64
@@ -4389,7 +4444,9 @@ def _image_provider_sequence() -> List[str]:
     return sequence
 
 def _model_supports_edit(model: str) -> bool:
-    return model in {"gpt-image-1"}
+    # Prefer trying provider-side edit support over maintaining a stale local whitelist.
+    # If a model rejects edits, the caller already logs it and falls back to prompt-only.
+    return bool((model or "").strip())
 
 def _normalize_image_size(model: str, desired: str | None) -> str:
     normalized = (desired or "").lower()
@@ -4405,16 +4462,17 @@ def _normalize_image_size(model: str, desired: str | None) -> str:
         return "1024x1024"
     return normalized
 
-def _generate_image(prompt: str, reference_photo: bytes | None = None) -> Optional[str]:
+def _generate_image(prompt: str, reference_photo: bytes | None = None) -> Tuple[Optional[str], Optional[str]]:
     requested_size = os.getenv("IMAGE_EDIT_SIZE", "512x512")
     display_dim = _size_to_max_dimension(requested_size)
     candidates = list(_image_model_candidates())
     if not candidates:
         _ai_log_info("image generation skipped; OPENAI_IMAGE_EDIT_MODEL not configured")
-        return None
+        return None, None
     client = _client()
     last_error: Exception | None = None
     last_model: str | None = None
+    reference_notice: Optional[str] = None
     for model in candidates:
         size = _normalize_image_size(model, requested_size)
         server_dim = _size_to_max_dimension(size)
@@ -4434,6 +4492,10 @@ def _generate_image(prompt: str, reference_photo: bytes | None = None) -> Option
                     response = client.images.edit(**params, image=image_buffer)
                 except Exception as err:
                     logger.warning("image edit failed model=%s error=%s; falling back to prompt-only", model, err)
+                    err_text = str(err).lower()
+                    if "moderation_blocked" in err_text or "safety_violations" in err_text:
+                        reference_notice = "Reference photo could not be used. Showing OpenAI prompt-only fallback preview."
+                        _ai_log_info("image edit blocked by safety model=%s; using prompt-only fallback", model)
                     use_reference = False
             if not use_reference:
                 try:
@@ -4449,15 +4511,20 @@ def _generate_image(prompt: str, reference_photo: bytes | None = None) -> Option
             image_b64 = _image_payload_to_b64(payload)
             if image_b64 and display_dim < server_dim:
                 image_b64 = _downscale_b64_image(image_b64, max_dim=display_dim)
-            return image_b64
+            return image_b64, reference_notice
         except Exception as err:
             last_error = err
             last_model = model
             logger.warning("image generation failed model=%s error=%s", model, err)
             continue
     if last_error:
-        print(f"[image-generation-error] model={last_model} prompt={prompt[:60]}... error={last_error}")
-    return None
+        logger.warning(
+            "image generation exhausted model=%s prompt_snippet=%s error=%s",
+            last_model,
+            prompt[:60],
+            last_error,
+        )
+    return None, reference_notice
 
 def _keyai_headers() -> dict[str, str]:
     api_key = os.getenv("KEYAI_API_KEY")
@@ -4467,12 +4534,14 @@ def _keyai_headers() -> dict[str, str]:
 
 def _keyai_upload_reference(photo_bytes: bytes, mime_type: str | None = None) -> Optional[str]:
     """Upload the member-supplied image so KeyAI can reference it."""
+    photo_bytes, mime_type = _prepare_keyai_upload_image(photo_bytes, mime_type)
     try:
         encoded = base64.b64encode(photo_bytes).decode("ascii")
     except Exception:
         logger.exception("failed base64 encoding for KeyAI upload")
         return None
     mime = mime_type or "image/jpeg"
+    _ai_log_info("KeyAI upload start bytes=%s mime=%s", len(photo_bytes or b""), mime)
     payload = {
         "base64Data": f"data:{mime};base64,{encoded}",
         "uploadPath": "upliftpal/vision",
@@ -4497,6 +4566,8 @@ def _keyai_upload_reference(photo_bytes: bytes, mime_type: str | None = None) ->
     download_url = data.get("downloadUrl")
     if not download_url:
         logger.warning("KeyAI upload missing downloadUrl payload=%s", body)
+    else:
+        _ai_log_info("KeyAI upload success has_download_url=%s", bool(download_url))
     return download_url
 
 def _keyai_fetch_image(url: str) -> Optional[str]:
@@ -4508,8 +4579,20 @@ def _keyai_fetch_image(url: str) -> Optional[str]:
         logger.warning("KeyAI image download failed url=%s error=%s", url, exc)
         return None
 
+
+def _keyai_poll_sleep(attempt: int, default_delay: float) -> float:
+    """Front-load polls so fast KeyAI completions are detected sooner."""
+    if attempt < 5:
+        return 1.0
+    if attempt < 10:
+        return 2.0
+    return max(default_delay, 4.5)
+
+
 def _keyai_poll_result(task_id: str, *, attempts: int = 20, delay: float = 3.0) -> Tuple[Optional[str], Optional[str]]:
     params = {"taskId": task_id}
+    last_status = None
+    last_error_message = None
     for attempt in range(attempts):
         try:
             response = httpx.get(
@@ -4522,7 +4605,8 @@ def _keyai_poll_result(task_id: str, *, attempts: int = 20, delay: float = 3.0) 
             payload = response.json()
         except Exception as exc:
             logger.warning("KeyAI status check failed task_id=%s attempt=%s error=%s", task_id, attempt + 1, exc)
-            time.sleep(delay)
+            if attempt < attempts - 1:
+                time.sleep(_keyai_poll_sleep(attempt, delay))
             continue
         code = payload.get("code", 200)
         if code != 200:
@@ -4530,12 +4614,26 @@ def _keyai_poll_result(task_id: str, *, attempts: int = 20, delay: float = 3.0) 
             if code == 401:
                 raise KeyAIAuthError(msg)
             logger.warning("KeyAI status error task_id=%s code=%s msg=%s", task_id, code, msg)
-            time.sleep(delay)
+            if attempt < attempts - 1:
+                time.sleep(_keyai_poll_sleep(attempt, delay))
             continue
         data = payload.get("data") or {}
         status = data.get("successFlag")
         details = data.get("response") or {}
         image_url = details.get("resultImageUrl") or details.get("originImageUrl")
+        error_message = data.get("errorMessage") or details.get("errorMessage") or payload.get("msg")
+        if status != last_status or error_message != last_error_message:
+            _ai_log_info(
+                "KeyAI poll task_id=%s attempt=%s/%s status=%s has_image=%s error=%s",
+                task_id,
+                attempt + 1,
+                attempts,
+                status,
+                bool(image_url),
+                error_message or "",
+            )
+            last_status = status
+            last_error_message = error_message
         if status == 1 and image_url:
             return _keyai_fetch_image(image_url), None
         if status not in (None, 0, 2):
@@ -4543,11 +4641,25 @@ def _keyai_poll_result(task_id: str, *, attempts: int = 20, delay: float = 3.0) 
                 "KeyAI task ended without image task_id=%s status=%s error=%s",
                 task_id,
                 status,
-                data.get("errorMessage"),
+                error_message,
             )
-            return None, data.get("errorMessage") or "KeyAI task failed"
-        time.sleep(delay)
+            _ai_log_info(
+                "KeyAI poll terminal task_id=%s status=%s error=%s",
+                task_id,
+                status,
+                error_message or "",
+            )
+            return None, error_message or "KeyAI task failed"
+        if attempt < attempts - 1:
+            time.sleep(_keyai_poll_sleep(attempt, delay))
     logger.warning("KeyAI task timed out task_id=%s", task_id)
+    _ai_log_info(
+        "KeyAI poll timeout task_id=%s attempts=%s last_status=%s last_error=%s",
+        task_id,
+        attempts,
+        last_status,
+        last_error_message or "",
+    )
     return None, "KeyAI task timed out"
 
 
@@ -4724,6 +4836,13 @@ def _keyai_generate_flux(
     if not model:
         logger.warning("KeyAI image model not configured")
         return None, "KeyAI model not configured"
+    _ai_log_info(
+        "KeyAI generation start provider=flux model=%s aspect_ratio=%s has_input=%s",
+        model,
+        aspect_ratio,
+        bool(input_image),
+    )
+    _ai_log_snippet("keyai_flux_prompt", prompt, max_len=220)
     payload = {
         "prompt": prompt,
         "enableTranslation": True,
@@ -4757,6 +4876,7 @@ def _keyai_generate_flux(
     if not task_id:
         logger.warning("KeyAI generation response missing taskId payload=%s", body)
         return None, "KeyAI did not provide a task id"
+    _ai_log_info("KeyAI generation task created provider=flux model=%s task_id=%s", model, task_id)
     return _keyai_poll_result(task_id)
 
 def _generate_keyai_body_render(
@@ -4767,6 +4887,12 @@ def _generate_keyai_body_render(
     configs = _keyai_model_configs()
     if not configs:
         return None, "KeyAI model not configured"
+    _ai_log_info(
+        "KeyAI body render start configs=%s has_reference=%s reference_mime=%s",
+        configs,
+        bool(reference_photo),
+        reference_mime or "",
+    )
     input_image = None
     if reference_photo:
         input_image = _keyai_upload_reference(reference_photo, reference_mime)
@@ -4842,6 +4968,7 @@ def generate_body_render(
         return None, None
     keyai_reason: Optional[str] = None
     openai_reason: Optional[str] = None
+    openai_notice: Optional[str] = None
     for provider in providers:
         if provider == "keyai":
             try:
@@ -4877,10 +5004,23 @@ def generate_body_render(
                 weeks,
                 bool(reference_photo),
             )
-            render = _generate_image(prompt, reference_photo=reference_photo)
+            try:
+                render, openai_notice = _generate_image(prompt, reference_photo=reference_photo)
+            except Exception as exc:
+                logger.warning("OpenAI body render failed: %s", exc)
+                render = None
+                openai_reason = str(exc) or "OpenAI render failed"
+                continue
             if render:
+                if keyai_reason and openai_notice:
+                    _ai_log_info("OpenAI body render success via prompt-only fallback goal=%s level=%s weeks=%s", goal, level, weeks)
+                    return render, f"{keyai_reason}. {openai_notice}"
                 if keyai_reason:
+                    _ai_log_info("OpenAI body render success goal=%s level=%s weeks=%s", goal, level, weeks)
                     return render, f"{keyai_reason}. Showing OpenAI fallback preview."
+                if openai_notice:
+                    _ai_log_info("OpenAI body render success via prompt-only fallback goal=%s level=%s weeks=%s", goal, level, weeks)
+                    return render, openai_notice
                 _ai_log_info("OpenAI body render success goal=%s level=%s weeks=%s", goal, level, weeks)
                 return render, None
             openai_reason = "OpenAI render unavailable"

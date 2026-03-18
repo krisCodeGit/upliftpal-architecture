@@ -5,7 +5,7 @@ import os
 import time
 import uuid
 from datetime import datetime, timedelta
-from typing import Optional
+from typing import Dict, List, Optional
 from flask import render_template, request, redirect, url_for, flash, current_app
 from flask_login import login_required, current_user
 from . import health_bp
@@ -26,9 +26,15 @@ from app.audit import log_audit_event
 logger = logging.getLogger("upliftpal.health")
 
 GOAL_LABELS = {
-    "cut": "6-Pack & Lean",
-    "bulk": "6-Pack & Bulk",
-    "recomp": "Mind & Body Harmony",
+    "cut": "Lose Fat & Get Defined",
+    "bulk": "Build Muscle & Stay Lean",
+    "recomp": "Get Fit & Feel Strong",
+}
+
+MEAL_GOAL_LABELS = {
+    "cut": "Lose Fat & Get Defined",
+    "bulk": "Build Muscle & Stay Lean",
+    "recomp": "Get Fit & Feel Strong",
 }
 
 VISION_CUES = {
@@ -47,6 +53,43 @@ SOCIAL_CATEGORY_LABELS = {
     "lift": "Lift",
     "other": "Other",
 }
+
+
+def _member_first_name() -> str:
+    return (current_user.first_name or current_user.username or "friend").strip() or "friend"
+
+
+def _health_goal_label(goal: Optional[str]) -> str:
+    goal_value = (goal or "recomp").strip().lower()
+    return GOAL_LABELS.get(goal_value, "Get Fit & Feel Strong")
+
+
+def _vision_hook(name: str, goal: str, weeks: int) -> Dict[str, str]:
+    goal_label = _health_goal_label(goal)
+    return {
+        "headline": f"Closer than you think, {name}.",
+        "support": f"A conservative {weeks}-week look at your {goal_label.lower()} path.",
+        "bridge": "Consistency changes the mirror.",
+    }
+
+
+def _mind_reset_hook(name: str, desired_effect: str, total_time: str) -> Dict[str, str]:
+    effect = (desired_effect or "CALM").strip().upper()
+    time_label = "5 minutes" if str(total_time).strip().startswith("5") else "2 minutes"
+    if effect == "FOCUSED":
+        return {
+            "hook": f"{name}, a steadier head helps you make cleaner financial decisions.",
+            "bridge": "",
+        }
+    if effect == "ENERGIZED":
+        return {
+            "hook": f"{name}, {time_label} of energy reset can sharpen how you show up today.",
+            "bridge": "",
+        }
+    return {
+        "hook": f"{name}, {time_label} of calm now can sharpen your next financial decision.",
+        "bridge": "",
+    }
 
 
 def _filters_active() -> bool:
@@ -80,7 +123,7 @@ def _event_status_allowed(event: Event) -> bool:
         return True
     return _is_admin() or event.creator_user_id == current_user.id
 
-def _event_counts(event_ids: list[int]) -> dict[int, dict[str, int]]:
+def _event_counts(event_ids: List[int]) -> Dict[int, Dict[str, int]]:
     if not event_ids:
         return {}
     rows = (
@@ -89,7 +132,7 @@ def _event_counts(event_ids: list[int]) -> dict[int, dict[str, int]]:
         .group_by(EventRSVP.event_id, EventRSVP.status)
         .all()
     )
-    counts: dict[int, dict[str, int]] = {event_id: {"going": 0, "interested": 0} for event_id in event_ids}
+    counts: Dict[int, Dict[str, int]] = {event_id: {"going": 0, "interested": 0} for event_id in event_ids}
     for event_id, status, count in rows:
         bucket = counts.setdefault(event_id, {"going": 0, "interested": 0})
         if status == "going":
@@ -203,6 +246,7 @@ def overview():
         default_weeks=default_weeks,
         default_gender=default_gender,
         default_insight=insight,
+        member_name=_member_first_name(),
         goal_value=goal,
         level_value=level,
         goal_label=goal_label,
@@ -321,15 +365,25 @@ def meal():
     if meal_image and meal_image.filename:
         photo_bytes = meal_image.read()
         photo_mime = meal_image.mimetype
-    result = analyze_meal(description, photo_bytes, photo_mime)
-    note = ""
-    if photo_bytes and not description.strip():
-        note = "Pal analyzed your meal photo."
-    elif photo_bytes and description.strip():
-        note = "Pal blended your meal photo with your notes."
-    elif not photo_bytes:
-        note = "Manual entry analyzed."
-    return {"analysis": result, "note": note, "image": None}
+    prefs = current_user.preferences
+    member_name = _member_first_name()
+    meal_goal = ((prefs.health_goal if prefs and prefs.health_goal else "recomp") or "recomp").strip().lower()
+    if meal_goal not in {"cut", "bulk", "recomp"}:
+        meal_goal = "recomp"
+    result = analyze_meal(
+        description,
+        photo_bytes,
+        photo_mime,
+        member_name=member_name,
+        goal=meal_goal,
+        goal_label=MEAL_GOAL_LABELS.get(meal_goal, "Recomp"),
+    )
+    response = {
+        "analysis": result.get("analysis") if isinstance(result, dict) else result,
+        "note": "",
+        "image": None,
+    }
+    return response
 
 def _goal_level():
     prefs = current_user.preferences
@@ -357,11 +411,9 @@ def _coach_context():
     return goal, level, weeks_value, weight_value, gender
 
 def _vision_summary(goal: str, level: str, weeks: int) -> str:
-    label = GOAL_LABELS.get(goal, goal.title())
     cues = VISION_CUES.get(goal, "better muscle tone and recovery")
     return (
-        f"{weeks}-week {label} projection: Expect {cues}. "
-        "Stay consistent with macros, training, and recovery to match the render."
+        f"Expect {cues}. Keep macros, training, and recovery aligned to match the render."
     )
 
 def _safe_ai(callable_obj, *args):
@@ -423,6 +475,7 @@ def vision():
     if not gender and prefs:
         gender = prefs.gender
     preview = _vision_summary(goal, level, weeks_value)
+    personalization = _vision_hook(_member_first_name(), goal, weeks_value)
     photo = request.files.get("reference_photo")
     photo_bytes = None
     photo_mime = None
@@ -439,6 +492,7 @@ def vision():
             "preview": preview,
             "image": None,
             "notice": "Add a quick, well-lit snapshot if you want Pal to render the future look (optional).",
+            **personalization,
         }
     render, render_error = generate_body_render(
         goal,
@@ -453,7 +507,12 @@ def vision():
     if render and render_error:
         notice = mask_provider_names_for_ui(render_error)
         render_error = None
-    response = {"preview": preview, "image": render, "error": mask_provider_names_for_ui(render_error)}
+    response = {
+        "preview": preview,
+        "image": render,
+        "error": mask_provider_names_for_ui(render_error),
+        **personalization,
+    }
     if notice:
         response["notice"] = notice
     return response
@@ -480,6 +539,7 @@ def mind_reset():
     from app.ai import generate_mind_reset
     result = _safe_ai(generate_mind_reset, desired_effect, total_time)
     if isinstance(result, dict):
+        result.update(_mind_reset_hook(_member_first_name(), desired_effect, total_time))
         return result
     return {"error": mask_provider_names_for_ui(result) or "Pal is unable to reach an external service at this time."}
 

@@ -2147,6 +2147,150 @@ body[data-path^="/health/"] .health-shell{
   position:relative;
   scrollbar-width:thin;
 }
+.meal-hero{
+  margin-bottom:.95rem;
+  padding:.85rem .95rem;
+  border-radius:18px;
+  background:
+    radial-gradient(circle at top left, rgba(247,165,63,.18), transparent 42%),
+    linear-gradient(145deg, rgba(31,28,30,.98), rgba(17,17,18,.96));
+  border:1px solid rgba(247,165,63,.18);
+  box-shadow:0 14px 32px -24px rgba(0,0,0,.95);
+}
+.meal-hero-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:.8rem;
+  flex-wrap:wrap;
+}
+.meal-hero-brand{
+  display:inline-flex;
+  align-items:center;
+  gap:.55rem;
+  min-width:0;
+}
+.meal-pal-icon{
+  width:1.1rem;
+  height:1.1rem;
+  flex:0 0 auto;
+}
+.meal-hero-label{
+  font-size:.72rem;
+  letter-spacing:.16em;
+  text-transform:uppercase;
+  color:rgba(255,255,255,.74);
+}
+.meal-hero-rating{
+  display:inline-flex;
+  align-items:center;
+  gap:.55rem;
+  flex-wrap:wrap;
+  justify-content:flex-end;
+}
+.meal-hero-score{
+  font-size:1.18rem;
+  font-weight:700;
+  color:#fff3dc;
+}
+.meal-hero-stars{
+  display:inline-flex;
+  align-items:center;
+  gap:.08rem;
+}
+.meal-score-star{
+  color:rgba(255,255,255,.2);
+  font-size:.98rem;
+  line-height:1;
+}
+.meal-score-star.is-on{
+  color:#ffd15c;
+  text-shadow:0 0 10px rgba(255,209,92,.18);
+}
+.meal-hero-copy{
+  display:grid;
+  gap:.35rem;
+  margin-top:.7rem;
+}
+.meal-hero-encouragement{
+  color:#fff8ee;
+  font-size:1.02rem;
+  font-weight:600;
+  line-height:1.35;
+}
+.meal-hero-reason{
+  color:rgba(255,255,255,.82);
+  font-size:.92rem;
+  line-height:1.45;
+}
+.meal-next-move{
+  margin:.8rem 0 0;
+  padding:.8rem .9rem;
+  border-radius:16px;
+  border:1px solid rgba(88,214,141,.22);
+  background:linear-gradient(145deg, rgba(12,32,22,.88), rgba(13,19,17,.92));
+}
+.meal-next-move-label{
+  display:inline-block;
+  margin-bottom:.28rem;
+  font-size:.72rem;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+  color:#8df0b5;
+}
+.pal-message-block{
+  margin-bottom:.9rem;
+  padding:.8rem .9rem;
+  border-radius:16px;
+  background:
+    radial-gradient(circle at top left, rgba(247,165,63,.14), transparent 40%),
+    linear-gradient(145deg, rgba(24,22,24,.94), rgba(14,14,15,.94));
+  border:1px solid rgba(247,165,63,.14);
+}
+.pal-message-eyebrow{
+  font-size:.72rem;
+  letter-spacing:.16em;
+  text-transform:uppercase;
+  color:rgba(255,255,255,.66);
+}
+.pal-message-headline{
+  color:#fff8ee;
+  font-size:1rem;
+  line-height:1.35;
+  font-weight:600;
+}
+.pal-message-support{
+  color:rgba(255,255,255,.86);
+  font-size:.93rem;
+  line-height:1.45;
+}
+.pal-message-bridge{
+  color:rgba(247,165,63,.96);
+  font-size:.84rem;
+  line-height:1.45;
+}
+.settings-nudge{
+  margin-top:.85rem;
+  padding-top:.75rem;
+  border-top:1px solid rgba(255,255,255,.08);
+  color:rgba(255,255,255,.68);
+}
+.settings-nudge-link{
+  color:var(--accent);
+  text-decoration:none;
+  font-weight:600;
+  margin:0 .18rem;
+}
+.settings-nudge-link:hover{
+  color:#ffd08a;
+  text-decoration:underline;
+}
+.meal-upload-preview{
+  margin-top:.4rem;
+}
+.meal-upload-preview .ai-image img{
+  max-width:170px;
+}
 .meal-table{
   width:100%;
   border-collapse:collapse;
@@ -2163,6 +2307,7 @@ body[data-path^="/health/"] .health-shell{
 }
 .meal-table tbody tr:last-child td{
   border-bottom:none;
+  font-weight:700;
 }
 .meal-list{
   padding-left:1.35rem;

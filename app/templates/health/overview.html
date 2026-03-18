@@ -88,7 +88,11 @@
     </li>
   </ul>
   <div class="tab-content">
-    <div class="tab-pane fade show active" id="guidance-pane" role="tabpanel" aria-labelledby="guidance-tab">
+    <div class="tab-pane fade show active" id="guidance-pane" role="tabpanel" aria-labelledby="guidance-tab"
+         data-member-name="{{ member_name }}"
+         data-goal-label="{{ goal_label }}"
+         data-target-weight="{{ default_weight }}"
+         data-settings-url="{{ url_for('settings.settings_home') }}">
       <div class="row g-3 mt-1">
         <div class="col-12">
           <div class="card h-100" id="mindReset">
@@ -176,7 +180,7 @@
                     <img alt="Progress photo preview" style="max-width: 220px; height: auto;" />
                   </div>
                 </div>
-                <p class="microcopy text-muted mt-3 mb-2">Based on your goal and recent activity, here’s a simple way to fuel today.</p>
+                <p class="microcopy text-muted mt-3 mb-2" data-role="macro-results-anchor">Based on your goal and recent activity, here’s a simple way to fuel today.</p>
                 <div id="macroResult" class="ai-output ai-text">
                   {{ metric_grid(macro_defaults) }}
                 </div>
@@ -213,9 +217,9 @@
                   <div class="col-4">
                     <label class="form-label small text-muted">Goal</label>
                     <select name="goal" class="form-select input-visual" data-pref-field="health_goal">
-                      <option value="cut" {% if default_goal == 'cut' %}selected{% endif %}>Cut (Lean & Shredded)</option>
-                      <option value="bulk" {% if default_goal == 'bulk' %}selected{% endif %}>Lean Bulk (Muscle & Strength)</option>
-                      <option value="recomp" {% if default_goal == 'recomp' %}selected{% endif %}>Recomp (Mind & Body Balance)</option>
+                      <option value="cut" {% if default_goal == 'cut' %}selected{% endif %}>Lose Fat</option>
+                      <option value="bulk" {% if default_goal == 'bulk' %}selected{% endif %}>Build Muscle</option>
+                      <option value="recomp" {% if default_goal == 'recomp' %}selected{% endif %}>Get Fit</option>
                     </select>
                   </div>
                   <div class="col-4">
@@ -292,10 +296,10 @@
                     <div id="mealResult" class="mb-3">
                       <p class="microcopy mb-0">Snap a photo or describe what you ate. Pal fills in the details so you don’t have to.</p>
                     </div>
-                    <div data-role="meal-upload-preview" hidden>
-                      <p class="microcopy mb-2">Meal upload preview:</p>
+                    <div class="meal-upload-preview" data-role="meal-upload-preview" hidden>
+                      <p class="microcopy mb-2">Your photo:</p>
                       <div class="ai-image ai-image--thumb">
-                        <img alt="Meal preview" style="max-width: 220px; height: auto;" />
+                        <img alt="Meal preview" style="max-width: 170px; height: auto;" />
                       </div>
                     </div>
                   </div>
@@ -312,6 +316,8 @@
            data-coach-endpoint="{{ url_for('health.coach') }}"
            data-coach-workout="{{ url_for('health.coach_workout') }}"
            data-coach-preview="{{ url_for('health.coach_preview') }}"
+           data-member-name="{{ member_name }}"
+           data-goal-label="{{ goal_label }}"
            data-goal="{{ goal_value }}"
            data-level="{{ level_value }}"
            data-weeks="{{ default_weeks }}"

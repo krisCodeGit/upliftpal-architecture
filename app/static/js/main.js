@@ -109,6 +109,131 @@ const formatMealTable = (block = "") => {
   return `<div class="meal-table-wrapper"><table class="meal-table">${thead}<tbody>${tbody}</tbody></table></div>`;
 };
 
+const parseMealScoreLine = (line = "") => {
+  const match = line.match(
+    /^Pal Nutrition Score:\s*([0-9]+(?:\.[0-9]+)?)\s*\/\s*10(?:\s*[-–—:]\s*(.+))?$/i
+  );
+  if (!match) return null;
+  const score = Number.parseFloat(match[1]);
+  if (!Number.isFinite(score)) return null;
+  return {
+    score,
+    scoreLabel: `${match[1]}/10`,
+    reason: (match[2] || "").trim(),
+  };
+};
+
+const renderMealStars = (score) => {
+  const filled = Math.max(1, Math.min(5, Math.round((Number(score) || 0) / 2)));
+  return Array.from({ length: 5 }, (_, index) => {
+    const active = index < filled;
+    return `<span class="meal-score-star${active ? " is-on" : ""}" aria-hidden="true">${active ? "★" : "☆"}</span>`;
+  }).join("");
+};
+
+const renderMealHero = (scoreMeta, encouragement = "") => {
+  if (!scoreMeta) return "";
+  const reasonHtml = scoreMeta.reason ? `<p class="meal-hero-reason mb-0">${cleanText(scoreMeta.reason)}</p>` : "";
+  const encouragementHtml = encouragement
+    ? `<p class="meal-hero-encouragement mb-0">${cleanText(encouragement)}</p>`
+    : "";
+  return `
+    <section class="meal-hero">
+      <div class="meal-hero-row">
+        <div class="meal-hero-brand">
+          <span class="refresh-logo meal-pal-icon" aria-hidden="true"></span>
+          <span class="meal-hero-label">Pal Nutrition Score</span>
+        </div>
+        <div class="meal-hero-rating">
+          <span class="meal-hero-score">${cleanText(scoreMeta.scoreLabel)}</span>
+          <span class="meal-hero-stars">${renderMealStars(scoreMeta.score)}</span>
+        </div>
+      </div>
+      ${(encouragementHtml || reasonHtml) ? `<div class="meal-hero-copy">${encouragementHtml}${reasonHtml}</div>` : ""}
+    </section>
+  `;
+};
+
+const renderMealAction = (text = "") => {
+  if (!text) return "";
+  const compact = text.replace(/^(note|easy upgrade|next best move)\s*:\s*/i, "").trim();
+  if (!compact) return "";
+  return `
+    <div class="meal-next-move">
+      <span class="meal-next-move-label">Easy upgrade</span>
+      <p class="mb-0">${cleanText(compact)}</p>
+    </div>
+  `;
+};
+
+const renderPalMessageBlock = ({ eyebrow = "", headline = "", support = "", bridge = "" } = {}) => {
+  const parts = [];
+  if (eyebrow) {
+    parts.push(`<p class="pal-message-eyebrow mb-2">${cleanText(eyebrow)}</p>`);
+  }
+  if (headline) {
+    parts.push(`<p class="pal-message-headline mb-2">${cleanText(headline)}</p>`);
+  }
+  if (support) {
+    parts.push(`<p class="pal-message-support mb-2">${cleanText(support)}</p>`);
+  }
+  if (bridge) {
+    parts.push(`<p class="pal-message-bridge mb-0">${cleanText(bridge)}</p>`);
+  }
+  if (!parts.length) return "";
+  return `<div class="pal-message-block">${parts.join("")}</div>`;
+};
+
+const getHealthSettingsContext = () => {
+  const pane = document.getElementById("guidance-pane");
+  if (!pane) return null;
+  const memberName = normalizeText(pane.dataset.memberName).trim();
+  const goalLabel = normalizeText(pane.dataset.goalLabel).trim();
+  const targetWeight = normalizeText(pane.dataset.targetWeight).trim();
+  const settingsUrl = normalizeText(pane.dataset.settingsUrl).trim();
+  return {
+    memberName: memberName || "friend",
+    goalLabel: goalLabel || "Get Fit & Feel Strong",
+    targetWeight,
+    settingsUrl: settingsUrl || "/settings",
+  };
+};
+
+const renderHealthSettingsNudge = (contextKey = "general") => {
+  const ctx = getHealthSettingsContext();
+  if (!ctx) return "";
+  const weightText = ctx.targetWeight ? `${ctx.targetWeight} lb target` : "";
+  let message = `Using: ${ctx.goalLabel}.`;
+  if (contextKey === "vision") {
+    message = `Using: ${ctx.goalLabel}${weightText ? ` • ${weightText}` : ""}.`;
+  } else if (contextKey === "meal") {
+    message = `Scored for: ${ctx.goalLabel}.`;
+  } else if (contextKey === "workout") {
+    message = `Tuned for: ${ctx.goalLabel}${weightText ? ` • ${weightText}` : ""}.`;
+  }
+  return `
+    <p class="settings-nudge microcopy mb-0">
+      ${cleanText(message)}
+      <a href="${escapeHTML(ctx.settingsUrl)}" class="settings-nudge-link">Update it in Settings</a>
+      if needed.
+    </p>
+  `;
+};
+
+const compactMinutesLabel = (value = "") => normalizeText(value).replace("minutes", "min").replace("minute", "min").trim();
+
+const getMindHeaderCopy = (effect, totalTime) => {
+  const timeLabel = compactMinutesLabel(totalTime || "2 minutes");
+  const title = `⚡ ${timeLabel} Mind Reset`;
+  if (effect === "FOCUSED") {
+    return { title, subtitle: "Clear your head for better decisions" };
+  }
+  if (effect === "ENERGIZED") {
+    return { title, subtitle: "Lift your energy without the crash" };
+  }
+  return { title, subtitle: "Ease stress and reset your focus" };
+};
+
 const formatMealAnalysis = (text = "") => {
   if (!text.trim()) return "";
   const tableMatch = text.match(/((?:^\|.*\n?)+)/m);
@@ -120,9 +245,30 @@ const formatMealAnalysis = (text = "") => {
     after = text.slice(tableMatch.index + tableMatch[0].length);
     tableHTML = formatMealTable(tableMatch[0]);
   }
-  const intro = formatMealCopy(before);
-  const outro = formatMealCopy(after);
-  const assembled = [intro, tableHTML, outro].filter(Boolean).join("");
+  const beforeSections = before
+    .split(/\n\s*\n/)
+    .map((section) => section.trim())
+    .filter(Boolean);
+  const afterSections = after
+    .split(/\n\s*\n/)
+    .map((section) => section.trim())
+    .filter(Boolean);
+  const scoreMeta = beforeSections.length ? parseMealScoreLine(beforeSections[0]) : null;
+  if (scoreMeta) {
+    beforeSections.shift();
+  }
+  const encouragement = beforeSections.length ? beforeSections.shift() : "";
+  const actionIndex = afterSections.findIndex((section) => /^(note|easy upgrade|next best move)\s*:/i.test(section));
+  let actionHTML = "";
+  if (actionIndex !== -1) {
+    actionHTML = renderMealAction(afterSections[actionIndex]);
+    afterSections.splice(actionIndex, 1);
+  }
+  const intro = beforeSections.length ? formatMealCopy(beforeSections.join("\n\n")) : "";
+  const outro = afterSections.length ? formatMealCopy(afterSections.join("\n\n")) : "";
+  const hero = renderMealHero(scoreMeta, encouragement);
+  const settingsNudge = renderHealthSettingsNudge("meal");
+  const assembled = [hero, intro, tableHTML, actionHTML, outro, settingsNudge].filter(Boolean).join("");
   if (assembled) return assembled;
   return `<p>${cleanText(text)}</p>`;
 };
@@ -211,6 +357,7 @@ const queueScrollIntoView = (element, offset = 12) => {
 const attachForms = () => {
   const macroForm = document.querySelector('[data-role="macro-form"]');
   const macroTarget = document.getElementById("macroResult");
+  const macroResultsAnchor = document.querySelector('[data-role="macro-results-anchor"]');
   if (macroForm) {
     macroForm.addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -236,6 +383,7 @@ const attachForms = () => {
       if (insight) {
         insight.textContent = data.insight || "";
       }
+      queueScrollIntoView(macroResultsAnchor || macroTarget, 20);
       if (submitBtn) submitBtn.classList.remove("is-loading");
     });
   }
@@ -254,6 +402,11 @@ const attachForms = () => {
   if (mealStatus) {
     renderMealStatus("");
   }
+  const clearMealRefinement = () => {
+    if (!mealForm) return;
+    delete mealForm.dataset.mealRefinementPending;
+    delete mealForm.dataset.mealRefined;
+  };
   const runMealAnalysis = async () => {
     if (!mealForm) return;
     if (mealForm.dataset.mealBusy === "true") return;
@@ -261,26 +414,38 @@ const attachForms = () => {
     const spinnerMarkup = `
       <div class="pal-chat-spinner is-loading" role="status">
         <span class="refresh-logo" aria-hidden="true"></span>
-        <span>Analyzing your meal… Pal is breaking down the nutrition.</span>
+        <span>Pal is sizing up your meal...</span>
       </div>
     `;
-    renderMealStatus(`<span class="microcopy text-muted">Analyzing your meal… hang tight for the breakdown.</span>`);
+    renderMealStatus("");
     if (mealTarget) {
       mealTarget.innerHTML = spinnerMarkup;
     }
     const fd = new FormData(mealForm);
     try {
       const res = await fetch(mealForm.action, { method: "POST", body: fd });
-      const data = await res.json();
+      const raw = await res.text();
+      let data = {};
+      try {
+        data = raw ? JSON.parse(raw) : {};
+      } catch (error) {
+        throw new Error("Pal hit a response formatting issue");
+      }
       if (!res.ok) {
         const message = data.error || "Pal is unable to reach an external service at this time.";
-      renderMealStatus(
-        `<span class="microcopy text-warning">${message}. Try the text box below and tap “Analyze meal” instead.</span>`
-      );
-      return;
+        renderMealStatus(
+          `<span class="microcopy text-warning">${message}. Try the text box below and tap Analyze meal instead.</span>`
+        );
+        if (mealTarget) {
+          mealTarget.innerHTML = `<p class="microcopy text-warning">Pal hit a delay reading this meal photo. Add a quick meal note below and tap Analyze meal.</p>`;
+        }
+        clearMealRefinement();
+        return;
       }
       renderMealStatus("");
       renderMealResult(mealTarget, data.analysis || "No analysis available.", data.image);
+      queueScrollIntoView(mealTarget, 20);
+      clearMealRefinement();
       const existing = mealTarget.querySelector(".microcopy.note");
       if (existing) existing.remove();
       if (data.note) {
@@ -288,8 +453,12 @@ const attachForms = () => {
       }
     } catch (error) {
       renderMealStatus(
-        `<span class="microcopy text-warning">[Meal delay] ${error.message}. Try manual entry below and tap Analyze meal.</span>`
+        `<span class="microcopy text-warning">Pal hit a delay reading this meal photo. Try the text box below and tap Analyze meal.</span>`
       );
+      if (mealTarget) {
+        mealTarget.innerHTML = `<p class="microcopy text-warning">Pal still has your photo preview. Add a quick note below and tap Analyze meal for a clean estimate.</p>`;
+      }
+      clearMealRefinement();
     } finally {
       mealForm.dataset.mealBusy = "false";
     }
@@ -301,6 +470,7 @@ const attachForms = () => {
         mealPreviewWrapper.hidden = true;
         mealPreviewImg.removeAttribute("src");
         renderMealStatus("");
+        clearMealRefinement();
         return;
       }
       const reader = new FileReader();
@@ -402,8 +572,9 @@ const setToggleButtonVisual = (btn, collapsed, defaults = {}) => {
   }
 };
 
-const bindPanelToggle = (btn, panel, collapsedText = "Show", expandedText = "Hide") => {
+const bindPanelToggle = (btn, panel, collapsedText = "Show", expandedText = "Hide", options = {}) => {
   if (!btn || !panel) return;
+  const shouldScrollOnExpand = options.scrollOnExpand !== false;
   const updateLabel = () => {
     const collapsed = panel.classList.contains("collapsed");
     setToggleButtonVisual(btn, collapsed, { collapsedText, expandedText });
@@ -411,6 +582,15 @@ const bindPanelToggle = (btn, panel, collapsedText = "Show", expandedText = "Hid
   btn.addEventListener("click", () => {
     panel.classList.toggle("collapsed");
     updateLabel();
+    if (!panel.classList.contains("collapsed") && shouldScrollOnExpand) {
+      const focusTarget =
+        btn.closest(".section-block") ||
+        btn.closest(".card") ||
+        panel.closest(".section-block") ||
+        panel.closest(".card") ||
+        panel;
+      queueScrollIntoView(focusTarget, 16);
+    }
   });
   updateLabel();
 };
@@ -770,6 +950,11 @@ const refreshSectionLoader = async (container, options = {}) => {
   const cacheKey = `section:${userKey}:${endpoint}`;
   const forceRefresh = options.force === true;
   const manualRefresh = options.manualRefresh === true;
+  const focusTarget =
+    container.closest(".section-block") ||
+    container.closest(".card") ||
+    container.closest(".section-body") ||
+    container;
   const requestEndpoint = forceRefresh
     ? (() => {
         const url = new URL(endpoint, window.location.origin);
@@ -803,6 +988,9 @@ const refreshSectionLoader = async (container, options = {}) => {
     writeSectionCache(cacheKey, html);
     initWealthControls(container);
     initIdeasBoard();
+    if (manualRefresh) {
+      queueScrollIntoView(focusTarget, 16);
+    }
     return true;
   } catch (error) {
     if (error.name === "AbortError") return false;
@@ -830,7 +1018,10 @@ const initSectionLoaders = () => {
         const btn = event.target.closest("[data-role='section-refresh']");
         if (!btn) return;
         event.preventDefault();
-        refreshSectionLoader(container, { force: container.dataset.forceRefresh === "true" });
+        refreshSectionLoader(container, {
+          force: container.dataset.forceRefresh === "true",
+          manualRefresh: true,
+        });
       });
     }
     const endpoint = container.dataset.endpoint;
@@ -985,13 +1176,13 @@ const initWatchlistRefresh = (root = document) => {
         if (mode === "long") {
           const longSection = document.querySelector("#longSection [data-role='section-loader']");
           if (longSection) {
-            await refreshSectionLoader(longSection);
+            await refreshSectionLoader(longSection, { manualRefresh: true });
           }
         }
         if (mode === "swing") {
           const swingSection = document.querySelector("#swingSection [data-role='section-loader']");
           if (swingSection) {
-            await refreshSectionLoader(swingSection);
+            await refreshSectionLoader(swingSection, { manualRefresh: true });
           }
         }
       } catch (error) {
@@ -1197,7 +1388,7 @@ const initWatchlistForms = (root = document) => {
         const sectionId = mode === "swing" ? "#swingSection" : "#longSection";
         const loader = document.querySelector(`${sectionId} [data-role='section-loader']`);
         if (loader && typeof refreshSectionLoader === "function") {
-          await refreshSectionLoader(loader);
+          await refreshSectionLoader(loader, { manualRefresh: true });
         }
       });
     }
@@ -1348,19 +1539,24 @@ const hydrateCoachPanels = () => {
     if (!panel) return;
     if (!payload || typeof payload === "string") {
       updatePanel(panel, payload);
+      queueScrollIntoView(panel, 20);
       return;
     }
     const target = panel.querySelector("[data-role='workout-content']") || panel;
-    const subtitle = cleanText(payload.subtitle || "");
+    const ctx = getHealthSettingsContext();
     const totalTime = cleanText(payload.total_time || "");
     const sections = Array.isArray(payload.sections) ? payload.sections : [];
     const notes = cleanText(payload.notes || "");
     const parts = [];
-    if (subtitle) {
-      parts.push(`<p class="microcopy text-muted mb-2">${subtitle}</p>`);
-    }
-    if (totalTime) {
-      parts.push(`<p class="microcopy text-muted mb-2">Total time: ${totalTime}</p>`);
+    const durationLabel = compactMinutesLabel(totalTime || `${workoutDurationField?.value || ""} min`);
+    if (ctx) {
+      parts.push(
+        renderPalMessageBlock({
+          eyebrow: "⚡ Today's Edge",
+          headline: `${ctx.memberName}, this ${durationLabel || "quick"} plan keeps your ${ctx.goalLabel.toLowerCase()} momentum moving.`,
+          support: "Fits today without overwhelming you.",
+        })
+      );
     }
     sections.forEach((section) => {
       const name = cleanText(section.name || "");
@@ -1374,7 +1570,9 @@ const hydrateCoachPanels = () => {
     if (notes) {
       parts.push(`<p class="microcopy text-muted mb-0">${notes}</p>`);
     }
+    parts.push(renderHealthSettingsNudge("workout"));
     target.innerHTML = parts.join("");
+    queueScrollIntoView(panel, 20);
   };
 
   const controllerStore = {};
@@ -1556,14 +1754,21 @@ const hydrateVision = () => {
         setGenerated(null);
       }
       let html = "";
+      html += renderPalMessageBlock({
+        eyebrow: "Future You",
+        headline: payload.headline || "",
+        support: payload.support || "",
+        bridge: payload.bridge || "",
+      });
       if (payload.notice) {
         html += `<div class="microcopy mb-2">${payload.notice}</div>`;
       }
       if (payload.preview) {
-        html += `<pre class="ai-output small">${payload.preview}</pre>`;
+        html += `<p class="microcopy mb-0">${cleanText(payload.preview)}</p>`;
       } else {
         html += `<p class="microcopy mb-0">Pal is dialing in your plan.</p>`;
       }
+      html += renderHealthSettingsNudge("vision");
       if (status) status.hidden = true;
       renderStatus(html);
     } catch (error) {
@@ -2899,6 +3104,8 @@ const hydrateMindReset = () => {
   const effectButtons = document.querySelectorAll("[data-role='mind-effect']");
   const timeButtons = document.querySelectorAll("[data-role='mind-time']");
   const content = document.querySelector("[data-role='mind-content']");
+  const collapsedTitle = document.querySelector("[data-role='mind-collapsed-title']");
+  const collapsedSubtitle = document.querySelector("[data-role='mind-collapsed-subtitle']");
 
   if (!mindPanel || !mindToggle || !content) return;
 
@@ -2950,11 +3157,18 @@ const hydrateMindReset = () => {
     mindPanel.classList.toggle("is-loading", state);
   };
 
+  const syncMindHeader = () => {
+    const copy = getMindHeaderCopy(currentEffect, currentTime);
+    if (collapsedTitle) collapsedTitle.textContent = copy.title;
+    if (collapsedSubtitle) collapsedSubtitle.textContent = copy.subtitle;
+  };
+
   const setGenerating = () => {
+    syncMindHeader();
     content.innerHTML = `
       <div class="pal-chat-spinner">
         <span class="refresh-logo" aria-hidden="true"></span>
-        <span class="microcopy">Generating your personalized mind reset...</span>
+        <span class="microcopy">Pal is helping you reset your state...</span>
       </div>
     `;
   };
@@ -2965,15 +3179,25 @@ const hydrateMindReset = () => {
     });
   };
 
-  const renderMindReset = (payload) => {
+  const renderMindReset = (payload, options = {}) => {
     if (!payload) return;
+    const shouldScroll = options.scroll !== false;
     const expanded = payload.expanded || {};
+    syncMindHeader();
     content.innerHTML = "";
+    const messageBlock = renderPalMessageBlock({
+      eyebrow: "⚡ Mind Reset",
+      headline: payload.hook || "",
+      support: payload.bridge || "",
+    });
+    if (messageBlock) {
+      content.insertAdjacentHTML("beforeend", messageBlock);
+    }
     const meta = document.createElement("p");
     meta.className = "microcopy text-muted mb-2";
     const effectLabel = currentEffect.charAt(0) + currentEffect.slice(1).toLowerCase();
-    const timeLabel = currentTime.replace("minutes", "min").replace("minute", "min");
-    meta.textContent = `${effectLabel} - ${timeLabel}`;
+    const timeLabel = compactMinutesLabel(currentTime);
+    meta.textContent = `${effectLabel} • ${timeLabel}`;
     const list = document.createElement("ol");
     list.className = "microcopy mb-2";
     const steps = Array.isArray(expanded.steps) ? expanded.steps : [];
@@ -3001,6 +3225,10 @@ const hydrateMindReset = () => {
     if (optionalLine.textContent) {
       content.appendChild(optionalLine);
     }
+    if (shouldScroll) {
+      const scrollTarget = content.querySelector(".pal-message-block") || content;
+      queueScrollIntoView(scrollTarget, 20);
+    }
   };
 
   const showError = () => {
@@ -3009,10 +3237,11 @@ const hydrateMindReset = () => {
 
   let mindController = null;
 
-  const loadMindReset = async () => {
+  const loadMindReset = async (options = {}) => {
+    const shouldScroll = options.scroll !== false;
     const cached = readMindCache(mindCacheKey());
     if (cached) {
-      renderMindReset(cached);
+      renderMindReset(cached, { scroll: shouldScroll });
       return;
     }
     setLoading(true);
@@ -3033,7 +3262,7 @@ const hydrateMindReset = () => {
         return;
       }
       writeMindCache(mindCacheKey(), data);
-      renderMindReset(data);
+      renderMindReset(data, { scroll: shouldScroll });
     } catch (error) {
       if (error.name === "AbortError") return;
       showError();
@@ -3045,10 +3274,10 @@ const hydrateMindReset = () => {
   };
 
   if (mindToggle) {
-    bindPanelToggle(mindToggle, mindPanel);
+    bindPanelToggle(mindToggle, mindPanel, "Show", "Hide", { scrollOnExpand: false });
     mindToggle.addEventListener("click", () => {
       if (!mindPanel.classList.contains("collapsed")) {
-        loadMindReset();
+        loadMindReset({ scroll: false });
       }
     });
   }
@@ -3057,7 +3286,8 @@ const hydrateMindReset = () => {
     btn.addEventListener("click", () => {
       currentEffect = btn.dataset.value || "CALM";
       setActiveButton(effectButtons, currentEffect);
-      loadMindReset();
+      syncMindHeader();
+      loadMindReset({ scroll: true });
     });
   });
 
@@ -3065,12 +3295,14 @@ const hydrateMindReset = () => {
     btn.addEventListener("click", () => {
       currentTime = btn.dataset.value || "2 minutes";
       setActiveButton(timeButtons, currentTime);
-      loadMindReset();
+      syncMindHeader();
+      loadMindReset({ scroll: true });
     });
   });
 
   setActiveButton(effectButtons, currentEffect);
   setActiveButton(timeButtons, currentTime);
+  syncMindHeader();
 };
 
 const warmDashboardCards = () => {

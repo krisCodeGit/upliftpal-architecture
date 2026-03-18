@@ -38,6 +38,13 @@ class User(db.Model, UserMixin):
         return check_password_hash(self.password_hash, password)
 
     @property
+    def first_name(self):
+        username = (self.username or "").strip()
+        if not username:
+            return ""
+        return username.split()[0]
+
+    @property
     def email_verified(self):
         return self.verification_status is not None
 

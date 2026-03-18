@@ -3270,14 +3270,225 @@ def generate_workout(goal: str, level: str, minutes: int = 30) -> dict:
         "notes": "Adjust pace to stay comfortable.",
     }
 
-def analyze_meal(description: str, photo: Optional[bytes] = None, photo_mime: Optional[str] = None) -> str:
-    system = "Estimate macros (protein, carbs, fats) and calories."
-    user_text = f"Estimate macros and calories for: {description}. Output in a small table."
+_MEAL_REFINEMENT_CHIPS = [
+    "restaurant portion",
+    "homemade",
+    "creamy",
+    "oily",
+    "fried",
+    "extra rice",
+]
+
+
+def _default_meal_refinement_prompt(ambiguity: str) -> str:
+    if ambiguity == "high":
+        return (
+            "Looks solid. If you want, add a quick note like 'restaurant portion' "
+            "or 'creamy curry' for a sharper estimate."
+        )
+    return (
+        "Optional: add a quick note like 'restaurant portion' or 'extra rice' "
+        "for a sharper estimate."
+    )
+
+
+def _meal_value_text(value) -> str:
+    if value is None:
+        return "?"
+    if isinstance(value, (int, float)):
+        if float(value).is_integer():
+            return str(int(value))
+        return f"{float(value):.1f}".rstrip("0").rstrip(".")
+    text = str(value).strip()
+    return text or "?"
+
+
+def _meal_markdown_from_payload(payload: dict) -> str:
+    lines: list[str] = []
+    score = payload.get("score")
+    score_reason = (payload.get("score_reason") or "").strip()
+    encouragement = (payload.get("encouragement") or "").strip()
+    meal_detected = (payload.get("meal_detected") or "").strip().lower()
+    note = (payload.get("note") or "").strip()
+    items = payload.get("items") or []
+    if score:
+        score_label = str(score).strip()
+        if score_reason:
+            lines.append(f"Pal Nutrition Score: {score_label} - {score_reason}")
+        else:
+            lines.append(f"Pal Nutrition Score: {score_label}")
+    if encouragement:
+        lines.append(encouragement)
+    normalized_rows: list[dict] = []
+    if isinstance(items, list):
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            name = (item.get("item") or item.get("name") or "").strip()
+            if not name:
+                continue
+            normalized_rows.append(
+                {
+                    "item": name,
+                    "calories": item.get("calories"),
+                    "protein": item.get("protein"),
+                    "carbs": item.get("carbs"),
+                    "fat": item.get("fat"),
+                }
+            )
+    if normalized_rows:
+        lines.extend(
+            [
+                "| Item | Calories | Protein | Carbs | Fat |",
+                "| --- | ---: | ---: | ---: | ---: |",
+            ]
+        )
+        total_calories = total_protein = total_carbs = total_fat = 0.0
+        has_numeric = False
+        for row in normalized_rows:
+            cal = _coerce_float(row.get("calories"))
+            protein = _coerce_float(row.get("protein"))
+            carbs = _coerce_float(row.get("carbs"))
+            fat = _coerce_float(row.get("fat"))
+            if any(value is not None for value in (cal, protein, carbs, fat)):
+                has_numeric = True
+            total_calories += cal or 0.0
+            total_protein += protein or 0.0
+            total_carbs += carbs or 0.0
+            total_fat += fat or 0.0
+            lines.append(
+                f"| {row['item']} | {_meal_value_text(row.get('calories'))} | {_meal_value_text(row.get('protein'))} g | {_meal_value_text(row.get('carbs'))} g | {_meal_value_text(row.get('fat'))} g |"
+            )
+        if has_numeric:
+            lines.append(
+                f"| Total | {_meal_value_text(total_calories)} | {_meal_value_text(total_protein)} g | {_meal_value_text(total_carbs)} g | {_meal_value_text(total_fat)} g |"
+            )
+    elif meal_detected == "no" and not note:
+        note = "That does not look like a meal photo. Add a quick description if you still want Pal to estimate it."
+    if note:
+        note_text = note if note.lower().startswith("note:") else f"Note: {note}"
+        lines.append(note_text)
+    return "\n\n".join(line for line in lines if line).strip()
+
+
+def _normalize_meal_analysis_payload(
+    payload,
+    *,
+    member_name: str,
+    note_text: str,
+    allow_refinement: bool,
+) -> dict:
+    if not isinstance(payload, dict):
+        payload = {}
+    meal_detected = (payload.get("meal_detected") or "unclear").strip().lower()
+    if meal_detected not in {"yes", "unclear", "no"}:
+        meal_detected = "unclear"
+    ambiguity = (payload.get("ambiguity_level") or "medium").strip().lower()
+    if ambiguity not in {"low", "medium", "high"}:
+        ambiguity = "medium"
+    chips = payload.get("refinement_chips")
+    if not isinstance(chips, list):
+        chips = []
+    chips = [str(chip).strip().lower() for chip in chips if str(chip).strip()]
+    if not chips:
+        chips = list(_MEAL_REFINEMENT_CHIPS)
+    if len(chips) > 6:
+        chips = chips[:6]
+    offer_refinement = bool(payload.get("offer_refinement"))
+    refinement_prompt = (payload.get("refinement_prompt") or "").strip()
+    if meal_detected == "no":
+        offer_refinement = False
+        refinement_prompt = ""
+        chips = []
+    elif note_text:
+        offer_refinement = False
+        refinement_prompt = ""
+        chips = []
+    elif not allow_refinement:
+        offer_refinement = False
+        refinement_prompt = ""
+        chips = []
+    elif ambiguity in {"medium", "high"}:
+        offer_refinement = True
+        if not refinement_prompt:
+            refinement_prompt = _default_meal_refinement_prompt(ambiguity)
+    else:
+        offer_refinement = False
+        refinement_prompt = ""
+        chips = []
+    normalized = {
+        "meal_detected": meal_detected,
+        "ambiguity_level": ambiguity,
+        "score": payload.get("score"),
+        "score_reason": payload.get("score_reason"),
+        "encouragement": payload.get("encouragement"),
+        "items": payload.get("items") if isinstance(payload.get("items"), list) else [],
+        "note": payload.get("note"),
+        "offer_refinement": offer_refinement,
+        "refinement_prompt": refinement_prompt,
+        "refinement_chips": chips,
+    }
+    normalized["analysis"] = _meal_markdown_from_payload(normalized)
+    if not normalized["analysis"]:
+        fallback_name = member_name or "friend"
+        normalized["analysis"] = (
+            f"Pal Nutrition Score: 6.5/10 - Balanced enough to log, but some details are unclear.\n\n"
+            f"Nice catch, {fallback_name}. A quick note can sharpen the estimate.\n\n"
+            "Note: Pal estimated the meal conservatively."
+        )
+    return normalized
+
+
+def analyze_meal(
+    description: str,
+    photo: Optional[bytes] = None,
+    photo_mime: Optional[str] = None,
+    member_name: Optional[str] = None,
+    goal: Optional[str] = None,
+    goal_label: Optional[str] = None,
+    allow_refinement: bool = True,
+) -> dict:
+    system = (
+        "You are Pal, an encouraging nutrition coach. Estimate meal macros and calories from a meal photo "
+        "and optional notes. Return concise markdown only."
+    )
+    note_text = (description or "").strip()
+    name = (member_name or "friend").strip() or "friend"
+    normalized_goal = (goal or "recomp").strip().lower() or "recomp"
+    goal_name = (goal_label or "").strip() or {
+        "cut": "Cut",
+        "bulk": "Lean bulk",
+        "recomp": "Recomp",
+    }.get(normalized_goal, "Recomp")
+    user_text = (
+        "Estimate the meal as eaten using the photo"
+        + (f" and these notes: {note_text}." if note_text else ".")
+        + f" The member's name is {name}. Their current fitness goal is {goal_name}.\n"
+        + "Return exactly in this order:\n"
+        + "1. One short line starting with 'Pal Nutrition Score:' followed by a score from 1-10 and a concise reason of no more than 14 words.\n"
+        + f"2. One upbeat sentence addressed to {name} that uses encouraging psychology in no more than 14 words and ties the meal to {goal_name} naturally. Praise a genuinely healthy choice if deserved; otherwise be supportive and constructive without shame.\n"
+        + "3. One markdown table with columns Item | Calories | Protein | Carbs | Fat.\n"
+        + "4. A final row named Total.\n"
+        + f"5. One short line after the table beginning with 'Easy upgrade:' that gives one practical improvement or reinforcement aligned with {goal_name}.\n"
+        + f"When it fits the meal, make it clear whether this choice supports {goal_name} well, somewhat, or needs one upgrade."
+        + "\n"
+        + "Do not include headings, bullets, code fences, or extra sections. Keep all wording concise and specific to the meal."
+    )
 
     if not photo:
-        return health_complete(system, user_text, source="health_meal_text")
+        text = health_complete(system, user_text, source="health_meal_text")
+        return {
+            "analysis": text,
+            "meal_detected": "yes",
+            "ambiguity_level": "low",
+            "offer_refinement": False,
+            "refinement_prompt": "",
+            "refinement_chips": [],
+        }
 
     model = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+    started = time.monotonic()
+    photo, photo_mime = _prepare_meal_analysis_image(photo, photo_mime)
     image_b64 = base64.b64encode(photo).decode("utf-8")
     mime = photo_mime or "image/jpeg"
     content = [
@@ -3285,16 +3496,51 @@ def analyze_meal(description: str, photo: Optional[bytes] = None, photo_mime: Op
         {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{image_b64}"}},
     ]
 
+    if _ai_logging_enabled():
+        _ai_log_info(
+            "meal photo analysis start model=%s photo_bytes=%s note_present=%s",
+            model,
+            len(photo),
+            bool(note_text),
+        )
+
     try:
-        return _chat(
+        raw = _chat(
             [
                 {"role": "system", "content": system},
                 {"role": "user", "content": content},
             ],
             model=model,
+            source="health_meal_photo",
         )
+        if _ai_logging_enabled():
+            _ai_log_info(
+                "meal photo analysis success model=%s duration_ms=%s",
+                model,
+                int((time.monotonic() - started) * 1000),
+            )
+        return {
+            "analysis": raw,
+            "meal_detected": "yes",
+            "ambiguity_level": "low",
+            "offer_refinement": False,
+            "refinement_prompt": "",
+            "refinement_chips": [],
+        }
     except Exception as e:
-        return f"[AI error: {e}]"
+        logger.warning("Meal photo analysis failed model=%s error=%s", model, e)
+        return {
+            "analysis": (
+                "Pal Nutrition Score: 6.0/10 - A quick estimate is still possible, but the photo needs a clearer read.\n\n"
+                f"Nice catch, {name}. Add a short note and Pal can better map it to your {goal_name} goal.\n\n"
+                "Easy upgrade: Try a quick description like 'large bowl of white rice' for a cleaner breakdown."
+            ),
+            "meal_detected": "unclear",
+            "ambiguity_level": "medium",
+            "offer_refinement": False,
+            "refinement_prompt": "",
+            "refinement_chips": [],
+        }
 
 def analyze_macro_photo(goal: str, weight_lbs: float, photo: Optional[bytes], photo_mime: Optional[str] = None) -> Optional[str]:
     if not photo:
@@ -4389,6 +4635,43 @@ def _prepare_keyai_upload_image(image_bytes: bytes, mime_type: str | None = None
     except Exception as err:
         logger.warning("KeyAI upload prep failed; using original image error=%s", err)
     return image_bytes, mime_type or "image/jpeg"
+
+
+def _prepare_meal_analysis_image(image_bytes: bytes, mime_type: str | None = None) -> Tuple[bytes, str]:
+    """Mildly shrink large Meal Lab photos before sending them to the vision model."""
+    if not image_bytes:
+        return image_bytes, mime_type or "image/jpeg"
+    byte_threshold = max(256_000, _env_int("MEAL_IMAGE_COMPRESS_THRESHOLD_BYTES", 1_000_000))
+    max_dim = _env_int("MEAL_IMAGE_MAX_DIM", 1280)
+    quality = max(70, min(95, _env_int("MEAL_IMAGE_JPEG_QUALITY", 86)))
+    if len(image_bytes) < byte_threshold:
+        return image_bytes, mime_type or "image/jpeg"
+    try:
+        with Image.open(BytesIO(image_bytes)) as img:
+            original_size = img.size
+            img = img.convert("RGB")
+            resized = False
+            if max(img.size) > max_dim:
+                img.thumbnail((max_dim, max_dim), Image.LANCZOS)
+                resized = True
+            buffer = BytesIO()
+            img.save(buffer, format="JPEG", quality=quality, optimize=True)
+            optimized = buffer.getvalue()
+            if _ai_logging_enabled():
+                _ai_log_info(
+                    "Meal image prep original_bytes=%s optimized_bytes=%s original_size=%s final_size=%s resized=%s",
+                    len(image_bytes),
+                    len(optimized),
+                    original_size,
+                    img.size,
+                    resized,
+                )
+            if resized or len(optimized) < len(image_bytes):
+                return optimized, "image/jpeg"
+    except Exception as err:
+        logger.warning("Meal image prep failed; using original image error=%s", err)
+    return image_bytes, mime_type or "image/jpeg"
+
 
 def _downscale_b64_image(image_b64: str, *, max_dim: int) -> str:
     if max_dim <= 0:

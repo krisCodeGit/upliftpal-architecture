@@ -87,6 +87,11 @@ const formatMealTable = (block = "") => {
     header = reorder(header);
     bodyRows = bodyRows.map(reorder);
   }
+  const hasMeaningfulItemRow = bodyRows.some((row) => {
+    const firstCell = normalizeText(row[0]).trim().toLowerCase();
+    return firstCell && firstCell !== "total";
+  });
+  if (!hasMeaningfulItemRow) return "";
   const colCount = Math.max(header.length, ...bodyRows.map((row) => row.length));
   const normalize = (row) => {
     const copy = [...row];
@@ -234,8 +239,30 @@ const getMindHeaderCopy = (effect, totalTime) => {
   return { title, subtitle: "Ease stress and reset your focus" };
 };
 
+const extractNonMealMessage = (text = "") => {
+  const raw = normalizeText(text).trim();
+  if (!raw) return "";
+  const directMatch = raw.match(/(?:^|\n)\s*NOT_MEAL:\s*([^\n]+)/i);
+  if (directMatch) return directMatch[1].trim();
+  const sentencePatterns = [
+    /(Please share a real meal photo[^.!?]*[.!?]?)/i,
+    /(That does not look like a meal photo[^.!?]*[.!?]?)/i,
+    /(That doesn't look like a meal photo[^.!?]*[.!?]?)/i,
+    /(No food visible[^.!?]*[.!?]?)/i,
+  ];
+  for (const pattern of sentencePatterns) {
+    const match = raw.match(pattern);
+    if (match) return match[1].trim();
+  }
+  return "";
+};
+
 const formatMealAnalysis = (text = "") => {
   if (!text.trim()) return "";
+  const nonMealMessage = extractNonMealMessage(text);
+  if (nonMealMessage) {
+    return `<p class="microcopy text-warning mb-0">${cleanText(nonMealMessage)}</p>`;
+  }
   const tableMatch = text.match(/((?:^\|.*\n?)+)/m);
   let before = text;
   let after = "";
@@ -1571,11 +1598,14 @@ const hydrateCoachPanels = () => {
     setPanelText(target, text || "[Awaiting coach]");
   };
 
-  const renderWorkoutPanel = (panel, payload) => {
+  const renderWorkoutPanel = (panel, payload, options = {}) => {
     if (!panel) return;
+    const shouldScroll = options.scroll === true;
     if (!payload || typeof payload === "string") {
       updatePanel(panel, payload);
-      queueScrollIntoView(panel, 20);
+      if (shouldScroll) {
+        queueScrollIntoView(panel, 20);
+      }
       return;
     }
     const target = panel.querySelector("[data-role='workout-content']") || panel;
@@ -1608,19 +1638,22 @@ const hydrateCoachPanels = () => {
     }
     parts.push(renderHealthSettingsNudge("workout"));
     target.innerHTML = parts.join("");
-    queueScrollIntoView(panel, 20);
+    if (shouldScroll) {
+      queueScrollIntoView(panel, 20);
+    }
   };
 
   const controllerStore = {};
 
-  const loadSingle = async (panel, endpoint, key, params) => {
+  const loadSingle = async (panel, endpoint, key, params, options = {}) => {
     if (!panel || !endpoint) return;
+    const shouldScroll = options.scroll === true;
     if (key === "workout") {
       const userKey = document?.body?.dataset?.userKey || "anon";
       const cacheKey = `health-workout:${userKey}:${params.goal || ""}:${params.level || ""}:${params.minutes || ""}`;
       const cached = readCoachCache(panel, cacheKey);
       if (cached) {
-        renderWorkoutPanel(panel, cached);
+        renderWorkoutPanel(panel, cached, { scroll: shouldScroll });
         return;
       }
       panel.dataset.cacheKey = cacheKey;
@@ -1635,7 +1668,7 @@ const hydrateCoachPanels = () => {
       const data = await fetchJSON(buildEndpoint(endpoint, params), { signal: controller.signal });
       if (controllerStore[key] !== controller) return;
       if (key === "workout") {
-        renderWorkoutPanel(panel, data.workout);
+        renderWorkoutPanel(panel, data.workout, { scroll: shouldScroll });
         if (panel.dataset.cacheKey) {
           writeCoachCache(panel, panel.dataset.cacheKey, data.workout);
         }
@@ -1654,16 +1687,16 @@ const hydrateCoachPanels = () => {
 
   if (useSplit) {
     const params = coachParams();
-    loadSingle(workoutPanel, workoutEndpoint, "workout", params);
+    loadSingle(workoutPanel, workoutEndpoint, "workout", params, { scroll: false });
     loadSingle(previewPanel, previewEndpoint, "preview", params);
     if (workoutLevelField) {
       workoutLevelField.addEventListener("change", () => {
-        loadSingle(workoutPanel, workoutEndpoint, "workout", coachParams());
+        loadSingle(workoutPanel, workoutEndpoint, "workout", coachParams(), { scroll: true });
       });
     }
     if (workoutDurationField) {
       workoutDurationField.addEventListener("change", () => {
-        loadSingle(workoutPanel, workoutEndpoint, "workout", coachParams());
+        loadSingle(workoutPanel, workoutEndpoint, "workout", coachParams(), { scroll: true });
       });
     }
     [goalField, weightField, weeksField, genderField].forEach((field) => {
@@ -1681,7 +1714,7 @@ const hydrateCoachPanels = () => {
   setLoading(previewPanel, true);
   fetchJSON(buildEndpoint(combinedEndpoint, coachParams()))
     .then((data) => {
-      renderWorkoutPanel(workoutPanel, data.workout);
+      renderWorkoutPanel(workoutPanel, data.workout, { scroll: false });
       updatePanel(previewPanel, data.preview);
     })
     .catch((error) => {
@@ -3193,18 +3226,6 @@ const hydrateMindReset = () => {
     mindPanel.classList.toggle("is-loading", state);
   };
 
-  const preserveMindScroll = (mutate) => {
-    if (typeof window === "undefined") {
-      mutate();
-      return;
-    }
-    const beforeY = window.scrollY || window.pageYOffset || 0;
-    mutate();
-    window.requestAnimationFrame(() => {
-      window.scrollTo({ top: beforeY, behavior: "auto" });
-    });
-  };
-
   const syncMindHeader = () => {
     const copy = getMindHeaderCopy(currentEffect, currentTime);
     if (collapsedTitle) collapsedTitle.textContent = copy.title;
@@ -3213,14 +3234,12 @@ const hydrateMindReset = () => {
 
   const setGenerating = () => {
     syncMindHeader();
-    preserveMindScroll(() => {
-      content.innerHTML = `
-        <div class="pal-chat-spinner">
-          <span class="refresh-logo" aria-hidden="true"></span>
-          <span class="microcopy">Pal is helping you reset your state...</span>
-        </div>
-      `;
-    });
+    content.innerHTML = `
+      <div class="pal-chat-spinner">
+        <span class="refresh-logo" aria-hidden="true"></span>
+        <span class="microcopy">Pal is helping you reset your state...</span>
+      </div>
+    `;
   };
 
   const setActiveButton = (nodes, value) => {
@@ -3234,49 +3253,47 @@ const hydrateMindReset = () => {
     const shouldScroll = options.scroll !== false;
     const expanded = payload.expanded || {};
     syncMindHeader();
-    preserveMindScroll(() => {
-      content.innerHTML = "";
-      const messageBlock = renderPalMessageBlock({
-        eyebrow: "⚡ Mind Reset",
-        headline: payload.hook || "",
-        support: payload.bridge || "",
-      });
-      if (messageBlock) {
-        content.insertAdjacentHTML("beforeend", messageBlock);
-      }
-      const meta = document.createElement("p");
-      meta.className = "microcopy text-muted mb-2";
-      const effectLabel = currentEffect.charAt(0) + currentEffect.slice(1).toLowerCase();
-      const timeLabel = compactMinutesLabel(currentTime);
-      meta.textContent = `${effectLabel} • ${timeLabel}`;
-      const list = document.createElement("ol");
-      list.className = "microcopy mb-2";
-      const steps = Array.isArray(expanded.steps) ? expanded.steps : [];
-      steps.forEach((step) => {
-        const li = document.createElement("li");
-        const stepTitle = step.title ? `${step.title}` : "Step";
-        const stepTime = step.time ? ` (${step.time})` : "";
-        const instruction = step.instruction ? ` — ${step.instruction}` : "";
-        li.textContent = `${stepTitle}${stepTime}${instruction}`;
-        list.appendChild(li);
-      });
-      const optional = expanded.optional_step || {};
-      const optionalLine = document.createElement("p");
-      optionalLine.className = "microcopy text-muted mb-0";
-      if (optional.title || optional.instruction) {
-        const optionalTime = optional.time ? ` (${optional.time})` : "";
-        optionalLine.textContent = `Optional: ${optional.title || "Extra"}${optionalTime} — ${optional.instruction || ""}`.trim();
-      } else {
-        optionalLine.textContent = "";
-      }
-      content.appendChild(meta);
-      if (list.children.length) {
-        content.appendChild(list);
-      }
-      if (optionalLine.textContent) {
-        content.appendChild(optionalLine);
-      }
+    content.innerHTML = "";
+    const messageBlock = renderPalMessageBlock({
+      eyebrow: "⚡ Mind Reset",
+      headline: payload.hook || "",
+      support: payload.bridge || "",
     });
+    if (messageBlock) {
+      content.insertAdjacentHTML("beforeend", messageBlock);
+    }
+    const meta = document.createElement("p");
+    meta.className = "microcopy text-muted mb-2";
+    const effectLabel = currentEffect.charAt(0) + currentEffect.slice(1).toLowerCase();
+    const timeLabel = compactMinutesLabel(currentTime);
+    meta.textContent = `${effectLabel} • ${timeLabel}`;
+    const list = document.createElement("ol");
+    list.className = "microcopy mb-2";
+    const steps = Array.isArray(expanded.steps) ? expanded.steps : [];
+    steps.forEach((step) => {
+      const li = document.createElement("li");
+      const stepTitle = step.title ? `${step.title}` : "Step";
+      const stepTime = step.time ? ` (${step.time})` : "";
+      const instruction = step.instruction ? ` — ${step.instruction}` : "";
+      li.textContent = `${stepTitle}${stepTime}${instruction}`;
+      list.appendChild(li);
+    });
+    const optional = expanded.optional_step || {};
+    const optionalLine = document.createElement("p");
+    optionalLine.className = "microcopy text-muted mb-0";
+    if (optional.title || optional.instruction) {
+      const optionalTime = optional.time ? ` (${optional.time})` : "";
+      optionalLine.textContent = `Optional: ${optional.title || "Extra"}${optionalTime} — ${optional.instruction || ""}`.trim();
+    } else {
+      optionalLine.textContent = "";
+    }
+    content.appendChild(meta);
+    if (list.children.length) {
+      content.appendChild(list);
+    }
+    if (optionalLine.textContent) {
+      content.appendChild(optionalLine);
+    }
     if (shouldScroll) {
       const scrollTarget = content.querySelector(".pal-message-block") || content;
       queueScrollIntoView(scrollTarget, 20);
@@ -3284,9 +3301,7 @@ const hydrateMindReset = () => {
   };
 
   const showError = () => {
-    preserveMindScroll(() => {
-      content.innerHTML = `<span class="microcopy">Pal is unable to reach an external service at this time.</span>`;
-    });
+    content.innerHTML = `<span class="microcopy">Pal is unable to reach an external service at this time.</span>`;
   };
 
   let mindController = null;

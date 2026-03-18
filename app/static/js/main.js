@@ -3193,6 +3193,18 @@ const hydrateMindReset = () => {
     mindPanel.classList.toggle("is-loading", state);
   };
 
+  const preserveMindScroll = (mutate) => {
+    if (typeof window === "undefined") {
+      mutate();
+      return;
+    }
+    const beforeY = window.scrollY || window.pageYOffset || 0;
+    mutate();
+    window.requestAnimationFrame(() => {
+      window.scrollTo({ top: beforeY, behavior: "auto" });
+    });
+  };
+
   const syncMindHeader = () => {
     const copy = getMindHeaderCopy(currentEffect, currentTime);
     if (collapsedTitle) collapsedTitle.textContent = copy.title;
@@ -3201,12 +3213,14 @@ const hydrateMindReset = () => {
 
   const setGenerating = () => {
     syncMindHeader();
-    content.innerHTML = `
-      <div class="pal-chat-spinner">
-        <span class="refresh-logo" aria-hidden="true"></span>
-        <span class="microcopy">Pal is helping you reset your state...</span>
-      </div>
-    `;
+    preserveMindScroll(() => {
+      content.innerHTML = `
+        <div class="pal-chat-spinner">
+          <span class="refresh-logo" aria-hidden="true"></span>
+          <span class="microcopy">Pal is helping you reset your state...</span>
+        </div>
+      `;
+    });
   };
 
   const setActiveButton = (nodes, value) => {
@@ -3220,47 +3234,49 @@ const hydrateMindReset = () => {
     const shouldScroll = options.scroll !== false;
     const expanded = payload.expanded || {};
     syncMindHeader();
-    content.innerHTML = "";
-    const messageBlock = renderPalMessageBlock({
-      eyebrow: "⚡ Mind Reset",
-      headline: payload.hook || "",
-      support: payload.bridge || "",
+    preserveMindScroll(() => {
+      content.innerHTML = "";
+      const messageBlock = renderPalMessageBlock({
+        eyebrow: "⚡ Mind Reset",
+        headline: payload.hook || "",
+        support: payload.bridge || "",
+      });
+      if (messageBlock) {
+        content.insertAdjacentHTML("beforeend", messageBlock);
+      }
+      const meta = document.createElement("p");
+      meta.className = "microcopy text-muted mb-2";
+      const effectLabel = currentEffect.charAt(0) + currentEffect.slice(1).toLowerCase();
+      const timeLabel = compactMinutesLabel(currentTime);
+      meta.textContent = `${effectLabel} • ${timeLabel}`;
+      const list = document.createElement("ol");
+      list.className = "microcopy mb-2";
+      const steps = Array.isArray(expanded.steps) ? expanded.steps : [];
+      steps.forEach((step) => {
+        const li = document.createElement("li");
+        const stepTitle = step.title ? `${step.title}` : "Step";
+        const stepTime = step.time ? ` (${step.time})` : "";
+        const instruction = step.instruction ? ` — ${step.instruction}` : "";
+        li.textContent = `${stepTitle}${stepTime}${instruction}`;
+        list.appendChild(li);
+      });
+      const optional = expanded.optional_step || {};
+      const optionalLine = document.createElement("p");
+      optionalLine.className = "microcopy text-muted mb-0";
+      if (optional.title || optional.instruction) {
+        const optionalTime = optional.time ? ` (${optional.time})` : "";
+        optionalLine.textContent = `Optional: ${optional.title || "Extra"}${optionalTime} — ${optional.instruction || ""}`.trim();
+      } else {
+        optionalLine.textContent = "";
+      }
+      content.appendChild(meta);
+      if (list.children.length) {
+        content.appendChild(list);
+      }
+      if (optionalLine.textContent) {
+        content.appendChild(optionalLine);
+      }
     });
-    if (messageBlock) {
-      content.insertAdjacentHTML("beforeend", messageBlock);
-    }
-    const meta = document.createElement("p");
-    meta.className = "microcopy text-muted mb-2";
-    const effectLabel = currentEffect.charAt(0) + currentEffect.slice(1).toLowerCase();
-    const timeLabel = compactMinutesLabel(currentTime);
-    meta.textContent = `${effectLabel} • ${timeLabel}`;
-    const list = document.createElement("ol");
-    list.className = "microcopy mb-2";
-    const steps = Array.isArray(expanded.steps) ? expanded.steps : [];
-    steps.forEach((step) => {
-      const li = document.createElement("li");
-      const stepTitle = step.title ? `${step.title}` : "Step";
-      const stepTime = step.time ? ` (${step.time})` : "";
-      const instruction = step.instruction ? ` — ${step.instruction}` : "";
-      li.textContent = `${stepTitle}${stepTime}${instruction}`;
-      list.appendChild(li);
-    });
-    const optional = expanded.optional_step || {};
-    const optionalLine = document.createElement("p");
-    optionalLine.className = "microcopy text-muted mb-0";
-    if (optional.title || optional.instruction) {
-      const optionalTime = optional.time ? ` (${optional.time})` : "";
-      optionalLine.textContent = `Optional: ${optional.title || "Extra"}${optionalTime} — ${optional.instruction || ""}`.trim();
-    } else {
-      optionalLine.textContent = "";
-    }
-    content.appendChild(meta);
-    if (list.children.length) {
-      content.appendChild(list);
-    }
-    if (optionalLine.textContent) {
-      content.appendChild(optionalLine);
-    }
     if (shouldScroll) {
       const scrollTarget = content.querySelector(".pal-message-block") || content;
       queueScrollIntoView(scrollTarget, 20);
@@ -3268,7 +3284,9 @@ const hydrateMindReset = () => {
   };
 
   const showError = () => {
-    content.innerHTML = `<span class="microcopy">Pal is unable to reach an external service at this time.</span>`;
+    preserveMindScroll(() => {
+      content.innerHTML = `<span class="microcopy">Pal is unable to reach an external service at this time.</span>`;
+    });
   };
 
   let mindController = null;

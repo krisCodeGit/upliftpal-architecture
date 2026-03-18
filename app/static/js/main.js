@@ -382,44 +382,6 @@ const shouldScrollExpandTarget = (element, offset = 12) => {
   return adjustedTop > 48 || adjustedTop < -24;
 };
 
-const initTopLevelPageNavReset = () => {
-  if (typeof window === "undefined") return;
-  const path = window.location.pathname || "";
-  if (path === "/health" || path === "/wealth") {
-    try {
-      const resetKey = `nav-reset:${path}`;
-      const shouldReset = window.sessionStorage && sessionStorage.getItem(resetKey) === "1";
-      if (shouldReset) {
-        sessionStorage.removeItem(resetKey);
-        window.requestAnimationFrame(() => {
-          window.scrollTo({ top: 0, behavior: "auto" });
-        });
-      }
-    } catch (error) {
-      // Ignore storage restrictions.
-    }
-  }
-
-  const pageLinks = document.querySelectorAll("a[href]");
-  pageLinks.forEach((link) => {
-    if (link.dataset.pageNavResetInit === "true") return;
-    link.dataset.pageNavResetInit = "true";
-    link.addEventListener("click", () => {
-      try {
-        const href = link.getAttribute("href") || "";
-        if (!href || href.startsWith("#")) return;
-        const url = new URL(href, window.location.origin);
-        if (url.origin !== window.location.origin) return;
-        if ((url.pathname !== "/health" && url.pathname !== "/wealth") || url.hash) return;
-        if (!window.sessionStorage) return;
-        sessionStorage.setItem(`nav-reset:${url.pathname}`, "1");
-      } catch (error) {
-        // Ignore storage restrictions.
-      }
-    });
-  });
-};
-
 const attachForms = () => {
   const macroForm = document.querySelector('[data-role="macro-form"]');
   const macroTarget = document.getElementById("macroResult");
@@ -3175,7 +3137,6 @@ const hydrateDashboardCards = () => {
 const hydrateMindReset = () => {
   const mindPanel = document.querySelector("[data-role='mind-panel']");
   const mindToggle = document.querySelector("[data-role='mind-toggle']");
-  const mindCard = document.getElementById("mindReset");
   const effectButtons = document.querySelectorAll("[data-role='mind-effect']");
   const timeButtons = document.querySelectorAll("[data-role='mind-time']");
   const content = document.querySelector("[data-role='mind-content']");
@@ -3232,22 +3193,6 @@ const hydrateMindReset = () => {
     mindPanel.classList.toggle("is-loading", state);
   };
 
-  const stabilizeMindViewport = (mutate) => {
-    if (!mindCard || typeof window === "undefined") {
-      mutate();
-      return;
-    }
-    const beforeTop = mindCard.getBoundingClientRect().top;
-    mutate();
-    window.requestAnimationFrame(() => {
-      const afterTop = mindCard.getBoundingClientRect().top;
-      const delta = afterTop - beforeTop;
-      if (Math.abs(delta) > 1) {
-        window.scrollBy({ top: delta, behavior: "auto" });
-      }
-    });
-  };
-
   const syncMindHeader = () => {
     const copy = getMindHeaderCopy(currentEffect, currentTime);
     if (collapsedTitle) collapsedTitle.textContent = copy.title;
@@ -3256,14 +3201,12 @@ const hydrateMindReset = () => {
 
   const setGenerating = () => {
     syncMindHeader();
-    stabilizeMindViewport(() => {
-      content.innerHTML = `
-        <div class="pal-chat-spinner">
-          <span class="refresh-logo" aria-hidden="true"></span>
-          <span class="microcopy">Pal is helping you reset your state...</span>
-        </div>
-      `;
-    });
+    content.innerHTML = `
+      <div class="pal-chat-spinner">
+        <span class="refresh-logo" aria-hidden="true"></span>
+        <span class="microcopy">Pal is helping you reset your state...</span>
+      </div>
+    `;
   };
 
   const setActiveButton = (nodes, value) => {
@@ -3277,49 +3220,47 @@ const hydrateMindReset = () => {
     const shouldScroll = options.scroll !== false;
     const expanded = payload.expanded || {};
     syncMindHeader();
-    stabilizeMindViewport(() => {
-      content.innerHTML = "";
-      const messageBlock = renderPalMessageBlock({
-        eyebrow: "⚡ Mind Reset",
-        headline: payload.hook || "",
-        support: payload.bridge || "",
-      });
-      if (messageBlock) {
-        content.insertAdjacentHTML("beforeend", messageBlock);
-      }
-      const meta = document.createElement("p");
-      meta.className = "microcopy text-muted mb-2";
-      const effectLabel = currentEffect.charAt(0) + currentEffect.slice(1).toLowerCase();
-      const timeLabel = compactMinutesLabel(currentTime);
-      meta.textContent = `${effectLabel} • ${timeLabel}`;
-      const list = document.createElement("ol");
-      list.className = "microcopy mb-2";
-      const steps = Array.isArray(expanded.steps) ? expanded.steps : [];
-      steps.forEach((step) => {
-        const li = document.createElement("li");
-        const stepTitle = step.title ? `${step.title}` : "Step";
-        const stepTime = step.time ? ` (${step.time})` : "";
-        const instruction = step.instruction ? ` — ${step.instruction}` : "";
-        li.textContent = `${stepTitle}${stepTime}${instruction}`;
-        list.appendChild(li);
-      });
-      const optional = expanded.optional_step || {};
-      const optionalLine = document.createElement("p");
-      optionalLine.className = "microcopy text-muted mb-0";
-      if (optional.title || optional.instruction) {
-        const optionalTime = optional.time ? ` (${optional.time})` : "";
-        optionalLine.textContent = `Optional: ${optional.title || "Extra"}${optionalTime} — ${optional.instruction || ""}`.trim();
-      } else {
-        optionalLine.textContent = "";
-      }
-      content.appendChild(meta);
-      if (list.children.length) {
-        content.appendChild(list);
-      }
-      if (optionalLine.textContent) {
-        content.appendChild(optionalLine);
-      }
+    content.innerHTML = "";
+    const messageBlock = renderPalMessageBlock({
+      eyebrow: "⚡ Mind Reset",
+      headline: payload.hook || "",
+      support: payload.bridge || "",
     });
+    if (messageBlock) {
+      content.insertAdjacentHTML("beforeend", messageBlock);
+    }
+    const meta = document.createElement("p");
+    meta.className = "microcopy text-muted mb-2";
+    const effectLabel = currentEffect.charAt(0) + currentEffect.slice(1).toLowerCase();
+    const timeLabel = compactMinutesLabel(currentTime);
+    meta.textContent = `${effectLabel} • ${timeLabel}`;
+    const list = document.createElement("ol");
+    list.className = "microcopy mb-2";
+    const steps = Array.isArray(expanded.steps) ? expanded.steps : [];
+    steps.forEach((step) => {
+      const li = document.createElement("li");
+      const stepTitle = step.title ? `${step.title}` : "Step";
+      const stepTime = step.time ? ` (${step.time})` : "";
+      const instruction = step.instruction ? ` — ${step.instruction}` : "";
+      li.textContent = `${stepTitle}${stepTime}${instruction}`;
+      list.appendChild(li);
+    });
+    const optional = expanded.optional_step || {};
+    const optionalLine = document.createElement("p");
+    optionalLine.className = "microcopy text-muted mb-0";
+    if (optional.title || optional.instruction) {
+      const optionalTime = optional.time ? ` (${optional.time})` : "";
+      optionalLine.textContent = `Optional: ${optional.title || "Extra"}${optionalTime} — ${optional.instruction || ""}`.trim();
+    } else {
+      optionalLine.textContent = "";
+    }
+    content.appendChild(meta);
+    if (list.children.length) {
+      content.appendChild(list);
+    }
+    if (optionalLine.textContent) {
+      content.appendChild(optionalLine);
+    }
     if (shouldScroll) {
       const scrollTarget = content.querySelector(".pal-message-block") || content;
       queueScrollIntoView(scrollTarget, 20);
@@ -3327,9 +3268,7 @@ const hydrateMindReset = () => {
   };
 
   const showError = () => {
-    stabilizeMindViewport(() => {
-      content.innerHTML = `<span class="microcopy">Pal is unable to reach an external service at this time.</span>`;
-    });
+    content.innerHTML = `<span class="microcopy">Pal is unable to reach an external service at this time.</span>`;
   };
 
   let mindController = null;
@@ -3485,7 +3424,6 @@ const initEventShare = () => {
 
 
 const bootstrapApp = () => {
-  initTopLevelPageNavReset();
   attachForms();
   initIdeasBoard();
   initDashboardClock();

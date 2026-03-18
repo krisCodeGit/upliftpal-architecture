@@ -2247,6 +2247,11 @@ body[data-path^="/health/"] .health-shell{
     linear-gradient(145deg, rgba(24,22,24,.94), rgba(14,14,15,.94));
   border:1px solid rgba(247,165,63,.14);
 }
+#mindReset,
+#mindReset [data-role="mind-panel"],
+#mindReset [data-role="mind-content"]{
+  overflow-anchor:none;
+}
 .pal-message-eyebrow{
   font-size:.72rem;
   letter-spacing:.16em;

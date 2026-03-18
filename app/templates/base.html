@@ -43,8 +43,8 @@
             <li class="nav-item"><a class="nav-link" href="/dashboard">Dashboard</a></li>
             {% endif %}
             {% if current_user.is_authenticated %}
-            <li class="nav-item"><a class="nav-link" href="/wealth">Wealth</a></li>
-            <li class="nav-item"><a class="nav-link" href="/health" data-role="nav-health-link">Health</a></li>
+            <li class="nav-item"><a class="nav-link" href="/wealth#main-content">Wealth</a></li>
+            <li class="nav-item"><a class="nav-link" href="/health#main-content">Health</a></li>
             {% endif %}
             {% if current_user.is_authenticated %}
             <li class="nav-item"><a class="nav-link" href="{{ url_for('settings.settings_home') }}">Settings</a></li>

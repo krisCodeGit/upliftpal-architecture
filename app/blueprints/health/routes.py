@@ -74,22 +74,44 @@ def _vision_hook(name: str, goal: str, weeks: int) -> Dict[str, str]:
 
 
 def _mind_reset_hook(name: str, desired_effect: str, total_time: str) -> Dict[str, str]:
+    import random
     effect = (desired_effect or "CALM").strip().upper()
-    time_label = "5 minutes" if str(total_time).strip().startswith("5") else "2 minutes"
+    time_num = "5" if str(total_time).strip().startswith("5") else "2"
+
+    # Rotating hook patterns: situational, identity, curiosity, direct
+    calm_hooks = [
+        f"{name}, {time_num} minutes of calm now can sharpen your next decision.",
+        f"{name}, pause here — this is where most people push through and lose clarity.",
+        f"{name}, this is what sharp people do before their next move.",
+        f"{name}, quick reset — your brain needs this more than you think.",
+    ]
+    focused_hooks = [
+        f"{name}, {time_num} minutes of focus now means sharper decisions all day.",
+        f"{name}, your attention has been split — take {time_num} minutes to get it back.",
+        f"{name}, this is how consistent performers prepare for deep work.",
+        f"{name}, {time_num} minutes to cut the noise before your next move.",
+    ]
+    energized_hooks = [
+        f"{name}, {time_num} minutes to reset your energy before your next move.",
+        f"{name}, your energy dipped — this gets it back faster than coffee.",
+        f"{name}, this is what high performers do when they feel the drag.",
+        f"{name}, quick energy reset — {time_num} minutes changes your next hour.",
+    ]
+
+    hooks = calm_hooks
     if effect == "FOCUSED":
-        return {
-            "hook": f"{name}, a steadier head helps you make cleaner financial decisions.",
-            "bridge": "",
-        }
-    if effect == "ENERGIZED":
-        return {
-            "hook": f"{name}, {time_label} of energy reset can sharpen how you show up today.",
-            "bridge": "",
-        }
-    return {
-        "hook": f"{name}, {time_label} of calm now can sharpen your next financial decision.",
-        "bridge": "",
-    }
+        hooks = focused_hooks
+    elif effect == "ENERGIZED":
+        hooks = energized_hooks
+
+    bridges = [
+        "Do this before your next move.",
+        "Not later. Now.",
+        "This is the right moment.",
+        "Start before you think about it.",
+    ]
+
+    return {"hook": random.choice(hooks), "bridge": random.choice(bridges)}
 
 
 def _filters_active() -> bool:

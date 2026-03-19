@@ -19,6 +19,7 @@
 ] %}
 {% set health_message = (health_prompts | random).replace('NAME', current_user.username or 'friend') %}
 {% macro metric_grid(data) -%}
+{% set protein_per_meal = (data.protein_g / 4) | round | int %}
 <div class="metric-row">
   <div class="metric-chip mini">
     <span>Calories</span>
@@ -27,14 +28,17 @@
   <div class="metric-chip mini">
     <span>Protein</span>
     <strong>{{ data.protein_g }} g</strong>
+    <span class="metric-hint">~{{ protein_per_meal }}g per meal</span>
   </div>
   <div class="metric-chip mini">
     <span>Carbs</span>
     <strong>{{ data.carbs_g }} g</strong>
+    <span class="metric-hint">fuel around activity</span>
   </div>
   <div class="metric-chip mini">
     <span>Fats</span>
     <strong>{{ data.fats_g }} g</strong>
+    <span class="metric-hint">keeps things steady</span>
   </div>
 </div>
 {%- endmacro %}
@@ -180,12 +184,12 @@
                     <img alt="Progress photo preview" style="max-width: 220px; height: auto;" />
                   </div>
                 </div>
-                <p class="microcopy text-muted mt-3 mb-2" data-role="macro-results-anchor">Based on your goal and recent activity, here’s a simple way to fuel today.</p>
+                <p class="microcopy text-muted mt-3 mb-2" data-role="macro-results-anchor">Most people overcomplicate this. Here’s your simple target for today.</p>
                 <div id="macroResult" class="ai-output ai-text">
                   {{ metric_grid(macro_defaults) }}
                 </div>
-                <p class="microcopy text-muted mt-2 mb-2">No perfection needed — consistency matters more.</p>
-                <p class="microcopy mb-0">{{ hydration }} <span id="physiqueInsight">{{ default_insight }}</span></p>
+                <p class="microcopy mt-2 mb-1" style="color: var(--accent); font-style: italic;" data-role="macro-insight"><span id="physiqueInsight">{{ default_insight }}</span></p>
+                <p class="microcopy text-muted mb-0" data-role="macro-hydration">{{ hydration }}</p>
               </div>
             </div>
           </div>

@@ -462,11 +462,12 @@ const initMealTableScrollHints = (root = document) => {
 const renderMacroResult = (container, data) => {
   if (!container) return;
   const stats = data.macros || data;
+  const proteinPerMeal = Math.round((stats.protein_g || 0) / 4);
   const entries = [
-    { label: "Calories", value: `${stats.calories} kcal` },
-    { label: "Protein", value: `${stats.protein_g} g` },
-    { label: "Carbs", value: `${stats.carbs_g} g` },
-    { label: "Fats", value: `${stats.fats_g} g` },
+    { label: "Calories", value: `${stats.calories} kcal`, hint: "" },
+    { label: "Protein", value: `${stats.protein_g} g`, hint: proteinPerMeal ? `~${proteinPerMeal}g per meal` : "" },
+    { label: "Carbs", value: `${stats.carbs_g} g`, hint: "fuel around activity" },
+    { label: "Fats", value: `${stats.fats_g} g`, hint: "keeps things steady" },
   ];
   container.innerHTML = `
     <div class="metric-grid">
@@ -476,6 +477,7 @@ const renderMacroResult = (container, data) => {
         <div class="metric-chip">
           <span>${item.label}</span>
           <strong>${item.value}</strong>
+          ${item.hint ? `<span class="metric-hint">${item.hint}</span>` : ""}
         </div>`
         )
         .join("")}
@@ -1727,11 +1729,24 @@ const hydrateCoachPanels = () => {
     const parts = [];
     const durationLabel = compactMinutesLabel(totalTime || `${workoutDurationField?.value || ""} min`);
     if (ctx) {
+      const edgeHooks = [
+        `${ctx.memberName}, this ${durationLabel || "quick"} session keeps you moving forward — even on low-energy days.`,
+        `${ctx.memberName}, this is how you stay consistent without burning out.`,
+        `${ctx.memberName}, ${durationLabel || "a quick"} session now beats a perfect one you skip.`,
+        `${ctx.memberName}, this is what keeps people in shape when motivation is low.`,
+      ];
+      const edgeSupports = [
+        "Easy to start. Hard to skip.",
+        "Start with just 1 round. Momentum handles the rest.",
+        "Show up. Move. That's the whole plan.",
+        "Don't think. Just start.",
+      ];
+      const idx = Math.floor(Math.random() * edgeHooks.length);
       parts.push(
         renderPalMessageBlock({
           eyebrow: "⚡ Today's Edge",
-          headline: `${ctx.memberName}, this ${durationLabel || "quick"} plan keeps your ${ctx.goalLabel.toLowerCase()} momentum moving.`,
-          support: "Fits today without overwhelming you.",
+          headline: edgeHooks[idx],
+          support: edgeSupports[idx],
         })
       );
     }
@@ -3404,6 +3419,13 @@ const hydrateMindReset = () => {
     }
     if (optionalLine.textContent) {
       content.appendChild(optionalLine);
+    }
+    const payoff = (expanded.payoff || "").trim();
+    if (payoff) {
+      const payoffEl = document.createElement("p");
+      payoffEl.className = "mind-reset-payoff mt-3 mb-0";
+      payoffEl.textContent = payoff;
+      content.appendChild(payoffEl);
     }
     if (shouldScroll) {
       const scrollTarget = content.querySelector(".pal-message-block") || content;

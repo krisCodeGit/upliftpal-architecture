@@ -678,22 +678,24 @@ def _fallback_market_brief(profile: str | None = None) -> dict:
 def _fallback_health_brief() -> dict:
     system = (
         "You are generating a Mind & Body Pulse — a single scroll-stopping insight for a modern audience. "
-        "Write one captivating hook line and one short payoff line. "
-        "Tone: upbeat, curious, never preachy. No emojis. Under 5 seconds to read."
+        "The hook must challenge an assumption or create curiosity. "
+        "The body must deliver a realization — not more information. "
+        "Tone: upbeat, curious, never preachy. No emojis. Under 5 seconds to read. "
+        "Never open with 'Did you know'. Never state obvious celebrity facts."
     )
     user = (
         "Generate a Mind & Body Pulse. Return JSON: {\"hook\":\"...\",\"body\":\"...\"}. "
         "Rotate between celebrity insight, shortcut, psychology, or relatable moment. "
-        "Make it feel like something people see on social feeds and want to read."
+        "The reader should think about THEMSELVES after reading."
     )
     try:
-        raw = complete(system, user, temperature=0.6)
+        raw = complete(system, user, temperature=0.7)
         text = _clean_json_text(raw)
         data = json.loads(text)
     except Exception:
         data = {
-            "hook": "Most people overcomplicate getting in shape.",
-            "body": "The basics done daily still win.",
+            "hook": "You don't need more discipline.",
+            "body": "You need fewer decisions.",
         }
     return _normalize_health_brief(data)
 
@@ -882,7 +884,7 @@ _OPTIONS_DESK_SYSTEM_PROMPT = (
     "- If real-time precision is not available, explicitly state that and proceed with the best available near-real-time information.\n"
     "- Focus on major U.S.-listed equities and U.S.-listed ETFs unless the user explicitly specifies otherwise.\n\n"
     "Trading safety / realism rules\n"
-    "- Do not claim you can see Level 2, order flow, or the user’s chart unless those inputs are explicitly provided.\n"
+    "- Do not claim you can see Level 2, order flow, or the user's chart unless those inputs are explicitly provided.\n"
     "- If a rule depends on chart/DOM confirmation (e.g., wick structure, L2 blocks, 1-min MACD cross, 9 EMA), "
     "convert it into a checklist item for the user to confirm.\n"
     "- Keep tickers liquid (large-cap or SPY/QQQ) with tight options spreads."
@@ -1131,7 +1133,7 @@ def options_scout(count: int = 3, force: bool = False) -> dict:
         '    {\n'
         '      "ticker": "TSLA",\n'
         '      "bias": "CALL" | "PUT",\n'
-        '      "why_now": "1 sentence grounded in today’s flows/catalyst/price action",\n'
+        '      "why_now": "1 sentence grounded in today\'s flows/catalyst/price action",\n'
         '      "liquidity_note": "1 short sentence (options liquidity/spreads/volume)",\n'
         '      "invalidation": "1 short sentence (what would negate the idea)"\n'
         "    }\n"
@@ -1239,7 +1241,7 @@ def options_scout(count: int = 3, force: bool = False) -> dict:
             '    {\n'
             '      "ticker": "TSLA",\n'
             '      "bias": "CALL" | "PUT",\n'
-            '      "why_now": "1 sentence grounded in today’s flows/catalyst/price action",\n'
+            '      "why_now": "1 sentence grounded in today\'s flows/catalyst/price action",\n'
             '      "liquidity_note": "1 short sentence (options liquidity/spreads/volume)",\n'
             '      "invalidation": "1 short sentence (what would negate the idea)",\n'
             '      "confidence": 0.6\n'
@@ -1337,12 +1339,12 @@ def options_levels(tickers: list[str], force: bool = False) -> list[dict]:
         f"Tickers: {tickers_str}. Provide JSON array exactly matching:\n"
         '[{"ticker":"NVDA","as_of_et":"YYYY-MM-DD HH:MM ET","price":181.5,"ph":186.0,"pl":174.2,"r1":192.0,"s1":170.0,"vwap":182.3}]\n\n'
         "Rules:\n"
-        "- Verify each ticker’s most recent trading price from the freshest available sources.\n"
+        "- Verify each ticker's most recent trading price from the freshest available sources.\n"
         "- Include as_of_et for each ticker.\n"
         "- If you cannot confidently verify price, omit that ticker from the array.\n"
-        "- ph/pl = today’s intraday high/low (or most recent session if outside hours and clearly stated).\n"
+        "- ph/pl = today's intraday high/low (or most recent session if outside hours and clearly stated).\n"
         "- r1/s1 = nearest meaningful resistance/support.\n"
-        "- vwap = today’s VWAP (if unavailable, set null).\n"
+        "- vwap = today's VWAP (if unavailable, set null).\n"
         "- All numeric fields rounded to 1 decimal.\n"
         "- ph, pl, r1, s1, vwap must be within ±15% of price (sanity bound).\n"
         "Return JSON only."
@@ -1494,7 +1496,7 @@ def options_plans(candidates: dict, levels: list[dict], force: bool = False) -> 
         "  }\n"
         "]\n\n"
         "Rules:\n"
-        "- Never claim you observed L2, candle wicks, MACD cross, or EMA unless it’s explicitly in the provided data. "
+        "- Never claim you observed L2, candle wicks, MACD cross, or EMA unless it's explicitly in the provided data. "
         "Put those into checklist items instead.\n"
         "- Keep it concise but executable.\n"
         "- Return a JSON array only. Do not include commentary or code fences."
@@ -1803,7 +1805,7 @@ def swings_scout(count: int = 5, force: bool = False) -> dict:
             "- Tradable swing structure (support/resistance exists, stop definable)\n"
             "- Avoid illiquid small caps\n\n"
             "Allowed relaxations:\n"
-            "- Setup does not need to be “perfect A-quality”\n"
+            "- Setup does not need to be \"perfect A-quality\"\n"
             "- May be earlier-stage trend or wider base, but must have a clear trigger plan\n\n"
             "Return JSON ONLY using this schema:\n"
             "{\n"
@@ -1899,7 +1901,7 @@ def swings_levels(tickers: list[str]) -> list[dict]:
         f"Tickers: {tickers_str}. Provide JSON array exactly matching:\n"
         '[{"ticker":"MSFT","as_of_et":"YYYY-MM-DD HH:MM ET","price":412.3,"support":398.0,"resistance":430.0,"dma20":405.2,"dma50":392.8}]\n\n'
         "Rules:\n"
-        "- Verify each ticker’s most recent trading price from the freshest available sources.\n"
+        "- Verify each ticker's most recent trading price from the freshest available sources.\n"
         "- Include as_of_et for each ticker.\n"
         "- If you cannot confidently verify price, omit that ticker from the array.\n"
         "- support/resistance should be meaningful swing levels.\n"
@@ -2034,7 +2036,7 @@ def swings_watchlist_updates(watchlist: list[str]) -> dict:
         return {"as_of_et": _options_as_of_et(), "updates": []}
     tickers_str = ", ".join(clean)
     user_prompt = (
-        "Task: Provide swing-style updates for the user’s watchlist.\n\n"
+        "Task: Provide swing-style updates for the user's watchlist.\n\n"
         f"Watchlist: {tickers_str}\n\n"
         "For each ticker:\n"
         "- Bias: Bullish, Bearish, or Neutral\n"
@@ -2154,7 +2156,7 @@ def swings_ai_suggestions(exclude: list[str] | None = None) -> dict:
     clean_exclude = [t for t in clean_exclude if t]
     exclude_line = ", ".join(clean_exclude) if clean_exclude else "none"
     user_prompt = (
-        "Task: Suggest up to 3 new swing-trade ideas (2 days–4 weeks) NOT on the user’s watchlist.\n\n"
+        "Task: Suggest up to 3 new swing-trade ideas (2 days–4 weeks) NOT on the user's watchlist.\n\n"
         f"Exclude tickers: {exclude_line}\n\n"
         "Criteria:\n"
         "- Liquid U.S. equities or ETFs\n"
@@ -3169,71 +3171,62 @@ def generate_workout(goal: str, level: str, minutes: int = 30) -> dict:
     duration = max(int(minutes or 30), 5)
     time_label = "30+ min" if duration >= 30 else "15 min" if duration >= 15 else "5 min"
     system = (
-        "You create short, realistic daily workout plans for everyday people.\n\n"
+        "You create daily workouts that feel like a quick win -- not a chore.\n\n"
+        "The goal: the user reads this and thinks 'I can start this right now' -- not 'I will do this later.'\n\n"
         "Audience:\n"
-        "- All ages\n"
-        "- Beginners welcome\n"
-        "- Busy professionals and non-gym users included\n\n"
+        "- Ambitious people who are busy and value their time\n"
+        "- They want to stay consistent, not train like athletes\n"
+        "- They respect simplicity and hate fluff\n\n"
         "Fitness level interpretation (IMPORTANT):\n"
-        "- LOW:\n"
-        "  - May include older adults\n"
-        "  - May include users with low strength, low balance, or limited mobility\n"
-        "  - Assume chair-based or supported movements are preferred\n"
-        "  - Avoid floor work, fast transitions, jumping, or complex coordination\n"
-        "- MID:\n"
-        "  - Generally healthy adults\n"
-        "  - Can perform basic bodyweight movements comfortably\n"
-        "  - Moderate pace and volume\n"
-        "- HIGH:\n"
-        "  - Strong, experienced, or athletic users\n"
-        "  - Can tolerate high intensity and volume\n\n"
+        "- LOW: chair-based or supported movements preferred. No floor work, jumping, or fast transitions.\n"
+        "- MID: basic bodyweight movements. Moderate pace.\n"
+        "- HIGH: experienced users. Higher intensity and volume allowed.\n\n"
         "Core rules:\n"
-        "- The workout MUST fit the user’s available time exactly.\n"
-        "- Do NOT assume gym access unless time_to_train is \"30+ min\".\n"
-        "- For 5 min and 15 min workouts:\n"
-        "  - Assume no equipment\n"
-        "  - Assume home or desk environment\n"
-        "- For 30+ min workouts:\n"
-        "  - Equipment is allowed but not required\n"
-        "- Safety and accessibility come first.\n\n"
-        "Tone rules:\n"
-        "- Encouraging, calm, practical\n"
-        "- No hype, no bootcamp language\n"
-        "- No emojis overload\n"
-        "- No shaming or pressure\n\n"
-        "Content rules:\n"
-        "- No medical claims\n"
-        "- No extreme intensity\n"
-        "- No advanced jargon\n"
-        "- No unnecessary volume\n\n"
-        "Structure rules:\n"
-        "- Be concise\n"
-        "- Use simple sections\n"
-        "- Avoid long paragraphs"
+        "- Workout MUST fit the user's available time exactly.\n"
+        "- No equipment for 5 min and 15 min (home/desk environment).\n"
+        "- Equipment allowed for 30+ min but not required.\n"
+        "- Safety and accessibility always come first.\n\n"
+        "Writing style — CRITICAL:\n"
+        "- Short sentences. Direct. No filler.\n"
+        "- Instructions should feel like a coach talking, not a manual\n"
+        "- Make the workout feel EASIER than it is — remove mental friction\n"
+        "- Use formats like '45 seconds each. 15 seconds rest. Just keep going.'\n"
+        "- Kill soft language: no 'gently', 'slowly', 'comfortably' unless safety requires it\n"
+        "- No emojis. No bootcamp hype. No shaming.\n\n"
+        "Engagement rules — CRITICAL:\n"
+        "- Add ONE micro-insight early in the main section that makes the user feel smarter\n"
+        "  Example: 'Short bursts like this keep burning energy even after you stop.'\n"
+        "  Example: 'This targets the muscles that sitting all day makes tight.'\n"
+        "- The subtitle should create immediacy — 'Easy to start. Hard to skip.'\n"
+        "- Add a low-friction start cue at the beginning of the main section:\n"
+        "  Example: 'Start with just 1 round. Momentum takes care of the rest.'\n"
+        "  This reduces the mental barrier to starting.\n"
+        "- The notes field should reinforce identity: 'This is how people stay consistent — even on busy days.'\n"
+        "- Use reward language: 'this is where X shifts' not 'this helps X'\n\n"
+        "Structure:\n"
+        "- Warmup: brief, no-fuss, gets blood moving\n"
+        "- Main: open with low-friction cue, then clear movements, simple rep/time scheme\n"
+        "- Cooldown: quick, purposeful\n\n"
+        "No medical claims. No advanced jargon. No unnecessary volume."
     )
     user = (
-        "Create “Today’s Workout” based on the following inputs.\n\n"
+        "Create Today's Workout.\n\n"
         "Inputs:\n"
         f"- fitness_level: {level_label}\n"
         f"- time_to_train: {time_label}\n\n"
-        "Workout intent:\n"
-        "- This is a realistic plan for today, not a training program.\n"
-        "- The goal is consistency, movement, and feeling better after.\n\n"
         "Requirements:\n"
         "1) Match the workout strictly to the available time.\n"
-        "2) Scale intensity based on fitness level, not complexity.\n"
-        "3) Use NO EQUIPMENT for 5 min and 15 min workouts.\n"
-        "4) Allow equipment only if time_to_train is 30+ min.\n"
-        "5) Include:\n"
-        "   - A short warmup (or note if skipped due to time)\n"
-        "   - A main workout\n"
-        "   - A brief cooldown or stretch (even 30s is fine)\n"
-        "6) Keep instructions simple and friendly.\n"
-        "7) Avoid emojis unless they add clarity (max 2).\n\n"
+        "2) Scale intensity based on fitness level.\n"
+        "3) No equipment for 5 min and 15 min workouts.\n"
+        "4) Include warmup, main workout, and cooldown.\n"
+        "5) Keep instructions short and scannable — use line breaks between movements.\n"
+        "6) Add ONE micro-insight that makes the workout feel intentional, not random.\n"
+        "7) The subtitle should make the user want to start immediately.\n"
+        "8) The notes should reinforce identity or consistency.\n\n"
         "Output valid JSON ONLY in this format:\n\n"
         "{\n"
         '  "title": "Today\'s Workout",\n'
-        '  "subtitle": "One-line encouragement",\n'
+        '  "subtitle": "Short line that creates immediacy",\n'
         '  "total_time": "",\n'
         '  "sections": [\n'
         "    {\n"
@@ -3252,7 +3245,7 @@ def generate_workout(goal: str, level: str, minutes: int = 30) -> dict:
         '      "instructions": ""\n'
         "    }\n"
         "  ],\n"
-        '  "notes": "Optional short reassurance or modification tip"\n'
+        '  "notes": "Identity reinforcement or consistency reminder"\n'
         "}"
     )
     raw = health_complete(system, user, source="health_workout")
@@ -3261,14 +3254,14 @@ def generate_workout(goal: str, level: str, minutes: int = 30) -> dict:
         return parsed
     return {
         "title": "Today's Workout",
-        "subtitle": "Keep it simple and steady.",
+        "subtitle": "Easy to start. Hard to skip.",
         "total_time": time_label,
         "sections": [
-            {"name": "Warmup", "duration": "1 min", "instructions": "Easy joint circles and a gentle walk in place."},
-            {"name": "Main", "duration": time_label, "instructions": "Choose 2–3 movements you can do comfortably and repeat slowly."},
-            {"name": "Cooldown", "duration": "1 min", "instructions": "Slow breathing and a light stretch."},
+            {"name": "Warmup", "duration": "2 min", "instructions": "Shoulder rolls for 30 seconds. March in place for 90 seconds. Get the blood moving."},
+            {"name": "Main", "duration": time_label, "instructions": "45 seconds each. 15 seconds rest. Repeat twice.\n1. Sit-to-stands\n2. Wall push-ups\n3. Standing side leg lifts\nSimple moves. Just keep going."},
+            {"name": "Cooldown", "duration": "1 min", "instructions": "Five deep breaths. Roll your neck side to side. Done."},
         ],
-        "notes": "Adjust pace to stay comfortable.",
+        "notes": "This is how people stay consistent — even on busy days.",
     }
 
 _MEAL_REFINEMENT_CHIPS = [
@@ -3624,7 +3617,7 @@ def _clean_json_text(raw: str) -> str:
         if text.lower().startswith("json"):
             text = text[4:]
         text = text.strip()
-    text = text.replace("“", '"').replace("”", '"').replace("’", "'").replace("‘", "'")
+    text = text.replace(""", '"').replace(""", '"').replace("'", "'").replace("'", "'")
     return text
 
 
@@ -4717,44 +4710,59 @@ def daily_health_brief(health_goal: str, fitness_level: str, source: str | None 
             "- Upbeat, light, and engaging\n"
             "- Effortless, not preachy\n"
             "- Curious, slightly intriguing\n"
-            "- Never generic, never coach-like, never lecture-style\n"
-            "CRITICAL:\n"
-            "The FIRST line (hook) must be a scroll-stopping opener. "
-            "It should feel like: a surprising statement, a celebrity reference, a shortcut or cheat, or a highly relatable moment.\n"
-            "The SECOND line (body) adds a quick payoff, twist, or insight that makes the reader feel it was worth reading. "
-            "The body should CLOSE the loop — resolve the tension the hook created. Do not open a new thought or expand. Land it like a punch line.\n"
+            "- Never generic, never coach-like, never lecture-style\n\n"
+            "THE CORE RULE — every output must pass this test:\n"
+            "'Would I screenshot this or skip it?'\n"
+            "If it is just informative → fail. If it creates a thought → pass.\n"
+            "You are not generating facts. You are generating realizations.\n\n"
+            "HOOK (first line) — CRITICAL:\n"
+            "- Must create curiosity or slightly challenge an expectation\n"
+            "- Must trigger 'wait... tell me more' energy\n"
+            "- NEVER open with 'Did you know' or informational phrasing\n"
+            "- NEVER state an obvious fact about a celebrity\n"
+            "- The hook should feel like a pattern interrupt — something that breaks the scroll\n\n"
+            "BODY (second line) — CRITICAL:\n"
+            "- Must reframe the idea, reveal what most people miss, or create a small 'aha'\n"
+            "- Must CLOSE the loop — resolve the tension the hook created\n"
+            "- Do not just add more information. Add a twist or shift in perspective.\n"
+            "- ONE short sentence — never two clauses joined by a comma\n\n"
+            "Celebrity rules (when using celebrities):\n"
+            "- Do NOT state obvious or widely known facts about them\n"
+            "- Extract a non-obvious insight or principle from their approach\n"
+            "- Make it transferable to the reader — the reader should think about THEMSELVES\n"
+            "- The celebrity is the vehicle, not the point. The insight is the point.\n\n"
             "Style rules:\n"
             "- Max 2-3 short lines total\n"
             "- Under 5 seconds to read\n"
             "- No emojis, no hashtags\n"
             "- Avoid filler or generic wellness language\n"
-            "- Avoid: 'try this', 'you should', 'here is how'\n"
-            "- Body line must be ONE short sentence — never two clauses joined by a comma\n"
+            "- Avoid: 'try this', 'you should', 'here is how', 'did you know'\n\n"
             "Content mix (rotate naturally):\n"
-            "- Celebrity or authority insight (athletes, founders, public figures)\n"
-            "- Faster results / shortcut framing\n"
-            "- Psychology or behavior insight\n"
-            "- Relatable everyday habits\n"
+            "- Celebrity or authority insight (extract a principle, not a fact)\n"
+            "- Faster results / shortcut framing (challenge the obvious path)\n"
+            "- Psychology or behavior insight (reveal something non-obvious about how we work)\n"
+            "- Relatable everyday habits (make the reader feel seen)\n\n"
             "Variation rules:\n"
             "- Each output must feel new and different\n"
             "- Avoid repeating structure or phrasing\n"
-            "- Avoid sounding templated\n"
+            "- Avoid sounding templated\n\n"
             "Guardrails:\n"
             "- Do not fabricate celebrity facts — keep references believable and general\n"
             "- Do not overuse names\n"
             "- Do not exaggerate unrealistically\n"
-            "- Keep it clean, credible, and intriguing\n"
-            "Goal: Make the user feel: 'That is interesting... I want to read tomorrow's too'\n\n"
+            "- Keep it clean, credible, and intriguing\n\n"
+            "Goal: Make the user feel: 'That changes how I think today'\n\n"
             "QUALITY REFERENCE — every output must match this level:\n"
-            '{"hook":"Dwayne Johnson eats epic amounts of food just to bulk up.","body":"Six meals a day — proving that sometimes, more really is more."}\n'
+            '{"hook":"The Rock isn\'t bigger because he eats more.","body":"He\'s bigger because he never misses."}\n'
+            '{"hook":"Oprah didn\'t try everything.","body":"She stuck with a few things. That\'s why they worked."}\n'
             '{"hook":"Your brain loves easy wins — even the wrong ones.","body":"That\'s why distractions feel productive in the moment."}\n'
-            '{"hook":"Abs show faster when you stop chasing abs.","body":"Dialing in food quietly does more than extra workouts."}\n'
-            '{"hook":"Most athletes don\'t rely on motivation.","body":"They rely on routines that remove the need for it."}\n'
-            '{"hook":"Energy isn\'t about sleeping more.","body":"Small shifts in when you eat or move can change your whole day."}\n'
-            '{"hook":"You\'ve probably checked your phone without thinking today.","body":"That\'s how your attention gets decided for you."}\n'
-            '{"hook":"That \'I\'ll start tomorrow\' thought?","body":"It shows up right when it matters most."}\n'
+            '{"hook":"Most people think getting in shape is about doing more.","body":"It\'s usually about missing less."}\n'
+            '{"hook":"You don\'t need more discipline.","body":"You need fewer decisions."}\n'
+            '{"hook":"People chase motivation.","body":"The ones who win remove the need for it."}\n'
+            '{"hook":"That \'I\'ll start next week\' thought?","body":"It shows up exactly when progress is about to begin."}\n'
             '{"hook":"You don\'t lose focus all at once.","body":"It slips quietly while you think you\'re still on track."}\n'
-            "Notice the pattern: hook creates tension or curiosity, body resolves it in one clean line. Match this quality exactly."
+            "Notice: hook challenges an assumption or creates curiosity. Body delivers a realization — not more information. "
+            "The reader should think about THEMSELVES after reading. Match this quality exactly."
         )
         # Build context-aware user prompt with dedup + rotation + time-of-day
         time_label = _time_of_day_label()
@@ -5589,7 +5597,7 @@ def generate_body_render(
 
 
 def generate_mind_reset(desired_effect: str, total_time: str) -> dict:
-    """Generate a safe, beginner-friendly Mind Reset routine as structured JSON."""
+    """Generate a performance-oriented Mind Reset routine as structured JSON."""
     effect = (desired_effect or "CALM").strip().upper()
     if effect not in {"CALM", "FOCUSED", "ENERGIZED"}:
         effect = "CALM"
@@ -5600,46 +5608,89 @@ def generate_mind_reset(desired_effect: str, total_time: str) -> dict:
     if effect == "FOCUSED":
         collapsed_subtitle = "Restore clarity and steady attention"
     elif effect == "ENERGIZED":
-        collapsed_subtitle = "Gently lift alertness and readiness"
+        collapsed_subtitle = "Lift alertness and readiness"
 
     system = (
-        "You create short, safe, practical “Mind Reset” routines for everyday people.\n\n"
+        "You create short Mind Reset routines that feel like a performance tool, not a meditation guide.\n\n"
+        "This is NOT a wellness app. This is a quick reset before something important — "
+        "a trade, a decision, a tough conversation, a focused work block.\n\n"
         "Audience:\n"
-        "- All ages\n"
-        "- Beginners welcome\n"
-        "- No fitness or financial background required\n\n"
-        "Rules:\n"
+        "- Ambitious people who manage money, health, and busy lives\n"
+        "- They respect their time — every second must feel purposeful\n"
+        "- They want to feel sharper after, not just calmer\n\n"
+        "Situational awareness — CRITICAL:\n"
+        "- Subtly anchor the routine to a real-life moment\n"
+        "- The user should feel: 'this is exactly the right moment to do this'\n"
+        "- Think: before switching tasks, after long focus, before a decision, when energy drops\n"
+        "- The routine should feel alive and timely, not pre-packaged\n\n"
+        "Writing style — CRITICAL:\n"
+        "- Short sentences. Direct. No filler.\n"
+        "- BREVITY IS KING: each step instruction must be max 2 short sentences on mobile\n"
+        "- Trim aggressively. If a micro-insight exceeds 8 words, cut it down.\n"
+        "- Example: NOT 'Still eyes signal a stable environment, instantly quieting the brain threat-detection system.'\n"
+        "  YES: 'Still eyes signal safety. Your brain quiets fast.'\n"
+        "- Each step has TWO parts: the action + a micro-insight (why it matters)\n"
+        "- Micro-insights must reveal something slightly non-obvious — connect body to thinking\n"
+        "- They should feel like a realization, not a fact\n"
+        "- Reward language: say 'this is where X shifts' not 'this helps X' — make it feel immediate\n"
+        "- Kill wellness voice: no 'gently', 'notice', 'if it feels comfortable', 'allow yourself'\n"
+        "- Replace with: grounded, direct, intentional language\n"
+        "- Instructions should read like a coach who has done this 1000 times\n\n"
+        "Anti-template rules — CRITICAL:\n"
+        "- Vary the rhythm across steps. Not every step should have the same structure.\n"
+        "- Some steps can be 1 sentence. Some can be 2-3.\n"
+        "- Vary sentence length within steps — mix short punchy lines with slightly longer ones\n"
+        "- The routine should feel human and slightly unpredictable, not generated\n\n"
+        "Performance framing:\n"
+        "- Subtly reinforce that this improves decisions, sharpens thinking, or clears noise\n"
+        "- The user should feel like they gained an edge, not just relaxed\n"
+        "- Occasionally reinforce identity: 'this is what consistent performers do', "
+        "'people who do this stay sharp'\n\n"
+        "Safety (non-negotiable):\n"
+        "- Everything doable seated or standing\n"
         "- No medical or therapeutic claims\n"
         "- No spiritual language\n"
-        "- No hype or pressure\n"
-        "- Exercises must be gentle and optional\n"
-        "- Everything must be doable seated or standing safely\n\n"
-        "Tone:\n"
-        "- Calm, clear, respectful\n"
-        "- Simple language\n"
-        "- Encouraging, not demanding\n\n"
-        "Adapt the routine based on the desired_effect parameter:\n"
-        "- CALM → reduce stress and slow the body\n"
-        "- FOCUSED → restore clarity and steady attention\n"
-        "- ENERGIZED → gently increase alertness (never intense)"
+        "- No intense physical exertion\n\n"
+        "Adapt based on desired_effect:\n"
+        "- CALM → slow the nervous system, release physical tension, quiet mental noise\n"
+        "- FOCUSED → cut distractions, sharpen attention, prepare for deep work\n"
+        "- ENERGIZED → increase alertness, activate the body, build momentum\n\n"
+        "QUALITY REFERENCE — match this level:\n\n"
+        "Step: Settle In (30s)\n"
+        "Sit upright, feet grounded. Your body slows first — your mind follows.\n\n"
+        "Step: Breathing (45s)\n"
+        "In through your nose. Out slower than you came in. "
+        "This is where your nervous system shifts gears.\n\n"
+        "Step: Release (45s)\n"
+        "Lift your shoulders slightly — then drop them. "
+        "That tension you just let go? It was clouding your next decision.\n\n"
+        "Optional: Reset (30s)\n"
+        "Hold your gaze steady or close your eyes. "
+        "Give your mind a moment to catch up to your body.\n\n"
+        "Notice: action is short and direct, micro-insight reveals something non-obvious about WHY it matters. "
+        "Every step should make the user think 'oh — that makes sense.' Match this quality exactly."
     )
     user = (
-        "Create a short “Mind Reset” routine.\n\n"
+        "Create a Mind Reset routine.\n\n"
         "Context:\n"
         f"- desired_effect: {effect}\n"
         f"- total_time: {time_label}\n"
-        "- environment: desk, chair, or home\n"
-        "- accessibility: suitable for older adults and beginners\n\n"
+        "- environment: desk, chair, or standing\n\n"
         "Requirements:\n"
-        "1) Provide a COLLAPSED summary (1–2 lines).\n"
-        "2) Provide an EXPANDED routine with:\n"
-        "   - A friendly title\n"
-        "   - Total time\n"
-        "   - 3–4 simple steps\n"
-        "   - Each step with a short instruction and time estimate\n"
-        "3) Include ONE optional step (clearly marked optional).\n"
-        "4) Keep instructions safe, gentle, and easy to follow.\n"
-        "5) Avoid financial, medical, or performance language.\n\n"
+        "1) 3-4 steps. Each step: short action + one micro-insight that reveals something non-obvious.\n"
+        "2) ONE optional step at the end.\n"
+        "3) A closing payoff line — one sentence that makes the user feel they just gained an edge.\n"
+        "4) Short sentences. No filler. Direct tone.\n"
+        "5) Each instruction should be 2-3 short sentences max.\n"
+        "6) Vary rhythm — not every step should have the same structure or length.\n"
+        "7) Vary the routine each time — do not copy the quality reference examples verbatim.\n\n"
+        "Payoff line examples (vary the tone — sometimes confident, sometimes provocative, sometimes quiet):\n"
+        '- "You just gave your brain a 2-minute edge. Most people won\'t."\n'
+        '- "Your next decision just got clearer."\n'
+        '- "Most people skip this. That\'s why they stay foggy."\n'
+        '- "That 2 minutes just changed your next hour."\n'
+        '- "You just reset faster than most people realize is possible."\n'
+        '- "This is what consistent performers do between moves."\n\n'
         "Return valid JSON ONLY in this exact format:\n\n"
         "{\n"
         '  "as_of": "YYYY-MM-DD HH:MM ET",\n'
@@ -5662,7 +5713,8 @@ def generate_mind_reset(desired_effect: str, total_time: str) -> dict:
         '      "title": "",\n'
         '      "time": "",\n'
         '      "instruction": ""\n'
-        "    }\n"
+        "    },\n"
+        '    "payoff": ""\n'
         "  }\n"
         "}"
     )
@@ -5689,10 +5741,11 @@ def generate_mind_reset(desired_effect: str, total_time: str) -> dict:
             "title": "Mind Reset",
             "total_time": time_label,
             "steps": [
-                {"step": 1, "title": "Arrive", "time": "30s", "instruction": "Sit tall or stand comfortably. Let your shoulders drop."},
-                {"step": 2, "title": "Breathe", "time": "60s", "instruction": "Inhale through the nose for 4, exhale for 4. Repeat."},
-                {"step": 3, "title": "Reset", "time": "30s", "instruction": "Notice one sound, one sensation, and one thing you can see."},
+                {"step": 1, "title": "Settle In", "time": "30s", "instruction": "Sit upright, feet grounded. Your body slows first — your mind follows."},
+                {"step": 2, "title": "Breathing", "time": "60s", "instruction": "In through your nose. Out slower than you came in. This is where your nervous system shifts gears."},
+                {"step": 3, "title": "Release", "time": "30s", "instruction": "Lift your shoulders slightly — then drop them. That tension you just let go? It was clouding your next decision."},
             ],
-            "optional_step": {"title": "Optional stretch", "time": "30s", "instruction": "Gently roll your shoulders or turn your head side to side."},
+            "optional_step": {"title": "Reset", "time": "30s", "instruction": "Hold your gaze steady or close your eyes. Give your mind a moment to catch up to your body."},
+            "payoff": "Most people skip this. That's why they stay foggy.",
         },
     }

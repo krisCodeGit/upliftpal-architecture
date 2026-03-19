@@ -21,18 +21,18 @@ def macro_targets(weight_lbs: float, goal: str = "recomp") -> dict:
 
 def hydration_tip(goal: str) -> str:
     tips = {
-        "cut": "Stay within 0.7oz of water per lb bodyweight—electrolytes before afternoon cardio.",
-        "bulk": "Aim for 0.6oz per lb plus 16oz around training to support glycogen storage.",
-        "recomp": "Track 0.65oz per lb; sip 8oz before meals to manage appetite.",
+        "cut": "Water before meals helps more than you think. Aim for a glass before each one.",
+        "bulk": "Extra water around training helps your body use those carbs. Keep a bottle close.",
+        "recomp": "A glass of water before meals does two things — curbs hunger and improves digestion.",
     }
-    return tips.get(goal, "Keep hydration steady at roughly 0.65oz per lb bodyweight.")
+    return tips.get(goal, "Staying hydrated is the easiest performance hack most people skip.")
 
 def physique_insight(goal: str, has_photo: bool) -> str:
     base = {
-        "recomp": "Blend resistance work with NEAT walks to lean out without losing muscle.",
-        "cut": "Prioritize protein and refeed windows around heavy lifts to keep definition.",
-        "bulk": "Stay in a slight surplus and push progressive overload on compound lifts.",
-    }.get(goal, "Stay consistent with protein, fiber, and hydration to support your goal.")
+        "recomp": "Hit your protein. Don't overthink the rest. That's where most progress comes from.",
+        "cut": "Protein keeps you full. Carbs fuel your movement. Fats keep things steady.",
+        "bulk": "You don't need perfect numbers. You need repeatable days.",
+    }.get(goal, "Consistency beats precision here. Get close, repeat daily — that's what works.")
     if has_photo:
         base = "Photo received. " + base + " AI vision cues will refine macro targets in the next release."
     return base

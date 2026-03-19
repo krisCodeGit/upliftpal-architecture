@@ -1886,6 +1886,13 @@ body[data-path^="/health/"] .health-shell{
   font-size:1.2rem;
   color:var(--text);
 }
+.metric-hint{
+  font-size:.65rem;
+  color:var(--muted);
+  text-transform:none;
+  letter-spacing:0;
+  opacity:.7;
+}
 .metric-row{
   display:grid;
   grid-template-columns:repeat(4,minmax(0,1fr));
@@ -3553,6 +3560,15 @@ html{
 .flywheel-badge.flywheel-badge--nav .flywheel-badge__dot {
   width: 5px;
   height: 5px;
+}
+
+/* ── Mind Reset payoff line ── */
+.mind-reset-payoff{
+  font-size:.85rem;
+  font-style:italic;
+  color:var(--accent);
+  border-top:1px solid rgba(247,165,63,.15);
+  padding-top:.75rem;
 }
 
 /* ── Mind & Body Pulse category label ── */

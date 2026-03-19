@@ -45,7 +45,6 @@
 
 <div class="page-heading">
   <div>
-    <p class="eyebrow eyebrow-normal text-muted mb-2">Mind & Body · Daily playbook</p>
     <p class="pal-hand-note mb-0">{{ health_message }}</p>
   </div>
 </div>
@@ -83,7 +82,7 @@
 {% endif %}
 
 <div class="health-shell">
-  <ul class="nav nav-tabs mb-3" role="tablist">
+  <ul class="nav nav-tabs mb-0" role="tablist">
     <li class="nav-item" role="presentation">
       <button class="nav-link active" id="guidance-tab" data-bs-toggle="tab" data-bs-target="#guidance-pane" type="button" role="tab" aria-controls="guidance-pane" aria-selected="true">My Plan</button>
     </li>
@@ -97,7 +96,7 @@
          data-goal-label="{{ goal_label }}"
          data-target-weight="{{ default_weight }}"
          data-settings-url="{{ url_for('settings.settings_home') }}">
-      <div class="row g-3 mt-1">
+      <div class="row g-3">
         <div class="col-12">
           <div class="card h-100" id="mindReset">
             <div class="card-body">

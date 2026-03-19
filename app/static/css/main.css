@@ -3562,6 +3562,15 @@ html{
   height: 5px;
 }
 
+/* ── Nav page label (health, etc.) ── */
+.nav-page-label{
+  font-size: 0.65rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.45);
+  margin-left: 0.5rem;
+}
+
 /* ── Mind Reset payoff line ── */
 .mind-reset-payoff{
   font-size:.85rem;

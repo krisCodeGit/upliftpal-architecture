@@ -433,6 +433,10 @@ def _brief_cache_ttl(key: str) -> int:
         return _apply_after_hours_ttl(_env_int("DASHBOARD_WEALTH_CARD_CACHE", _BRIEF_TTL_DEFAULT))
     if base == "health_brief":
         return _env_int("DASHBOARD_HEALTH_CARD_CACHE", _BRIEF_TTL_DEFAULT)
+    if base == "mind_reset":
+        return _env_int("MIND_RESET_CACHE", 3600)
+    if base == "workout":
+        return _env_int("WORKOUT_CACHE", 3600)
     return _BRIEF_TTL_DEFAULT
 
 def _normalize_ticker_key(tickers: str) -> str:
@@ -451,6 +455,17 @@ def health_brief_cache_key(health_goal: str, fitness_level: str) -> str:
     goal_key = (health_goal or "recomp").strip().lower() or "recomp"
     level_key = (fitness_level or "intermediate").strip().lower() or "intermediate"
     return f"health_brief:{goal_key}:{level_key}"
+
+def mind_reset_cache_key(desired_effect: str, total_time: str) -> str:
+    effect = (desired_effect or "calm").strip().lower() or "calm"
+    time_key = "5min" if str(total_time).strip().startswith("5") else "2min"
+    return f"mind_reset:{effect}:{time_key}"
+
+def workout_cache_key(level: str, minutes: int) -> str:
+    level_key = (level or "mid").strip().lower() or "mid"
+    duration = max(int(minutes or 30), 5)
+    time_key = "30plus" if duration >= 30 else "15min" if duration >= 15 else "5min"
+    return f"workout:{level_key}:{time_key}"
 
 def cached_brief_timestamp(key: str) -> Optional[float]:
     cached = _BRIEF_CACHE.get(key)
@@ -3165,6 +3180,16 @@ def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_ratio
     return suggestion
 
 def generate_workout(goal: str, level: str, minutes: int = 30) -> dict:
+    """Generate a cached daily workout."""
+    cache_key = workout_cache_key(level, minutes)
+
+    def _generate():
+        return _generate_workout_inner(goal, level, minutes), True
+
+    return _cached_brief(cache_key, _generate)
+
+
+def _generate_workout_inner(goal: str, level: str, minutes: int = 30) -> dict:
     fitness_level = (level or "mid").strip().lower()
     level_map = {"low": "LOW", "beginner": "LOW", "mid": "MID", "intermediate": "MID", "high": "HIGH", "advanced": "HIGH"}
     level_label = level_map.get(fitness_level, "MID")
@@ -4202,6 +4227,28 @@ def _record_hook(hook: str, body: str, content_type: str = "") -> None:
     _write_hook_history(entries)
 
 
+def _random_recent_health_brief() -> Optional[dict]:
+    """Pick a random recent hook from history and return as a normalized brief payload.
+
+    Returns None if fewer than 3 hooks exist (not enough variety to rotate)."""
+    import random as _rand
+    entries = _read_hook_history()
+    usable = [e for e in entries if e.get("hook") and e.get("body")]
+    if len(usable) < 3:
+        return None
+    # Pick from the last 5 (most recent, highest quality)
+    pool = usable[-5:]
+    pick = _rand.choice(pool)
+    return {
+        "tip": pick["hook"],
+        "extra": pick["body"],
+        "stat": "",
+        "routine": [],
+        "trend": None,
+        "content_type": pick.get("content_type", ""),
+    }
+
+
 def _recent_hooks_for_prompt(limit: int = 7) -> str:
     """Format recent hooks as a dedup block for the user prompt."""
     entries = _read_hook_history()
@@ -4826,7 +4873,18 @@ def cached_daily_wealth_brief(wealth_profile: str, tickers: str) -> Optional[dic
     return cached_brief_snapshot(wealth_brief_cache_key(wealth_profile, tickers))
 
 def cached_daily_health_brief(health_goal: str, fitness_level: str) -> Optional[dict]:
-    return cached_brief_snapshot(health_brief_cache_key(health_goal, fitness_level))
+    snapshot = cached_brief_snapshot(health_brief_cache_key(health_goal, fitness_level))
+    if snapshot is None:
+        return None
+    # Rotate: 50% chance to serve a random recent hook instead of the current cached one.
+    # This makes each page load feel fresh even within the same cache window.
+    # Only rotates if we have enough history (3+ hooks).
+    import random as _rand
+    if _rand.random() < 0.5:
+        rotated = _random_recent_health_brief()
+        if rotated is not None:
+            return rotated
+    return snapshot
 
 def _image_payload_to_b64(payload) -> Optional[str]:
     """Normalize OpenAI image payloads to a base64 string."""
@@ -5597,6 +5655,16 @@ def generate_body_render(
 
 
 def generate_mind_reset(desired_effect: str, total_time: str) -> dict:
+    """Generate a cached, performance-oriented Mind Reset routine."""
+    cache_key = mind_reset_cache_key(desired_effect, total_time)
+
+    def _generate():
+        return _generate_mind_reset_inner(desired_effect, total_time), True
+
+    return _cached_brief(cache_key, _generate)
+
+
+def _generate_mind_reset_inner(desired_effect: str, total_time: str) -> dict:
     """Generate a performance-oriented Mind Reset routine as structured JSON."""
     effect = (desired_effect or "CALM").strip().upper()
     if effect not in {"CALM", "FOCUSED", "ENERGIZED"}:

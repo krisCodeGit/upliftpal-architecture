@@ -3446,25 +3446,6 @@ def _extract_not_meal_message(raw: str) -> Optional[str]:
     direct_match = re.search(r"(?:^|\n)\s*NOT_MEAL:\s*([^\n]+)", text, re.IGNORECASE)
     if direct_match:
         return direct_match.group(1).strip()
-    lowered = text.lower()
-    non_meal_markers = (
-        "please share a real meal photo",
-        "does not look like a meal photo",
-        "that doesn't look like a meal photo",
-        "no food visible",
-        "upload a real meal photo",
-        "upload a meal photo",
-        "quick text description",
-    )
-    if any(marker in lowered for marker in non_meal_markers):
-        sentence_match = re.search(
-            r"((?:please share|that does not look|that doesn't look|no food visible)[^.!?]*[.!?]?)",
-            text,
-            re.IGNORECASE,
-        )
-        if sentence_match:
-            return sentence_match.group(1).strip()
-        return "That looks like a non-meal photo. Please upload a real meal photo or add a quick text description."
     return None
 
 
@@ -3493,8 +3474,10 @@ def analyze_meal(
         "Estimate the meal as eaten using the photo"
         + (f" and these notes: {note_text}." if note_text else ".")
         + f" The member's name is {name}. Their current fitness goal is {goal_name}.\n"
-        + "If the image does not clearly show food, a meal, a snack, or a drink, do not estimate macros. "
-        + "Instead return exactly one line that starts with 'NOT_MEAL:' followed by a short friendly message asking for a real meal photo or a quick text description.\n"
+        + "Treat clearly visible single foods and simple snacks as valid food photos. A banana, apple, orange, protein bar, coffee drink, smoothie, yogurt cup, or a single plated item should still be analyzed.\n"
+        + "Only use the non-meal path if the image does not clearly show any food, meal, snack, or drink at all.\n"
+        + "If the image does not clearly show any food, meal, snack, or drink, do not estimate macros. "
+        + "Instead return exactly one line that starts with 'NOT_MEAL:' followed by a short friendly message asking for a real food photo or a quick text description.\n"
         + "Return exactly in this order:\n"
         + "1. One short line starting with 'Pal Nutrition Score:' followed by a score from 1-10 and a concise reason of no more than 14 words.\n"
         + f"2. One upbeat sentence addressed to {name} that uses encouraging psychology in no more than 14 words and ties the meal to {goal_name} naturally. Praise a genuinely healthy choice if deserved; otherwise be supportive and constructive without shame.\n"

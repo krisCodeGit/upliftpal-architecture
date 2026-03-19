@@ -244,17 +244,36 @@ const extractNonMealMessage = (text = "") => {
   if (!raw) return "";
   const directMatch = raw.match(/(?:^|\n)\s*NOT_MEAL:\s*([^\n]+)/i);
   if (directMatch) return directMatch[1].trim();
-  const sentencePatterns = [
-    /(Please share a real meal photo[^.!?]*[.!?]?)/i,
-    /(That does not look like a meal photo[^.!?]*[.!?]?)/i,
-    /(That doesn't look like a meal photo[^.!?]*[.!?]?)/i,
-    /(No food visible[^.!?]*[.!?]?)/i,
-  ];
-  for (const pattern of sentencePatterns) {
-    const match = raw.match(pattern);
-    if (match) return match[1].trim();
-  }
   return "";
+};
+
+const stripMealMarkdownTable = (text = "") =>
+  normalizeText(text)
+    .replace(/(?:^|\n)(?:\|.*\|\n?)+/gm, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
+const getSafeMealPlainFallback = (text = "") => {
+  const stripped = normalizeText(text)
+    .replace(/^\s*NOT_MEAL:\s*/gim, "")
+    .replace(/^\s*Pal Nutrition Score:.*$/gim, "")
+    .replace(/^\s*(Easy upgrade|Note|Next best move)\s*:.*$/gim, "")
+    .replace(/(?:^|\n)(?:\|.*\|\n?)+/gm, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  const cleaned = sanitizeAiText(stripped);
+  if (!cleaned) return "";
+  const unsafePattern =
+    /(^|\b)(traceback|exception|stack trace|http\s*\d{3}|invalid json|syntaxerror|referenceerror|typeerror|error:)\b/i;
+  const looksLikeMarkup = /[`{}[\]|]{4,}|^-{4,}$/m.test(cleaned);
+  if (unsafePattern.test(cleaned) || looksLikeMarkup) return "";
+  const sentences = cleaned
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .filter((line) => /[a-z]/i.test(line));
+  if (!sentences.length) return "";
+  return sentences.join("\n\n");
 };
 
 const formatMealAnalysis = (text = "") => {
@@ -304,6 +323,13 @@ const formatMealAnalysis = (text = "") => {
   }
   if (!scoreMeta && !encouragement && beforeSections.length) {
     encouragement = beforeSections.shift() || "";
+  }
+  if (!scoreMeta || !tableHTML) {
+    const plainText = getSafeMealPlainFallback(text);
+    if (plainText) {
+      return formatMealCopy(plainText);
+    }
+    return `<p class="microcopy text-warning mb-0">Please share a real food photo or a quick text description.</p>`;
   }
   const actionIndex = afterSections.findIndex((section) => /^(note|easy upgrade|next best move)\s*:/i.test(section));
   let actionHTML = "";

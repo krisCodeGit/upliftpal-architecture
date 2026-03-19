@@ -378,8 +378,9 @@ def meal():
         goal=meal_goal,
         goal_label=MEAL_GOAL_LABELS.get(meal_goal, "Recomp"),
     )
+    analysis = result.get("analysis") if isinstance(result, dict) else result
     response = {
-        "analysis": result.get("analysis") if isinstance(result, dict) else result,
+        "analysis": mask_provider_names_for_ui(analysis or ""),
         "note": "",
         "image": None,
     }

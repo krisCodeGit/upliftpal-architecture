@@ -2575,12 +2575,10 @@ body[data-path^="/health/"] .health-shell{
 }
 .health-extra{
   font-size:.95rem;
-  color:rgba(255,255,255,.85);
 }
-.health-extra--body{
+.health-extra.health-extra--body{
   font-size:.92rem;
   line-height:1.35;
-  color:rgba(253,246,236,.92);
 }
 .health-stat{
   display:inline-flex;

@@ -2579,6 +2579,7 @@ body[data-path^="/health/"] .health-shell{
 .health-extra.health-extra--body{
   font-size:.92rem;
   line-height:1.35;
+  color:var(--muted);
 }
 .health-stat{
   display:inline-flex;

@@ -287,7 +287,7 @@
               </div>
               <form method="post" action="/health/meal" data-role="meal-form" enctype="multipart/form-data">
                 <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-                  <input type="file" name="meal_image" id="mealImage" class="input-visually-hidden" accept="image/*">
+                  <input type="file" name="meal_image" id="mealImage" class="input-visually-hidden" accept="image/*" capture="environment">
                   <label for="mealImage" class="btn btn-upload btn-glass text-white">Snap meal photo</label>
                 </div>
                 <div class="section-body collapsed" data-role="meal-panel">
@@ -358,7 +358,6 @@
                 </div>
               </div>
               <div class="ai-output ai-text reading-panel collapsed" data-role="coach-panel" data-type="workout" data-cache-ttl-ms="{{ health_cache_ttl_ms }}">
-                <p class="microcopy text-muted mb-2">This plan fits today — not every day.</p>
                 <div data-role="workout-content">
                   <span class="microcopy">Agents crafting your sets...</span>
                 </div>

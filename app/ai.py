@@ -3495,6 +3495,14 @@ def analyze_meal(
 
     if not photo:
         text = health_complete(system, user_text, source="health_meal_text")
+        parsed = _extract_meal_analysis_payload(text)
+        if isinstance(parsed, dict):
+            return _normalize_meal_analysis_payload(
+                parsed,
+                member_name=name,
+                note_text=note_text,
+                allow_refinement=False,
+            )
         return {
             "analysis": text,
             "meal_detected": "yes",
@@ -3537,8 +3545,7 @@ def analyze_meal(
                 model,
                 int((time.monotonic() - started) * 1000),
             )
-        cleaned = _clean_json_text(raw)
-        parsed = _extract_structured_json_block(cleaned)
+        parsed = _extract_meal_analysis_payload(raw)
         if isinstance(parsed, dict):
             return _normalize_meal_analysis_payload(
                 parsed,
@@ -3650,6 +3657,57 @@ def _extract_structured_json_block(text: str):
                 return ast.literal_eval(snippet)
             except Exception:
                 continue
+    return None
+
+
+def _repair_meal_analysis_json_text(raw: str) -> str:
+    text = _clean_json_text(raw or "")
+    if not text:
+        return ""
+    # Handle accidental apostrophe fragments like `, ' "score_reason"` that break decoding.
+    text = re.sub(r",\s*',\s*\"", ', "', text, flags=re.MULTILINE)
+    # Handle malformed item rows such as `[f "item": ...`.
+    text = re.sub(
+        r"([\\[,])\s*f\s+(?=\"item\"\\s*:)",
+        r'\1{"item":',
+        text,
+        flags=re.IGNORECASE,
+    )
+    # Handle key-name artifacts after delimiters, e.g. `, ' "key": ...`.
+    text = re.sub(
+        r"([,{]\s*)'(?=\s*\"[A-Za-z_][A-Za-z0-9_]*\"\s*:)",
+        r"\1",
+        text,
+    )
+    return text
+
+
+def _extract_meal_analysis_payload(raw: str):
+    candidates = []
+    clean_text = _clean_json_text(raw or "")
+    repaired_text = _repair_meal_analysis_json_text(raw or "")
+    if clean_text:
+        candidates.append(clean_text)
+    if repaired_text and repaired_text != clean_text:
+        candidates.append(repaired_text)
+    for candidate in candidates:
+        if not candidate:
+            continue
+        payload = _extract_structured_json_block(candidate)
+        if isinstance(payload, dict):
+            return payload
+        try:
+            payload = json.loads(candidate)
+            if isinstance(payload, dict):
+                return payload
+        except Exception:
+            payload = None
+        try:
+            payload = ast.literal_eval(candidate)
+            if isinstance(payload, dict):
+                return payload
+        except Exception:
+            payload = None
     return None
 
 

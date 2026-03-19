@@ -677,24 +677,25 @@ def _fallback_market_brief(profile: str | None = None) -> dict:
 
 def _fallback_health_brief() -> dict:
     system = (
-        "You are a joyful high-performance coach for Gen Z and millennials. "
-        "In 1-2 sentences, highlight ONE buzzy wellness micro-habit and give ONE tiny action they can try today."
+        "You are generating a Mind & Body Pulse — a single scroll-stopping insight for a modern audience. "
+        "Write one captivating hook line and one short payoff line. "
+        "Tone: upbeat, curious, never preachy. No emojis. Under 5 seconds to read."
     )
     user = (
-        "Share a concise, plain-English wellness tip that feels current on social media, sounds optimistic, and motivates someone juggling trading, training, and work."
+        "Generate a Mind & Body Pulse. Return JSON: {\"hook\":\"...\",\"body\":\"...\"}. "
+        "Rotate between celebrity insight, shortcut, psychology, or relatable moment. "
+        "Make it feel like something people see on social feeds and want to read."
     )
     try:
-        summary = complete(system, user, temperature=0.6)
-    except Exception as exc:
-        summary = f"[AI delay] {exc}"
-    return _normalize_health_brief(
-        {
-            "tip": summary,
-            "extra": "Add one playful micro-mobility break or breathwork loop whenever you check the markets.",
-            "stat": "+12% mood lift reported after five gratitude breaths (Harvard Health).",
-            "routine": ["Inhale for 4", "Hold for 4", "Exhale for 6"],
+        raw = complete(system, user, temperature=0.6)
+        text = _clean_json_text(raw)
+        data = json.loads(text)
+    except Exception:
+        data = {
+            "hook": "Most people overcomplicate getting in shape.",
+            "body": "The basics done daily still win.",
         }
-    )
+    return _normalize_health_brief(data)
 
 def _client():
     api_key = os.getenv("OPENAI_API_KEY")
@@ -4023,32 +4024,44 @@ def _normalize_health_brief(payload) -> dict:
                     payload = block
                     break
     if isinstance(payload, dict):
-        tip = str(
-            payload.get("tip")
-            or payload.get("summary")
-            or payload.get("message")
-            or payload.get("trend")
-            or ""
-        ).strip()
-        if tip.startswith("[") and tip.endswith("]"):
-            parsed_tip = _extract_structured_json_block(tip)
-            if isinstance(parsed_tip, list):
-                tip = _format_list_text(parsed_tip)
-        trend = _normalize_health_trend(payload.get("trend") or payload.get("headline"))
-        extra = str(payload.get("extra") or payload.get("bonus") or payload.get("action") or "").strip()
-        stat = str(payload.get("stat") or payload.get("flex") or payload.get("callout") or "").strip()
-        routine_raw = payload.get("routine") or payload.get("micro_routine") or []
-        if isinstance(routine_raw, str):
-            cleaned = _clean_json_text(routine_raw)
-            parsed = _extract_structured_json_block(cleaned)
-            if isinstance(parsed, list):
-                routine_items = [str(item).strip() for item in parsed if str(item).strip()]
-            else:
-                routine_items = [chunk.strip("-• ").strip() for chunk in routine_raw.split("\n") if chunk.strip()]
-        elif isinstance(routine_raw, list):
-            routine_items = [str(item).strip() for item in routine_raw if str(item).strip()]
-        else:
+        # New hook/body schema (Mind & Body Pulse v2)
+        hook = str(payload.get("hook") or "").strip()
+        body = str(payload.get("body") or "").strip()
+        if hook:
+            # Map hook → tip, body → extra for template compatibility
+            tip = hook
+            extra = body
+            stat = ""
             routine_items = []
+            trend = None
+        else:
+            # Legacy schema fallback
+            tip = str(
+                payload.get("tip")
+                or payload.get("summary")
+                or payload.get("message")
+                or payload.get("trend")
+                or ""
+            ).strip()
+            if tip.startswith("[") and tip.endswith("]"):
+                parsed_tip = _extract_structured_json_block(tip)
+                if isinstance(parsed_tip, list):
+                    tip = _format_list_text(parsed_tip)
+            trend = _normalize_health_trend(payload.get("trend") or payload.get("headline"))
+            extra = str(payload.get("extra") or payload.get("bonus") or payload.get("action") or "").strip()
+            stat = str(payload.get("stat") or payload.get("flex") or payload.get("callout") or "").strip()
+            routine_raw = payload.get("routine") or payload.get("micro_routine") or []
+            if isinstance(routine_raw, str):
+                cleaned = _clean_json_text(routine_raw)
+                parsed = _extract_structured_json_block(cleaned)
+                if isinstance(parsed, list):
+                    routine_items = [str(item).strip() for item in parsed if str(item).strip()]
+                else:
+                    routine_items = [chunk.strip("-• ").strip() for chunk in routine_raw.split("\n") if chunk.strip()]
+            elif isinstance(routine_raw, list):
+                routine_items = [str(item).strip() for item in routine_raw if str(item).strip()]
+            else:
+                routine_items = []
     else:
         tip = str(payload or "").strip()
         trend = None
@@ -4142,6 +4155,113 @@ def _write_desk_file_cache(data: dict) -> None:
         os.replace(tmp_path, path)
     except Exception:
         return
+
+
+# ---------------------------------------------------------------------------
+# Hook history for Mind & Body Pulse deduplication + content-type rotation
+# ---------------------------------------------------------------------------
+_HOOK_HISTORY_FILE = "health_hook_history.json"
+_HOOK_HISTORY_MAX = 10  # keep last 10 hooks for dedup
+_CONTENT_TYPES = ["celebrity", "shortcut", "psychology", "relatable"]
+
+
+def _hook_history_path() -> str:
+    return os.path.join(_brief_cache_dir(), _HOOK_HISTORY_FILE)
+
+
+def _read_hook_history() -> list[dict]:
+    """Return list of recent hook entries: [{hook, body, content_type, ts}, ...]"""
+    path = _hook_history_path()
+    if not os.path.exists(path):
+        return []
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+
+def _write_hook_history(entries: list[dict]) -> None:
+    try:
+        os.makedirs(_brief_cache_dir(), exist_ok=True)
+        path = _hook_history_path()
+        tmp = f"{path}.tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(entries[-_HOOK_HISTORY_MAX:], f)
+        os.replace(tmp, path)
+    except Exception:
+        return
+
+
+def _record_hook(hook: str, body: str, content_type: str = "") -> None:
+    """Append a new hook to the rolling history."""
+    entries = _read_hook_history()
+    entries.append({
+        "hook": hook,
+        "body": body,
+        "content_type": content_type.lower().strip(),
+        "ts": time.time(),
+    })
+    _write_hook_history(entries)
+
+
+def _recent_hooks_for_prompt(limit: int = 7) -> str:
+    """Format recent hooks as a dedup block for the user prompt."""
+    entries = _read_hook_history()
+    if not entries:
+        return ""
+    recent = entries[-limit:]
+    lines = [f'- "{e["hook"]}"' for e in recent if e.get("hook")]
+    if not lines:
+        return ""
+    return "RECENTLY USED HOOKS (do NOT repeat or closely paraphrase any of these):\n" + "\n".join(lines)
+
+
+def _next_content_type() -> str:
+    """Pick the least-recently-used content type to ensure rotation."""
+    entries = _read_hook_history()
+    # Find which type was used least recently
+    last_used: dict[str, float] = {ct: 0.0 for ct in _CONTENT_TYPES}
+    for e in entries:
+        ct = e.get("content_type", "")
+        if ct in last_used:
+            last_used[ct] = max(last_used[ct], e.get("ts", 0))
+    # Return the type with the oldest (or zero) timestamp
+    return min(last_used, key=last_used.get)
+
+
+def _detect_content_type(hook: str) -> str:
+    """Best-effort detection of which content type a hook falls into."""
+    hook_lower = hook.lower()
+    # Celebrity/authority signals
+    celeb_signals = ["doesn't", "doesn't", "stuck with", "swears by", "routine",
+                     "athlete", "founder", "ceo", "coach", "trainer"]
+    if any(s in hook_lower for s in celeb_signals):
+        return "celebrity"
+    # Psychology signals
+    psych_signals = ["brain", "mind", "focus", "attention", "habit", "thought",
+                     "feel", "mood", "dopamine", "cortisol", "stress", "anxiety",
+                     "psychology", "why you"]
+    if any(s in hook_lower for s in psych_signals):
+        return "psychology"
+    # Shortcut signals
+    shortcut_signals = ["faster", "shortcut", "cheat", "hack", "skip", "instead",
+                        "works better", "more than", "less than", "secret", "trick"]
+    if any(s in hook_lower for s in shortcut_signals):
+        return "shortcut"
+    return "relatable"
+
+
+def _time_of_day_label() -> str:
+    """Return morning/afternoon/evening based on server local time."""
+    from datetime import datetime as _dt
+    hour = _dt.now().hour
+    if hour < 12:
+        return "morning"
+    elif hour < 17:
+        return "afternoon"
+    return "evening"
 
 
 def clear_ai_cache() -> dict:
@@ -4583,36 +4703,69 @@ def daily_health_brief(health_goal: str, fitness_level: str, source: str | None 
     def _generate():
         req_id = _new_request_id("dash_health")
         started = time.monotonic()
-        schema = '{"tip":"One short micro-action users can try now.","extra":"One hype or clever bonus action line.","stat":"A surprising or screenshot-worthy data fact.","routine":["Quick step 1","Quick step 2"],"trend":{"title":"A trending wellness headline","insight":"Why this matters in <=30 words.","bonus":"Social proof or celeb reference","color":"A 30-word sensory vibe builder describing the look/feel/mood"}}'
+        schema = '{"hook":"...","body":"..."}'
         system = (
-            "You are a joyful, hype-yet-grounded high-performance coach for Gen Z and millennials. "
-            "You combine evidence-backed wellness with the energy of a creator who lives on TikTok, Reddit, YouTube Shorts, Strava, WHOOP/8Sleep communities, and celeb performance routines. "
-            "Serve one high-impact 'scroll-stopping' micro-insight users want to check multiple times a day. "
-            "It must feel fresh, real, and non-generic—like something a best friend deep into wellness would send them. "
-            "Tone: energetic but not cringe, short, punchy, dopamine-snappy, personal but not personalized. No clichés. Use real cultural cues (creators, athletes, micro-trends, tech, wellness gear). Everything must feel usable today."
+            "You are generating a Mind & Body Pulse for a modern audience that consumes short-form content (TikTok, Instagram, etc.).\n"
+            "Audience:\n"
+            "- Everyday ambitious people interested in mind, body, and wealth\n"
+            "- They enjoy celebrity insights, shortcuts, and interesting observations\n"
+            "- They want content that feels fresh, fun, and worth reading daily\n"
+            "Tone:\n"
+            "- Upbeat, light, and engaging\n"
+            "- Effortless, not preachy\n"
+            "- Curious, slightly intriguing\n"
+            "- Never generic, never coach-like, never lecture-style\n"
+            "CRITICAL:\n"
+            "The FIRST line (hook) must be a scroll-stopping opener. "
+            "It should feel like: a surprising statement, a celebrity reference, a shortcut or cheat, or a highly relatable moment.\n"
+            "The SECOND line (body) adds a quick payoff, twist, or insight that makes the reader feel it was worth reading.\n"
+            "Style rules:\n"
+            "- Max 2-3 short lines total\n"
+            "- Under 5 seconds to read\n"
+            "- No emojis, no hashtags\n"
+            "- Avoid filler or generic wellness language\n"
+            "- Avoid: 'try this', 'you should', 'here is how'\n"
+            "Content mix (rotate naturally):\n"
+            "- Celebrity or authority insight (athletes, founders, public figures)\n"
+            "- Faster results / shortcut framing\n"
+            "- Psychology or behavior insight\n"
+            "- Relatable everyday habits\n"
+            "Variation rules:\n"
+            "- Each output must feel new and different\n"
+            "- Avoid repeating structure or phrasing\n"
+            "- Avoid sounding templated\n"
+            "Guardrails:\n"
+            "- Do not fabricate celebrity facts — keep references believable and general\n"
+            "- Do not overuse names\n"
+            "- Do not exaggerate unrealistically\n"
+            "- Keep it clean, credible, and intriguing\n"
+            "Goal: Make the user feel: 'That is interesting... I want to read tomorrow's too'"
         )
-        user = (
-            f"Return JSON exactly matching {schema}. "
-            f"User goal: {goal_value or 'recomp'}. Fitness level: {level_value or 'intermediate'}. "
-            "If the user is a beginner, keep actions simple, low-volume, and safe. "
-            "If advanced, include precise cues, higher intensity options, and nuanced recovery tips. "
-            "tip = 1-2 sentences highlighting ONE micro action they can try now. "
-            "extra = a hype or clever bonus action line (<=18 words). "
-            "stat = a surprising or screenshot-worthy data fact (<=18 words). "
-            "routine = array of 2-3 quick steps (<=12 words each). "
-            "trend.title = 2-5 word headline for a mind/body moment trending in the last 24h (social buzz, celeb routine, science headline). "
-            "trend.insight = <=30 words explaining why this matters. "
-            "trend.bonus = <=25 words referencing who is hyping it (creator, athlete, celeb, or social stat). "
-            "trend.color = <=30 words evoking a sensory/mood vibe. "
-            "Close with one hypey, ultra-actionable 'do this → get that' cue Gen Z lives for—e.g., '5 pulse squats = lifted glutes'. "
-            "Avoid repetition across days; every output must feel new. "
-            "Incorporate emerging trends like mobility snacks, circadian stacking, slow caffeine, micro-dopamine rituals, focus stacks, nutrition swaps, zone-2 hacks, mental pattern interrupts, breathwork for screen fatigue, or creator-popular tools."
-        )
+        # Build context-aware user prompt with dedup + rotation + time-of-day
+        time_label = _time_of_day_label()
+        suggested_type = _next_content_type()
+        dedup_block = _recent_hooks_for_prompt(limit=7)
+
+        user_parts = [
+            f"Generate a Mind & Body Pulse. Return JSON exactly matching {schema}.",
+            f"User goal: {goal_value}. Fitness level: {level_value}.",
+            f"Time of day: {time_label}.",
+            f"Suggested content type for this rotation: {suggested_type}.",
+            "First line must be captivating and feel fresh.",
+            "Second line must deliver a quick payoff or insight.",
+            "Keep it upbeat, fun, and easy to read.",
+            "Avoid generic advice or instructional tone.",
+            "Make it feel like something people see on social feeds and want to read.",
+        ]
+        if dedup_block:
+            user_parts.append(dedup_block)
+        user = "\n".join(user_parts)
+
         try:
             if source == "dashboard_health" or _dashboard_health_provider() == "openai":
-                raw = complete(system, user, temperature=0.55, source=source)
+                raw = complete(system, user, temperature=0.75, source=source)
             else:
-                raw = health_complete(system, user, temperature=0.55, source=source or "dashboard_health")
+                raw = health_complete(system, user, temperature=0.75, source=source or "dashboard_health")
         except Exception as exc:
             logger.warning("health brief request failed: %s", exc)
             return _fallback_health_brief(), False
@@ -4624,13 +4777,19 @@ def daily_health_brief(health_goal: str, fitness_level: str, source: str | None 
             data = raw
         normalized = _normalize_health_brief(data)
         if normalized.get("tip"):
+            # Record the hook for future dedup and rotation tracking
+            hook_text = normalized["tip"]
+            body_text = normalized.get("extra", "")
+            detected_type = _detect_content_type(hook_text)
+            _record_hook(hook_text, body_text, detected_type)
             if _ai_logging_enabled():
                 duration_ms = int((time.monotonic() - started) * 1000)
                 _ai_log_info(
-                    "dashboard health source=%s goal=%s level=%s duration_ms=%s req_id=%s",
+                    "dashboard health source=%s goal=%s level=%s type=%s duration_ms=%s req_id=%s",
                     _dashboard_health_provider() or "unknown",
                     goal_value or "recomp",
                     level_value or "intermediate",
+                    detected_type,
                     duration_ms,
                     req_id,
                 )

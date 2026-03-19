@@ -178,8 +178,8 @@
         <div class="health-scroll card-text flex-grow-1" data-role="health-scroll">
           <p class="mb-2" data-role="health-tip" data-fallback="{{ health_fallback }}">{{ health_tip or health_fallback }}</p>
           <p class="mb-2 health-extra" data-role="health-extra" {% if not health_extra %}hidden{% endif %}>{{ health_extra }}</p>
-          <p class="health-stat mb-2" data-role="health-stat" {% if not health_stat %}hidden{% endif %}>{{ health_stat }}</p>
-          <div class="health-routine" data-role="health-routine" {% if not health_routine %}hidden{% endif %}>
+          <p class="health-stat mb-2" data-role="health-stat" {% if not health_stat %}hidden{% endif %} hidden>{{ health_stat }}</p>
+          <div class="health-routine" data-role="health-routine" {% if not health_routine %}hidden{% endif %} hidden>
             <p class="microcopy text-muted text-uppercase mb-1">Mini routine</p>
             <ul class="health-routine-list mb-2" data-role="health-routine-list">
               {% for move in health_routine[:3] %}
@@ -187,7 +187,7 @@
               {% endfor %}
             </ul>
           </div>
-          <div class="health-trend" data-role="health-trend" {% if not health_trend %}hidden{% endif %}>
+          <div class="health-trend" data-role="health-trend" {% if not health_trend %}hidden{% endif %} hidden>
             <p class="microcopy text-muted text-uppercase mb-1">Trending today</p>
             <p class="health-trend-line mb-0">
               <strong data-role="health-trend-title">{{ health_trend.title if health_trend else "" }}</strong>

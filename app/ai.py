@@ -4034,7 +4034,9 @@ def _normalize_health_brief(payload) -> dict:
             stat = ""
             routine_items = []
             trend = None
+            content_type = _detect_content_type(hook)
         else:
+            content_type = ""
             # Legacy schema fallback
             tip = str(
                 payload.get("tip")
@@ -4068,7 +4070,8 @@ def _normalize_health_brief(payload) -> dict:
         extra = ""
         stat = ""
         routine_items = []
-    return {"tip": tip, "extra": extra, "stat": stat, "routine": routine_items[:3], "trend": trend}
+        content_type = ""
+    return {"tip": tip, "extra": extra, "stat": stat, "routine": routine_items[:3], "trend": trend, "content_type": content_type}
 
 def _focus_list(items: List[str], *, limit: int, default: list[str]) -> list[str]:
     cleaned: list[str] = []
@@ -4718,13 +4721,15 @@ def daily_health_brief(health_goal: str, fitness_level: str, source: str | None 
             "CRITICAL:\n"
             "The FIRST line (hook) must be a scroll-stopping opener. "
             "It should feel like: a surprising statement, a celebrity reference, a shortcut or cheat, or a highly relatable moment.\n"
-            "The SECOND line (body) adds a quick payoff, twist, or insight that makes the reader feel it was worth reading.\n"
+            "The SECOND line (body) adds a quick payoff, twist, or insight that makes the reader feel it was worth reading. "
+            "The body should CLOSE the loop — resolve the tension the hook created. Do not open a new thought or expand. Land it like a punch line.\n"
             "Style rules:\n"
             "- Max 2-3 short lines total\n"
             "- Under 5 seconds to read\n"
             "- No emojis, no hashtags\n"
             "- Avoid filler or generic wellness language\n"
             "- Avoid: 'try this', 'you should', 'here is how'\n"
+            "- Body line must be ONE short sentence — never two clauses joined by a comma\n"
             "Content mix (rotate naturally):\n"
             "- Celebrity or authority insight (athletes, founders, public figures)\n"
             "- Faster results / shortcut framing\n"
@@ -4739,7 +4744,17 @@ def daily_health_brief(health_goal: str, fitness_level: str, source: str | None 
             "- Do not overuse names\n"
             "- Do not exaggerate unrealistically\n"
             "- Keep it clean, credible, and intriguing\n"
-            "Goal: Make the user feel: 'That is interesting... I want to read tomorrow's too'"
+            "Goal: Make the user feel: 'That is interesting... I want to read tomorrow's too'\n\n"
+            "QUALITY REFERENCE — every output must match this level:\n"
+            '{"hook":"Dwayne Johnson eats epic amounts of food just to bulk up.","body":"Six meals a day — proving that sometimes, more really is more."}\n'
+            '{"hook":"Your brain loves easy wins — even the wrong ones.","body":"That\'s why distractions feel productive in the moment."}\n'
+            '{"hook":"Abs show faster when you stop chasing abs.","body":"Dialing in food quietly does more than extra workouts."}\n'
+            '{"hook":"Most athletes don\'t rely on motivation.","body":"They rely on routines that remove the need for it."}\n'
+            '{"hook":"Energy isn\'t about sleeping more.","body":"Small shifts in when you eat or move can change your whole day."}\n'
+            '{"hook":"You\'ve probably checked your phone without thinking today.","body":"That\'s how your attention gets decided for you."}\n'
+            '{"hook":"That \'I\'ll start tomorrow\' thought?","body":"It shows up right when it matters most."}\n'
+            '{"hook":"You don\'t lose focus all at once.","body":"It slips quietly while you think you\'re still on track."}\n'
+            "Notice the pattern: hook creates tension or curiosity, body resolves it in one clean line. Match this quality exactly."
         )
         # Build context-aware user prompt with dedup + rotation + time-of-day
         time_label = _time_of_day_label()

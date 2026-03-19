@@ -732,9 +732,10 @@ def create_app(test_config=None):
                 if (title or insight or bonus or color)
                 else None
             )
-            return {"tip": tip, "extra": extra, "stat": stat, "routine": routine[:3], "trend": normalized_trend}
+            content_type = str(payload.get("content_type") or "")
+            return {"tip": tip, "extra": extra, "stat": stat, "routine": routine[:3], "trend": normalized_trend, "content_type": content_type}
         tip = str(payload or "")
-        return {"tip": tip, "extra": "", "stat": "", "routine": [], "trend": None}
+        return {"tip": tip, "extra": "", "stat": "", "routine": [], "trend": None, "content_type": ""}
 
     def _format_dashboard_timestamp(dt: datetime) -> str:
         return (

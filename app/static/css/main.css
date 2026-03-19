@@ -2577,6 +2577,11 @@ body[data-path^="/health/"] .health-shell{
   font-size:.95rem;
   color:rgba(255,255,255,.85);
 }
+.health-extra--body{
+  font-size:.92rem;
+  line-height:1.35;
+  color:rgba(253,246,236,.92);
+}
 .health-stat{
   display:inline-flex;
   align-items:center;
@@ -3536,6 +3541,29 @@ html{
 @keyframes flywheelPulse {
   0%, 100% { opacity: 0.4; }
   50% { opacity: 1; }
+}
+.flywheel-badge.flywheel-badge--nav {
+  margin-left: 0.5rem;
+  font-size: 0.65rem;
+  padding: 0.15rem 0.5rem;
+  vertical-align: middle;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.45);
+}
+.flywheel-badge.flywheel-badge--nav .flywheel-badge__dot {
+  width: 5px;
+  height: 5px;
+}
+
+/* ── Mind & Body Pulse category label ── */
+.health-pulse-type {
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(246, 163, 33, 0.55);
+  margin-bottom: 0.25rem;
 }
 
 /* ── Site footer ── */

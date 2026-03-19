@@ -81,12 +81,6 @@
 </div>
 {% endif %}
 
-<div class="mb-2">
-  <span class="flywheel-badge" title="Pal adapts to your usage over time">
-    <span class="flywheel-badge__dot"></span>
-    Pal learns as you go
-  </span>
-</div>
 
 <div class="row g-3">
   <div class="col-lg-6">
@@ -171,34 +165,21 @@
         </div>
         {% set health_tip = health_brief.tip if health_brief and health_brief.tip else "" %}
         {% set health_extra = health_brief.extra if health_brief and health_brief.extra else "" %}
-        {% set health_stat = health_brief.stat if health_brief and health_brief.stat else "" %}
-        {% set health_routine = health_brief.routine if health_brief and health_brief.routine else [] %}
-        {% set health_trend = health_brief.trend if health_brief and health_brief.trend else None %}
         {% set health_fallback = "Loading your momentum cue…" %}
-        <div class="health-scroll card-text flex-grow-1" data-role="health-scroll">
+        <div class="health-scroll card-text" data-role="health-scroll">
           <p class="mb-2" data-role="health-tip" data-fallback="{{ health_fallback }}">{{ health_tip or health_fallback }}</p>
-          <p class="mb-2 health-extra" data-role="health-extra" {% if not health_extra %}hidden{% endif %}>{{ health_extra }}</p>
-          <p class="health-stat mb-2" data-role="health-stat" {% if not health_stat %}hidden{% endif %} hidden>{{ health_stat }}</p>
-          <div class="health-routine" data-role="health-routine" {% if not health_routine %}hidden{% endif %} hidden>
-            <p class="microcopy text-muted text-uppercase mb-1">Mini routine</p>
-            <ul class="health-routine-list mb-2" data-role="health-routine-list">
-              {% for move in health_routine[:3] %}
-                <li>{{ move }}</li>
-              {% endfor %}
-            </ul>
+          <p class="mb-0 health-extra health-extra--body" data-role="health-extra" {% if not health_extra %}hidden{% endif %}>{{ health_extra }}</p>
+          <p class="health-stat mb-2" data-role="health-stat" hidden></p>
+          <div class="health-routine" data-role="health-routine" hidden>
+            <ul class="health-routine-list mb-2" data-role="health-routine-list"></ul>
           </div>
-          <div class="health-trend" data-role="health-trend" {% if not health_trend %}hidden{% endif %} hidden>
-            <p class="microcopy text-muted text-uppercase mb-1">Trending today</p>
+          <div class="health-trend" data-role="health-trend" hidden>
             <p class="health-trend-line mb-0">
-              <strong data-role="health-trend-title">{{ health_trend.title if health_trend else "" }}</strong>
-              <span data-role="health-trend-text">{{ health_trend.insight if health_trend else "" }}</span>
+              <strong data-role="health-trend-title"></strong>
+              <span data-role="health-trend-text"></span>
             </p>
-            <p class="health-trend-bonus mb-0" data-role="health-trend-bonus" {% if not health_trend or not health_trend.bonus %}hidden{% endif %}>
-              {{ health_trend.bonus if health_trend else "" }}
-            </p>
-            <p class="health-trend-color mb-0" data-role="health-trend-color" {% if not health_trend or not health_trend.color %}hidden{% endif %}>
-              {{ health_trend.color if health_trend else "" }}
-            </p>
+            <p class="health-trend-bonus mb-0" data-role="health-trend-bonus" hidden></p>
+            <p class="health-trend-color mb-0" data-role="health-trend-color" hidden></p>
           </div>
           {% if health_social_event %}
             <div class="mt-3 p-2 border rounded bg-light">

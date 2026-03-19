@@ -3311,6 +3311,8 @@ def _meal_markdown_from_payload(payload: dict) -> str:
     meal_detected = (payload.get("meal_detected") or "").strip().lower()
     note = (payload.get("note") or "").strip()
     items = payload.get("items") or []
+    if meal_detected == "no":
+        return note or "That does not look like a food photo. Add a quick text description if you still want Pal to estimate it."
     if score:
         score_label = str(score).strip()
         if score_reason:
@@ -3363,8 +3365,6 @@ def _meal_markdown_from_payload(payload: dict) -> str:
             lines.append(
                 f"| Total | {_meal_value_text(total_calories)} | {_meal_value_text(total_protein)} g | {_meal_value_text(total_carbs)} g | {_meal_value_text(total_fat)} g |"
             )
-    elif meal_detected == "no" and not note:
-        note = "That does not look like a meal photo. Add a quick description if you still want Pal to estimate it."
     if note:
         note_text = note if note.lower().startswith("note:") else f"Note: {note}"
         lines.append(note_text)
@@ -3460,7 +3460,7 @@ def analyze_meal(
 ) -> dict:
     system = (
         "You are Pal, an encouraging nutrition coach. Estimate meal macros and calories from a meal photo "
-        "and optional notes. Return concise markdown only."
+        "and optional notes. Return valid JSON only."
     )
     note_text = (description or "").strip()
     name = (member_name or "friend").strip() or "friend"
@@ -3470,23 +3470,27 @@ def analyze_meal(
         "bulk": "Lean bulk",
         "recomp": "Recomp",
     }.get(normalized_goal, "Recomp")
+    schema = (
+        '{"meal_detected":"yes|no|unclear","ambiguity_level":"low|medium|high",'
+        '"score":"7/10","score_reason":"<=14 words","encouragement":"<=14 words",'
+        '"items":[{"item":"string","calories":0,"protein":0,"carbs":0,"fat":0}],'
+        '"note":"short plain sentence","offer_refinement":false,"refinement_prompt":"","refinement_chips":[]}'
+    )
     user_text = (
         "Estimate the meal as eaten using the photo"
         + (f" and these notes: {note_text}." if note_text else ".")
         + f" The member's name is {name}. Their current fitness goal is {goal_name}.\n"
-        + "Treat clearly visible single foods and simple snacks as valid food photos. A banana, apple, orange, protein bar, coffee drink, smoothie, yogurt cup, or a single plated item should still be analyzed.\n"
-        + "Only use the non-meal path if the image does not clearly show any food, meal, snack, or drink at all.\n"
-        + "If the image does not clearly show any food, meal, snack, or drink, do not estimate macros. "
-        + "Instead return exactly one line that starts with 'NOT_MEAL:' followed by a short friendly message asking for a real food photo or a quick text description.\n"
-        + "Return exactly in this order:\n"
-        + "1. One short line starting with 'Pal Nutrition Score:' followed by a score from 1-10 and a concise reason of no more than 14 words.\n"
-        + f"2. One upbeat sentence addressed to {name} that uses encouraging psychology in no more than 14 words and ties the meal to {goal_name} naturally. Praise a genuinely healthy choice if deserved; otherwise be supportive and constructive without shame.\n"
-        + "3. One markdown table with columns Item | Calories | Protein | Carbs | Fat.\n"
-        + "4. A final row named Total.\n"
-        + f"5. One short line after the table beginning with 'Easy upgrade:' that gives one practical improvement or reinforcement aligned with {goal_name}.\n"
-        + f"When it fits the meal, make it clear whether this choice supports {goal_name} well, somewhat, or needs one upgrade."
-        + "\n"
-        + "Do not include headings, bullets, code fences, or extra sections. Keep all wording concise and specific to the meal."
+        + f"Return JSON exactly matching {schema}.\n"
+        + "Treat clearly visible single foods and simple snacks as valid food photos. "
+        + "A banana, apple, orange, protein bar, coffee drink, smoothie, yogurt cup, or a single plated item should still be analyzed.\n"
+        + "Use meal_detected='no' only if the image does not clearly show any food, meal, snack, or drink at all.\n"
+        + "If meal_detected='no', set items to an empty array, leave score/score_reason/encouragement blank, "
+        + "and set note to a short plain sentence like 'This looks like a floor tile, not a food photo. Upload a food photo or add a quick text description.'\n"
+        + "If meal_detected='yes' or 'unclear', provide a score from 1-10 in score as '7/10', a concise score_reason, "
+        + f"one upbeat encouragement sentence addressed to {name} tied naturally to {goal_name}, "
+        + "an items array with one row per visible food or drink, and one short practical note aligned with the goal.\n"
+        + "For simple single foods like an apple or banana, still provide one item row and a full estimate.\n"
+        + "Do not include markdown, prose outside JSON, or extra keys."
     )
 
     if not photo:
@@ -3533,10 +3537,19 @@ def analyze_meal(
                 model,
                 int((time.monotonic() - started) * 1000),
             )
+        cleaned = _clean_json_text(raw)
+        parsed = _extract_structured_json_block(cleaned)
+        if isinstance(parsed, dict):
+            return _normalize_meal_analysis_payload(
+                parsed,
+                member_name=name,
+                note_text=note_text,
+                allow_refinement=False,
+            )
         not_meal_message = _extract_not_meal_message(raw)
         if not_meal_message:
             return {
-                "analysis": f"NOT_MEAL: {not_meal_message}",
+                "analysis": not_meal_message,
                 "meal_detected": "no",
                 "ambiguity_level": "low",
                 "offer_refinement": False,
@@ -3545,8 +3558,8 @@ def analyze_meal(
             }
         return {
             "analysis": raw,
-            "meal_detected": "yes",
-            "ambiguity_level": "low",
+            "meal_detected": "unclear",
+            "ambiguity_level": "medium",
             "offer_refinement": False,
             "refinement_prompt": "",
             "refinement_chips": [],

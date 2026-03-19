@@ -381,9 +381,19 @@ def meal():
     analysis = result.get("analysis") if isinstance(result, dict) else result
     response = {
         "analysis": mask_provider_names_for_ui(analysis or ""),
-        "note": "",
+        "note": mask_provider_names_for_ui((result.get("note") if isinstance(result, dict) else "") or ""),
         "image": None,
     }
+    if isinstance(result, dict):
+        response.update(
+            {
+                "meal_detected": result.get("meal_detected"),
+                "score": (result.get("score") or ""),
+                "score_reason": mask_provider_names_for_ui((result.get("score_reason") or "").strip()),
+                "encouragement": mask_provider_names_for_ui((result.get("encouragement") or "").strip()),
+                "items": result.get("items") if isinstance(result.get("items"), list) else [],
+            }
+        )
     return response
 
 def _goal_level():

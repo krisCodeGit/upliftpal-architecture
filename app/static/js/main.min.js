@@ -76,7 +76,7 @@ const formatMealTable = (block = "") => {
     )
     .filter((cells) => cells.some((cell) => cell.replace(/[-\s]/g, "")));
   if (!rows.length) return "";
-  const isSeparator = (cells) => cells.every((cell) => /^-+$/.test(cell.replace(/\s+/g, "")));
+  const isSeparator = (cells) => cells.every((cell) => /^:?-+:?$/.test(cell.replace(/\s+/g, "")));
   let header = rows[0];
   let bodyRows = rows.slice(1).filter((row) => !isSeparator(row));
   const quantityIndex = header.findIndex((cell) => /quantity/i.test(cell));
@@ -169,6 +169,88 @@ const renderMealAction = (text = "") => {
       <p class="mb-0">${cleanText(compact)}</p>
     </div>
   `;
+};
+
+const parseStructuredMealScore = (score = "", reason = "") => {
+  const raw = normalizeText(score).trim();
+  if (!raw) return null;
+  const fractionMatch = raw.match(/^([0-9]+(?:\.[0-9]+)?)\s*\/\s*10$/i);
+  const numericMatch = raw.match(/^([0-9]+(?:\.[0-9]+)?)$/);
+  const numericText = fractionMatch ? fractionMatch[1] : numericMatch ? numericMatch[1] : "";
+  const numericScore = Number.parseFloat(numericText);
+  if (!Number.isFinite(numericScore)) return null;
+  return {
+    score: numericScore,
+    scoreLabel: fractionMatch ? raw : `${numericText}/10`,
+    reason: normalizeText(reason).trim(),
+  };
+};
+
+const renderStructuredMealTable = (items = []) => {
+  const rows = Array.isArray(items)
+    ? items
+        .filter((item) => item && typeof item === "object")
+        .map((item) => ({
+          item: normalizeText(item.item || item.name).trim(),
+          calories: item.calories,
+          protein: item.protein,
+          carbs: item.carbs,
+          fat: item.fat,
+        }))
+        .filter((item) => item.item)
+    : [];
+  if (!rows.length) return "";
+  const lines = [
+    "| Item | Calories | Protein | Carbs | Fat |",
+    "| --- | ---: | ---: | ---: | ---: |",
+  ];
+  let totalCalories = 0;
+  let totalProtein = 0;
+  let totalCarbs = 0;
+  let totalFat = 0;
+  let hasNumeric = false;
+  rows.forEach((row) => {
+    const calories = Number.parseFloat(row.calories);
+    const protein = Number.parseFloat(row.protein);
+    const carbs = Number.parseFloat(row.carbs);
+    const fat = Number.parseFloat(row.fat);
+    if ([calories, protein, carbs, fat].some((value) => Number.isFinite(value))) {
+      hasNumeric = true;
+    }
+    totalCalories += Number.isFinite(calories) ? calories : 0;
+    totalProtein += Number.isFinite(protein) ? protein : 0;
+    totalCarbs += Number.isFinite(carbs) ? carbs : 0;
+    totalFat += Number.isFinite(fat) ? fat : 0;
+    lines.push(
+      `| ${row.item} | ${normalizeText(row.calories).trim() || "?"} | ${normalizeText(row.protein).trim() || "?"} g | ${normalizeText(row.carbs).trim() || "?"} g | ${normalizeText(row.fat).trim() || "?"} g |`
+    );
+  });
+  if (hasNumeric) {
+    lines.push(
+      `| Total | ${Number.isInteger(totalCalories) ? totalCalories : totalCalories.toFixed(1).replace(/\.0$/, "")} | ${Number.isInteger(totalProtein) ? totalProtein : totalProtein.toFixed(1).replace(/\.0$/, "")} g | ${Number.isInteger(totalCarbs) ? totalCarbs : totalCarbs.toFixed(1).replace(/\.0$/, "")} g | ${Number.isInteger(totalFat) ? totalFat : totalFat.toFixed(1).replace(/\.0$/, "")} g |`
+    );
+  }
+  return formatMealTable(lines.join("\n"));
+};
+
+const formatStructuredMealPayload = (payload = {}) => {
+  const mealDetected = normalizeText(payload.meal_detected).trim().toLowerCase();
+  if (mealDetected === "no") {
+    const note = sanitizeAiText(payload.note || payload.analysis || "").trim();
+    const message = note || "Please share a real food photo or a quick text description.";
+    return `<p class="microcopy text-warning mb-0">${cleanText(message)}</p>`;
+  }
+  const scoreMeta = parseStructuredMealScore(payload.score, payload.score_reason);
+  const tableHTML = renderStructuredMealTable(payload.items);
+  const encouragement = sanitizeAiText(payload.encouragement || "").trim();
+  const note = sanitizeAiText(payload.note || "").trim();
+  if (!scoreMeta || !tableHTML) {
+    return "";
+  }
+  const hero = renderMealHero(scoreMeta, encouragement);
+  const actionHTML = note ? renderMealAction(`Easy upgrade: ${note}`) : "";
+  const settingsNudge = renderHealthSettingsNudge("meal");
+  return [hero, tableHTML, actionHTML, settingsNudge].filter(Boolean).join("");
 };
 
 const renderPalMessageBlock = ({ eyebrow = "", headline = "", support = "", bridge = "" } = {}) => {
@@ -401,9 +483,17 @@ const renderMacroResult = (container, data) => {
   `;
 };
 
-const renderMealResult = (container, text, imageUrl) => {
+const renderMealResult = (container, payloadOrText, imageUrl) => {
   if (!container) return;
-  const formatted = formatMealAnalysis(text || "");
+  const structured =
+    payloadOrText && typeof payloadOrText === "object" && !Array.isArray(payloadOrText)
+      ? formatStructuredMealPayload(payloadOrText)
+      : "";
+  const text =
+    payloadOrText && typeof payloadOrText === "object" && !Array.isArray(payloadOrText)
+      ? payloadOrText.analysis || ""
+      : payloadOrText || "";
+  const formatted = structured || formatMealAnalysis(text || "");
   let html = `<div class="ai-output ai-text reading-panel">${formatted || "<p>No analysis available.</p>"}</div>`;
   if (imageUrl) {
     html += `<div class="ai-image"><img src="data:image/png;base64,${imageUrl}" alt="Meal render"></div>`;
@@ -524,14 +614,9 @@ const attachForms = () => {
         return;
       }
       renderMealStatus("");
-      renderMealResult(mealTarget, data.analysis || "No analysis available.", data.image);
+      renderMealResult(mealTarget, data, data.image);
       queueScrollIntoView(mealTarget, 20);
       clearMealRefinement();
-      const existing = mealTarget.querySelector(".microcopy.note");
-      if (existing) existing.remove();
-      if (data.note) {
-        mealTarget.insertAdjacentHTML("beforeend", `<p class="microcopy mt-2 note">${data.note}</p>`);
-      }
     } catch (error) {
       renderMealStatus(
         `<span class="microcopy text-warning">Pal hit a delay reading this meal photo. Try the text box below and tap Analyze meal.</span>`

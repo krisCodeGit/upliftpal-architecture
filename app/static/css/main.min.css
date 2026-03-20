@@ -675,7 +675,7 @@ pre{
 .hero-subcopy{
   max-width:600px;
   width:min(96%, 600px);
-  color:rgba(255,255,255,.72);
+  color:rgba(255,255,255,.85);
   font-family:'Caveat', cursive;
   font-size:clamp(1.05rem, 3.8vw, 1.5rem);
   font-weight:700;

@@ -2126,8 +2126,11 @@ body[data-path^="/health/"] .health-shell{
     max-width:none;
   }
   .hero-tagline{
-    font-size:1.05rem;
-    max-width:none;
+    font-size:0.98rem;
+    line-height:1.28;
+    max-width:340px;
+    margin-left:auto;
+    margin-right:auto;
   }
   .quote-rotator{
     padding:1rem .25rem;

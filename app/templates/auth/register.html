@@ -9,9 +9,9 @@
           <a href="/">
             <img src="{{ url_for('static', filename='img/favicon-48x48.png') }}" alt="UpliftPal" width="28" height="28" style="border-radius: 8px;">
           </a>
-          <h4 class="mb-0">Create your account</h4>
+          <h4 class="mb-0">Start your transformation</h4>
         </div>
-        <p class="microcopy text-muted mb-3 signup-intro">First name, email, password — under 20 seconds. No payments, no pressure.</p>
+        <p class="microcopy text-muted mb-3 signup-intro">Your Future Self is waiting. 20 seconds to start — no payments, no pressure.</p>
         <form method="post" data-role="auth-form">
           {{ form.csrf_token }}
           <input type="hidden" name="next" value="{{ next_page or request.args.get('next') or request.form.get('next') or '' }}">

@@ -114,17 +114,17 @@
           <div class="col-md-4">
             <p class="eyebrow text-muted text-uppercase small mb-1">Step 1</p>
             <h2 class="h6 mb-1">Set your direction</h2>
-            <p class="microcopy text-muted mb-0">Pick a Wealth + Mind & Body focus, so Pal keeps you steady.</p>
+            <p class="microcopy text-muted mb-0">Snap a photo or pick a Wealth + Mind &amp; Body focus. Let Pal show you who you become.</p>
           </div>
           <div class="col-md-4">
             <p class="eyebrow text-muted text-uppercase small mb-1">STEP 2</p>
             <h2 class="h6 mb-1">Read the snapshot</h2>
-            <p class="microcopy text-muted mb-0">Get a daily brief with one clear next step. Explore trade-offs or dig into decisions by talking to Pal.</p>
+            <p class="microcopy text-muted mb-0">Get a daily brief with one clear next step. Explore trade-offs or dig into decisions.</p>
           </div>
           <div class="col-md-4">
             <p class="eyebrow text-muted text-uppercase small mb-1">STEP 3</p>
             <h2 class="h6 mb-1">Execute</h2>
-            <p class="microcopy text-muted mb-0">Act with confidence, not impulse.</p>
+            <p class="microcopy text-muted mb-0">Act with confidence, let Pal keep you steady.</p>
           </div>
         </div>
       </div>
@@ -197,9 +197,9 @@
 
             <div class="mt-3 mb-3">
               <p class="mb-2">✓ <strong>One calm daily brief</strong> replaces hours of scrolling and noise</p>
-              <p class="mb-2">✓ <strong>Clear trade context</strong>—what's moving, key levels, and why it matters (plain English)</p>
+              <p class="mb-2">✓ <strong>Clear trade context</strong>—what's moving, key levels, and why it matters</p>
               <p class="mb-2">✓ <strong>Built-in risk guidance and exit frameworks</strong> to help protect downside</p>
-              <p class="mb-2">✓ <strong>No finance background needed</strong>—start simple, go advanced when ready</p>
+              <p class="mb-2">✓ <strong>No finance background needed</strong>—Pal meets you where you are</p>
               <p class="mb-2">✓ <strong>71% of Pro members</strong> pull trade scaffolds before market open</p>
             </div>
 
@@ -236,14 +236,14 @@
           <div class="card-body">
             <div class="pillar-icon"><span>🧠</span></div>
             <h3 class="pillar-title">Mind & Body: Your Performance Foundation</h3>
-            <p class="card-intro">Poor energy → poor focus → poor decisions. Break the cycle with <strong>2-minute resets, instant meal macros, and your future physique</strong> — without making health a second job.</p>
+            <p class="card-intro">Poor energy → poor focus → poor decisions. Break the cycle — without making health a second job.</p>
 
             <div class="mt-3 mb-3">
               <p class="mb-2">✓ <strong>See who you become first</strong>—AI future physique in seconds, before you start</p>
               <p class="mb-2">✓ <strong>2-min nervous system resets</strong>—calm your mind before financial decisions</p>
               <p class="mb-2">✓ <strong>Snap your meal, get instant macros</strong>—10K+ meals analyzed daily, zero manual logging</p>
               <p class="mb-2">✓ <strong>Behavioral guardrails</strong> that turn reactive decisions into disciplined ones</p>
-              <p class="mb-2">✓ Built with <strong>2× Guinness World Records holder</strong> Austin Head</p>
+              <p class="mb-2">✓ Built with a <strong>2× Guinness World Records holder</strong> and performance coaches</p>
             </div>
 
             <details class="advanced-features mb-3" style="cursor: pointer;">
@@ -267,14 +267,6 @@
 
   <div class="section-divider text-center mt-5 mb-4" style="font-size: 1.1rem; font-weight: 600; color: #f6a321; font-style: italic;">Upgrade the operator. Upgrade every decision.</div>
 
-  <section id="about" class="about-teaser mt-3">
-    <p class="eyebrow mb-2 text-muted text-uppercase">Behind UpliftPal</p>
-    <p class="about-copy mb-3">
-      Built by <strong>Wall Street technologists and high-performance coaches</strong> to help ambitious professionals decide better every day.
-    </p>
-    <a href="{{ url_for('behind_upliftpal_page') }}" class="btn btn-primary btn-glass text-amber mt-3">Meet the team</a>
-  </section>
-
   <footer class="homepage-footer mt-5 text-center">
     <nav class="mb-3" style="display: flex; justify-content: center; gap: 1.5rem; flex-wrap: wrap;">
       <a href="{{ url_for('terms_of_service') }}" class="text-muted microcopy">Terms</a>
@@ -292,12 +284,8 @@
 <div class="sticky-premium" data-role="sticky-premium" id="upgrade">
   <p class="section-label text-center text-muted mb-1">When you're ready</p>
   <div>
-    <strong>Premium, when you want more clarity</strong>
-    <ul class="premium-bullets">
-      <li>Deeper market context, real-time 0DTE signals, sharper snapshots.</li>
-      <li>Faster reads. Fewer decisions.</li>
-      <li>Built for active operators and focused professionals</li>
-    </ul>
+    <strong>Premium — sharper reads, deeper context</strong>
+    <p class="microcopy mt-2 mb-2">Deeper market context, real-time signals, and sharper daily snapshots. Built for professionals who want more signal and less noise.</p>
     <p class="microcopy text-muted mb-2">Start free. Early access pricing — upgrade anytime. Cancel in seconds.</p>
     {% if current_user.is_authenticated %}
       {% set default_link = url_for('settings.settings_home') ~ '#upgrade' %}

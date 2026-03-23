@@ -1,0 +1,314 @@
+<!-- Future Self Generator — zero sign-up, identity-driven -->
+{% extends "base.html" %}
+{% block title %}See Your Future Self — UpliftPal{% endblock %}
+{% block meta_description %}Upload a photo, pick your goal, and meet the version of yourself that executes consistently. Powered by AI and behavioral science.{% endblock %}
+{% block extra_head %}
+<meta name="robots" content="noindex, nofollow">
+{% endblock %}
+{% block content %}
+
+<div class="fs-gen" id="fs-generator">
+
+  {# ── STEP 1: Upload + Options ── #}
+  <div id="fs-step-upload">
+    <h1 class="fs-gen__title">Meet Your Future Self</h1>
+    <p class="fs-gen__subtitle">Snap or pick a photo, choose your goal, and see who you become.</p>
+
+    <form id="fs-form" enctype="multipart/form-data">
+      {# Photo — two clear actions + preview #}
+      <div class="fs-photo" id="fs-upload-area">
+        <img class="fs-photo__preview" id="fs-preview" alt="Your photo">
+        <div class="fs-photo__actions" id="fs-photo-actions">
+          <button type="button" class="fs-photo__btn fs-photo__btn--camera" id="fs-btn-camera">
+            <span class="fs-photo__btn-icon">&#x1F4F8;</span> Take photo
+          </button>
+          <button type="button" class="fs-photo__btn fs-photo__btn--library" id="fs-btn-library">
+            <span class="fs-photo__btn-icon">&#x1F5BC;</span> Choose from library
+          </button>
+        </div>
+        <p class="fs-photo__privacy">Processed in memory, never stored</p>
+        <input type="file" accept="image/*" capture="environment" class="fs-photo__input" id="fs-camera-input" name="photo">
+        <input type="file" accept="image/*" class="fs-photo__input" id="fs-library-input">
+      </div>
+
+      {# Options — stacked, compact #}
+      <div class="fs-options">
+        <p class="fs-options__label">Goal</p>
+        <div class="fs-options__group" data-field="goal">
+          <div class="fs-option active" data-value="lean">Lean &amp; Toned</div>
+          <div class="fs-option" data-value="athletic">Athletic Build</div>
+          <div class="fs-option" data-value="peak">Peak Performance</div>
+        </div>
+      </div>
+
+      <div class="fs-options">
+        <p class="fs-options__label">Timeline</p>
+        <div class="fs-options__group" data-field="timeline">
+          <div class="fs-option" data-value="90">90 Days</div>
+          <div class="fs-option active" data-value="180">6 Months</div>
+          <div class="fs-option" data-value="365">1 Year</div>
+        </div>
+      </div>
+
+      <div class="fs-options">
+        <p class="fs-options__label">Body type</p>
+        <div class="fs-options__group" data-field="gender">
+          <div class="fs-option active" data-value="male">Male</div>
+          <div class="fs-option" data-value="female">Female</div>
+        </div>
+      </div>
+
+      <button type="submit" class="btn fs-hero__cta fs-gen__submit" id="fs-submit-btn" disabled>
+        Generate My Future Self
+      </button>
+    </form>
+  </div>
+
+  {# ── STEP 2: Loading/Generation ── #}
+  <div id="fs-step-loading" style="display:none;">
+    <div class="fs-loading">
+      <div class="fs-loading__spinner"></div>
+      <h2 class="fs-loading__title">Your Future Self is taking shape...</h2>
+      <p class="fs-loading__sub">Analyzing your photo and building a projection<br>based on real transformation data.</p>
+      <div class="fs-loading__quote">
+        "The brain treats your future self as a stranger. Make it vivid, and behavior changes."
+        <cite>— Dr. Hal Hershfield, UCLA</cite>
+      </div>
+    </div>
+  </div>
+
+  {# ── STEP 3: Reveal + Gap Analysis ── #}
+  <div id="fs-step-reveal" style="display:none;">
+    <div class="fs-reveal">
+
+      {# Side-by-side images #}
+      <div class="fs-reveal__images">
+        <div class="fs-reveal__image-card">
+          <img id="fs-original-img" src="" alt="You today">
+          <div class="fs-reveal__image-label fs-reveal__image-label--now">Today</div>
+        </div>
+        <div class="fs-reveal__image-card">
+          <img id="fs-result-img" src="" alt="Your Future Self">
+          <div class="fs-reveal__image-label fs-reveal__image-label--future">Your Future Self</div>
+        </div>
+      </div>
+
+      <h2 class="fs-reveal__headline">This is who you become when you execute consistently.</h2>
+      <p class="fs-reveal__sub" id="fs-reveal-timeline">In <strong>6 months</strong>, with discipline and the right system.</p>
+
+      {# ── Share buttons (PRIMARY action — before sign-up) ── #}
+      <div class="fs-share-row">
+        <button class="fs-share-btn" onclick="shareFutureSelf('twitter')">&#x1F426; Twitter/X</button>
+        <button class="fs-share-btn" onclick="shareFutureSelf('copy')">&#x1F517; Copy Link</button>
+        <button class="fs-share-btn" onclick="shareFutureSelf('download')">&#x1F4BE; Save Image</button>
+      </div>
+
+      {# ── Gap Analysis ── #}
+      <div class="fs-gap">
+        <h3 class="fs-gap__title">The Gap Between You and This Version</h3>
+
+        <div class="fs-gap__item">
+          <div class="fs-gap__icon">&#x1F9E0;</div>
+          <div class="fs-gap__item-content">
+            <h4>Decision Clarity</h4>
+            <p>Your Future Self doesn't react — they respond. 2-minute mind resets before every high-stakes decision build the neural pathways for calm under pressure.</p>
+          </div>
+        </div>
+
+        <div class="fs-gap__item">
+          <div class="fs-gap__icon">&#x1F372;</div>
+          <div class="fs-gap__item-content">
+            <h4>Fuel System</h4>
+            <p>Your Future Self eats with precision, not perfection. AI meal coaching turns every plate into a performance decision — no calorie counting, just real-time feedback.</p>
+          </div>
+        </div>
+
+        <div class="fs-gap__item">
+          <div class="fs-gap__icon">&#x1F4AA;</div>
+          <div class="fs-gap__item-content">
+            <h4>Consistent Execution</h4>
+            <p>15 minutes a day. Adaptive workouts that meet your schedule. Your Future Self doesn't have more time — they have a better system.</p>
+          </div>
+        </div>
+
+        <div class="fs-gap__item">
+          <div class="fs-gap__icon">&#x1F4C8;</div>
+          <div class="fs-gap__item-content">
+            <h4>Financial Edge</h4>
+            <p>Your Future Self makes informed decisions, not impulsive ones. Market context, risk scaffolds, and behavioral guardrails that compound daily.</p>
+          </div>
+        </div>
+      </div>
+
+      {# ── Edge Preview (decision coaching teaser) ── #}
+      <div class="fs-edge-preview">
+        <p class="fs-edge-preview__title">Your Future Self's edge — a preview</p>
+        <p class="fs-edge-preview__text">
+          Most people make their worst decisions when they're tired, stressed, or reactive.
+          Your Future Self has a system that catches that before it costs you. That system starts today.
+        </p>
+      </div>
+
+      {# ── CTA: Get the Plan (conversion to sign-up) ── #}
+      <div class="fs-reveal__actions">
+        {% if current_user.is_authenticated %}
+          <a href="/dashboard" class="btn fs-hero__cta">Go to Your Dashboard</a>
+        {% else %}
+          <a href="{{ url_for('auth.register') }}" class="btn fs-hero__cta" id="fs-signup-cta">Get the System to Close the Gap</a>
+          <p class="fs-reveal__signup-prompt">Free to start. No credit card required.</p>
+          <p class="fs-hero__micro">Already have an account? <a href="{{ url_for('auth.login') }}" class="fs-link-muted">Sign in</a></p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  {# ── Error state ── #}
+  <div id="fs-step-error" style="display:none;">
+    <div class="fs-loading" style="padding:2rem 0;">
+      <h2 class="fs-loading__title">Something went wrong</h2>
+      <p class="fs-loading__sub" id="fs-error-msg">We couldn't generate your Future Self right now. Please try again.</p>
+      <button class="btn fs-hero__cta fs-hero__cta--secondary" onclick="resetGenerator()" style="margin-top:1.5rem;">Try Again</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  const uploadArea = document.getElementById('fs-upload-area');
+  const cameraInput = document.getElementById('fs-camera-input');
+  const libraryInput = document.getElementById('fs-library-input');
+  const btnCamera = document.getElementById('fs-btn-camera');
+  const btnLibrary = document.getElementById('fs-btn-library');
+  const photoActions = document.getElementById('fs-photo-actions');
+  const preview = document.getElementById('fs-preview');
+  const form = document.getElementById('fs-form');
+  const submitBtn = document.getElementById('fs-submit-btn');
+  let selectedFile = null;
+
+  // Option pill selection
+  document.querySelectorAll('.fs-options__group').forEach(group => {
+    group.querySelectorAll('.fs-option').forEach(opt => {
+      opt.addEventListener('click', () => {
+        group.querySelectorAll('.fs-option').forEach(o => o.classList.remove('active'));
+        opt.classList.add('active');
+      });
+    });
+  });
+
+  // Camera button → opens camera directly
+  btnCamera.addEventListener('click', () => cameraInput.click());
+  // Library button → opens photo library
+  btnLibrary.addEventListener('click', () => libraryInput.click());
+
+  // Handle file from either input
+  function handleFile(file) {
+    if (!file || !file.type.startsWith('image/')) return;
+    selectedFile = file;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      preview.src = ev.target.result;
+      uploadArea.classList.add('fs-photo--has-photo');
+      submitBtn.disabled = false;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  cameraInput.addEventListener('change', (e) => handleFile(e.target.files[0]));
+  libraryInput.addEventListener('change', (e) => {
+    handleFile(e.target.files[0]);
+    // Copy to camera input so form submission works
+    try { cameraInput.files = e.target.files; } catch(_) {}
+  });
+
+  // Form submission
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!selectedFile) return;
+
+    const goal = document.querySelector('[data-field="goal"] .fs-option.active')?.dataset.value || 'lean';
+    const timeline = document.querySelector('[data-field="timeline"] .fs-option.active')?.dataset.value || '180';
+    const gender = document.querySelector('[data-field="gender"] .fs-option.active')?.dataset.value || 'male';
+
+    // Show loading
+    showStep('loading');
+
+    try {
+      const formData = new FormData();
+      formData.append('photo', selectedFile);
+      formData.append('goal', goal);
+      formData.append('timeline', timeline);
+      formData.append('gender', gender);
+
+      const resp = await fetch('/api/future-self/generate', {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (!resp.ok) {
+        const errData = await resp.json().catch(() => ({}));
+        throw new Error(errData.error || 'Generation failed');
+      }
+
+      const data = await resp.json();
+
+      // Set images
+      document.getElementById('fs-original-img').src = preview.src;
+      document.getElementById('fs-result-img').src = 'data:image/png;base64,' + data.image;
+
+      // Set timeline text
+      const timelineMap = {'90': '90 days', '180': '6 months', '365': '1 year'};
+      document.getElementById('fs-reveal-timeline').innerHTML =
+        'In <strong>' + (timelineMap[timeline] || '6 months') + '</strong>, with discipline and the right system.';
+
+      showStep('reveal');
+
+    } catch (err) {
+      document.getElementById('fs-error-msg').textContent = err.message || 'We couldn\'t generate your Future Self right now. Please try again.';
+      showStep('error');
+    }
+  });
+
+  function showStep(step) {
+    ['upload', 'loading', 'reveal', 'error'].forEach(s => {
+      document.getElementById('fs-step-' + s).style.display = (s === step) ? '' : 'none';
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  window.resetGenerator = function() {
+    selectedFile = null;
+    cameraInput.value = '';
+    libraryInput.value = '';
+    preview.src = '';
+    uploadArea.classList.remove('fs-photo--has-photo');
+    submitBtn.disabled = true;
+    showStep('upload');
+  };
+
+  window.shareFutureSelf = function(platform) {
+    const url = encodeURIComponent(window.location.origin + '/future-self');
+    const text = encodeURIComponent('Building this version of me. No excuses.\n\nSee your Future Self →');
+
+    if (platform === 'twitter') {
+      window.open('https://twitter.com/intent/tweet?text=' + text + '&url=' + url, '_blank');
+    } else if (platform === 'copy') {
+      navigator.clipboard.writeText(window.location.origin + '/future-self').then(() => {
+        const btn = event.target;
+        const orig = btn.textContent;
+        btn.textContent = '✓ Copied!';
+        setTimeout(() => btn.textContent = orig, 2000);
+      });
+    } else if (platform === 'download') {
+      const img = document.getElementById('fs-result-img');
+      const a = document.createElement('a');
+      a.href = img.src;
+      a.download = 'my-future-self-upliftpal.png';
+      a.click();
+    }
+  };
+})();
+</script>
+
+{% endblock %}
+{% block site_footer %}{% endblock %}

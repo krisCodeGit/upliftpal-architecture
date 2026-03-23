@@ -82,158 +82,145 @@
 {% endif %}
 
 
-<div class="row g-3">
-  <div class="col-lg-6">
-    <div class="card card-dashboard">
-      <div class="card-body d-flex flex-column gap-2">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <div>
-            <p class="eyebrow mb-0">
-              {% if wealth_profile == "foundation" %}
-                Wealth Foundation
-              {% else %}
-                Market Pulse
-              {% endif %}
-            </p>
-            <span class="microcopy text-muted dashboard-timestamp" data-role="dashboard-clock" data-start-time="{{ current_time.isoformat() if current_time else '' }}">
-              {{ current_time.strftime('%a %b %d, %I:%M:%S%p %Z').replace(' 0', ' ').replace('AM', 'am').replace('PM', 'pm') if current_time else '' }}
-            </span>
-          </div>
-          <a class="btn btn-outline-primary btn-glass btn-pill-mini btn-pulse-mini" href="/wealth#main-content">
-            <span class="btn-action">open</span> <span class="btn-destination">Wealth →</span>
-          </a>
-        </div>
-        {% set pulse_summary = wealth_brief.summary if wealth_brief and wealth_brief.summary else "" %}
-        {% set pulse_long = wealth_brief.long_watch if wealth_brief and wealth_brief.long_watch else [] %}
-        {% set pulse_short = wealth_brief.short_watch if wealth_brief and wealth_brief.short_watch else [] %}
-        {% set pulse_fallback = "Priming Pal's market pulse…" %}
-        {% set foundation_fallback = "Building your Wealth Snapshot…" %}
-        <div class="market-pulse-scroll flex-grow-1" data-role="market-pulse">
-          <div class="pal-chat-spinner microcopy text-muted mb-2" data-role="pulse-processing" hidden>
-            <span data-role="pulse-processing-text">Processing latest financials…</span>
-            <button class="btn btn-link btn-sm p-0 dashboard-wealth-refresh" type="button" data-role="dashboard-wealth-refresh">
-              <span class="refresh-logo" aria-hidden="true"></span>
-              <span data-role="dashboard-wealth-refresh-label">Refresh</span>
-            </button>
-            <span class="dashboard-wealth-refresh-note text-muted d-none" data-role="dashboard-wealth-refresh-note">
-              You can continue using the rest of UpliftPal while this updates.
-            </span>
-          </div>
-          <div class="microcopy text-muted mb-2" data-role="dashboard-wealth-notice" {% if not wealth_notice %}hidden{% endif %}>
-            {{ wealth_notice }}
-          </div>
-          <p class="card-text mb-2" data-role="wealth-brief" data-fallback="{{ pulse_fallback }}">{{ pulse_summary or pulse_fallback }}</p>
-          <div class="market-pulse-watchlists" data-role="pulse-watchlists" {% if not pulse_long and not pulse_short %}hidden{% endif %}>
-            <div class="market-pulse-watch" data-role="pulse-watch" data-type="long" {% if not pulse_long %}hidden{% endif %}>
-              <p class="microcopy text-muted text-uppercase mb-1 pulse-label">
-                <span class="pulse-icon pulse-icon-long" aria-hidden="true">▲</span>
-                <span>Top longs</span>
-              </p>
-              <ul class="market-pulse-list mb-0" data-role="pulse-list" data-type="long" data-empty-text="Live long setups warming up.">
-                {% for idea in pulse_long[:3] %}
-                  <li><span class="ticker">{{ idea.ticker }}</span><span class="reason text-muted">{{ idea.reason }}</span></li>
-                {% endfor %}
-              </ul>
-            </div>
-            <div class="market-pulse-watch" data-role="pulse-watch" data-type="short" {% if not pulse_short %}hidden{% endif %}>
-              <p class="microcopy text-muted text-uppercase mb-1 pulse-label">
-                <span class="pulse-icon pulse-icon-short" aria-hidden="true">▼</span>
-                <span>Top shorts</span>
-              </p>
-              <ul class="market-pulse-list mb-0" data-role="pulse-list" data-type="short" data-empty-text="Scanning for short pressure.">
-                {% for idea in pulse_short[:3] %}
-                  <li><span class="ticker">{{ idea.ticker }}</span><span class="reason text-muted">{{ idea.reason }}</span></li>
-                {% endfor %}
-              </ul>
-            </div>
-          </div>
-          <p class="microcopy text-muted mb-0" data-role="wealth-brief-close"></p>
-        </div>
-      </div>
+{# ═══ WEALTH CARD (full width) ═══ #}
+<div class="card card-dashboard">
+  <div class="card-body d-flex flex-column gap-2">
+    <div class="d-flex justify-content-between align-items-center">
+      <span class="microcopy text-muted dashboard-timestamp" data-role="dashboard-clock" data-start-time="{{ current_time.isoformat() if current_time else '' }}">
+        {{ current_time.strftime('%a %b %d, %I:%M:%S%p %Z').replace(' 0', ' ').replace('AM', 'am').replace('PM', 'pm') if current_time else '' }}
+      </span>
+      <a class="btn btn-outline-primary btn-glass btn-pill-mini" href="/wealth#main-content">
+        <span class="btn-action">open</span> <span class="btn-destination">Wealth →</span>
+      </a>
     </div>
-  </div>
-  <div class="col-lg-6">
-    <div class="card card-dashboard">
-      <div class="card-body d-flex flex-column gap-2">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <div>
-            <p class="eyebrow mb-0">Mind & Body</p>
-          </div>
-          <a class="btn btn-outline-success btn-glass btn-pill-mini btn-pulse-mini" href="/health#main-content">
-            <span class="btn-action">open</span> <span class="btn-destination">Health →</span>
-          </a>
+    {% set pulse_summary = wealth_brief.summary if wealth_brief and wealth_brief.summary else "" %}
+    {% set pulse_long = wealth_brief.long_watch if wealth_brief and wealth_brief.long_watch else [] %}
+    {% set pulse_short = wealth_brief.short_watch if wealth_brief and wealth_brief.short_watch else [] %}
+    {% set pulse_fallback = "Priming Pal's market pulse…" %}
+    {% set foundation_fallback = "Building your Wealth Snapshot…" %}
+    <div class="market-pulse-scroll flex-grow-1" data-role="market-pulse">
+      <div class="pal-chat-spinner microcopy text-muted mb-2" data-role="pulse-processing" hidden>
+        <span data-role="pulse-processing-text">Processing latest financials…</span>
+        <button class="btn btn-link btn-sm p-0 dashboard-wealth-refresh" type="button" data-role="dashboard-wealth-refresh">
+          <span class="refresh-logo" aria-hidden="true"></span>
+          <span data-role="dashboard-wealth-refresh-label">Refresh</span>
+        </button>
+        <span class="dashboard-wealth-refresh-note text-muted d-none" data-role="dashboard-wealth-refresh-note">
+          You can continue using the rest of UpliftPal while this updates.
+        </span>
+      </div>
+      <div class="microcopy text-muted mb-2" data-role="dashboard-wealth-notice" {% if not wealth_notice %}hidden{% endif %}>
+        {{ wealth_notice }}
+      </div>
+      <p class="card-text mb-2" data-role="wealth-brief" data-fallback="{{ pulse_fallback }}">{{ pulse_summary or pulse_fallback }}</p>
+      <div class="market-pulse-watchlists" data-role="pulse-watchlists" {% if not pulse_long and not pulse_short %}hidden{% endif %}>
+        <div class="market-pulse-watch" data-role="pulse-watch" data-type="long" {% if not pulse_long %}hidden{% endif %}>
+          <p class="microcopy text-muted text-uppercase mb-1 pulse-label">
+            <span class="pulse-icon pulse-icon-long" aria-hidden="true">▲</span>
+            <span>Top longs</span>
+          </p>
+          <ul class="market-pulse-list mb-0" data-role="pulse-list" data-type="long" data-empty-text="Live long setups warming up.">
+            {% for idea in pulse_long[:3] %}
+              <li><span class="ticker">{{ idea.ticker }}</span><span class="reason text-muted">{{ idea.reason }}</span></li>
+            {% endfor %}
+          </ul>
         </div>
-        {% set health_tip = health_brief.tip if health_brief and health_brief.tip else "" %}
-        {% set health_extra = health_brief.extra if health_brief and health_brief.extra else "" %}
-        {% set health_fallback = "Loading your momentum cue…" %}
-        <div class="health-scroll card-text" data-role="health-scroll">
-          <p class="mb-2" data-role="health-tip" data-fallback="{{ health_fallback }}">{{ health_tip or health_fallback }}</p>
-          <p class="mb-0 health-extra health-extra--body" data-role="health-extra" {% if not health_extra %}hidden{% endif %}>{{ health_extra }}</p>
-          <p class="health-stat mb-2" data-role="health-stat" hidden></p>
-          <div class="health-routine" data-role="health-routine" hidden>
-            <ul class="health-routine-list mb-2" data-role="health-routine-list"></ul>
-          </div>
-          <div class="health-trend" data-role="health-trend" hidden>
-            <p class="health-trend-line mb-0">
-              <strong data-role="health-trend-title"></strong>
-              <span data-role="health-trend-text"></span>
-            </p>
-            <p class="health-trend-bonus mb-0" data-role="health-trend-bonus" hidden></p>
-            <p class="health-trend-color mb-0" data-role="health-trend-color" hidden></p>
-          </div>
-          {% if health_social_event %}
-            <div class="mt-3 p-2 border rounded bg-light">
-              <p class="microcopy text-uppercase text-muted mb-1">Social this week</p>
-              <p class="mb-1"><strong>{{ health_social_event.title }}</strong></p>
-              <p class="microcopy text-muted mb-2">
-                {{ health_social_event.starts_at.strftime('%a %b %d, %I:%M%p').replace(' 0',' ').replace('AM','am').replace('PM','pm') }}
-                · {{ health_social_event.city or 'Virtual' }}
-              </p>
-              <div class="d-flex gap-2 flex-wrap">
-                <a class="btn btn-outline-success btn-sm" href="{{ url_for('health.socials_detail', event_id=health_social_event.id) }}">RSVP</a>
-                <a class="btn btn-secondary btn-sm" href="{{ url_for('health.socials_list') }}">See Socials ({{ health_social_count }})</a>
-              </div>
-            </div>
-          {% elif health_social_count and health_social_count > 0 %}
-            <div class="mt-3 p-2" style="border: 1px dashed rgba(76,175,80,0.3); border-radius: 8px;">
-              <p class="microcopy text-muted mb-1">Fitness Socials are live — join a group workout or challenge near you.</p>
-              <a class="btn btn-outline-success btn-sm" href="{{ url_for('health.socials_list') }}">Browse {{ health_social_count }} events</a>
-            </div>
-          {% endif %}
+        <div class="market-pulse-watch" data-role="pulse-watch" data-type="short" {% if not pulse_short %}hidden{% endif %}>
+          <p class="microcopy text-muted text-uppercase mb-1 pulse-label">
+            <span class="pulse-icon pulse-icon-short" aria-hidden="true">▼</span>
+            <span>Top shorts</span>
+          </p>
+          <ul class="market-pulse-list mb-0" data-role="pulse-list" data-type="short" data-empty-text="Scanning for short pressure.">
+            {% for idea in pulse_short[:3] %}
+              <li><span class="ticker">{{ idea.ticker }}</span><span class="reason text-muted">{{ idea.reason }}</span></li>
+            {% endfor %}
+          </ul>
         </div>
       </div>
+      <p class="microcopy text-muted mb-0" data-role="wealth-brief-close"></p>
     </div>
   </div>
 </div>
 
-<div class="card card-dashboard mt-2" id="pal-chat">
-  <div class="card-body px-2 py-2">
-  <div class="pal-chat-head d-flex align-items-center justify-content-between gap-2 mb-0">
-      <div class="d-flex align-items-center gap-2">
-        <div class="pal-chat-avatar">
+{# ═══ MIND & BODY (full width, borderless — part of the page) ═══ #}
+<div class="card-dashboard card-dashboard--borderless mt-2">
+
+    {# Icon + 4 actions — lead with action #}
+    <div class="tp-hub" data-role="todays-path">
+      <div class="tp-hub__grid">
+        <a href="/health#mindReset" class="tp-hub__action" data-path="mind-reset">
+          <span class="tp-hub__name">Mind Reset<span class="tp-hub__dur">2min</span></span>
+        </a>
+        <button type="button" class="tp-hub__action" data-path="meal-snap" id="dash-meal-snap">
+          <span class="tp-hub__name">Snap & score<br>a meal</span>
+        </button>
+        <input type="file" accept="image/*" capture="environment" id="dash-meal-input" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;">
+
+        <a href="/future-self" class="tp-hub__icon" aria-label="Show my Future Self">
           <picture>
-            <source
-              srcset="{{ url_for('static', filename='img/hero_icon_160.avif') }} 160w, {{ url_for('static', filename='img/hero_icon_320.avif') }} 320w, {{ url_for('static', filename='img/hero_icon_480.avif') }} 480w"
-              sizes="28px"
-              type="image/avif">
-            <source
-              srcset="{{ url_for('static', filename='img/hero_icon_160.webp') }} 160w, {{ url_for('static', filename='img/hero_icon_320.webp') }} 320w, {{ url_for('static', filename='img/hero_icon_480.webp') }} 480w"
-              sizes="28px"
-              type="image/webp">
-            <img
-              src="{{ url_for('static', filename='img/hero_icon_160.png') }}"
-              srcset="{{ url_for('static', filename='img/hero_icon_160.png') }} 160w, {{ url_for('static', filename='img/hero_icon_320.png') }} 320w, {{ url_for('static', filename='img/hero_icon_480.png') }} 480w"
-              sizes="28px"
-              alt="UpliftPal icon"
-              width="28"
-              height="28"
-              loading="lazy"
-              decoding="async">
+            <source type="image/avif" srcset="{{ url_for('static', filename='img/hero_icon_160.avif') }} 160w, {{ url_for('static', filename='img/hero_icon_320.avif') }} 320w" sizes="80px">
+            <source type="image/webp" srcset="{{ url_for('static', filename='img/hero_icon_160.webp') }} 160w, {{ url_for('static', filename='img/hero_icon_320.webp') }} 320w" sizes="80px">
+            <img src="{{ url_for('static', filename='img/hero_icon_160.png') }}" alt="UpliftPal" width="80" height="80" loading="lazy" decoding="async">
           </picture>
+          <span class="tp-hub__icon-label">Show my<br>Future Self</span>
+        </a>
+
+        <a href="/health#macros" class="tp-hub__action" data-path="nutrition">
+          <span class="tp-hub__name">Nutrition</span>
+        </a>
+        <a href="/health#workout" class="tp-hub__action" data-path="workout">
+          <span class="tp-hub__name">Workout<span class="tp-hub__dur">15min</span></span>
+        </a>
+      </div>
+    </div>
+
+    {# AI Health Content — compact, below the hub #}
+    {% set health_tip = health_brief.tip if health_brief and health_brief.tip else "" %}
+    {% set health_extra = health_brief.extra if health_brief and health_brief.extra else "" %}
+    {% set health_fallback = "Loading your momentum cue…" %}
+    <div class="tp-hub__insight" data-role="health-scroll">
+      <p class="mb-1" data-role="health-tip" data-fallback="{{ health_fallback }}">{{ health_tip or health_fallback }}</p>
+      <p class="mb-0 health-extra health-extra--body" data-role="health-extra" {% if not health_extra %}hidden{% endif %}>{{ health_extra }}</p>
+      <p class="health-stat mb-0" data-role="health-stat" hidden></p>
+      <div class="health-routine" data-role="health-routine" hidden>
+        <ul class="health-routine-list mb-0" data-role="health-routine-list"></ul>
+      </div>
+      <div class="health-trend" data-role="health-trend" hidden>
+        <p class="health-trend-line mb-0">
+          <strong data-role="health-trend-title"></strong>
+          <span data-role="health-trend-text"></span>
+        </p>
+        <p class="health-trend-bonus mb-0" data-role="health-trend-bonus" hidden></p>
+        <p class="health-trend-color mb-0" data-role="health-trend-color" hidden></p>
+      </div>
+    </div>
+
+    {# Social events #}
+    {% if health_social_event %}
+      <div class="mt-3 p-2 border rounded bg-light">
+        <p class="microcopy text-uppercase text-muted mb-1">Social this week</p>
+        <p class="mb-1"><strong>{{ health_social_event.title }}</strong></p>
+        <p class="microcopy text-muted mb-2">
+          {{ health_social_event.starts_at.strftime('%a %b %d, %I:%M%p').replace(' 0',' ').replace('AM','am').replace('PM','pm') }}
+          · {{ health_social_event.city or 'Virtual' }}
+        </p>
+        <div class="d-flex gap-2 flex-wrap">
+          <a class="btn btn-outline-success btn-sm" href="{{ url_for('health.socials_detail', event_id=health_social_event.id) }}">RSVP</a>
+          <a class="btn btn-secondary btn-sm" href="{{ url_for('health.socials_list') }}">See Socials ({{ health_social_count }})</a>
         </div>
-        <div class="flex-grow-1">
-          <h6 class="pal-chat-title mb-0" data-role="pal-greeting">Hi {{ user.username }} — talk or type, I'm here.</h6>
-        </div>
+      </div>
+    {% elif health_social_count and health_social_count > 0 %}
+      <div class="mt-3 p-2" style="border: 1px dashed rgba(76,175,80,0.3); border-radius: 8px;">
+        <p class="microcopy text-muted mb-1">Fitness Socials are live — join a group workout or challenge near you.</p>
+        <a class="btn btn-outline-success btn-sm" href="{{ url_for('health.socials_list') }}">Browse {{ health_social_count }} events</a>
+      </div>
+    {% endif %}
+</div>
+
+<div class="card-dashboard card-dashboard--borderless mt-2" id="pal-chat">
+  <div class="pal-chat-head d-flex align-items-center justify-content-between gap-2 mb-0">
+      <div>
+        <h6 class="pal-chat-title mb-0" data-role="pal-greeting">Hi {{ user.username }} — talk or type, I'm here.</h6>
       </div>
       <button class="btn-mic-steel" type="button" data-role="pal-chat-voice" aria-label="Speak to Pal">
         <span class="mic-icon-emoji" aria-hidden="true">🎙️</span>
@@ -265,7 +252,6 @@
     })();
     </script>
     <div data-role="pal-chat-output"></div>
-  </div>
 </div>
 
 
@@ -424,6 +410,30 @@
   closeBtn.addEventListener("click", () => {
     sessionStorage.setItem("snapshot_dismissed", "true");
     snapshotCard.remove();
+  });
+})();
+
+// ── Streak is server-rendered, no client JS needed ──
+
+// ── Snap to log a meal — capture on dashboard, process on health page ──
+(() => {
+  const btn = document.getElementById('dash-meal-snap');
+  const input = document.getElementById('dash-meal-input');
+  if (!btn || !input) return;
+  btn.addEventListener('click', () => input.click());
+  input.addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        sessionStorage.setItem('dashMealPhoto', ev.target.result);
+        sessionStorage.setItem('dashMealMime', file.type);
+        sessionStorage.setItem('dashMealName', file.name);
+      } catch (err) { /* storage full — fall back to normal link */ }
+      window.location.href = '/health#mealLab';
+    };
+    reader.readAsDataURL(file);
   });
 })();
 </script>

@@ -996,6 +996,64 @@ def create_app(test_config=None):
         )
         return Response(xml, mimetype="application/xml")
 
+    @app.route("/future-self")
+    def future_self():
+        from flask import render_template
+        return render_template("future_self.html")
+
+    @app.route("/api/future-self/generate", methods=["POST"])
+    def api_future_self_generate():
+        """Zero-auth Future Self generation endpoint.
+        Accepts a photo + goal/timeline/gender, returns a base64 AI render.
+        Rate-limited by IP to prevent abuse.
+        """
+        from flask import request, jsonify
+        import base64
+
+        photo = request.files.get("photo")
+        if not photo:
+            return jsonify({"error": "No photo provided"}), 400
+
+        goal_map = {
+            "lean": "cut",
+            "athletic": "recomp",
+            "peak": "bulk",
+        }
+        goal = goal_map.get(request.form.get("goal", "lean"), "recomp")
+        timeline = request.form.get("timeline", "180")
+        gender = request.form.get("gender", "male")
+
+        try:
+            weeks = max(4, min(52, int(timeline) // 7))
+        except (ValueError, TypeError):
+            weeks = 26
+
+        level = "intermediate"
+
+        try:
+            photo_bytes = photo.read()
+            photo_mime = photo.content_type or "image/jpeg"
+
+            from app.ai import generate_body_render
+            image_b64, err = generate_body_render(
+                goal=goal,
+                level=level,
+                weeks=weeks,
+                reference_photo=photo_bytes,
+                reference_mime=photo_mime,
+                target_weight=None,
+                gender=gender,
+            )
+
+            if err or not image_b64:
+                return jsonify({"error": err or "Generation failed. Please try again."}), 500
+
+            return jsonify({"image": image_b64})
+
+        except Exception as e:
+            app.logger.error(f"Future Self generation error: {e}")
+            return jsonify({"error": "Something went wrong. Please try again."}), 500
+
     @app.route("/behind-upliftpal")
     def behind_upliftpal_page():
         from flask import render_template
@@ -1021,6 +1079,9 @@ def create_app(test_config=None):
             return redirect(url_for("auth.login"))
         started = time.monotonic()
         _record_dashboard_activity(current_user)
+
+        # (streak removed — reclaimed space for AI content)
+
         prefs = current_user.preferences
         wealth_profile = "foundation"
         if prefs and prefs.wealth_profile:

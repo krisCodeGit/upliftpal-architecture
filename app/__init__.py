@@ -1071,6 +1071,9 @@ def create_app(test_config=None):
             cached_brief_timestamp,
             cached_brief_snapshot_allow_stale,
             cached_brief_timestamp_allow_stale,
+            last_open_wealth_lists,
+            last_open_wealth_timestamp,
+            weekend_wealth_notice,
             wealth_brief_cache_key,
             health_brief_cache_key,
         )
@@ -1108,12 +1111,18 @@ def create_app(test_config=None):
                 )
             else:
                 wealth_source = "cache_only_empty"
+                last_open_lists = last_open_wealth_lists(wealth_profile, wealth_tickers) or {}
                 wealth_snapshot = {
                     "summary": "U.S. markets are currently closed. Content will update automatically when markets reopen.",
-                    "long_watch": [],
-                    "short_watch": [],
+                    "long_watch": last_open_lists.get("long_watch") or [],
+                    "short_watch": last_open_lists.get("short_watch") or [],
                 }
-                wealth_cached_at = None
+                wealth_cached_at = last_open_wealth_timestamp(wealth_profile, wealth_tickers)
+                if wealth_snapshot["long_watch"] or wealth_snapshot["short_watch"]:
+                    wealth_source = "cache_only_last_open"
+                    wealth_notice = (
+                        "U.S. markets are currently closed. Any data shown reflects the most recent activity and may not be live."
+                    )
         else:
             wealth_snapshot = cached_daily_wealth_brief(wealth_profile, wealth_tickers)
             wealth_cached_at = cached_brief_timestamp(wealth_cache_key)
@@ -1137,6 +1146,10 @@ def create_app(test_config=None):
                     wealth_snapshot = daily_wealth_brief(wealth_profile, wealth_tickers)
                     wealth_cached_at = time.time()
                     wealth_snapshot = _normalize_pulse(wealth_snapshot)
+        if cache_only and now.weekday() >= 5:
+            weekend_notice = weekend_wealth_notice(wealth_profile, wealth_tickers, now)
+            if weekend_notice:
+                wealth_notice = weekend_notice
         wealth_ms = int((time.monotonic() - wealth_started) * 1000)
         health_snapshot = cached_daily_health_brief(health_goal, fitness_level)
         health_cached_at = cached_brief_timestamp(health_brief_cache_key(health_goal, fitness_level))
@@ -1412,6 +1425,9 @@ def create_app(test_config=None):
             cached_brief_timestamp,
             cached_brief_snapshot_allow_stale,
             cached_brief_timestamp_allow_stale,
+            last_open_wealth_lists,
+            last_open_wealth_timestamp,
+            weekend_wealth_notice,
             wealth_brief_cache_key,
         )
         prefs = current_user.preferences
@@ -1442,12 +1458,18 @@ def create_app(test_config=None):
                 )
             else:
                 wealth_source = "cache_only_empty"
+                last_open_lists = last_open_wealth_lists(wealth_profile, wealth_tickers) or {}
                 wealth_brief = {
                     "summary": "U.S. markets are currently closed. Content will update automatically when markets reopen.",
-                    "long_watch": [],
-                    "short_watch": [],
+                    "long_watch": last_open_lists.get("long_watch") or [],
+                    "short_watch": last_open_lists.get("short_watch") or [],
                 }
-                before = None
+                before = last_open_wealth_timestamp(wealth_profile, wealth_tickers)
+                if wealth_brief["long_watch"] or wealth_brief["short_watch"]:
+                    wealth_source = "cache_only_last_open"
+                    wealth_notice = (
+                        "U.S. markets are currently closed. Any data shown reflects the most recent activity and may not be live."
+                    )
         else:
             wealth_brief = cached_daily_wealth_brief(wealth_profile, wealth_tickers)
             before = cached_brief_timestamp(wealth_cache_key)
@@ -1467,6 +1489,10 @@ def create_app(test_config=None):
                 else:
                     wealth_source = "ai"
                     wealth_brief = daily_wealth_brief(wealth_profile, wealth_tickers, "dashboard_wealth")
+        if cache_only and now.weekday() >= 5:
+            weekend_notice = weekend_wealth_notice(wealth_profile, wealth_tickers, now)
+            if weekend_notice:
+                wealth_notice = weekend_notice
         updated_at = _format_dashboard_timestamp(now)
         payload = {
             "wealth_brief": _normalize_pulse(wealth_brief),

@@ -24,9 +24,7 @@ from app.ai import (
     investments_desk_snapshot,
     _is_market_holiday,
     _is_market_open,
-    off_hours_wealth_notice,
     mask_provider_names_for_ui,
-    wealth_off_hours_mode,
 )
 from app import db
 from app.models import Preference
@@ -552,33 +550,6 @@ def _format_as_of_time(as_of: Optional[str]) -> Optional[str]:
     return f"{hour12}:{minute:02d}{period} EST"
 
 
-def _wealth_section_notice(
-    now: datetime,
-    wealth_profile: Optional[str],
-    tickers: list[str] | None,
-    mode: Optional[str],
-    has_data: bool,
-) -> Optional[str]:
-    tickers_csv = ",".join([ticker for ticker in (tickers or []) if ticker])
-    if mode in {"pre_market", "post_market", "weekend", "holiday"}:
-        ai_notice = off_hours_wealth_notice(wealth_profile or "foundation", tickers_csv, now)
-        if ai_notice:
-            return ai_notice
-    if mode == "pre_market":
-        return "Pre-market watch: extended-hours data may change quickly before the opening bell."
-    if mode == "post_market":
-        return "Post-market watch: extended-hours data may change quickly after the close."
-    if mode == "holiday":
-        if has_data:
-            return "U.S. markets are closed for the holiday. Any data shown reflects the most recent activity and may not be live."
-        return "U.S. markets are closed for the holiday. Content will update automatically when markets reopen."
-    if mode in {"weekend", "full_closed"}:
-        if has_data:
-            return "U.S. markets are currently closed. Any data shown reflects the most recent activity and may not be live."
-        return "U.S. markets are currently closed. Content will update automatically when markets reopen."
-    return None
-
-
 def _options_section_notice(now: datetime, has_data: bool) -> tuple[Optional[str], Optional[str]]:
     if _is_market_open(now):
         return None, None
@@ -599,10 +570,7 @@ def _options_section_notice(now: datetime, has_data: bool) -> tuple[Optional[str
 
 
 def _swing_section_context(options_list, swing_list, long_list, capital_value, risk_fraction, force: bool = False):
-    now = datetime.now(ET_ZONE)
-    off_hours_mode = wealth_off_hours_mode(now)
-    cache_only = off_hours_mode in {"full_closed", "weekend", "holiday"}
-    snapshot = swings_desk_snapshot(force=force and not cache_only, watchlist=swing_list, cache_only=cache_only)
+    snapshot = swings_desk_snapshot(force=force, watchlist=swing_list, cache_only=False)
     watchlist_updates = snapshot.get("watchlist_updates") or []
     ai_items = snapshot.get("ai_suggestions") or []
     prefs = current_user.preferences
@@ -654,13 +622,6 @@ def _swing_section_context(options_list, swing_list, long_list, capital_value, r
             )
     watchlist_enabled = bool(swing_list)
     sizing_enabled = bool(sizing_rows)
-    swing_closed_notice = _wealth_section_notice(
-        now,
-        _resolve_wealth_profile(current_user.preferences),
-        swing_list,
-        off_hours_mode,
-        bool(snapshot.get("_cache_hit")) or bool(watchlist_updates) or bool(ai_items),
-    )
     return {
         "swing_as_of": snapshot.get("as_of_et"),
         "swing_watchlist_enabled": watchlist_enabled,
@@ -670,23 +631,20 @@ def _swing_section_context(options_list, swing_list, long_list, capital_value, r
         "swing_sizing_enabled": sizing_enabled,
         "swing_sizing_rows": sizing_rows,
         "swing_has_watchlist": watchlist_enabled,
-        "swing_closed_notice": swing_closed_notice,
+        "swing_closed_notice": None,
     }
 
 
 def _long_section_context(options_list, swing_list, long_list, capital_value, risk_fraction, wealth_profile: Optional[str], force: bool = False):
     prefs = current_user.preferences
     portfolio_capital = prefs.portfolio_capital if prefs else None
-    now = datetime.now(ET_ZONE)
-    off_hours_mode = wealth_off_hours_mode(now)
-    cache_only = off_hours_mode in {"full_closed", "weekend", "holiday"}
     snapshot = investments_desk_snapshot(
-        force=force and not cache_only,
+        force=force,
         watchlist=long_list,
         portfolio_capital=portfolio_capital,
         risk_appetite=(prefs.risk_appetite if prefs else None),
         wealth_profile=wealth_profile,
-        cache_only=cache_only,
+        cache_only=False,
     )
     allocation_rows = []
     holdings_for_alloc = [ticker for ticker in (long_list or []) if ticker][:8]
@@ -703,13 +661,6 @@ def _long_section_context(options_list, swing_list, long_list, capital_value, ri
                     "allocation_amount": allocation_amount,
                 }
             )
-    investments_closed_notice = _wealth_section_notice(
-        now,
-        wealth_profile,
-        long_list,
-        off_hours_mode,
-        bool(snapshot.get("_cache_hit")) or bool(snapshot.get("market_snapshot")) or bool(snapshot.get("holdings")) or bool(snapshot.get("allocation")),
-    )
     return {
         "investments_as_of": snapshot.get("as_of_et"),
         "investments_market": snapshot.get("market_snapshot") or {},
@@ -718,7 +669,7 @@ def _long_section_context(options_list, swing_list, long_list, capital_value, ri
         "investments_allocation_rows": allocation_rows,
         "investments_has_holdings": bool(long_list),
         "wealth_profile": wealth_profile,
-        "investments_closed_notice": investments_closed_notice,
+        "investments_closed_notice": None,
     }
 
 @wealth_bp.route("/", methods=["GET", "POST"])

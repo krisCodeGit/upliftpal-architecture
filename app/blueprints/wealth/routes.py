@@ -22,9 +22,11 @@ from app.ai import (
     options_desk_snapshot,
     swings_desk_snapshot,
     investments_desk_snapshot,
-    _after_hours_cache_enabled,
-    _is_after_hours_window,
+    _is_market_holiday,
+    _is_market_open,
+    off_hours_wealth_notice,
     mask_provider_names_for_ui,
+    wealth_off_hours_mode,
 )
 from app import db
 from app.models import Preference
@@ -323,14 +325,8 @@ def refresh_watchlist(mode):
     prefs = current_user.preferences
     if mode == "options":
         now = datetime.now(ET_ZONE)
-        is_weekday = now.weekday() < 5
-        is_market_open = (
-            is_weekday
-            and (now.hour > 9 or (now.hour == 9 and now.minute >= 30))
-            and (now.hour < 16 or (now.hour == 16 and now.minute == 0))
-        )
-        is_after_hours_cache = _after_hours_cache_enabled() and (_is_after_hours_window(now) or not is_weekday)
-        cache_only = is_after_hours_cache and not is_market_open
+        is_market_open = _is_market_open(now)
+        cache_only = not is_market_open
         payload = options_desk_snapshot(force=not cache_only, cache_only=cache_only)
         tickers = [
             item.get("ticker")
@@ -483,14 +479,9 @@ def _swing_sizing_rows(items: list[dict], capital_value: Optional[float], risk_f
 
 def _options_section_context(tickers, swing_list, long_list, capital_value, risk_fraction, manual_refresh: bool = False):
     now = datetime.now(ET_ZONE)
-    is_weekday = now.weekday() < 5
-    is_market_open = (
-        is_weekday
-        and (now.hour > 9 or (now.hour == 9 and now.minute >= 30))
-        and (now.hour < 16 or (now.hour == 16 and now.minute == 0))
-    )
+    is_market_open = _is_market_open(now)
     is_extended_hours = False
-    if is_weekday and not is_market_open:
+    if now.weekday() < 5 and not is_market_open and not _is_market_holiday(now.date()):
         pre_market = (now.hour > 4 or (now.hour == 4 and now.minute >= 0)) and (
             now.hour < 9 or (now.hour == 9 and now.minute < 30)
         )
@@ -499,7 +490,7 @@ def _options_section_context(tickers, swing_list, long_list, capital_value, risk
         )
         is_extended_hours = pre_market or after_market
 
-    snapshot = options_desk_snapshot(force=False)
+    snapshot = options_desk_snapshot(force=False, cache_only=not is_market_open)
     candidates = snapshot.get("candidates") or []
     levels = snapshot.get("levels") or []
     plans = snapshot.get("plans") or []
@@ -514,17 +505,13 @@ def _options_section_context(tickers, swing_list, long_list, capital_value, risk
             "No A+ 0DTE setups right now. Also, there are no other strong setups available. "
             "Please try again in a few minutes."
         )
-    if manual_refresh:
-        is_after_hours_cache = _after_hours_cache_enabled() and (_is_after_hours_window(now) or not is_weekday)
-        if is_after_hours_cache and not is_market_open:
-            if not snapshot.get("_cache_hit") and not candidates and not levels and not plans:
-                options_notice = (
-                    "U.S. markets are currently closed. Content will update automatically when markets reopen."
-                )
-            else:
-                options_closed_notice = (
-                    "U.S. markets are currently closed. Data shown reflects the most recent activity and may not be live."
-                )
+    has_options_data = bool(snapshot.get("_cache_hit")) or bool(candidates) or bool(levels) or bool(plans)
+    strict_closed_notice, strict_empty_notice = _options_section_notice(now, has_options_data)
+    if strict_closed_notice:
+        options_closed_notice = strict_closed_notice
+        options_notice = None
+    if strict_empty_notice:
+        options_notice = strict_empty_notice
     if snapshot.get("used_fallback") and not options_notice:
         options_notice = "No A+ 0DTE setups right now."
         options_subtext = "Here are the next-best liquid opportunities. Confirm on chart before entry."
@@ -565,16 +552,56 @@ def _format_as_of_time(as_of: Optional[str]) -> Optional[str]:
     return f"{hour12}:{minute:02d}{period} EST"
 
 
+def _wealth_section_notice(
+    now: datetime,
+    wealth_profile: Optional[str],
+    tickers: list[str] | None,
+    mode: Optional[str],
+    has_data: bool,
+) -> Optional[str]:
+    tickers_csv = ",".join([ticker for ticker in (tickers or []) if ticker])
+    if mode in {"pre_market", "post_market", "weekend", "holiday"}:
+        ai_notice = off_hours_wealth_notice(wealth_profile or "foundation", tickers_csv, now)
+        if ai_notice:
+            return ai_notice
+    if mode == "pre_market":
+        return "Pre-market watch: extended-hours data may change quickly before the opening bell."
+    if mode == "post_market":
+        return "Post-market watch: extended-hours data may change quickly after the close."
+    if mode == "holiday":
+        if has_data:
+            return "U.S. markets are closed for the holiday. Any data shown reflects the most recent activity and may not be live."
+        return "U.S. markets are closed for the holiday. Content will update automatically when markets reopen."
+    if mode in {"weekend", "full_closed"}:
+        if has_data:
+            return "U.S. markets are currently closed. Any data shown reflects the most recent activity and may not be live."
+        return "U.S. markets are currently closed. Content will update automatically when markets reopen."
+    return None
+
+
+def _options_section_notice(now: datetime, has_data: bool) -> tuple[Optional[str], Optional[str]]:
+    if _is_market_open(now):
+        return None, None
+    is_holiday = _is_market_holiday(now.date())
+    if has_data:
+        closed_notice = (
+            "0DTE options trades are paused for the holiday. Any data shown reflects the most recent regular session and may not be live."
+            if is_holiday
+            else "0DTE options trades are available only during regular market hours (9:30am-4:00pm ET). Any data shown reflects the most recent regular session and may not be live."
+        )
+        return closed_notice, None
+    empty_notice = (
+        "0DTE options trades are paused for the holiday. Content will update when the market reopens."
+        if is_holiday
+        else "0DTE options trades are available only during regular market hours (9:30am-4:00pm ET). Content will update when the market opens."
+    )
+    return None, empty_notice
+
+
 def _swing_section_context(options_list, swing_list, long_list, capital_value, risk_fraction, force: bool = False):
     now = datetime.now(ET_ZONE)
-    is_weekday = now.weekday() < 5
-    is_market_open = (
-        is_weekday
-        and (now.hour > 9 or (now.hour == 9 and now.minute >= 30))
-        and (now.hour < 16 or (now.hour == 16 and now.minute == 0))
-    )
-    is_after_hours_cache = _after_hours_cache_enabled() and (_is_after_hours_window(now) or not is_weekday)
-    cache_only = is_after_hours_cache and not is_market_open
+    off_hours_mode = wealth_off_hours_mode(now)
+    cache_only = off_hours_mode in {"full_closed", "weekend", "holiday"}
     snapshot = swings_desk_snapshot(force=force and not cache_only, watchlist=swing_list, cache_only=cache_only)
     watchlist_updates = snapshot.get("watchlist_updates") or []
     ai_items = snapshot.get("ai_suggestions") or []
@@ -627,14 +654,13 @@ def _swing_section_context(options_list, swing_list, long_list, capital_value, r
             )
     watchlist_enabled = bool(swing_list)
     sizing_enabled = bool(sizing_rows)
-    swing_closed_notice = None
-    if cache_only and not is_market_open:
-        if not snapshot.get("_cache_hit") and not watchlist_updates and not ai_items:
-            swing_closed_notice = "U.S. markets are currently closed. Content will update automatically when markets reopen."
-        else:
-            swing_closed_notice = (
-                "U.S. markets are currently closed. Any data shown reflects the most recent activity and may not be live."
-            )
+    swing_closed_notice = _wealth_section_notice(
+        now,
+        _resolve_wealth_profile(current_user.preferences),
+        swing_list,
+        off_hours_mode,
+        bool(snapshot.get("_cache_hit")) or bool(watchlist_updates) or bool(ai_items),
+    )
     return {
         "swing_as_of": snapshot.get("as_of_et"),
         "swing_watchlist_enabled": watchlist_enabled,
@@ -652,14 +678,8 @@ def _long_section_context(options_list, swing_list, long_list, capital_value, ri
     prefs = current_user.preferences
     portfolio_capital = prefs.portfolio_capital if prefs else None
     now = datetime.now(ET_ZONE)
-    is_weekday = now.weekday() < 5
-    is_market_open = (
-        is_weekday
-        and (now.hour > 9 or (now.hour == 9 and now.minute >= 30))
-        and (now.hour < 16 or (now.hour == 16 and now.minute == 0))
-    )
-    is_after_hours_cache = _after_hours_cache_enabled() and (_is_after_hours_window(now) or not is_weekday)
-    cache_only = is_after_hours_cache and not is_market_open
+    off_hours_mode = wealth_off_hours_mode(now)
+    cache_only = off_hours_mode in {"full_closed", "weekend", "holiday"}
     snapshot = investments_desk_snapshot(
         force=force and not cache_only,
         watchlist=long_list,
@@ -683,14 +703,13 @@ def _long_section_context(options_list, swing_list, long_list, capital_value, ri
                     "allocation_amount": allocation_amount,
                 }
             )
-    investments_closed_notice = None
-    if cache_only and not is_market_open:
-        if not snapshot.get("_cache_hit"):
-            investments_closed_notice = "U.S. markets are currently closed. Content will update automatically when markets reopen."
-        else:
-            investments_closed_notice = (
-                "U.S. markets are currently closed. Any data shown reflects the most recent activity and may not be live."
-            )
+    investments_closed_notice = _wealth_section_notice(
+        now,
+        wealth_profile,
+        long_list,
+        off_hours_mode,
+        bool(snapshot.get("_cache_hit")) or bool(snapshot.get("market_snapshot")) or bool(snapshot.get("holdings")) or bool(snapshot.get("allocation")),
+    )
     return {
         "investments_as_of": snapshot.get("as_of_et"),
         "investments_market": snapshot.get("market_snapshot") or {},

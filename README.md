@@ -23,6 +23,11 @@ Cache TTLs live in `.env` and are expressed in seconds. Set a value to `0` to di
 - `SWING_DESK_CACHE`: swing watchlist suggestions and desk payloads.
 - `INVESTMENT_DESK_CACHE`: long-term watchlist suggestions and desk payloads.
 - `DASHBOARD_WEALTH_CARD_CACHE` / `DASHBOARD_HEALTH_CARD_CACHE`: dashboard cards.
+- `DASHBOARD_WEALTH_OFF_HOURS_NOTE_CACHE`: dashboard wealth off-hours headline notice.
+
+### Wealth off-hours controls
+
+Reference behavior for Dashboard Wealth and Wealth page off-hours handling lives in `docs/wealth_dashboard_off_hours_controls.md`.
 
 ### Customer support playbooks
 

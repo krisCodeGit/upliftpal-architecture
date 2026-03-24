@@ -53,10 +53,8 @@
       <div class="col-12">
         {% if is_market_open %}
         <p class="text-muted text-center py-4 mb-0">No 0DTE setups right now. Check back soon for new opportunities.</p>
-        {% elif is_extended_hours %}
-        <p class="text-muted text-center py-4 mb-0">Extended hours are active. 0DTE setups may be limited, but we’ll surface tickers as liquidity builds.</p>
         {% else %}
-        <p class="text-muted text-center py-4 mb-0">Market is closed (weekends/holidays), so 0DTE setups are paused. Check back when markets reopen.</p>
+        <p class="text-muted text-center py-4 mb-0">0DTE setups are paused outside regular market hours. Check back during the live session.</p>
         {% endif %}
       </div>
       {% endif %}

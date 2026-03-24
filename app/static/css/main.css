@@ -778,6 +778,9 @@ pre{
   font-weight:600;
   color:rgba(255,255,255,.92);
 }
+.card-bullet{
+  color:rgba(255,255,255,.62);
+}
 .card-update{
   font-size:.88rem;
   color:var(--muted);

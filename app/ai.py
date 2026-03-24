@@ -5763,12 +5763,19 @@ def generate_body_render(
             "recomp": "a lean, sculpted feminine physique with toned arms, a slim waist, and elegant posture",
             "bulk": "a strong, athletic feminine build with defined shoulders, toned legs, and a powerful yet graceful frame",
         }.get(goal_desc, "a healthier, more beautiful feminine physique with improved tone")
-    else:
+    elif gender_normalized == "male":
         goal_visual = {
             "cut": "a lean, chiseled masculine physique with visible abs, defined arms, and a V-taper",
             "recomp": "a muscular, athletic masculine build with broader shoulders, fuller chest, strong arms, and a commanding posture",
             "bulk": "a powerful, muscular masculine frame with a thick chest, big arms, wide shoulders, and an imposing elite-athlete build",
         }.get(goal_desc, "a healthier, more handsome masculine physique with improved muscle definition")
+    else:
+        # Gender unknown or nonbinary — stay conservative, just elevate attractiveness as-is
+        goal_visual = {
+            "cut": "a leaner, more defined physique with improved tone, a trimmer waist, and clean proportions",
+            "recomp": "a fitter, more athletic physique with better proportions, improved posture, and visible tone",
+            "bulk": "a stronger, more powerful physique with fuller muscles, broader frame, and an athletic presence",
+        }.get(goal_desc, "a healthier, fitter, and more attractive physique with improved definition")
 
     base_prompt = (
         f"Illustrate a realistic, aspirational fitness transformation after {weeks} weeks for someone targeting {goal_desc}. "
@@ -5776,8 +5783,9 @@ def generate_body_render(
         "Use flattering, warm lighting with a subtle glow. Show improved posture (straighter back, shoulders back, confident stance), "
         "healthier and more vibrant skin, and a more confident, attractive overall appearance. "
         "Enhance the subject's existing body type rather than replacing it—keep their facial structure, proportions, clothing vibe, and skin tone consistent with the supplied reference photo (if reference photo is included). "
-        "For feminine subjects: emphasise beauty—radiant glowing skin, graceful curves, a slim toned waist, pretty facial features with a confident smile, and an overall look that feels beautiful and aspirational. "
-        "For masculine subjects: emphasise handsomeness—a chiseled jawline, muscular build, strong arms and chest, confident bearing, and an overall look that feels powerful and commanding. "
+        "If the reference presents as feminine, emphasise beauty—radiant glowing skin, graceful curves, a slim toned waist, pretty facial features with a confident smile, and an overall look that feels beautiful and aspirational. "
+        "If the reference presents as masculine, emphasise handsomeness—a chiseled jawline, muscular build, strong arms and chest, confident bearing, and an overall look that feels powerful and commanding. "
+        "If you cannot determine gender from the reference, preserve the subject exactly as they present and simply elevate their attractiveness, fitness, and confidence without changing their appearance category. "
         "Do not change gender. "
         "The output should make the viewer think 'I want to become that person'—it is aspirational and motivating."
     )

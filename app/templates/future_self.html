@@ -43,7 +43,7 @@
 
       {# Hidden defaults for timeline & body type — surfaced after reveal #}
       <input type="hidden" id="fs-timeline-val" value="180">
-      <input type="hidden" id="fs-gender-val" value="male">
+      <input type="hidden" id="fs-gender-val" value="{{ current_user.preferences.gender if current_user.is_authenticated and current_user.preferences and current_user.preferences.gender else '' }}">
 
       <p class="fs-gen__momentum" style="text-align:center;font-size:13px;color:rgba(255,255,255,.5);margin:20px 0 0;font-weight:500;">Takes ~15 seconds</p>
       <button type="submit" class="fs-gen__submit" id="fs-submit-btn" disabled
@@ -213,9 +213,10 @@
           </div>
           <div class="fs-options">
             <p class="fs-options__label">Body type</p>
+            {% set user_gender = current_user.preferences.gender if current_user.is_authenticated and current_user.preferences and current_user.preferences.gender else '' %}
             <div class="fs-options__group" data-field="gender">
-              <div class="fs-option active" data-value="male">Male</div>
-              <div class="fs-option" data-value="female">Female</div>
+              <div class="fs-option{% if user_gender != 'female' %} active{% endif %}" data-value="male">Male</div>
+              <div class="fs-option{% if user_gender == 'female' %} active{% endif %}" data-value="female">Female</div>
             </div>
           </div>
           <button type="button" class="btn fs-personalize__regen" id="fs-regen-btn">Regenerate</button>
@@ -396,7 +397,7 @@
       if (!selectedFile) return;
       const goal = document.querySelector('[data-field="goal"] .fs-option.active')?.dataset.value || 'lean';
       const timeline = document.querySelector('#fs-step-reveal [data-field="timeline"] .fs-option.active')?.dataset.value || '180';
-      const gender = document.querySelector('#fs-step-reveal [data-field="gender"] .fs-option.active')?.dataset.value || 'male';
+      const gender = document.querySelector('#fs-step-reveal [data-field="gender"] .fs-option.active')?.dataset.value || '';
 
       // Update hidden fields
       document.getElementById('fs-timeline-val').value = timeline;

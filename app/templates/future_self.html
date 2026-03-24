@@ -1,4 +1,4 @@
-<!-- Future Self Generator — zero sign-up, identity-driven -->
+<!-- Future Self Generator — identity-driven, logged-in users only -->
 {% extends "base.html" %}
 {% block title %}See Your Future Self — UpliftPal{% endblock %}
 {% block meta_description %}Upload a photo, pick your goal, and meet the version of yourself that executes consistently. Powered by AI and behavioral science.{% endblock %}
@@ -9,58 +9,53 @@
 
 <div class="fs-gen" id="fs-generator">
 
-  {# ── STEP 1: Upload + Options ── #}
+  {# ── STEP 1: Upload + Goal ── #}
   <div id="fs-step-upload">
-    <h1 class="fs-gen__title">Meet Your Future Self</h1>
-    <p class="fs-gen__subtitle">Snap or pick a photo, choose your goal, and see who you become.</p>
+    <h1 class="fs-gen__title">See who you become<br>if you execute.</h1>
+    <p class="fs-gen__subtitle" style="text-align:center;margin:0 auto 18px;max-width:340px;">This shows you the version of you most people never reach.</p>
+    <p class="fs-gen__tension" style="text-align:center;margin:0 auto 28px;max-width:320px;">You already know what to do. You just don't execute consistently.</p>
 
     <form id="fs-form" enctype="multipart/form-data">
-      {# Photo — two clear actions + preview #}
+      {# Photo — two large tiles + preview #}
       <div class="fs-photo" id="fs-upload-area">
         <img class="fs-photo__preview" id="fs-preview" alt="Your photo">
         <div class="fs-photo__actions" id="fs-photo-actions">
-          <button type="button" class="fs-photo__btn fs-photo__btn--camera" id="fs-btn-camera">
+          <button type="button" class="fs-photo__btn fs-photo__btn--camera" id="fs-btn-camera" style="border-color:rgba(247,165,63,.3);background:rgba(247,165,63,.06);color:#f7a53f;">
             <span class="fs-photo__btn-icon">&#x1F4F8;</span> Take photo
           </button>
-          <button type="button" class="fs-photo__btn fs-photo__btn--library" id="fs-btn-library">
-            <span class="fs-photo__btn-icon">&#x1F5BC;</span> Choose from library
+          <button type="button" class="fs-photo__btn fs-photo__btn--library" id="fs-btn-library" style="opacity:.7;">
+            <span class="fs-photo__btn-icon">&#x1F5BC;</span> Pick an existing photo
           </button>
         </div>
-        <p class="fs-photo__privacy">Processed in memory, never stored</p>
         <input type="file" accept="image/*" capture="environment" class="fs-photo__input" id="fs-camera-input" name="photo">
         <input type="file" accept="image/*" class="fs-photo__input" id="fs-library-input">
       </div>
 
-      {# Options — stacked, compact #}
+      {# Goal only — timeline & body type come later #}
       <div class="fs-options">
         <p class="fs-options__label">Goal</p>
-        <div class="fs-options__group" data-field="goal">
+        <div class="fs-options__group fs-options__group--goals" data-field="goal" style="display:flex;flex-direction:column;gap:12px;">
           <div class="fs-option active" data-value="lean">Lean &amp; Toned</div>
           <div class="fs-option" data-value="athletic">Athletic Build</div>
           <div class="fs-option" data-value="peak">Peak Performance</div>
         </div>
       </div>
 
-      <div class="fs-options">
-        <p class="fs-options__label">Timeline</p>
-        <div class="fs-options__group" data-field="timeline">
-          <div class="fs-option" data-value="90">90 Days</div>
-          <div class="fs-option active" data-value="180">6 Months</div>
-          <div class="fs-option" data-value="365">1 Year</div>
-        </div>
-      </div>
+      {# Hidden defaults for timeline & body type — surfaced after reveal #}
+      <input type="hidden" id="fs-timeline-val" value="180">
+      <input type="hidden" id="fs-gender-val" value="male">
 
-      <div class="fs-options">
-        <p class="fs-options__label">Body type</p>
-        <div class="fs-options__group" data-field="gender">
-          <div class="fs-option active" data-value="male">Male</div>
-          <div class="fs-option" data-value="female">Female</div>
-        </div>
-      </div>
-
-      <button type="submit" class="btn fs-hero__cta fs-gen__submit" id="fs-submit-btn" disabled>
-        Generate My Future Self
+      <p class="fs-gen__momentum" style="text-align:center;font-size:13px;color:rgba(255,255,255,.5);margin:20px 0 0;font-weight:500;">Takes ~15 seconds</p>
+      <button type="submit" class="fs-gen__submit" id="fs-submit-btn" disabled
+        style="display:block;width:100%;height:64px;border-radius:999px;font-size:20px;font-weight:700;
+               border:1px solid rgba(247,165,63,.15);
+               background:rgba(247,165,63,.03);
+               color:rgba(247,165,63,.3);cursor:default;margin-top:18px;
+               box-shadow:0 0 20px -8px rgba(247,165,63,.1);text-shadow:none;transition:all .3s;">
+        Show Me Who I Become
       </button>
+      <p class="fs-gen__micro" style="text-align:center;font-size:13px;color:rgba(255,255,255,.45);margin-top:10px;">Private &bull; Photos never stored</p>
+      <p class="fs-gen__social-proof" style="text-align:center;font-size:13px;color:rgba(255,255,255,.45);margin-top:6px;">Thousands are already becoming their Future Self</p>
     </form>
   </div>
 
@@ -69,7 +64,7 @@
     <div class="fs-loading">
       <div class="fs-loading__spinner"></div>
       <h2 class="fs-loading__title">Your Future Self is taking shape...</h2>
-      <p class="fs-loading__sub">Analyzing your photo and building a projection<br>based on real transformation data.</p>
+      <p class="fs-loading__sub">Your projection is shaped by your goal, gender, and timeline in <a href="/settings" style="color:rgba(247,165,63,.6);text-decoration:underline;text-underline-offset:2px;">Settings</a>.<br>If the result doesn't look quite right, update them and regenerate.</p>
       <div class="fs-loading__quote">
         "The brain treats your future self as a stranger. Make it vivid, and behavior changes."
         <cite>— Dr. Hal Hershfield, UCLA</cite>
@@ -81,7 +76,7 @@
   <div id="fs-step-reveal" style="display:none;">
     <div class="fs-reveal">
 
-      {# Side-by-side images #}
+      {# 1. Side-by-side images #}
       <div class="fs-reveal__images">
         <div class="fs-reveal__image-card">
           <img id="fs-original-img" src="" alt="You today">
@@ -90,84 +85,158 @@
         <div class="fs-reveal__image-card">
           <img id="fs-result-img" src="" alt="Your Future Self">
           <div class="fs-reveal__image-label fs-reveal__image-label--future">Your Future Self</div>
+          <div class="fs-reveal__watermark">UpliftPal</div>
         </div>
       </div>
+      <p style="text-align:center;font-size:12px;color:rgba(255,255,255,.4);margin:8px 0 0;">Not quite right? <a href="/settings" style="color:rgba(247,165,63,.6);text-decoration:underline;text-underline-offset:2px;">Adjust in Settings</a> and regenerate</p>
 
-      <h2 class="fs-reveal__headline">This is who you become when you execute consistently.</h2>
+      {# 2. Headline #}
+      <h2 class="fs-reveal__headline">This is who you become if you execute consistently.</h2>
+
+      {# 3. Identity anchoring line — dynamic based on goal #}
+      <p class="fs-reveal__identity" id="fs-reveal-identity" style="text-align:center;font-size:15px;font-weight:600;color:rgba(247,165,63,.85);margin:0 auto 6px;letter-spacing:.02em;">Lean. Disciplined. In control.</p>
+
+      {# 4. Timeline sub #}
       <p class="fs-reveal__sub" id="fs-reveal-timeline">In <strong>6 months</strong>, with discipline and the right system.</p>
 
-      {# ── Share buttons (PRIMARY action — before sign-up) ── #}
-      <div class="fs-share-row">
-        <button class="fs-share-btn" onclick="shareFutureSelf('twitter')">&#x1F426; Twitter/X</button>
-        <button class="fs-share-btn" onclick="shareFutureSelf('copy')">&#x1F517; Copy Link</button>
-        <button class="fs-share-btn" onclick="shareFutureSelf('download')">&#x1F4BE; Save Image</button>
+      {# 5. Primary CTA — smart routing based on tier #}
+      {% set is_premium = current_user.is_authenticated and current_user.subscription and current_user.subscription.is_active() %}
+
+      {# Premium users → straight to dashboard #}
+      {% if is_premium %}
+      <div class="fs-reveal__actions" style="margin-top:18px;">
+        <a href="/dashboard" class="fs-reveal__cta" id="fs-reveal-cta-btn"
+          style="display:flex;align-items:center;justify-content:center;width:100%;height:70px;border-radius:999px;
+                 font-size:22px;font-weight:700;text-decoration:none;
+                 border:2px solid rgba(247,165,63,.55);
+                 background:linear-gradient(180deg, rgba(247,165,63,.22) 0%, rgba(247,165,63,.06) 100%);
+                 color:#fbb24c;
+                 box-shadow:0 0 44px -2px rgba(247,165,63,.35), 0 8px 28px -4px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.12), inset 0 0 20px -6px rgba(247,165,63,.18);
+                 text-shadow:0 0 24px rgba(247,165,63,.3);
+                 transition:all .25s;">
+          Go To My Dashboard
+        </a>
+        <p class="fs-reveal__signup-prompt" style="font-size:.85rem;color:rgba(255,255,255,.5);margin:6px 0 0;">Your Premium system is ready.</p>
       </div>
 
-      {# ── Gap Analysis ── #}
-      <div class="fs-gap">
-        <h3 class="fs-gap__title">The Gap Between You and This Version</h3>
+      {% else %}
+      {# Free users → choice: upgrade or continue free #}
+      <div class="fs-reveal__actions" style="margin-top:18px;">
+        <a href="/settings#upgrade" class="fs-reveal__cta" id="fs-reveal-cta-btn"
+          style="display:flex;align-items:center;justify-content:center;width:100%;height:70px;border-radius:999px;
+                 font-size:22px;font-weight:700;text-decoration:none;
+                 border:2px solid rgba(247,165,63,.55);
+                 background:linear-gradient(180deg, rgba(247,165,63,.22) 0%, rgba(247,165,63,.06) 100%);
+                 color:#fbb24c;
+                 box-shadow:0 0 44px -2px rgba(247,165,63,.35), 0 8px 28px -4px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.12), inset 0 0 20px -6px rgba(247,165,63,.18);
+                 text-shadow:0 0 24px rgba(247,165,63,.3);
+                 transition:all .25s;">
+          Unlock My Path — Go Premium
+        </a>
+        <p class="fs-reveal__signup-prompt" style="font-size:.85rem;color:rgba(255,255,255,.5);margin:6px 0 0;">Premium builds the system that gets you there.</p>
+        <a href="/dashboard" style="display:inline-block;margin-top:10px;font-size:13px;color:rgba(255,255,255,.4);text-decoration:none;">
+          or continue with your free dashboard →
+        </a>
+      </div>
+      {% endif %}
 
-        <div class="fs-gap__item">
-          <div class="fs-gap__icon">&#x1F9E0;</div>
-          <div class="fs-gap__item-content">
-            <h4>Decision Clarity</h4>
-            <p>Your Future Self doesn't react — they respond. 2-minute mind resets before every high-stakes decision build the neural pathways for calm under pressure.</p>
+      {# 6. Gap Analysis Card #}
+      <div class="fs-gap" style="margin-top:20px;">
+        <h3 class="fs-gap__lead">The difference is not potential. It's execution.</h3>
+        <p class="fs-gap__sublead">Why you're not here yet</p>
+        <div class="fs-gap__points">
+          <div class="fs-gap__point">
+            <span class="fs-gap__point-icon">&#x26A0;</span>
+            <span>Inconsistency</span>
+          </div>
+          <div class="fs-gap__point">
+            <span class="fs-gap__point-icon">&#x1F4A4;</span>
+            <span>Fatigue-driven decisions</span>
+          </div>
+          <div class="fs-gap__point">
+            <span class="fs-gap__point-icon">&#x1F504;</span>
+            <span>Lack of a daily performance loop</span>
           </div>
         </div>
-
-        <div class="fs-gap__item">
-          <div class="fs-gap__icon">&#x1F372;</div>
-          <div class="fs-gap__item-content">
-            <h4>Fuel System</h4>
-            <p>Your Future Self eats with precision, not perfection. AI meal coaching turns every plate into a performance decision — no calorie counting, just real-time feedback.</p>
+        <div class="fs-gap__scores">
+          <div class="fs-gap__score">
+            <div class="fs-gap__score-bar" style="--score:62;">
+              <div class="fs-gap__score-fill"></div>
+            </div>
+            <span class="fs-gap__score-label">Discipline <strong>62</strong></span>
           </div>
-        </div>
-
-        <div class="fs-gap__item">
-          <div class="fs-gap__icon">&#x1F4AA;</div>
-          <div class="fs-gap__item-content">
-            <h4>Consistent Execution</h4>
-            <p>15 minutes a day. Adaptive workouts that meet your schedule. Your Future Self doesn't have more time — they have a better system.</p>
+          <div class="fs-gap__score">
+            <div class="fs-gap__score-bar" style="--score:58;">
+              <div class="fs-gap__score-fill"></div>
+            </div>
+            <span class="fs-gap__score-label">Consistency <strong>58</strong></span>
           </div>
-        </div>
-
-        <div class="fs-gap__item">
-          <div class="fs-gap__icon">&#x1F4C8;</div>
-          <div class="fs-gap__item-content">
-            <h4>Financial Edge</h4>
-            <p>Your Future Self makes informed decisions, not impulsive ones. Market context, risk scaffolds, and behavioral guardrails that compound daily.</p>
+          <div class="fs-gap__score">
+            <div class="fs-gap__score-bar" style="--score:64;">
+              <div class="fs-gap__score-fill"></div>
+            </div>
+            <span class="fs-gap__score-label">Decision Quality <strong>64</strong></span>
           </div>
         </div>
       </div>
 
-      {# ── Edge Preview (decision coaching teaser) ── #}
-      <div class="fs-edge-preview">
-        <p class="fs-edge-preview__title">Your Future Self's edge — a preview</p>
-        <p class="fs-edge-preview__text">
-          Most people make their worst decisions when they're tired, stressed, or reactive.
-          Your Future Self has a system that catches that before it costs you. That system starts today.
-        </p>
+      {# 7. Secondary: Share — below gap card #}
+      <div class="fs-share" style="margin-top:20px;">
+        <p class="fs-share__label">Share This</p>
+        <div class="fs-share-row">
+          <button class="fs-share-btn" onclick="shareFutureSelf('instagram')" aria-label="Share on Instagram">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="5"/><circle cx="17.5" cy="6.5" r="1.5" fill="currentColor" stroke="none"/></svg>
+          </button>
+          <button class="fs-share-btn" onclick="shareFutureSelf('tiktok')" aria-label="Share on TikTok">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1 0-5.78c.27 0 .54.04.79.1v-3.5a6.37 6.37 0 0 0-.79-.05A6.34 6.34 0 0 0 3.15 15.2a6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.7a8.16 8.16 0 0 0 4.76 1.52v-3.4a4.85 4.85 0 0 1-1-.13z"/></svg>
+          </button>
+          <button class="fs-share-btn" onclick="shareFutureSelf('twitter')" aria-label="Share on X">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+          </button>
+          <button class="fs-share-btn" onclick="shareFutureSelf('copy')" aria-label="Copy link">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          </button>
+        </div>
       </div>
 
-      {# ── CTA: Get the Plan (conversion to sign-up) ── #}
-      <div class="fs-reveal__actions">
-        {% if current_user.is_authenticated %}
-          <a href="/dashboard" class="btn fs-hero__cta">Go to Your Dashboard</a>
-        {% else %}
-          <a href="{{ url_for('auth.register') }}" class="btn fs-hero__cta" id="fs-signup-cta">Get the System to Close the Gap</a>
-          <p class="fs-reveal__signup-prompt">Free to start. No credit card required.</p>
-          <p class="fs-hero__micro">Already have an account? <a href="{{ url_for('auth.login') }}" class="fs-link-muted">Sign in</a></p>
-        {% endif %}
-      </div>
+      {# 8. Refine projection #}
+      <details class="fs-personalize" style="margin-top:18px;">
+        <summary class="fs-personalize__toggle">Refine your projection</summary>
+        <div class="fs-personalize__body">
+          <div class="fs-options">
+            <p class="fs-options__label">Timeline</p>
+            <div class="fs-options__group" data-field="timeline">
+              <div class="fs-option" data-value="90">90 Days</div>
+              <div class="fs-option active" data-value="180">6 Months</div>
+              <div class="fs-option" data-value="365">1 Year</div>
+            </div>
+          </div>
+          <div class="fs-options">
+            <p class="fs-options__label">Body type</p>
+            <div class="fs-options__group" data-field="gender">
+              <div class="fs-option active" data-value="male">Male</div>
+              <div class="fs-option" data-value="female">Female</div>
+            </div>
+          </div>
+          <button type="button" class="btn fs-personalize__regen" id="fs-regen-btn">Regenerate</button>
+        </div>
+      </details>
+
     </div>
   </div>
 
   {# ── Error state ── #}
   <div id="fs-step-error" style="display:none;">
     <div class="fs-loading" style="padding:2rem 0;">
-      <h2 class="fs-loading__title">Something went wrong</h2>
+      <h2 class="fs-loading__title" id="fs-error-title">Something went wrong</h2>
       <p class="fs-loading__sub" id="fs-error-msg">We couldn't generate your Future Self right now. Please try again.</p>
-      <button class="btn fs-hero__cta fs-hero__cta--secondary" onclick="resetGenerator()" style="margin-top:1.5rem;">Try Again</button>
+      <p style="font-size:12px;color:rgba(255,255,255,.4);margin:12px auto 0;max-width:320px;line-height:1.5;">Tip: Best results come from a clear, well-lit photo of your face. Blurry, dark, or obscured shots may not process. Some images may also be flagged by AI content guidelines — try a different snap if this keeps happening.</p>
+      <button class="fs-reveal__cta fs-reveal__cta--secondary" onclick="resetGenerator()"
+        style="display:inline-flex;align-items:center;justify-content:center;height:52px;padding:0 32px;border-radius:999px;
+               font-size:16px;font-weight:700;text-decoration:none;cursor:pointer;margin-top:1.5rem;
+               border:1px solid rgba(255,255,255,.15);background:transparent;color:var(--text);box-shadow:none;">
+        Try Again
+      </button>
     </div>
   </div>
 
@@ -184,6 +253,29 @@
   const preview = document.getElementById('fs-preview');
   const form = document.getElementById('fs-form');
   const submitBtn = document.getElementById('fs-submit-btn');
+
+  // CTA visual state management (inline styles override Bootstrap)
+  function setCTAEnabled(enabled) {
+    if (enabled) {
+      submitBtn.style.border = '2px solid rgba(247,165,63,.65)';
+      submitBtn.style.background = 'linear-gradient(180deg, rgba(247,165,63,.25) 0%, rgba(247,165,63,.08) 100%)';
+      submitBtn.style.color = '#fbb24c';
+      submitBtn.style.boxShadow = '0 0 40px -2px rgba(247,165,63,.4), 0 8px 24px -4px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.15), inset 0 0 16px -6px rgba(247,165,63,.2)';
+      submitBtn.style.textShadow = '0 0 24px rgba(247,165,63,.35)';
+      submitBtn.style.opacity = '1';
+      submitBtn.style.cursor = 'pointer';
+    } else {
+      submitBtn.style.border = '1px solid rgba(247,165,63,.15)';
+      submitBtn.style.background = 'rgba(247,165,63,.03)';
+      submitBtn.style.color = 'rgba(247,165,63,.3)';
+      submitBtn.style.boxShadow = '0 0 20px -8px rgba(247,165,63,.1)';
+      submitBtn.style.textShadow = 'none';
+      submitBtn.style.opacity = '1';
+      submitBtn.style.cursor = 'default';
+    }
+  }
+  // Set initial disabled state
+  setCTAEnabled(false);
   let selectedFile = null;
 
   // Option pill selection
@@ -210,6 +302,7 @@
       preview.src = ev.target.result;
       uploadArea.classList.add('fs-photo--has-photo');
       submitBtn.disabled = false;
+      setCTAEnabled(true);
     };
     reader.readAsDataURL(file);
   }
@@ -217,7 +310,6 @@
   cameraInput.addEventListener('change', (e) => handleFile(e.target.files[0]));
   libraryInput.addEventListener('change', (e) => {
     handleFile(e.target.files[0]);
-    // Copy to camera input so form submission works
     try { cameraInput.files = e.target.files; } catch(_) {}
   });
 
@@ -227,10 +319,9 @@
     if (!selectedFile) return;
 
     const goal = document.querySelector('[data-field="goal"] .fs-option.active')?.dataset.value || 'lean';
-    const timeline = document.querySelector('[data-field="timeline"] .fs-option.active')?.dataset.value || '180';
-    const gender = document.querySelector('[data-field="gender"] .fs-option.active')?.dataset.value || 'male';
+    const timeline = document.getElementById('fs-timeline-val').value;
+    const gender = document.getElementById('fs-gender-val').value;
 
-    // Show loading
     showStep('loading');
 
     try {
@@ -240,10 +331,16 @@
       formData.append('timeline', timeline);
       formData.append('gender', gender);
 
+      // Timeout after 60s to avoid infinite spinner
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 60000);
+
       const resp = await fetch('/api/future-self/generate', {
         method: 'POST',
         body: formData,
+        signal: controller.signal,
       });
+      clearTimeout(timeout);
 
       if (!resp.ok) {
         const errData = await resp.json().catch(() => ({}));
@@ -252,22 +349,105 @@
 
       const data = await resp.json();
 
-      // Set images
       document.getElementById('fs-original-img').src = preview.src;
       document.getElementById('fs-result-img').src = 'data:image/png;base64,' + data.image;
 
-      // Set timeline text
       const timelineMap = {'90': '90 days', '180': '6 months', '365': '1 year'};
       document.getElementById('fs-reveal-timeline').innerHTML =
         'In <strong>' + (timelineMap[timeline] || '6 months') + '</strong>, with discipline and the right system.';
 
+      // Dynamic identity anchoring line based on goal
+      const identityMap = {
+        'lean': 'Lean. Disciplined. In control.',
+        'athletic': 'Strong. Focused. Unstoppable.',
+        'peak': 'Elite. Sharp. Peak performance.'
+      };
+      document.getElementById('fs-reveal-identity').textContent = identityMap[goal] || identityMap['lean'];
+
+      // Animate gap scores after reveal
+      setTimeout(() => {
+        document.querySelectorAll('.fs-gap__score-fill').forEach(fill => {
+          const bar = fill.parentElement;
+          const score = getComputedStyle(bar).getPropertyValue('--score');
+          fill.style.width = score + '%';
+        });
+      }, 600);
+
       showStep('reveal');
 
     } catch (err) {
-      document.getElementById('fs-error-msg').textContent = err.message || 'We couldn\'t generate your Future Self right now. Please try again.';
+      const isTimeout = err.name === 'AbortError';
+      const isNetwork = err.message === 'Failed to fetch' || err.name === 'TypeError';
+      document.getElementById('fs-error-title').textContent =
+        isTimeout ? 'This is taking too long' :
+        isNetwork ? 'Connection issue' : 'Something went wrong';
+      document.getElementById('fs-error-msg').textContent =
+        isTimeout ? 'The AI is under heavy load right now. Your photo is safe — just hit retry.' :
+        isNetwork ? 'Looks like you lost connection. Check your network and try again.' :
+        err.message || 'We couldn\'t generate your Future Self this time. Your photo is safe — give it another shot.';
       showStep('error');
     }
   });
+
+  // Regenerate with new timeline/gender from reveal screen
+  const regenBtn = document.getElementById('fs-regen-btn');
+  if (regenBtn) {
+    regenBtn.addEventListener('click', async () => {
+      if (!selectedFile) return;
+      const goal = document.querySelector('[data-field="goal"] .fs-option.active')?.dataset.value || 'lean';
+      const timeline = document.querySelector('#fs-step-reveal [data-field="timeline"] .fs-option.active')?.dataset.value || '180';
+      const gender = document.querySelector('#fs-step-reveal [data-field="gender"] .fs-option.active')?.dataset.value || 'male';
+
+      // Update hidden fields
+      document.getElementById('fs-timeline-val').value = timeline;
+      document.getElementById('fs-gender-val').value = gender;
+
+      showStep('loading');
+
+      try {
+        const formData = new FormData();
+        formData.append('photo', selectedFile);
+        formData.append('goal', goal);
+        formData.append('timeline', timeline);
+        formData.append('gender', gender);
+
+        const regenController = new AbortController();
+        const regenTimeout = setTimeout(() => regenController.abort(), 60000);
+
+        const resp = await fetch('/api/future-self/generate', {
+          method: 'POST',
+          body: formData,
+          signal: regenController.signal,
+        });
+        clearTimeout(regenTimeout);
+
+        if (!resp.ok) {
+          const errData = await resp.json().catch(() => ({}));
+          throw new Error(errData.error || 'Generation failed');
+        }
+
+        const data = await resp.json();
+        document.getElementById('fs-result-img').src = 'data:image/png;base64,' + data.image;
+
+        const timelineMap = {'90': '90 days', '180': '6 months', '365': '1 year'};
+        document.getElementById('fs-reveal-timeline').innerHTML =
+          'In <strong>' + (timelineMap[timeline] || '6 months') + '</strong>, with discipline and the right system.';
+
+        showStep('reveal');
+      } catch (err) {
+        const isTimeout = err.name === 'AbortError';
+        const isNetwork = err.message === 'Failed to fetch' || err.name === 'TypeError';
+        document.getElementById('fs-error-title').textContent =
+          isTimeout ? 'This is taking too long' :
+          isNetwork ? 'Connection issue' : 'Something went wrong';
+        document.getElementById('fs-error-msg').textContent =
+          isTimeout ? 'The AI is under heavy load right now. Your photo is safe — just hit retry.' :
+          isNetwork ? 'Looks like you lost connection. Check your network and try again.' :
+          err.message || 'Regeneration didn\'t go through. Your photo is safe — give it another shot.';
+        showStep('error');
+      }
+    });
+  }
 
   function showStep(step) {
     ['upload', 'loading', 'reveal', 'error'].forEach(s => {
@@ -283,6 +463,7 @@
     preview.src = '';
     uploadArea.classList.remove('fs-photo--has-photo');
     submitBtn.disabled = true;
+    setCTAEnabled(false);
     showStep('upload');
   };
 
@@ -292,19 +473,19 @@
 
     if (platform === 'twitter') {
       window.open('https://twitter.com/intent/tweet?text=' + text + '&url=' + url, '_blank');
-    } else if (platform === 'copy') {
-      navigator.clipboard.writeText(window.location.origin + '/future-self').then(() => {
-        const btn = event.target;
-        const orig = btn.textContent;
-        btn.textContent = '✓ Copied!';
-        setTimeout(() => btn.textContent = orig, 2000);
-      });
-    } else if (platform === 'download') {
+    } else if (platform === 'instagram' || platform === 'tiktok') {
+      // Download image for manual sharing on these platforms
       const img = document.getElementById('fs-result-img');
       const a = document.createElement('a');
       a.href = img.src;
       a.download = 'my-future-self-upliftpal.png';
       a.click();
+    } else if (platform === 'copy') {
+      navigator.clipboard.writeText(window.location.origin + '/future-self').then(() => {
+        const btn = event.target.closest('.fs-share-btn');
+        btn.classList.add('fs-share-btn--copied');
+        setTimeout(() => btn.classList.remove('fs-share-btn--copied'), 2000);
+      });
     }
   };
 })();

@@ -30,7 +30,7 @@ class Config:
     AUDIT_LOGGING_ENABLED = (os.getenv("AUDIT", "").strip().lower() in {"1", "true", "yes", "on"})
     AUDIT_MAX_EVENTS_PER_ACTION = int(os.getenv("AUDIT_MAX_EVENTS", "3"))
     APP_LOG_LEVEL = os.getenv("APP_LOG_LEVEL", "").strip().lower()
-    AI_LOGGING_ENABLED = APP_LOG_LEVEL in {"debug", "1", "true", "yes", "on"}
+    AI_LOGGING_ENABLED = APP_LOG_LEVEL in {"debug", "info", "1", "true", "yes", "on"}
     UPLIFTPAL_WEALTH_PROFILE_ENABLED = True
     ADMIN_EMAILS = [
         email.strip().lower()

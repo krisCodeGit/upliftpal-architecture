@@ -296,8 +296,10 @@ def _perplexity_chat(
     return _perplexity_extract_text(body)
 
 def _ai_logging_enabled() -> bool:
+    """True only for verbose levels (debug/info) — gates expensive _ai_log_info formatting.
+    logger.warning/error calls bypass this guard and are controlled by the handler level."""
     value = os.getenv("APP_LOG_LEVEL", "").strip().lower()
-    return value in {"debug", "1", "true", "yes", "on"}
+    return value in {"debug", "info", "1", "true", "yes", "on"}
 
 def _ai_log_info(message: str, *args) -> None:
     if _ai_logging_enabled():

@@ -152,19 +152,29 @@ def _build_video_collection_schema(videos: list[dict[str, object]]) -> list[dict
 
 def _configure_logging(app: Flask):
     flag = os.getenv("APP_LOG_LEVEL", "").strip().lower()
-    # "debug" = full verbose INFO logging (all AI interactions, poll details)
-    # "error" = lightweight, captures only warnings/errors (failures, timeouts)
-    # anything else (empty, "none", etc.) = logging disabled
-    enabled = flag in {"debug", "1", "true", "yes", "on"}
-    warn_only = flag in {"error", "warn"}
-    if not enabled and not warn_only:
-        # Ensure any previous run does not keep file handlers open.
+    # Standard Python log levels: debug, info, warning, error, critical
+    # "debug"   = most verbose (DEBUG+)  — poll details, variable values
+    # "info"    = verbose (INFO+)        — all AI interactions, provider routing
+    # "warning" = lightweight (WARNING+) — timeouts, fallbacks, retries
+    # "error"   = minimal (ERROR+)       — only hard failures
+    # "none"/empty = logging disabled
+    level_map = {
+        "debug": "DEBUG",
+        "info": "INFO",
+        "warning": "WARNING",
+        "error": "ERROR",
+        "critical": "CRITICAL",
+        # Legacy aliases
+        "true": "INFO", "1": "INFO", "yes": "INFO", "on": "INFO",
+        "warn": "WARNING",
+    }
+    log_level = level_map.get(flag)
+    if not log_level:
+        # Disabled — ensure any previous run does not keep file handlers open.
         logging.getLogger("upliftpal").handlers.clear()
         logging.getLogger("upliftpal.ai").handlers.clear()
         logging.getLogger("upliftpal.health").handlers.clear()
         return
-
-    log_level = "WARNING" if warn_only else "INFO"
 
     project_root = Path(app.root_path).parent
     logs_dir = project_root / "logs"

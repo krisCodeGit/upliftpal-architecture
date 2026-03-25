@@ -11,8 +11,9 @@ wealth_api_bp = Blueprint("wealth_api", __name__)
 
 
 def _ai_logging_enabled() -> bool:
+    """True only for verbose levels (debug/info) — gates expensive log formatting."""
     value = os.getenv("APP_LOG_LEVEL", "").strip().lower()
-    return value in {"debug", "1", "true", "yes", "on"}
+    return value in {"debug", "info", "1", "true", "yes", "on"}
 
 
 def _normalize_watchlist(raw: str) -> list[str]:

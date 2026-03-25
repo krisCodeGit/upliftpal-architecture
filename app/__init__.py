@@ -152,18 +152,23 @@ def _build_video_collection_schema(videos: list[dict[str, object]]) -> list[dict
 
 def _configure_logging(app: Flask):
     flag = os.getenv("AI_LOGGING_ENABLED", "").lower()
+    # "true"/"1"/"yes"/"on" = full verbose INFO logging
+    # "warn" = lightweight, captures only warnings/errors (failures, timeouts)
     enabled = flag in {"1", "true", "yes", "on"}
-    if not enabled:
+    warn_only = flag == "warn"
+    if not enabled and not warn_only:
         # Ensure any previous run does not keep file handlers open.
         logging.getLogger("upliftpal").handlers.clear()
         logging.getLogger("upliftpal.ai").handlers.clear()
         logging.getLogger("upliftpal.health").handlers.clear()
         return
 
+    log_level = "WARNING" if warn_only else "INFO"
+
     project_root = Path(app.root_path).parent
     logs_dir = project_root / "logs"
     logs_dir.mkdir(exist_ok=True)
-    
+
     log_file = logs_dir / "app.log"
     logging.config.dictConfig(
         {
@@ -180,19 +185,19 @@ def _configure_logging(app: Flask):
                     "mode": "a",
                     "encoding": "utf-8",
                     "formatter": "default",
-                    "level": "INFO",
+                    "level": log_level,
                     "maxBytes": 5 * 1024 * 1024,
                     "backupCount": 3,
                 }
             },
             "loggers": {
-                "upliftpal": {"handlers": ["file"], "level": "INFO", "propagate": False},
-                "upliftpal.ai": {"handlers": ["file"], "level": "INFO", "propagate": False},
-                "upliftpal.health": {"handlers": ["file"], "level": "INFO", "propagate": False},
+                "upliftpal": {"handlers": ["file"], "level": log_level, "propagate": False},
+                "upliftpal.ai": {"handlers": ["file"], "level": log_level, "propagate": False},
+                "upliftpal.health": {"handlers": ["file"], "level": log_level, "propagate": False},
             },
         }
     )
-    logging.getLogger("upliftpal").info("AI logging enabled. Writing to %s", log_file)
+    logging.getLogger("upliftpal").info("AI logging enabled (level=%s). Writing to %s", log_level, log_file)
 
 def _configure_sqlite_performance(app: Flask):
     uri = app.config.get("SQLALCHEMY_DATABASE_URI", "") or ""

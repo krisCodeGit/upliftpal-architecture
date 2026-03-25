@@ -182,9 +182,9 @@
         </div>
       </div>
 
-      {# 7. Secondary: Share — below gap card #}
+      {# 7. Share & Save — post your bar, hold yourself accountable #}
       <div class="fs-share" style="margin-top:20px;">
-        <p class="fs-share__label">Share This</p>
+        <p class="fs-share__label">Post your bar. Let them watch you build it.</p>
         <div class="fs-share-row">
           <button class="fs-share-btn" onclick="shareFutureSelf('instagram')" aria-label="Share on Instagram">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="5"/><circle cx="17.5" cy="6.5" r="1.5" fill="currentColor" stroke="none"/></svg>
@@ -194,6 +194,9 @@
           </button>
           <button class="fs-share-btn" onclick="shareFutureSelf('twitter')" aria-label="Share on X">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+          </button>
+          <button class="fs-share-btn" onclick="shareFutureSelf('save')" aria-label="Save image">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           </button>
           <button class="fs-share-btn" onclick="shareFutureSelf('copy')" aria-label="Copy link">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
@@ -496,19 +499,23 @@
 
   window.shareFutureSelf = function(platform) {
     var pageUrl = window.location.origin + '/future-self';
-    var shareText = 'Building this version of me. No excuses.\n\nSee your Future Self →';
+    var shareText = 'This is the version of me I\'m building toward. No excuses.\n\nSee your Future Self → ' + pageUrl;
 
-    if (platform === 'twitter') {
-      window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent(shareText) + '&url=' + encodeURIComponent(pageUrl), '_blank');
-    } else if (platform === 'instagram' || platform === 'tiktok') {
-      var img = document.getElementById('fs-result-img');
-      var blob = dataURItoBlob(img.src);
-      var file = new File([blob], 'my-future-self-upliftpal.png', { type: blob.type });
-      // Use native share sheet on mobile if available (opens TikTok/Instagram directly)
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    // Build image blob + file for native sharing
+    var img = document.getElementById('fs-result-img');
+    var blob = dataURItoBlob(img.src);
+    var file = new File([blob], 'my-future-self-upliftpal.png', { type: blob.type });
+    var canNativeShare = navigator.canShare && navigator.canShare({ files: [file] });
+
+    if (platform === 'twitter' || platform === 'instagram' || platform === 'tiktok') {
+      if (canNativeShare) {
+        // Mobile: native share sheet — user picks X, Instagram, TikTok, etc.
         navigator.share({ text: shareText, files: [file] }).catch(function(){});
+      } else if (platform === 'twitter') {
+        // Desktop fallback for X: tweet with link
+        window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent(shareText), '_blank');
       } else {
-        // Fallback: download via Blob URL (memory-safe vs raw data URI)
+        // Desktop fallback for Instagram/TikTok: download image
         var blobUrl = URL.createObjectURL(blob);
         var a = document.createElement('a');
         a.href = blobUrl;
@@ -516,6 +523,14 @@
         a.click();
         setTimeout(function() { URL.revokeObjectURL(blobUrl); }, 1000);
       }
+    } else if (platform === 'save') {
+      // Save image locally via Blob URL
+      var blobUrl = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = 'my-future-self-upliftpal.png';
+      a.click();
+      setTimeout(function() { URL.revokeObjectURL(blobUrl); }, 1000);
     } else if (platform === 'copy') {
       navigator.clipboard.writeText(pageUrl).then(function() {
         var btn = event.target.closest('.fs-share-btn');

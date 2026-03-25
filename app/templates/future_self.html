@@ -285,15 +285,20 @@
       <h2 class="fs-loading__title" id="fs-error-title">Something went wrong</h2>
       <p class="fs-loading__sub" id="fs-error-msg">We couldn't generate your Future Self right now. Please try again.</p>
       <p style="font-size:12px;color:rgba(255,255,255,.4);margin:12px auto 0;max-width:320px;line-height:1.5;">Tip: Best results come from a clear, well-lit photo of your face. Blurry, dark, or obscured shots may not process. Some images may also be flagged by AI content guidelines — try a different snap if this keeps happening.</p>
-      <button class="fs-reveal__cta fs-reveal__cta--secondary" onclick="resetGenerator()"
-        style="display:inline-flex;align-items:center;justify-content:center;height:52px;padding:0 32px;border-radius:999px;
-               font-size:16px;font-weight:700;text-decoration:none;cursor:pointer;margin-top:1.5rem;
-               border:1px solid rgba(255,255,255,.15);background:transparent;color:var(--text);box-shadow:none;">
-        Try Again
-      </button>
-      <a href="/dashboard" style="display:inline-block;margin-top:14px;font-size:14px;color:rgba(255,255,255,.5);text-decoration:underline;text-underline-offset:3px;">
-        Skip for now — go to my dashboard
-      </a>
+      <div style="display:flex;gap:12px;justify-content:center;margin-top:1.5rem;flex-wrap:wrap;">
+        <button class="fs-reveal__cta fs-reveal__cta--secondary" onclick="resetGenerator()"
+          style="display:inline-flex;align-items:center;justify-content:center;height:52px;padding:0 32px;border-radius:999px;
+                 font-size:16px;font-weight:700;text-decoration:none;cursor:pointer;
+                 border:1px solid rgba(255,255,255,.15);background:transparent;color:var(--text);box-shadow:none;">
+          Try Again
+        </button>
+        <a href="/dashboard"
+          style="display:inline-flex;align-items:center;justify-content:center;height:52px;padding:0 32px;border-radius:999px;
+                 font-size:16px;font-weight:700;text-decoration:none;cursor:pointer;
+                 border:1px solid rgba(94,234,212,.25);background:transparent;color:#5eead4;box-shadow:none;">
+          Skip for now
+        </a>
+      </div>
     </div>
   </div>
 
@@ -453,9 +458,9 @@
         isTimeout ? 'This is taking too long' :
         isNetwork ? 'Connection issue' : 'Something went wrong';
       document.getElementById('fs-error-msg').textContent =
-        isTimeout ? 'The AI is under heavy load right now. Your photo is safe — just hit retry.' :
+        isTimeout ? 'The AI is under heavy load right now. Please try again.' :
         isNetwork ? 'Looks like you lost connection. Check your network and try again.' :
-        err.message || 'We couldn\'t generate your Future Self this time. Your photo is safe — give it another shot.';
+        err.message || 'We couldn\'t generate your Future Self this time. Please try again.';
       showStep('error');
     }
   });
@@ -512,9 +517,9 @@
           isTimeout ? 'This is taking too long' :
           isNetwork ? 'Connection issue' : 'Something went wrong';
         document.getElementById('fs-error-msg').textContent =
-          isTimeout ? 'The AI is under heavy load right now. Your photo is safe — just hit retry.' :
+          isTimeout ? 'The AI is under heavy load right now. Please try again.' :
           isNetwork ? 'Looks like you lost connection. Check your network and try again.' :
-          err.message || 'Regeneration didn\'t go through. Your photo is safe — give it another shot.';
+          err.message || 'Regeneration didn\'t go through. Please try again.';
         showStep('error');
       }
     });

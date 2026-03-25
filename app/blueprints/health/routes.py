@@ -400,6 +400,20 @@ def meal():
         goal=meal_goal,
         goal_label=MEAL_GOAL_LABELS.get(meal_goal, "Recomp"),
     )
+    if (
+        photo_bytes
+        and isinstance(result, dict)
+        and (result.get("meal_detected") or "").strip().lower() == "no"
+        and (description or "").strip()
+    ):
+        result = analyze_meal(
+            description,
+            None,
+            None,
+            member_name=member_name,
+            goal=meal_goal,
+            goal_label=MEAL_GOAL_LABELS.get(meal_goal, "Recomp"),
+        )
     analysis = result.get("analysis") if isinstance(result, dict) else result
     response = {
         "analysis": mask_provider_names_for_ui(analysis or ""),

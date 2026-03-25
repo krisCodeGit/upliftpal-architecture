@@ -5854,8 +5854,17 @@ def generate_body_render(
             "bulk": "a stronger, more powerful physique with fuller muscles, broader frame, and an athletic presence",
         }.get(goal_desc, "a healthier, fitter, and more attractive physique with improved definition")
 
+    # Scale transformation intensity to timeline — short timelines get subtle changes
+    if weeks <= 6:
+        intensity = "subtle but noticeable — slightly improved tone, better skin, improved posture. Do NOT show dramatic muscle gain or major body recomposition; keep changes realistic for the short timeframe"
+    elif weeks <= 16:
+        intensity = "moderate and believable — visible improvement in fitness, definition, and confidence, but still clearly the same person at a similar body composition"
+    else:
+        intensity = "significant and aspirational — a clear transformation showing meaningful changes in physique, definition, and overall presence"
+
     base_prompt = (
         f"Create a realistic, aspirational image of a person after a {weeks}-week fitness transformation. "
+        f"Transformation intensity: {intensity}. "
         "THE #1 PRIORITY: The result must be a noticeably MORE ATTRACTIVE version of the person in the reference photo. "
         "This is non-negotiable regardless of the fitness goal — every output must make the person look better-looking, healthier, and more confident than they do today. "
         f"Fitness direction: {goal_visual}. But attractiveness always comes first — the goal only flavors the body shape. "

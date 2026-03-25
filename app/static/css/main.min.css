@@ -2254,6 +2254,34 @@ body[data-path^="/health/"] .health-shell{
 .meal-upload-preview .ai-image img{
   max-width:170px;
 }
+.meal-upload-thumb{
+  position:relative;
+  display:inline-block;
+}
+.meal-upload-clear{
+  position:absolute;
+  top:.35rem;
+  right:.35rem;
+  width:2.35rem;
+  height:2.35rem;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  border:1px solid rgba(255,255,255,.18);
+  border-radius:999px;
+  background:rgba(8,8,10,.82);
+  color:#fff;
+  font-size:1.25rem;
+  line-height:1;
+  box-shadow:0 8px 18px rgba(0,0,0,.28);
+  backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);
+}
+.meal-upload-clear:hover,
+.meal-upload-clear:focus{
+  background:rgba(18,18,22,.95);
+  color:#fff;
+}
 .meal-table{
   width:100%;
   border-collapse:collapse;

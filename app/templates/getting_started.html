@@ -1,16 +1,29 @@
 {% extends "base.html" %}
 {% block title %}Getting Started | UpliftPal{% endblock %}
-{% block meta_description %}Learn how to get the most out of UpliftPal — set up your Wealth and Health profiles, use Pal for daily guidance, and customize your experience.{% endblock %}
+{% block meta_description %}Learn how to get the most out of UpliftPal — the first AI performance layer connecting health, mindset, and financial decisions.{% endblock %}
 {% block robots_meta %}<meta name="robots" content="noindex, nofollow">{% endblock %}
 {% block content %}
 <section class="mx-auto" style="max-width: 680px;">
   <h1 class="h3 mb-2">Getting started</h1>
-  <p class="text-muted mb-4">Complete your first daily snapshot in 4 steps.</p>
+  <p class="text-muted mb-4">UpliftPal is the first AI performance layer connecting your health, mindset, and financial decisions. Here's how to get the most out of it.</p>
 
   <div class="card mb-3" style="border-left: 3px solid #f6a321;">
     <div class="card-body">
       <div class="d-flex align-items-start gap-3">
         <span style="font-size: 1.4rem; line-height: 1; min-width: 28px; text-align: center; color: #f6a321;">1</span>
+        <div>
+          <h2 class="h6 mb-1">See your Future Self</h2>
+          <p class="text-muted microcopy mb-2">Upload a photo and see who you become when your health, mindset, and financial decisions align. It takes about 15 seconds and your photo is never stored. Find it on your Dashboard under "Show my Future Self."</p>
+          <a href="/future-self" class="btn btn-outline-primary btn-glass text-amber btn-sm">Show My Future Self →</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card mb-3" style="border-left: 3px solid #f6a321;">
+    <div class="card-body">
+      <div class="d-flex align-items-start gap-3">
+        <span style="font-size: 1.4rem; line-height: 1; min-width: 28px; text-align: center; color: #f6a321;">2</span>
         <div>
           <h2 class="h6 mb-1">Scan your Market Pulse</h2>
           <p class="text-muted microcopy mb-2">The top of your Dashboard shows today's market snapshot with top longs and shorts. Tap "open Wealth" to dive deeper.</p>
@@ -23,7 +36,7 @@
   <div class="card mb-3" style="border-left: 3px solid #4caf50;">
     <div class="card-body">
       <div class="d-flex align-items-start gap-3">
-        <span style="font-size: 1.4rem; line-height: 1; min-width: 28px; text-align: center; color: #4caf50;">2</span>
+        <span style="font-size: 1.4rem; line-height: 1; min-width: 28px; text-align: center; color: #4caf50;">3</span>
         <div>
           <h2 class="h6 mb-1">Try a quick action</h2>
           <p class="text-muted microcopy mb-2">Below Market Pulse, you'll see Mind Reset, Workout, Nutrition, and Snap a Meal. Tap any to jump straight to that section in Health. Try a 2-min Mind Reset for a quick boost.</p>
@@ -36,7 +49,7 @@
   <div class="card mb-3" style="border-left: 3px solid #8dc5ff;">
     <div class="card-body">
       <div class="d-flex align-items-start gap-3">
-        <span style="font-size: 1.4rem; line-height: 1; min-width: 28px; text-align: center; color: #8dc5ff;">3</span>
+        <span style="font-size: 1.4rem; line-height: 1; min-width: 28px; text-align: center; color: #8dc5ff;">4</span>
         <div>
           <h2 class="h6 mb-1">Ask Pal anything</h2>
           <p class="text-muted microcopy mb-2">At the bottom of Dashboard, type or tap the mic to talk to Pal — beginner or advanced.</p>
@@ -49,7 +62,7 @@
   <div class="card mb-3" style="border-left: 3px solid rgba(255,255,255,0.2);">
     <div class="card-body">
       <div class="d-flex align-items-start gap-3">
-        <span style="font-size: 1.4rem; line-height: 1; min-width: 28px; text-align: center; color: rgba(255,255,255,0.5);">4</span>
+        <span style="font-size: 1.4rem; line-height: 1; min-width: 28px; text-align: center; color: rgba(255,255,255,0.5);">5</span>
         <div>
           <h2 class="h6 mb-1">Customize your experience</h2>
           <p class="text-muted microcopy mb-2">In <a href="{{ url_for('settings.settings_home') }}" class="link-accent">Settings</a>, choose your Wealth profile (Foundation Builder or Market Operator), update Health goals, and set preferences.</p>
@@ -70,7 +83,7 @@
   <div class="card mb-3" style="border-left: 3px solid #f6a321;">
     <div class="card-body">
       <div class="d-flex align-items-start gap-3">
-        <span style="font-size: 1.4rem; line-height: 1; min-width: 28px; text-align: center; color: #f6a321;">5</span>
+        <span style="font-size: 1.4rem; line-height: 1; min-width: 28px; text-align: center; color: #f6a321;">6</span>
         <div class="w-100">
           <h2 class="h6 mb-1" id="wealth-how-to-title">How to use Wealth</h2>
           <p class="text-muted microcopy mb-3">Tap below to expand the desk you want help with.</p>
@@ -113,7 +126,7 @@
   </div>
 
   <div class="mt-4 text-center" style="border-top: 1px solid rgba(0,0,0,0.08); padding-top: 1.5rem;">
-    <p class="text-muted microcopy mb-2">Come back daily — small inputs compound into big results.</p>
+    <p class="text-muted microcopy mb-2">Come back daily — when health, mindset, and financial decisions align, small inputs compound into big results.</p>
     <a class="btn btn-outline-secondary btn-glass text-white btn-sm" href="/dashboard#pal-chat">Ask Pal anything</a>
   </div>
 </section>

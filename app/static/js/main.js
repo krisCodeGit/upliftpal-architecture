@@ -1911,6 +1911,7 @@ const hydrateVision = () => {
   const fileInput = form.querySelector("#referencePhoto");
   const weeksSelect = visionSection ? visionSection.querySelector("[data-role='vision-weeks']") : null;
   const genderSelect = visionSection ? visionSection.querySelector("[data-role='vision-gender']") : null;
+  const goalSelect = visionSection ? visionSection.querySelector("[data-role='vision-goal']") : null;
   const status = visionSection ? visionSection.querySelector("[data-role='vision-status']") : null;
   const defaultVisionMessage = "See your 4–24 week transformation in seconds.";
   const previewWrapper = document.querySelector("[data-role='vision-upload-preview']");
@@ -1977,6 +1978,9 @@ const hydrateVision = () => {
     renderAnalyzing();
     setGenerated(null);
     const fd = new FormData(form);
+    if (goalSelect) {
+      fd.set("goal", goalSelect.value || "recomp");
+    }
     if (weeksSelect) {
       fd.set("weeks", weeksSelect.value || "12");
     }
@@ -2037,7 +2041,7 @@ const hydrateVision = () => {
       submitVision();
     });
   }
-  const reactiveSelects = [weeksSelect, genderSelect].filter(Boolean);
+  const reactiveSelects = [weeksSelect, genderSelect, goalSelect].filter(Boolean);
   reactiveSelects.forEach((select) => {
     select.addEventListener("change", () => {
       const file = fileInput && fileInput.files && fileInput.files[0];

@@ -11,7 +11,7 @@ wealth_api_bp = Blueprint("wealth_api", __name__)
 
 
 def _ai_logging_enabled() -> bool:
-    value = os.getenv("AI_LOGGING_ENABLED", "").strip().lower()
+    value = os.getenv("APP_LOG_LEVEL", "").strip().lower()
     return value in {"1", "true", "yes", "on"}
 
 

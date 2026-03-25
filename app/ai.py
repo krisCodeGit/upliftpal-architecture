@@ -296,7 +296,7 @@ def _perplexity_chat(
     return _perplexity_extract_text(body)
 
 def _ai_logging_enabled() -> bool:
-    value = os.getenv("AI_LOGGING_ENABLED", "").strip().lower()
+    value = os.getenv("APP_LOG_LEVEL", "").strip().lower()
     return value in {"1", "true", "yes", "on"}
 
 def _ai_log_info(message: str, *args) -> None:

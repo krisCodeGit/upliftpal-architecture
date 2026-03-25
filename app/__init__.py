@@ -151,7 +151,7 @@ def _build_video_collection_schema(videos: list[dict[str, object]]) -> list[dict
     ]
 
 def _configure_logging(app: Flask):
-    flag = os.getenv("AI_LOGGING_ENABLED", "").lower()
+    flag = os.getenv("APP_LOG_LEVEL", "").lower()
     # "true"/"1"/"yes"/"on" = full verbose INFO logging
     # "warn" = lightweight, captures only warnings/errors (failures, timeouts)
     enabled = flag in {"1", "true", "yes", "on"}

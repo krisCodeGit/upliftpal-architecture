@@ -1037,6 +1037,7 @@ def create_app(test_config=None):
         goal = goal_map.get(request.form.get("goal", "athletic"), "recomp")
         timeline = request.form.get("timeline", "180")
         gender = request.form.get("gender", "")
+        only_provider = request.form.get("provider", "").strip().lower() or None
 
         try:
             weeks = max(4, min(52, int(timeline) // 7))
@@ -1050,6 +1051,7 @@ def create_app(test_config=None):
             photo_bytes=photo.read(),
             photo_mime=photo.content_type or "image/jpeg",
             gender=gender,
+            only_provider=only_provider,
         )
 
         if result["raw_error"]:

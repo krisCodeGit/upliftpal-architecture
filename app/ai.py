@@ -157,6 +157,7 @@ def render_body_safe(
     photo_bytes: bytes,
     photo_mime: str,
     gender: str | None = None,
+    only_provider: str | None = None,
 ) -> dict:
     """Shared wrapper around generate_body_render with consistent error handling.
 
@@ -174,6 +175,7 @@ def render_body_safe(
             reference_photo=photo_bytes,
             reference_mime=photo_mime,
             gender=gender,
+            only_provider=only_provider,
         )
     except Exception as exc:
         logger.error("generate_body_render exception: %s", exc)
@@ -5823,6 +5825,7 @@ def generate_body_render(
     reference_photo: bytes | None = None,
     reference_mime: str | None = None,
     gender: str | None = None,
+    only_provider: str | None = None,
 ) -> Tuple[Optional[str], Optional[str]]:
     goal_desc = goal or "recomp"
     context_bits: List[str] = []
@@ -5893,6 +5896,13 @@ def generate_body_render(
         configured = _image_edit_provider() or "auto"
         _ai_log_info("No image edit providers configured (IMAGE_EDIT_PROVIDER=%s); returning text preview", configured)
         return None, None
+    # If only_provider is set, filter to just that provider (used by client-side fallback)
+    if only_provider:
+        providers = [p for p in providers if p == only_provider]
+        _ai_log_info("provider filter active only_provider=%s providers=%s", only_provider, providers)
+        if not providers:
+            return None, f"Provider {only_provider} not configured"
+    render_start = time.time()
     keyai_reason: Optional[str] = None
     openai_reason: Optional[str] = None
     openai_notice: Optional[str] = None
@@ -5915,13 +5925,16 @@ def generate_body_render(
                 _ai_log_info("KeyAI body render success goal=%s level=%s weeks=%s", goal, level, weeks)
                 return render, None
             keyai_reason = keyai_error or "KeyAI render unavailable"
+            keyai_elapsed = round(time.time() - render_start, 1)
             logger.warning(
-                "KeyAI body render unavailable goal=%s level=%s weeks=%s reason=%s",
+                "KeyAI body render unavailable goal=%s level=%s weeks=%s reason=%s elapsed=%.1fs",
                 goal,
                 level,
                 weeks,
                 keyai_reason,
+                keyai_elapsed,
             )
+            _ai_log_info("KeyAI failed after %.1fs, falling through to next provider", keyai_elapsed)
             continue
         if provider == "openai":
             _ai_log_info(

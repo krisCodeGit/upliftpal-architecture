@@ -119,6 +119,12 @@
         </div>
       </div>
 
+      {# Skip option — shown during fallback phase #}
+      <div id="fs-loading-skip" style="display:none;text-align:center;margin-top:18px;">
+        <p style="font-size:.8rem;color:rgba(255,255,255,.45);margin:0 0 8px;">We value your time — feel free to skip if you'd rather try again in a few minutes.</p>
+        <a href="/dashboard" style="font-size:.85rem;color:#5eead4;text-decoration:none;">Skip for now</a>
+      </div>
+
     </div>
   </div>
 
@@ -396,30 +402,45 @@
     showStep('loading');
 
     try {
-      const formData = new FormData();
-      formData.append('photo', selectedFile);
-      formData.append('goal', goal);
-      formData.append('timeline', timeline);
-      formData.append('gender', gender);
+      // Helper: send generate request with optional provider filter
+      async function doGenerate(provider) {
+        const fd = new FormData();
+        fd.append('photo', selectedFile);
+        fd.append('goal', goal);
+        fd.append('timeline', timeline);
+        fd.append('gender', gender);
+        if (provider) fd.append('provider', provider);
 
-      // Timeout after 60s to avoid infinite spinner
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 60000);
-
-      const resp = await fetch('/api/future-self/generate', {
-        method: 'POST',
-        body: formData,
-        signal: controller.signal,
-      });
-      clearTimeout(timeout);
-
-      if (!resp.ok) {
-        const errData = await resp.json().catch(() => ({}));
-        throw new Error(errData.error || 'Generation failed');
+        const ctrl = new AbortController();
+        // 90s per request — fits within Cloudflare's 100s proxy timeout
+        const timer = setTimeout(() => ctrl.abort(), 90000);
+        const resp = await fetch('/api/future-self/generate', {
+          method: 'POST', body: fd, signal: ctrl.signal,
+        });
+        clearTimeout(timer);
+        if (!resp.ok) {
+          const errData = await resp.json().catch(() => ({}));
+          throw new Error(errData.error || 'Generation failed');
+        }
+        return resp.json();
       }
 
-      const data = await resp.json();
+      // Request 1: try KeyAI (primary provider)
+      let data = null;
+      try {
+        data = await doGenerate('keyai');
+        if (!data.image) throw new Error('No image returned');
+      } catch (keyaiErr) {
+        // KeyAI failed — show transparent message + Skip, try OpenAI
+        var statusEl = document.getElementById('fs-loading-status');
+        if (statusEl) statusEl.textContent = 'High demand right now \u2014 Pal is switching to an alternate model.';
+        document.getElementById('fs-loading-skip').style.display = '';
 
+        data = await doGenerate('openai');
+        if (!data.image) throw new Error('No image returned');
+      }
+
+      document.getElementById('fs-loading-skip').style.display = 'none';
       document.getElementById('fs-original-img').src = preview.src;
       document.getElementById('fs-result-img').src = 'data:image/png;base64,' + data.image;
 
@@ -454,6 +475,7 @@
     } catch (err) {
       const isTimeout = err.name === 'AbortError';
       const isNetwork = err.message === 'Failed to fetch' || err.name === 'TypeError';
+      document.getElementById('fs-loading-skip').style.display = 'none';
       document.getElementById('fs-error-title').textContent =
         isTimeout ? 'This is taking too long' :
         isNetwork ? 'Connection issue' : 'Something went wrong';
@@ -481,28 +503,40 @@
       showStep('loading');
 
       try {
-        const formData = new FormData();
-        formData.append('photo', selectedFile);
-        formData.append('goal', goal);
-        formData.append('timeline', timeline);
-        formData.append('gender', gender);
-
-        const regenController = new AbortController();
-        const regenTimeout = setTimeout(() => regenController.abort(), 60000);
-
-        const resp = await fetch('/api/future-self/generate', {
-          method: 'POST',
-          body: formData,
-          signal: regenController.signal,
-        });
-        clearTimeout(regenTimeout);
-
-        if (!resp.ok) {
-          const errData = await resp.json().catch(() => ({}));
-          throw new Error(errData.error || 'Generation failed');
+        // Reuse the same two-request fallback pattern
+        async function doRegen(provider) {
+          const fd = new FormData();
+          fd.append('photo', selectedFile);
+          fd.append('goal', goal);
+          fd.append('timeline', timeline);
+          fd.append('gender', gender);
+          if (provider) fd.append('provider', provider);
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 90000);
+          const resp = await fetch('/api/future-self/generate', {
+            method: 'POST', body: fd, signal: ctrl.signal,
+          });
+          clearTimeout(timer);
+          if (!resp.ok) {
+            const errData = await resp.json().catch(() => ({}));
+            throw new Error(errData.error || 'Generation failed');
+          }
+          return resp.json();
         }
 
-        const data = await resp.json();
+        let data = null;
+        try {
+          data = await doRegen('keyai');
+          if (!data.image) throw new Error('No image returned');
+        } catch (keyaiErr) {
+          var statusEl = document.getElementById('fs-loading-status');
+          if (statusEl) statusEl.textContent = 'High demand right now \u2014 Pal is switching to an alternate model.';
+          document.getElementById('fs-loading-skip').style.display = '';
+          data = await doRegen('openai');
+          if (!data.image) throw new Error('No image returned');
+        }
+
+        document.getElementById('fs-loading-skip').style.display = 'none';
         document.getElementById('fs-result-img').src = 'data:image/png;base64,' + data.image;
 
         const timelineMap = {'90': '90 days', '180': '6 months', '365': '1 year'};
@@ -513,6 +547,7 @@
       } catch (err) {
         const isTimeout = err.name === 'AbortError';
         const isNetwork = err.message === 'Failed to fetch' || err.name === 'TypeError';
+        document.getElementById('fs-loading-skip').style.display = 'none';
         document.getElementById('fs-error-title').textContent =
           isTimeout ? 'This is taking too long' :
           isNetwork ? 'Connection issue' : 'Something went wrong';

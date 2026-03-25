@@ -1,4 +1,4 @@
-<!-- Personal hub highlighting wealth/health briefs and chat -->
+<!-- Personal hub — the AI performance layer for health, mindset & financial decisions -->
 {% extends "base.html" %}
 {% block content %}
 {% if show_first_session_banner %}
@@ -6,7 +6,7 @@
   <div class="d-flex align-items-start">
     <div class="flex-grow-1 pe-3">
       <p class="microcopy text-muted mb-0">
-        A quick look at what matters today — mind and money. New here? A quick first look can help you get oriented.
+        Your daily performance layer — health, mindset, and financial decisions in one place. New here? A quick first look can help you get oriented.
       </p>
     </div>
     <div class="d-flex align-items-center gap-2">
@@ -24,9 +24,9 @@
       <div class="flex-grow-1">
         <h6 class="mb-1">Welcome, {{ current_user.first_name or current_user.username }}!</h6>
         <p class="microcopy text-muted mb-2">
-          A quick look at what matters today — mind and money. For a quick 60 sec tour, see
-          <a href="{{ url_for('getting_started') }}" class="link-accent">Getting Started</a> (top right menu), or
-          <a href="#pal-chat" class="link-accent">Ask Pal</a> (bottom of this Dashboard).
+          Your AI performance layer for health, mindset, and financial decisions — all in one place. Start with
+          <a href="/future-self" class="link-accent">See Your Future Self</a>, or check out
+          <a href="{{ url_for('getting_started') }}" class="link-accent">Getting Started</a> (top right menu) for a full walkthrough.
         </p>
       </div>
       <button type="button" class="btn-close" data-role="welcome-close" aria-label="Close welcome message" style="filter: invert(1) grayscale(100%) brightness(200%);"></button>
@@ -40,9 +40,9 @@
       <div>
         <h6 class="mb-1">Your daily snapshot</h6>
         <p class="microcopy text-muted mb-0">
-          A quick look at what matters today — mind and money.
-          <a href="{{ url_for('getting_started') }}" class="link-accent">Getting started</a> (top-right nav) or
-          <a href="#pal-chat" class="link-accent">Ask Pal</a> (bottom of Dashboard).
+          Health, mindset, and financial decisions — aligned in one place.
+          Haven't tried <a href="/future-self" class="link-accent">See Your Future Self</a> yet? It takes 15 seconds.
+          Or check <a href="{{ url_for('getting_started') }}" class="link-accent">Getting Started</a> for a full walkthrough.
         </p>
       </div>
       <button type="button" class="btn-close" data-role="daily-snapshot-close" aria-label="Close daily snapshot" style="filter: invert(1) grayscale(100%) brightness(200%);"></button>
@@ -55,7 +55,7 @@
 <div class="first-look-overlay" data-role="first-look-overlay">
   <div class="first-look-modal" role="dialog" aria-modal="true">
     <h6 class="mb-1 text-dark">Welcome to UpliftPal</h6>
-    <p class="text-muted mb-3">Quick tour: Pal (bottom of this Dashboard) answers questions. Getting Started (top right menu) has guides.</p>
+    <p class="text-muted mb-3">The first AI performance layer connecting your health, mindset, and financial decisions. Take a quick tour to see how it works.</p>
     <div class="d-flex gap-2">
       <button class="btn btn-primary btn-sm" type="button" data-role="first-look-start">Take a 60-second tour</button>
       <button class="btn btn-outline-dark btn-sm" type="button" data-role="first-look-dismiss">Explore freely</button>
@@ -90,9 +90,11 @@
         {% if active_nudge == "future_self" %}
         <p class="mb-0" style="font-size:.9rem;"><strong style="color:#fbb24c;">Meet Your Future Self</strong> — the most powerful motivation tool in UpliftPal. Upload a photo and see who you're becoming. <a href="/future-self" style="color:#fbb24c;text-decoration:underline;text-underline-offset:2px;">Try it now →</a></p>
         {% elif active_nudge == "meal_snap" %}
-        <p class="mb-0" style="font-size:.9rem;"><strong style="color:#fbb24c;">Snap &amp; Score a Meal</strong> — take a photo of any meal and get instant nutrition insights in seconds. <a href="/health#mealLab" style="color:#fbb24c;text-decoration:underline;text-underline-offset:2px;">Try it now →</a></p>
+        <p class="mb-1" style="font-size:.9rem;"><strong style="color:#fbb24c;">Snap &amp; Score a Meal</strong> — take a photo of any meal and get instant nutrition insights in seconds. <a href="/health#mealLab" style="color:#fbb24c;text-decoration:underline;text-underline-offset:2px;">Try it now →</a></p>
+        <p class="mb-0" style="font-size:.75rem;color:rgba(255,255,255,.4);">For a quick overview of all features, see <a href="{{ url_for('getting_started') }}" style="color:rgba(255,255,255,.5);text-decoration:underline;text-underline-offset:2px;">Getting Started</a>.</p>
         {% elif active_nudge == "mind_reset" %}
-        <p class="mb-0" style="font-size:.9rem;"><strong style="color:#fbb24c;">2-Minute Mind Reset</strong> — a quick reset to cut through noise and sharpen your next decision. <a href="/health#mindReset" style="color:#fbb24c;text-decoration:underline;text-underline-offset:2px;">Try it now →</a></p>
+        <p class="mb-1" style="font-size:.9rem;"><strong style="color:#fbb24c;">2-Minute Mind Reset</strong> — a quick reset to cut through noise and sharpen your next decision. <a href="/health#mindReset" style="color:#fbb24c;text-decoration:underline;text-underline-offset:2px;">Try it now →</a></p>
+        <p class="mb-0" style="font-size:.75rem;color:rgba(255,255,255,.4);">For a quick overview of all features, see <a href="{{ url_for('getting_started') }}" style="color:rgba(255,255,255,.5);text-decoration:underline;text-underline-offset:2px;">Getting Started</a>.</p>
         {% endif %}
       </div>
       <button type="button" class="btn-close btn-close-white ms-2" style="font-size:.6rem;opacity:.4;" data-role="nudge-dismiss" aria-label="Dismiss"></button>
@@ -340,10 +342,10 @@
   const titleEl = firstLookTour.querySelector("[data-role='first-look-step-title']");
   const bodyEl = firstLookTour.querySelector("[data-role='first-look-step-body']");
   const steps = [
-    { title: "Dashboard", body: "This is your daily snapshot -- Wealth, Health, and Pal in one place." },
-    { title: "Wealth", body: "Wealth guidance adapts as you go -- whether you are just starting out or already active." },
-    { title: "Health", body: "Health insights are designed to fit real life, not disrupt it." },
-    { title: "Pal", body: "Ask Pal anytime for clarity -- beginner questions or advanced ones both welcome." },
+    { title: "Dashboard", body: "Your daily performance layer -- Market Pulse, quick actions, and Pal all in one place. Start with Show My Future Self to see who you become." },
+    { title: "Wealth", body: "Market Pulse gives you a daily research snapshot. Open Wealth to dig deeper -- investments, swings, and same-day options adapt to your profile." },
+    { title: "Health", body: "Snap & Score a meal in 5 seconds. Try a 2-min Mind Reset before your next financial decision. Workout and nutrition plans fit real life." },
+    { title: "Pal", body: "Ask Pal anything -- beginner or advanced. It connects your health, mindset, and financial decisions into one conversation." },
   ];
   let stepIndex = 0;
 

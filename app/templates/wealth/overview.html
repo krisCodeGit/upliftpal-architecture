@@ -3,38 +3,6 @@
 {% block content %}
 <div class="wealth-shell">
 
-  {% if first_visit_wealth %}
-  <div class="row g-2 mb-3">
-    <div class="col-4">
-      <a href="#longSection" class="card h-100 text-decoration-none" style="border-left: 3px solid #f6a321; cursor: pointer;" data-role="first-visit-tap" data-target="longSection">
-        <div class="card-body py-2 px-3">
-          <p class="mb-0" style="font-size: 1.2rem;">📊</p>
-          <p class="microcopy mb-0" style="color: #f5f5f5; font-weight: 600;">Market brief</p>
-          <p class="microcopy text-muted mb-0">5-sec read</p>
-        </div>
-      </a>
-    </div>
-    <div class="col-4">
-      <a href="#longSection" class="card h-100 text-decoration-none" style="border-left: 3px solid #f6a321; cursor: pointer;">
-        <div class="card-body py-2 px-3">
-          <p class="mb-0" style="font-size: 1.2rem;">➕</p>
-          <p class="microcopy mb-0" style="color: #f5f5f5; font-weight: 600;">Add tickers</p>
-          <p class="microcopy text-muted mb-0">Type a symbol</p>
-        </div>
-      </a>
-    </div>
-    <div class="col-4">
-      <a href="/dashboard#pal-chat" class="card h-100 text-decoration-none" style="border-left: 3px solid #f6a321; cursor: pointer;">
-        <div class="card-body py-2 px-3">
-          <p class="mb-0" style="font-size: 1.2rem;">💬</p>
-          <p class="microcopy mb-0" style="color: #f5f5f5; font-weight: 600;">Ask Pal</p>
-          <p class="microcopy text-muted mb-0">Any question</p>
-        </div>
-      </a>
-    </div>
-  </div>
-  {% endif %}
-
   <!-- Desk 1: Investments (Long-Term) -->
   {% if wealth_profile == "foundation" %}
   <section class="section-block" id="foundationSection">
@@ -64,14 +32,6 @@
           {% endif %}
         </p>
         <p class="text-muted small mb-0">Market snapshot + allocation guidance</p>
-        {% if wealth_profile == "foundation" %}
-        <a class="microcopy link-accent text-decoration-underline d-inline-block mt-1" href="#"
-           data-bs-toggle="modal" data-bs-target="#helpModal"
-           data-desk-title="Investments desk — quick start"
-           data-desk-help="1) What it shows: a calm market snapshot, simple allocation guidance, and watchlist context.&#10;2) What you don’t need to do: no money, no trades, no linking accounts.&#10;3) How to read it: scan the headline, then glance at the key themes and examples.&#10;4) How often: check once a day, not all day.&#10;5) How Pal helps: context and clarity, never pressure.">
-          First time investing? Start here →
-        </a>
-        {% endif %}
         <details class="mt-2" style="padding-left: 0.85rem; border-left: 2px solid rgba(246, 163, 33, 0.18);">
           <summary class="microcopy text-muted" style="cursor: pointer;">How to use this desk</summary>
           <div class="text-muted mt-2">
@@ -429,36 +389,4 @@
   {% endif %}
 </div>
 
-<!-- Help Modal (reusable for all desks) -->
-<div class="modal fade" id="helpModal" tabindex="-1" aria-labelledby="helpModalLabel" aria-hidden="true">
-  <div class="modal-dialog">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title" id="helpModalLabel">Desk Help</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body text-dark" id="helpModalBody" style="white-space: pre-line;">
-        <!-- Content will be injected by JS -->
-      </div>
-    </div>
-  </div>
-</div>
-
-<script>
-// Help modal population
-const helpModal = document.getElementById('helpModal');
-if (helpModal) {
-  helpModal.addEventListener('show.bs.modal', function (event) {
-    const button = event.relatedTarget;
-    const title = button.getAttribute('data-desk-title');
-    const help = button.getAttribute('data-desk-help');
-
-    const modalTitle = helpModal.querySelector('.modal-title');
-    const modalBody = helpModal.querySelector('#helpModalBody');
-
-    modalTitle.textContent = title;
-    modalBody.textContent = help;
-  });
-}
-</script>
 {% endblock %}

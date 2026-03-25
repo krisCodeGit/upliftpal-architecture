@@ -16,7 +16,7 @@ from app.ai import (
     analyze_meal,
     analyze_macro_photo,
     transformation_preview,
-    generate_body_render,
+    render_body_safe,
     mask_provider_names_for_ui,
 )
 from app import db
@@ -497,13 +497,6 @@ def vision():
         weeks_value = int(weeks)
     except ValueError:
         weeks_value = 12
-    target_weight = request.form.get("weight")
-    if not target_weight and prefs and prefs.target_weight:
-        target_weight = prefs.target_weight
-    try:
-        target_weight_value = float(target_weight)
-    except (TypeError, ValueError):
-        target_weight_value = None
     gender = request.form.get("gender")
     if not gender and prefs:
         gender = prefs.gender
@@ -527,27 +520,22 @@ def vision():
             "notice": "Add a quick, well-lit snapshot if you want Pal to render the future look (optional).",
             **personalization,
         }
-    render, render_error = generate_body_render(
-        goal,
-        level,
-        weeks_value,
-        reference_photo=photo_bytes,
-        reference_mime=photo_mime,
-        target_weight=target_weight_value,
+    result = render_body_safe(
+        goal=goal,
+        level=level,
+        weeks=weeks_value,
+        photo_bytes=photo_bytes,
+        photo_mime=photo_mime,
         gender=gender,
     )
-    notice = None
-    if render and render_error:
-        notice = mask_provider_names_for_ui(render_error)
-        render_error = None
     response = {
         "preview": preview,
-        "image": render,
-        "error": mask_provider_names_for_ui(render_error),
+        "image": result["image"],
+        "error": result["error"],
         **personalization,
     }
-    if notice:
-        response["notice"] = notice
+    if result["notice"]:
+        response["notice"] = result["notice"]
     return response
 
 @health_bp.route("/ai/mind_reset")

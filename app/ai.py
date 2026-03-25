@@ -134,6 +134,74 @@ def mask_provider_names_for_ui(text: str | None) -> str | None:
         masked = pattern.sub(replacement, masked)
     return masked
 
+
+def sanitize_render_error(raw_error: str | None) -> str | None:
+    """Turn a raw generate_body_render error into a clean, user-safe message.
+
+    Returns None when there is no error.
+    """
+    if not raw_error:
+        return None
+    err_lower = str(raw_error).lower()
+    if "timed out" in err_lower:
+        return "The AI is under heavy load right now. Your photo is safe — just hit retry."
+    if "safety" in err_lower or "moderation" in err_lower or "blocked" in err_lower:
+        return "This photo couldn't be processed. Try a different, well-lit photo of your face."
+    return "We couldn't generate your image this time. Please try again."
+
+
+def render_body_safe(
+    goal: str,
+    level: str,
+    weeks: int,
+    photo_bytes: bytes,
+    photo_mime: str,
+    gender: str | None = None,
+) -> dict:
+    """Shared wrapper around generate_body_render with consistent error handling.
+
+    Returns a dict with:
+      - image: base64 string or None
+      - error: sanitized user-facing error string or None
+      - notice: soft notice when fallback succeeded, or None
+      - raw_error: original error string for server-side logging
+    """
+    try:
+        image_b64, raw_err = generate_body_render(
+            goal=goal,
+            level=level,
+            weeks=weeks,
+            reference_photo=photo_bytes,
+            reference_mime=photo_mime,
+            gender=gender,
+        )
+    except Exception as exc:
+        logger.error("generate_body_render exception: %s", exc)
+        return {
+            "image": None,
+            "error": "Something went wrong. Please try again.",
+            "notice": None,
+            "raw_error": str(exc),
+        }
+
+    if image_b64:
+        # Success — image generated (possibly via fallback provider)
+        notice = mask_provider_names_for_ui(raw_err) if raw_err else None
+        return {
+            "image": image_b64,
+            "error": None,
+            "notice": notice,
+            "raw_error": raw_err,
+        }
+
+    # No image at all — sanitize the error for the user
+    return {
+        "image": None,
+        "error": sanitize_render_error(raw_err),
+        "notice": None,
+        "raw_error": raw_err,
+    }
+
 def _perplexity_headers() -> dict[str, str]:
     api_key = os.getenv("PERPLEXITY_API_KEY", "").strip()
     if not api_key:
@@ -5461,7 +5529,17 @@ def _keyai_poll_result(task_id: str, *, attempts: int = 20, delay: float = 3.0) 
                 status,
                 error_message or "",
             )
-            return None, error_message or "KeyAI task failed"
+            # Sanitize: keep raw detail in logs above, return clean reason
+            clean_reason = "KeyAI task failed"
+            if error_message:
+                em = str(error_message).lower()
+                if "not found" in em:
+                    clean_reason = "KeyAI task not found"
+                elif "safety" in em or "blocked" in em or "moderation" in em:
+                    clean_reason = "KeyAI image blocked by content policy"
+                else:
+                    clean_reason = "KeyAI generation error"
+            return None, clean_reason
         if attempt < attempts - 1:
             time.sleep(_keyai_poll_sleep(attempt, delay))
     logger.warning("KeyAI task timed out task_id=%s", task_id)
@@ -5744,7 +5822,6 @@ def generate_body_render(
     weeks: int,
     reference_photo: bytes | None = None,
     reference_mime: str | None = None,
-    target_weight: float | None = None,
     gender: str | None = None,
 ) -> Tuple[Optional[str], Optional[str]]:
     goal_desc = goal or "recomp"
@@ -5778,16 +5855,18 @@ def generate_body_render(
         }.get(goal_desc, "a healthier, fitter, and more attractive physique with improved definition")
 
     base_prompt = (
-        f"Illustrate a realistic, aspirational fitness transformation after {weeks} weeks for someone targeting {goal_desc}. "
-        f"The result must look clearly better, healthier, and more attractive than the reference photo—show {goal_visual}. "
+        f"Create a realistic, aspirational image of a person after a {weeks}-week fitness transformation. "
+        "THE #1 PRIORITY: The result must be a noticeably MORE ATTRACTIVE version of the person in the reference photo. "
+        "This is non-negotiable regardless of the fitness goal — every output must make the person look better-looking, healthier, and more confident than they do today. "
+        f"Fitness direction: {goal_visual}. But attractiveness always comes first — the goal only flavors the body shape. "
         "Use flattering, warm lighting with a subtle glow. Show improved posture (straighter back, shoulders back, confident stance), "
-        "healthier and more vibrant skin, and a more confident, attractive overall appearance. "
+        "healthier and more vibrant skin with a natural glow, and a more confident, attractive overall appearance. "
         "Enhance the subject's existing body type rather than replacing it—keep their facial structure, proportions, clothing vibe, and skin tone consistent with the supplied reference photo (if reference photo is included). "
         "If the reference presents as feminine, emphasise beauty—radiant glowing skin, graceful curves, a slim toned waist, pretty facial features with a confident smile, and an overall look that feels beautiful and aspirational. "
         "If the reference presents as masculine, emphasise handsomeness—a chiseled jawline, muscular build, strong arms and chest, confident bearing, and an overall look that feels powerful and commanding. "
         "If you cannot determine gender from the reference, preserve the subject exactly as they present and simply elevate their attractiveness, fitness, and confidence without changing their appearance category. "
         "Do not change gender. "
-        "The output should make the viewer think 'I want to become that person'—it is aspirational and motivating."
+        "The person should look like someone others would admire — the kind of transformation photo people share on social media because they're proud of it."
     )
     if context_bits:
         base_prompt += " The client " + " and ".join(context_bits) + "."

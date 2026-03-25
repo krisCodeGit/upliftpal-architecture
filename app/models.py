@@ -81,7 +81,7 @@ class AdminSetting(db.Model):
 
 class Subscription(db.Model):
     id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.Integer, db.ForeignKey("user.id"))
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), unique=True)
     is_premium = db.Column(db.Boolean, default=False)
     stripe_customer_id = db.Column(db.String(128))
     stripe_sub_id = db.Column(db.String(128))

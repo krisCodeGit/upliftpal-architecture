@@ -31,19 +31,21 @@
         <input type="file" accept="image/*" class="fs-photo__input" id="fs-library-input">
       </div>
 
-      {# Goal only — timeline & body type come later #}
+      {# Gender — only pre-select if explicitly male or female in settings #}
+      {% set user_gender = current_user.preferences.gender if current_user.is_authenticated and current_user.preferences and current_user.preferences.gender in ('male', 'female') else '' %}
       <div class="fs-options">
-        <p class="fs-options__label">Goal</p>
-        <div class="fs-options__group fs-options__group--goals" data-field="goal" style="display:flex;flex-direction:column;gap:12px;">
-          <div class="fs-option active" data-value="lean">Lean &amp; Toned</div>
-          <div class="fs-option" data-value="athletic">Athletic Build</div>
-          <div class="fs-option" data-value="peak">Peak Performance</div>
+        <p class="fs-options__label">I am</p>
+        <div class="fs-options__group" data-field="gender" style="display:flex;gap:12px;">
+          <div class="fs-option{% if user_gender == 'male' %} active{% endif %}" data-value="male" style="flex:1;text-align:center;">Male</div>
+          <div class="fs-option{% if user_gender == 'female' %} active{% endif %}" data-value="female" style="flex:1;text-align:center;">Female</div>
         </div>
       </div>
 
-      {# Hidden defaults for timeline & body type — surfaced after reveal #}
+      {# Hidden defaults — goal from settings, timeline default; surfaced after reveal #}
+      {% set user_goal = current_user.preferences.health_goal if current_user.is_authenticated and current_user.preferences and current_user.preferences.health_goal else 'recomp' %}
+      {% set goal_map = {'cut': 'lean', 'recomp': 'athletic', 'bulk': 'peak'} %}
+      <input type="hidden" id="fs-goal-val" value="{{ goal_map.get(user_goal, 'athletic') }}">
       <input type="hidden" id="fs-timeline-val" value="180">
-      <input type="hidden" id="fs-gender-val" value="{{ current_user.preferences.gender if current_user.is_authenticated and current_user.preferences and current_user.preferences.gender else '' }}">
 
       <p class="fs-gen__momentum" style="text-align:center;font-size:13px;color:rgba(255,255,255,.5);margin:20px 0 0;font-weight:500;">Takes ~15 seconds</p>
       <button type="submit" class="fs-gen__submit" id="fs-submit-btn" disabled
@@ -62,7 +64,7 @@
   {# ── STEP 2: Loading/Generation ── #}
   <div id="fs-step-loading" style="display:none;">
     <div class="fs-loading">
-      <div class="fs-loading__spinner"></div>
+      <div class="fs-loading__spinner is-loading"><span class="refresh-logo" aria-hidden="true"></span></div>
       <h2 class="fs-loading__title">Your Future Self is taking shape...</h2>
       <p class="fs-loading__sub">Your projection is shaped by your goal, gender, and timeline in <a href="/settings" style="color:rgba(247,165,63,.6);text-decoration:underline;text-underline-offset:2px;">Settings</a>.<br>If the result doesn't look quite right, update them and regenerate.</p>
       <div class="fs-loading__quote">
@@ -204,19 +206,19 @@
         <summary class="fs-personalize__toggle">Refine your projection</summary>
         <div class="fs-personalize__body">
           <div class="fs-options">
+            <p class="fs-options__label">Goal</p>
+            <div class="fs-options__group" data-field="goal">
+              <div class="fs-option active" data-value="lean">Lean &amp; Toned</div>
+              <div class="fs-option" data-value="athletic">Athletic Build</div>
+              <div class="fs-option" data-value="peak">Peak Performance</div>
+            </div>
+          </div>
+          <div class="fs-options">
             <p class="fs-options__label">Timeline</p>
             <div class="fs-options__group" data-field="timeline">
               <div class="fs-option" data-value="90">90 Days</div>
               <div class="fs-option active" data-value="180">6 Months</div>
               <div class="fs-option" data-value="365">1 Year</div>
-            </div>
-          </div>
-          <div class="fs-options">
-            <p class="fs-options__label">Body type</p>
-            {% set user_gender = current_user.preferences.gender if current_user.is_authenticated and current_user.preferences and current_user.preferences.gender else '' %}
-            <div class="fs-options__group" data-field="gender">
-              <div class="fs-option{% if user_gender != 'female' %} active{% endif %}" data-value="male">Male</div>
-              <div class="fs-option{% if user_gender == 'female' %} active{% endif %}" data-value="female">Female</div>
             </div>
           </div>
           <button type="button" class="btn fs-personalize__regen" id="fs-regen-btn">Regenerate</button>
@@ -279,12 +281,22 @@
   setCTAEnabled(false);
   let selectedFile = null;
 
+  // Enable submit only when both photo and gender are selected
+  function checkReady() {
+    const hasPhoto = !!selectedFile;
+    const hasGender = !!document.querySelector('#fs-step-upload [data-field="gender"] .fs-option.active');
+    const ready = hasPhoto && hasGender;
+    submitBtn.disabled = !ready;
+    setCTAEnabled(ready);
+  }
+
   // Option pill selection
   document.querySelectorAll('.fs-options__group').forEach(group => {
     group.querySelectorAll('.fs-option').forEach(opt => {
       opt.addEventListener('click', () => {
         group.querySelectorAll('.fs-option').forEach(o => o.classList.remove('active'));
         opt.classList.add('active');
+        checkReady();
       });
     });
   });
@@ -302,8 +314,7 @@
     reader.onload = (ev) => {
       preview.src = ev.target.result;
       uploadArea.classList.add('fs-photo--has-photo');
-      submitBtn.disabled = false;
-      setCTAEnabled(true);
+      checkReady();
     };
     reader.readAsDataURL(file);
   }
@@ -318,10 +329,10 @@
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!selectedFile) return;
-
-    const goal = document.querySelector('[data-field="goal"] .fs-option.active')?.dataset.value || 'lean';
+    const gender = document.querySelector('#fs-step-upload [data-field="gender"] .fs-option.active')?.dataset.value;
+    if (!gender) return;
+    const goal = document.getElementById('fs-goal-val').value || 'athletic';
     const timeline = document.getElementById('fs-timeline-val').value;
-    const gender = document.getElementById('fs-gender-val').value;
 
     showStep('loading');
 
@@ -357,13 +368,18 @@
       document.getElementById('fs-reveal-timeline').innerHTML =
         'In <strong>' + (timelineMap[timeline] || '6 months') + '</strong>, with discipline and the right system.';
 
-      // Dynamic identity anchoring line based on goal
-      const identityMap = {
+      // Dynamic identity anchoring line — gender-first, goal as accent
+      const genderIdentity = {
+        'male': 'Stronger. Sharper. Built different.',
+        'female': 'Confident. Radiant. Unstoppable.',
+      };
+      const goalIdentity = {
         'lean': 'Lean. Disciplined. In control.',
         'athletic': 'Strong. Focused. Unstoppable.',
-        'peak': 'Elite. Sharp. Peak performance.'
+        'peak': 'Elite. Sharp. Peak performance.',
       };
-      document.getElementById('fs-reveal-identity').textContent = identityMap[goal] || identityMap['lean'];
+      document.getElementById('fs-reveal-identity').textContent =
+        genderIdentity[gender] || goalIdentity[goal] || 'Fitter. Sharper. Unstoppable.';
 
       // Animate gap scores after reveal
       setTimeout(() => {
@@ -390,18 +406,18 @@
     }
   });
 
-  // Regenerate with new timeline/gender from reveal screen
+  // Regenerate with refined goal/timeline from reveal screen
   const regenBtn = document.getElementById('fs-regen-btn');
   if (regenBtn) {
     regenBtn.addEventListener('click', async () => {
       if (!selectedFile) return;
-      const goal = document.querySelector('[data-field="goal"] .fs-option.active')?.dataset.value || 'lean';
+      const goal = document.querySelector('#fs-step-reveal [data-field="goal"] .fs-option.active')?.dataset.value || 'lean';
       const timeline = document.querySelector('#fs-step-reveal [data-field="timeline"] .fs-option.active')?.dataset.value || '180';
-      const gender = document.querySelector('#fs-step-reveal [data-field="gender"] .fs-option.active')?.dataset.value || '';
+      const gender = document.querySelector('#fs-step-upload [data-field="gender"] .fs-option.active')?.dataset.value || '';
 
       // Update hidden fields
+      document.getElementById('fs-goal-val').value = goal;
       document.getElementById('fs-timeline-val').value = timeline;
-      document.getElementById('fs-gender-val').value = gender;
 
       showStep('loading');
 

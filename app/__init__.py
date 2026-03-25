@@ -1008,7 +1008,7 @@ def create_app(test_config=None):
         Rate-limited by IP to prevent abuse.
         """
         from flask import request, jsonify
-        import base64
+        from app.ai import render_body_safe
 
         photo = request.files.get("photo")
         if not photo:
@@ -1019,40 +1019,31 @@ def create_app(test_config=None):
             "athletic": "recomp",
             "peak": "bulk",
         }
-        goal = goal_map.get(request.form.get("goal", "lean"), "recomp")
+        goal = goal_map.get(request.form.get("goal", "athletic"), "recomp")
         timeline = request.form.get("timeline", "180")
-        gender = request.form.get("gender", "male")
+        gender = request.form.get("gender", "")
 
         try:
             weeks = max(4, min(52, int(timeline) // 7))
         except (ValueError, TypeError):
             weeks = 26
 
-        level = "intermediate"
+        result = render_body_safe(
+            goal=goal,
+            level="intermediate",
+            weeks=weeks,
+            photo_bytes=photo.read(),
+            photo_mime=photo.content_type or "image/jpeg",
+            gender=gender,
+        )
 
-        try:
-            photo_bytes = photo.read()
-            photo_mime = photo.content_type or "image/jpeg"
+        if result["raw_error"]:
+            app.logger.info("Future Self render note: %s", result["raw_error"])
 
-            from app.ai import generate_body_render
-            image_b64, err = generate_body_render(
-                goal=goal,
-                level=level,
-                weeks=weeks,
-                reference_photo=photo_bytes,
-                reference_mime=photo_mime,
-                target_weight=None,
-                gender=gender,
-            )
+        if result["image"]:
+            return jsonify({"image": result["image"]})
 
-            if err or not image_b64:
-                return jsonify({"error": err or "Generation failed. Please try again."}), 500
-
-            return jsonify({"image": image_b64})
-
-        except Exception as e:
-            app.logger.error(f"Future Self generation error: {e}")
-            return jsonify({"error": "Something went wrong. Please try again."}), 500
+        return jsonify({"error": result["error"]}), 500
 
     @app.route("/behind-upliftpal")
     def behind_upliftpal_page():

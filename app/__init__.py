@@ -151,11 +151,12 @@ def _build_video_collection_schema(videos: list[dict[str, object]]) -> list[dict
     ]
 
 def _configure_logging(app: Flask):
-    flag = os.getenv("APP_LOG_LEVEL", "").lower()
-    # "true"/"1"/"yes"/"on" = full verbose INFO logging
-    # "warn" = lightweight, captures only warnings/errors (failures, timeouts)
-    enabled = flag in {"1", "true", "yes", "on"}
-    warn_only = flag == "warn"
+    flag = os.getenv("APP_LOG_LEVEL", "").strip().lower()
+    # "debug" = full verbose INFO logging (all AI interactions, poll details)
+    # "error" = lightweight, captures only warnings/errors (failures, timeouts)
+    # anything else (empty, "none", etc.) = logging disabled
+    enabled = flag in {"debug", "1", "true", "yes", "on"}
+    warn_only = flag in {"error", "warn"}
     if not enabled and not warn_only:
         # Ensure any previous run does not keep file handlers open.
         logging.getLogger("upliftpal").handlers.clear()

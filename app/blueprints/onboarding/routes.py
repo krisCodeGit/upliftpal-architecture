@@ -9,6 +9,16 @@ from app.models import Preference
 from . import onboarding_bp
 
 
+@onboarding_bp.route("/future-self-prompt", methods=["GET", "POST"])
+@login_required
+def future_self_prompt():
+    """Full-screen prompt asking new users if they want to see their Future Self."""
+    if request.method == "POST":
+        # User chose "Skip" — send to wealth profile picker (current flow)
+        return redirect(url_for("onboarding.profile_picker"))
+    return render_template("onboarding/future_self_prompt.html")
+
+
 @onboarding_bp.route("/profile", methods=["GET", "POST"])
 @login_required
 def profile_picker():

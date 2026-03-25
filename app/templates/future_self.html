@@ -11,9 +11,9 @@
 
   {# ── STEP 1: Upload + Goal ── #}
   <div id="fs-step-upload">
-    <h1 class="fs-gen__title">See who you become<br>if you execute.</h1>
-    <p class="fs-gen__subtitle" style="text-align:center;margin:0 auto 18px;max-width:340px;">This shows you the version of you most people never reach.</p>
-    <p class="fs-gen__tension" style="text-align:center;margin:0 auto 28px;max-width:320px;">You already know what to do. You just don't execute consistently.</p>
+    <h1 class="fs-gen__title">See who you become<br>when body, mind &amp; money align.</h1>
+    <p class="fs-gen__subtitle" style="text-align:center;margin:0 auto 18px;max-width:340px;">This is the version of you that executes across health, mindset, and financial decisions.</p>
+    <p class="fs-gen__tension" style="text-align:center;margin:0 auto 28px;max-width:320px;">Most people optimize one area and neglect the rest. Your Future Self doesn't.</p>
 
     <form id="fs-form" enctype="multipart/form-data">
       {# Photo — two large tiles + preview #}
@@ -56,7 +56,7 @@
                box-shadow:0 0 20px -8px rgba(247,165,63,.1);text-shadow:none;transition:all .3s;">
         Show Me Who I Become
       </button>
-      <p class="fs-gen__micro" style="text-align:center;font-size:13px;color:rgba(255,255,255,.45);margin-top:10px;">Private &bull; Photos never stored</p>
+      <p class="fs-gen__micro" style="text-align:center;font-size:13px;color:rgba(255,255,255,.45);margin-top:10px;">Private &bull; Photos never stored<br>Any casual photo works — AI is mapping your features, not judging the outfit.</p>
       <p class="fs-gen__social-proof" style="text-align:center;font-size:13px;color:rgba(255,255,255,.45);margin-top:6px;">Thousands are already becoming their Future Self</p>
     </form>
   </div>
@@ -66,11 +66,59 @@
     <div class="fs-loading">
       <div class="fs-loading__spinner is-loading"><span class="refresh-logo" aria-hidden="true"></span></div>
       <h2 class="fs-loading__title">Your Future Self is taking shape...</h2>
-      <p class="fs-loading__sub">Your projection is shaped by your goal, gender, and timeline in <a href="/settings" style="color:rgba(247,165,63,.6);text-decoration:underline;text-underline-offset:2px;">Settings</a>.<br>If the result doesn't look quite right, update them and regenerate.</p>
-      <div class="fs-loading__quote">
-        "The brain treats your future self as a stranger. Make it vivid, and behavior changes."
-        <cite>— Dr. Hal Hershfield, UCLA</cite>
+      <p id="fs-loading-status" style="font-size:.82rem;color:rgba(247,165,63,.6);margin:6px auto 0;max-width:320px;text-align:center;min-height:1.4em;transition:opacity .3s ease;">Pal is analyzing your photo...</p>
+      <p class="fs-loading__sub" style="margin-top:14px;">If you are not thrilled to see your future self, you can update your goal and timeline in your <a href="/settings" style="color:rgba(247,165,63,.6);text-decoration:underline;text-underline-offset:2px;">settings</a>, and Pal will regenerate a more tailored version that you aspire to become.</p>
+
+      {# ── While you wait: rotating tips about UpliftPal ── #}
+      <div id="fs-loading-tips" style="margin-top:24px;min-height:120px;">
+        <div class="fs-tip" data-tip="0" style="text-align:center;transition:opacity .4s ease;">
+          <p style="font-size:.95rem;color:rgba(255,255,255,.7);font-weight:600;margin-bottom:4px;">Health, Mindset &amp; Money — Connected</p>
+          <p style="font-size:.82rem;color:rgba(255,255,255,.4);max-width:340px;margin:0 auto;line-height:1.45;">UpliftPal is the first AI performance layer that connects your physical health, mental clarity, and financial decisions into one daily system.</p>
+        </div>
+        <div class="fs-tip" data-tip="1" style="text-align:center;display:none;transition:opacity .4s ease;">
+          <p style="font-size:.95rem;color:rgba(255,255,255,.7);font-weight:600;margin-bottom:4px;">Better Body, Sharper Decisions</p>
+          <p style="font-size:.82rem;color:rgba(255,255,255,.4);max-width:340px;margin:0 auto;line-height:1.45;">Snap a meal for instant nutrition insight. Do a 2-min Mind Reset for clarity. When your body and mind perform, your financial decisions sharpen too.</p>
+        </div>
+        <div class="fs-tip" data-tip="2" style="text-align:center;display:none;transition:opacity .4s ease;">
+          <p style="font-size:.95rem;color:rgba(255,255,255,.7);font-weight:600;margin-bottom:4px;">Wealth Guidance That Adapts to You</p>
+          <p style="font-size:.82rem;color:rgba(255,255,255,.4);max-width:340px;margin:0 auto;line-height:1.45;">Daily market snapshots, long-term allocation, and active trading desks — whether you're a beginner or experienced, Pal meets you where you are.</p>
+        </div>
+        <div class="fs-tip" data-tip="3" style="text-align:center;display:none;transition:opacity .4s ease;">
+          <p style="font-size:.95rem;color:rgba(255,255,255,.7);font-weight:600;margin-bottom:4px;">One Daily Loop. Compounding Results.</p>
+          <p style="font-size:.82rem;color:rgba(255,255,255,.4);max-width:340px;margin:0 auto;line-height:1.45;">Your dashboard connects it all — health actions, wealth insights, and Pal. Small daily inputs across mind, body, and money compound into big results.</p>
+        </div>
+        <div class="fs-tip" data-tip="4" style="text-align:center;display:none;transition:opacity .4s ease;">
+          <p style="font-size:.95rem;color:rgba(255,255,255,.7);font-weight:600;margin-bottom:4px;">Ask Pal Anything</p>
+          <p style="font-size:.82rem;color:rgba(255,255,255,.4);max-width:340px;margin:0 auto;line-height:1.45;">Type or tap the mic on your Dashboard. Pal adapts — beginner finance questions, advanced trade setups, nutrition tips, workout plans. One AI, every domain.</p>
+        </div>
+        <div class="fs-tip" data-tip="5" style="text-align:center;display:none;transition:opacity .4s ease;">
+          <p style="font-size:.95rem;color:rgba(255,255,255,.7);font-weight:600;margin-bottom:4px;">Why Performance Is a System</p>
+          <p style="font-size:.82rem;color:rgba(255,255,255,.4);max-width:340px;margin:0 auto;line-height:1.45;">Sleep affects your risk tolerance. Nutrition affects your focus. Mindset affects your financial patience. Pal connects these dots — daily.</p>
+        </div>
+        <div class="fs-tip" data-tip="6" style="text-align:center;display:none;transition:opacity .4s ease;">
+          <p style="font-size:.95rem;color:rgba(255,255,255,.7);font-weight:600;margin-bottom:4px;">2-Minute Mind Reset</p>
+          <p style="font-size:.82rem;color:rgba(255,255,255,.4);max-width:340px;margin:0 auto;line-height:1.45;">Choose Calm, Focused, or Energized. Two minutes to sharpen your next decision — whether it's a workout, a trade, or a tough conversation.</p>
+        </div>
+        <div class="fs-tip" data-tip="7" style="text-align:center;display:none;transition:opacity .4s ease;">
+          <p style="font-size:.95rem;color:rgba(255,255,255,.7);font-weight:600;margin-bottom:4px;">Snap &amp; Score a Meal</p>
+          <p style="font-size:.82rem;color:rgba(255,255,255,.4);max-width:340px;margin:0 auto;line-height:1.45;">Photo in, score out. Pal breaks down calories, protein, carbs, and fat — then tells you how it aligns with your goal. Takes seconds.</p>
+        </div>
+        <div class="fs-tip" data-tip="8" style="text-align:center;display:none;transition:opacity .4s ease;">
+          <p style="font-size:.95rem;color:rgba(255,255,255,.7);font-weight:600;margin-bottom:4px;">Built for Real Life</p>
+          <p style="font-size:.82rem;color:rgba(255,255,255,.4);max-width:340px;margin:0 auto;line-height:1.45;">No rigid plans. No guilt trips. Pal fits your real schedule — quick actions that compound over time across health, mindset, and money.</p>
+        </div>
+        <div class="fs-tip" data-tip="9" style="text-align:center;display:none;transition:opacity .4s ease;">
+          <p style="font-size:.95rem;color:rgba(255,255,255,.7);font-weight:600;margin-bottom:4px;">Come Back Daily</p>
+          <p style="font-size:.82rem;color:rgba(255,255,255,.4);max-width:340px;margin:0 auto;line-height:1.45;">The people who get results aren't the ones who go hardest — they're the ones who show up consistently. Pal is designed for that.</p>
+        </div>
+        {# Subtle progress bar instead of dots (scales to any tip count) #}
+        <div style="display:flex;justify-content:center;margin-top:14px;">
+          <div id="fs-tip-progress" style="width:80px;height:3px;border-radius:2px;background:rgba(255,255,255,.1);overflow:hidden;">
+            <div id="fs-tip-progress-fill" style="height:100%;width:10%;background:rgba(247,165,63,.5);border-radius:2px;transition:width .4s ease;"></div>
+          </div>
+        </div>
       </div>
+
     </div>
   </div>
 
@@ -93,7 +141,7 @@
       <p style="text-align:center;font-size:12px;color:rgba(255,255,255,.4);margin:8px 0 0;">Not quite right? <a href="/settings" style="color:rgba(247,165,63,.6);text-decoration:underline;text-underline-offset:2px;">Adjust in Settings</a> and regenerate</p>
 
       {# 2. Headline #}
-      <h2 class="fs-reveal__headline">This is who you become if you execute consistently.</h2>
+      <h2 class="fs-reveal__headline">This is who you become when your health, mindset, and financial decisions align.</h2>
 
       {# 3. Identity anchoring line — dynamic based on goal #}
       <p class="fs-reveal__identity" id="fs-reveal-identity" style="text-align:center;font-size:15px;font-weight:600;color:rgba(247,165,63,.85);margin:0 auto 6px;letter-spacing:.02em;">Lean. Disciplined. In control.</p>
@@ -124,7 +172,7 @@
       {% else %}
       {# Free users → choice: upgrade or continue free #}
       <div class="fs-reveal__actions" style="margin-top:18px;">
-        <a href="/settings#upgrade" class="fs-reveal__cta" id="fs-reveal-cta-btn"
+        <a href="{{ url_for('payments.upgrade') }}" class="fs-reveal__cta" id="fs-reveal-cta-btn"
           style="display:flex;align-items:center;justify-content:center;width:100%;height:70px;border-radius:999px;
                  font-size:22px;font-weight:700;text-decoration:none;
                  border:2px solid rgba(247,165,63,.55);
@@ -135,29 +183,29 @@
                  transition:all .25s;">
           Unlock My Path — Go Premium
         </a>
-        <p class="fs-reveal__signup-prompt" style="font-size:.85rem;color:rgba(255,255,255,.5);margin:6px 0 0;">Premium builds the system that gets you there.</p>
-        <a href="/dashboard" style="display:inline-block;margin-top:10px;font-size:13px;color:rgba(255,255,255,.4);text-decoration:none;">
-          or continue with your free dashboard →
+        <p class="fs-reveal__signup-prompt" style="font-size:.85rem;color:rgba(255,255,255,.5);margin:6px 0 0;">Premium unlocks the full performance layer — health, mindset, and wealth working together.</p>
+        <a href="/dashboard" style="display:inline-block;margin-top:10px;font-size:13px;color:rgba(255,255,255,.55);text-decoration:underline;text-underline-offset:3px;">
+          or continue with my free version →
         </a>
       </div>
       {% endif %}
 
       {# 6. Gap Analysis Card #}
       <div class="fs-gap" style="margin-top:20px;">
-        <h3 class="fs-gap__lead">The difference is not potential. It's execution.</h3>
-        <p class="fs-gap__sublead">Why you're not here yet</p>
+        <h3 class="fs-gap__lead">The gap between you and this version? It's not potential — it's a system.</h3>
+        <p class="fs-gap__sublead">What holds most people back</p>
         <div class="fs-gap__points">
           <div class="fs-gap__point">
             <span class="fs-gap__point-icon">&#x26A0;</span>
-            <span>Inconsistency</span>
+            <span>Inconsistency across health, mindset, and money</span>
           </div>
           <div class="fs-gap__point">
             <span class="fs-gap__point-icon">&#x1F4A4;</span>
-            <span>Fatigue-driven decisions</span>
+            <span>Fatigue-driven decisions — in the gym and the market</span>
           </div>
           <div class="fs-gap__point">
             <span class="fs-gap__point-icon">&#x1F504;</span>
-            <span>Lack of a daily performance loop</span>
+            <span>No daily loop connecting body, mind, and financial performance</span>
           </div>
         </div>
         <div class="fs-gap__scores">
@@ -243,6 +291,9 @@
                border:1px solid rgba(255,255,255,.15);background:transparent;color:var(--text);box-shadow:none;">
         Try Again
       </button>
+      <a href="/dashboard" style="display:inline-block;margin-top:14px;font-size:14px;color:rgba(255,255,255,.5);text-decoration:underline;text-underline-offset:3px;">
+        Skip for now — go to my dashboard
+      </a>
     </div>
   </div>
 
@@ -469,10 +520,74 @@
     });
   }
 
+  // ── Loading tips rotation ──
+  var _tipTimer = null;
+  var _tipIndex = 0;
+  var _tipCount = 10;
+  var _wakeLock = null;
+  // ── Dynamic status messages (progresses over time) ──
+  var _statusTimer = null;
+  var _statusMessages = [
+    'Pal is analyzing your photo...',
+    'Mapping your body composition and features...',
+    'Pal is working with agentic AI to generate a thoughtful future version of you...',
+    'Applying your goal and timeline to shape the transformation...',
+    'Pal has completed analysis and is now rendering your image...',
+    'Fine-tuning the details — almost there...',
+    'Putting the finishing touches on your Future Self...',
+    'Still working — high-quality renders take a moment...',
+    'Your Future Self is nearly ready...',
+  ];
+  function _startStatusRotation() {
+    var el = document.getElementById('fs-loading-status');
+    if (!el) return;
+    el.textContent = _statusMessages[0];
+    var idx = 0;
+    _statusTimer = setInterval(function() {
+      idx++;
+      if (idx < _statusMessages.length) {
+        el.style.opacity = '0';
+        setTimeout(function() {
+          el.textContent = _statusMessages[idx];
+          el.style.opacity = '1';
+        }, 300);
+      }
+    }, 7000);
+  }
+  function _stopStatusRotation() {
+    if (_statusTimer) { clearInterval(_statusTimer); _statusTimer = null; }
+  }
+  function _startTipRotation() {
+    _tipIndex = 0;
+    _showTip(0);
+    _tipTimer = setInterval(function() {
+      _tipIndex = (_tipIndex + 1) % _tipCount;
+      _showTip(_tipIndex);
+    }, 6000);
+    _startStatusRotation();
+    // Prevent phone from locking during generation
+    if ('wakeLock' in navigator) {
+      navigator.wakeLock.request('screen').then(function(wl) { _wakeLock = wl; }).catch(function() {});
+    }
+  }
+  function _stopTipRotation() {
+    if (_tipTimer) { clearInterval(_tipTimer); _tipTimer = null; }
+    _stopStatusRotation();
+    if (_wakeLock) { _wakeLock.release().catch(function() {}); _wakeLock = null; }
+  }
+  function _showTip(idx) {
+    document.querySelectorAll('.fs-tip').forEach(function(el) {
+      el.style.display = parseInt(el.dataset.tip) === idx ? '' : 'none';
+    });
+    var fill = document.getElementById('fs-tip-progress-fill');
+    if (fill) fill.style.width = ((idx + 1) / _tipCount * 100) + '%';
+  }
+
   function showStep(step) {
     ['upload', 'loading', 'reveal', 'error'].forEach(s => {
       document.getElementById('fs-step-' + s).style.display = (s === step) ? '' : 'none';
     });
+    if (step === 'loading') { _startTipRotation(); } else { _stopTipRotation(); }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 

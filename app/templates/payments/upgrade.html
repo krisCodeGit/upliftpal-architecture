@@ -1,0 +1,56 @@
+<!-- Simplified premium upgrade page — clean, focused, no clutter -->
+{% extends "base.html" %}
+{% block title %}Go Premium — UpliftPal{% endblock %}
+{% block extra_head %}
+<meta name="robots" content="noindex, nofollow">
+<style>
+.upgrade-page{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:70vh;text-align:center;padding:2rem 1rem;}
+.upgrade-page__headline{font-size:clamp(1.5rem,4.5vw,2rem);font-weight:800;line-height:1.2;margin:0 auto .5rem;max-width:400px;
+  background:linear-gradient(180deg,#fff 30%,rgba(247,165,63,.85));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.upgrade-page__sub{font-size:.95rem;color:rgba(255,255,255,.5);max-width:360px;margin:0 auto 2rem;line-height:1.5;}
+.upgrade-page__welcome{font-size:.85rem;color:rgba(255,255,255,.4);max-width:340px;margin:0 auto 1.75rem;line-height:1.55;font-style:italic;}
+.upgrade-page__price{font-size:1.4rem;font-weight:700;color:#fbb24c;margin-bottom:.25rem;}
+.upgrade-page__price-note{font-size:.8rem;color:rgba(255,255,255,.4);margin-bottom:1.5rem;}
+.upgrade-page__btn{display:flex;align-items:center;justify-content:center;width:100%;max-width:360px;height:60px;border-radius:999px;
+  font-size:1.1rem;font-weight:700;text-decoration:none;cursor:pointer;margin-bottom:.75rem;transition:all .2s ease;}
+.upgrade-page__btn--primary{
+  border:2px solid rgba(247,165,63,.55);
+  background:linear-gradient(180deg,rgba(247,165,63,.22) 0%,rgba(247,165,63,.06) 100%);
+  color:#fbb24c;}
+.upgrade-page__btn--primary:hover{background:linear-gradient(180deg,rgba(247,165,63,.32) 0%,rgba(247,165,63,.12) 100%);color:#fdd07a;transform:scale(1.02);}
+.upgrade-page__btn--secondary{
+  border:1.5px solid rgba(255,255,255,.15);
+  background:rgba(255,255,255,.04);
+  color:rgba(255,255,255,.6);font-weight:600;font-size:1rem;}
+.upgrade-page__btn--secondary:hover{border-color:rgba(255,255,255,.25);color:rgba(255,255,255,.8);}
+.upgrade-page__or{font-size:.8rem;color:rgba(255,255,255,.3);margin-bottom:.75rem;}
+.upgrade-page__cancel{display:inline-block;margin-top:1rem;font-size:.85rem;color:rgba(255,255,255,.4);text-decoration:underline;text-underline-offset:3px;cursor:pointer;transition:color .15s;}
+.upgrade-page__cancel:hover{color:rgba(255,255,255,.6);}
+.upgrade-page__note{font-size:.75rem;color:rgba(255,255,255,.3);margin-top:1.5rem;max-width:320px;}
+</style>
+{% endblock %}
+{% block content %}
+<div class="upgrade-page">
+  <h1 class="upgrade-page__headline">Unlock the full performance layer</h1>
+  <p class="upgrade-page__sub">Health, mindset, and wealth — working together. Deeper insights, sharper signals, smarter decisions.</p>
+
+  <p class="upgrade-page__welcome">We're thrilled to welcome you as a Premium member to the first AI performance layer connecting health, mindset, and financial decisions.</p>
+
+  <p class="upgrade-page__price">$5 / month</p>
+  <p class="upgrade-page__price-note">Early access pricing — locked in for you</p>
+
+  <a href="{{ url_for('payments.checkout', price_id=recurring_price_id) }}" class="upgrade-page__btn upgrade-page__btn--primary">
+    Start Premium — Auto-renew Monthly
+  </a>
+
+  <span class="upgrade-page__or">or</span>
+
+  <a href="{{ url_for('payments.checkout', price_id=premium_default_price_id) }}" class="upgrade-page__btn upgrade-page__btn--secondary">
+    Just 30 days — no auto-renew
+  </a>
+
+  <a href="{{ url_for('dashboard') }}" class="upgrade-page__cancel">Not now — back to my free version</a>
+
+  <p class="upgrade-page__note">Canceling is 2 seconds — go to Settings and hit Cancel. No contracts, no hidden fees.</p>
+</div>
+{% endblock %}

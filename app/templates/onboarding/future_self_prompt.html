@@ -1,0 +1,45 @@
+<!-- Onboarding: Future Self prompt — full-screen hook for new users -->
+{% extends "base.html" %}
+{% block title %}Meet Your Future Self — UpliftPal{% endblock %}
+{% block meta_description %}See who you become when you execute consistently. Upload a photo and meet your Future Self.{% endblock %}
+{% block extra_head %}
+<meta name="robots" content="noindex, nofollow">
+<style>
+.fsp{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:70vh;text-align:center;padding:2rem 1rem;}
+.fsp__icon{width:80px;height:80px;margin-bottom:1.5rem;border-radius:20px;}
+.fsp__headline{font-size:clamp(1.6rem,5vw,2.2rem);font-weight:800;line-height:1.15;margin:0 auto .75rem;max-width:400px;
+  background:linear-gradient(180deg,#fff 30%,rgba(247,165,63,.85));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.fsp__sub{font-size:1rem;color:rgba(255,255,255,.55);max-width:340px;margin:0 auto 2rem;line-height:1.5;}
+.fsp__cta{display:flex;align-items:center;justify-content:center;width:100%;max-width:360px;height:64px;border-radius:999px;
+  font-size:1.15rem;font-weight:700;text-decoration:none;cursor:pointer;
+  border:2px solid rgba(247,165,63,.55);
+  background:linear-gradient(180deg,rgba(247,165,63,.22) 0%,rgba(247,165,63,.06) 100%);
+  color:#fbb24c;transition:all .2s ease;}
+.fsp__cta:hover{background:linear-gradient(180deg,rgba(247,165,63,.32) 0%,rgba(247,165,63,.12) 100%);color:#fdd07a;transform:scale(1.02);}
+.fsp__skip{display:inline-block;margin-top:1rem;font-size:.85rem;color:rgba(255,255,255,.5);text-decoration:underline;text-underline-offset:3px;cursor:pointer;border:none;background:none;transition:color .15s;}
+.fsp__skip:hover{color:rgba(255,255,255,.7);}
+.fsp__time{font-size:.8rem;color:rgba(255,255,255,.35);margin-top:.75rem;}
+.fsp__proof{font-size:.75rem;color:rgba(255,255,255,.3);margin-top:1.5rem;}
+</style>
+{% endblock %}
+{% block content %}
+<div class="fsp">
+  <picture>
+    <source type="image/avif" srcset="{{ url_for('static', filename='img/hero_icon_160.avif') }} 160w, {{ url_for('static', filename='img/hero_icon_320.avif') }} 320w" sizes="80px">
+    <source type="image/webp" srcset="{{ url_for('static', filename='img/hero_icon_160.webp') }} 160w, {{ url_for('static', filename='img/hero_icon_320.webp') }} 320w" sizes="80px">
+    <img class="fsp__icon" src="{{ url_for('static', filename='img/hero_icon_160.png') }}" alt="UpliftPal" width="80" height="80" loading="eager" decoding="async">
+  </picture>
+
+  <h1 class="fsp__headline">Ready to meet your future self?</h1>
+  <p class="fsp__sub">Upload a photo and see who you're becoming — powered by AI and behavioral science.</p>
+
+  <a href="{{ url_for('future_self') }}" class="fsp__cta">Show Me Who I Become</a>
+
+  <p class="fsp__time">Takes about 15 seconds. Your photo is never stored.<br>Any casual photo works — AI is mapping your features, not judging the outfit.</p>
+
+  <form method="post" style="display:inline;">
+    <button type="submit" class="fsp__skip">Skip for now</button>
+  </form>
+  <p class="fsp__proof">Thousands are already becoming their Future Self</p>
+</div>
+{% endblock %}

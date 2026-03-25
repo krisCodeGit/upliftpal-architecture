@@ -1948,14 +1948,57 @@ const hydrateVision = () => {
   const renderStatus = (html) => {
     target.innerHTML = html;
   };
+  // Dynamic status messages + tips during vision generation
+  const visionStatusText = visionSection ? visionSection.querySelector("[data-role='vision-status-text']") : null;
+  const visionStatusTip = visionSection ? visionSection.querySelector("[data-role='vision-status-tip']") : null;
+  const visionStatuses = [
+    "Pal is analyzing your photo...",
+    "Mapping your body composition and features...",
+    "Working with agentic AI to generate your future version...",
+    "Applying your goal and timeline to shape the transformation...",
+    "Rendering your Future Self — almost there...",
+    "Fine-tuning the details...",
+  ];
+  const visionTips = [
+    "UpliftPal connects health, mindset & financial decisions into one performance layer.",
+    "Better body, sharper decisions — when your health performs, your financial clarity follows.",
+    "Small daily inputs across mind, body & money compound into big results.",
+    "Sleep affects risk tolerance. Nutrition affects focus. Pal connects the dots.",
+  ];
+  let _visionStatusTimer = null;
+  let _visionTipTimer = null;
+  const _startVisionTimers = () => {
+    let sIdx = 0;
+    let tIdx = 0;
+    if (visionStatusText) visionStatusText.textContent = visionStatuses[0];
+    if (visionStatusTip) { visionStatusTip.textContent = visionTips[0]; visionStatusTip.hidden = false; }
+    _visionStatusTimer = setInterval(() => {
+      sIdx++;
+      if (sIdx < visionStatuses.length && visionStatusText) visionStatusText.textContent = visionStatuses[sIdx];
+    }, 7000);
+    _visionTipTimer = setInterval(() => {
+      tIdx = (tIdx + 1) % visionTips.length;
+      if (visionStatusTip) {
+        visionStatusTip.style.opacity = "0";
+        setTimeout(() => { visionStatusTip.textContent = visionTips[tIdx]; visionStatusTip.style.opacity = "1"; }, 300);
+      }
+    }, 6000);
+  };
+  const _stopVisionTimers = () => {
+    if (_visionStatusTimer) { clearInterval(_visionStatusTimer); _visionStatusTimer = null; }
+    if (_visionTipTimer) { clearInterval(_visionTipTimer); _visionTipTimer = null; }
+    if (visionStatusTip) visionStatusTip.hidden = true;
+  };
   const renderAnalyzing = () => {
     if (status) status.hidden = false;
     renderStatus("");
+    _startVisionTimers();
   };
   const renderError = (message) => {
     const fallback =
       "Pal is having trouble with this photo. Please try a different, well-lit shot under 10MB or retry in a bit.";
     if (status) status.hidden = true;
+    _stopVisionTimers();
     renderStatus(`<span class="microcopy text-warning">${message || fallback}</span>`);
   };
   const submitVision = async () => {
@@ -2019,6 +2062,7 @@ const hydrateVision = () => {
       }
       html += renderHealthSettingsNudge("vision");
       if (status) status.hidden = true;
+      _stopVisionTimers();
       renderStatus(html);
     } catch (error) {
       if (status) status.hidden = true;

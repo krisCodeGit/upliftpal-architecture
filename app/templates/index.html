@@ -277,9 +277,9 @@
     <p class="microcopy mt-2 mb-2">Real-time signals, deeper market context, and sharper daily snapshots. Built for professionals who want more signal and less noise.</p>
     <p class="microcopy text-muted mb-2">Start free. Early access pricing — upgrade anytime. Cancel in seconds.</p>
     {% if current_user.is_authenticated %}
-      {% set default_link = url_for('settings.settings_home') ~ '#upgrade' %}
+      {% set default_link = url_for('payments.upgrade') %}
     {% else %}
-      {% set default_link = url_for('auth.login', next=url_for('settings.settings_home') ~ '#upgrade') %}
+      {% set default_link = url_for('auth.login', next=url_for('payments.upgrade')) %}
     {% endif %}
     <div class="d-flex justify-content-center">
       <a href="{{ default_link }}" class="btn btn-primary btn-upgrade text-amber">Explore Premium features</a>

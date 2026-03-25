@@ -359,6 +359,19 @@ def _ensure_user_schema(app: Flask) -> None:
                 cursor.execute("ALTER TABLE user ADD COLUMN deactivated_at DATETIME")
             if "delete_after" not in columns:
                 cursor.execute("ALTER TABLE user ADD COLUMN delete_after DATETIME")
+            # Feature usage tracking columns (onboarding redesign)
+            if "first_future_self_at" not in columns:
+                cursor.execute("ALTER TABLE user ADD COLUMN first_future_self_at DATETIME")
+            if "first_meal_snap_at" not in columns:
+                cursor.execute("ALTER TABLE user ADD COLUMN first_meal_snap_at DATETIME")
+            if "first_mind_reset_at" not in columns:
+                cursor.execute("ALTER TABLE user ADD COLUMN first_mind_reset_at DATETIME")
+            if "nudge_dismissed_future_self" not in columns:
+                cursor.execute("ALTER TABLE user ADD COLUMN nudge_dismissed_future_self DATETIME")
+            if "nudge_dismissed_meal_snap" not in columns:
+                cursor.execute("ALTER TABLE user ADD COLUMN nudge_dismissed_meal_snap DATETIME")
+            if "nudge_dismissed_mind_reset" not in columns:
+                cursor.execute("ALTER TABLE user ADD COLUMN nudge_dismissed_mind_reset DATETIME")
             conn.commit()
         except Exception as exc:  # pragma: no cover - best-effort upgrade
             app.logger.warning("user schema check failed: %s", exc)
@@ -997,13 +1010,15 @@ def create_app(test_config=None):
         return Response(xml, mimetype="application/xml")
 
     @app.route("/future-self")
+    @login_required
     def future_self():
         from flask import render_template
         return render_template("future_self.html")
 
     @app.route("/api/future-self/generate", methods=["POST"])
+    @login_required
     def api_future_self_generate():
-        """Zero-auth Future Self generation endpoint.
+        """Future Self generation endpoint (requires authentication).
         Accepts a photo + goal/timeline/gender, returns a base64 AI render.
         Rate-limited by IP to prevent abuse.
         """
@@ -1041,6 +1056,19 @@ def create_app(test_config=None):
             app.logger.info("Future Self render note: %s", result["raw_error"])
 
         if result["image"]:
+            # Track first successful Future Self generation for nudge system
+            # and save gender to preferences so it's pre-filled everywhere else
+            if current_user.is_authenticated:
+                changed = False
+                if not current_user.first_future_self_at:
+                    current_user.first_future_self_at = datetime.utcnow()
+                    changed = True
+                prefs = current_user.preferences
+                if prefs and gender in ("male", "female") and prefs.gender != gender:
+                    prefs.gender = gender
+                    changed = True
+                if changed:
+                    db.session.commit()
             return jsonify({"image": result["image"]})
 
         return jsonify({"error": result["error"]}), 500
@@ -1218,6 +1246,17 @@ def create_app(test_config=None):
             and hours_since_login <= 72
             and (current_user.page_interaction_count or 0) < 5
         )
+        # ── Feature nudge system (7+ days, one at a time, no overlap) ──
+        active_nudge = None
+        has_active_banners = show_first_look_overlay or show_first_session_banner or show_resurface_banner or show_dashboard_empty_state
+        if not has_active_banners and first_login_at and hours_since_login is not None and hours_since_login >= 168:
+            # Priority: Future Self → Meal Snap → Mind Reset
+            if not current_user.first_future_self_at and not current_user.nudge_dismissed_future_self:
+                active_nudge = "future_self"
+            elif not current_user.first_meal_snap_at and not current_user.nudge_dismissed_meal_snap:
+                active_nudge = "meal_snap"
+            elif not current_user.first_mind_reset_at and not current_user.nudge_dismissed_mind_reset:
+                active_nudge = "mind_reset"
         if _ai_logging_enabled():
             total_ms = int((time.monotonic() - started) * 1000)
             _ai_log_info(
@@ -1244,6 +1283,7 @@ def create_app(test_config=None):
             show_returning_banner=show_returning_banner and not show_first_session_banner,
             show_dashboard_empty_state=show_dashboard_empty_state,
             has_seen_first_look=current_user.has_seen_first_look,
+            active_nudge=active_nudge,
         )
 
     @app.route("/getting-started")
@@ -1287,6 +1327,24 @@ def create_app(test_config=None):
         current_user.has_seen_first_look = True
         db.session.commit()
         session.pop("first_look_prompt", None)
+        return jsonify({"status": "ok"})
+
+    @app.route("/api/nudge/dismiss", methods=["POST"])
+    @login_required
+    def dismiss_nudge():
+        """Permanently dismiss a feature nudge."""
+        data = request.get_json(silent=True) or {}
+        nudge_type = (data.get("nudge_type") or "").strip()
+        now = datetime.utcnow()
+        if nudge_type == "future_self":
+            current_user.nudge_dismissed_future_self = now
+        elif nudge_type == "meal_snap":
+            current_user.nudge_dismissed_meal_snap = now
+        elif nudge_type == "mind_reset":
+            current_user.nudge_dismissed_mind_reset = now
+        else:
+            return jsonify({"status": "ignored"}), 400
+        db.session.commit()
         return jsonify({"status": "ok"})
 
     @app.route("/dashboard/cards")

@@ -430,6 +430,11 @@ def meal():
                 "items": result.get("items") if isinstance(result.get("items"), list) else [],
             }
         )
+        # Track first successful meal snap for nudge system
+        meal_ok = (result.get("meal_detected") or "").strip().lower() != "no"
+        if meal_ok and not current_user.first_meal_snap_at:
+            current_user.first_meal_snap_at = datetime.utcnow()
+            db.session.commit()
     return response
 
 def _goal_level():
@@ -574,6 +579,10 @@ def mind_reset():
     from app.ai import generate_mind_reset
     result = _safe_ai(generate_mind_reset, desired_effect, total_time)
     if isinstance(result, dict):
+        # Track first mind reset usage for nudge system
+        if not current_user.first_mind_reset_at:
+            current_user.first_mind_reset_at = datetime.utcnow()
+            db.session.commit()
         result.update(_mind_reset_hook(_member_first_name(), desired_effect, total_time))
         return result
     return {"error": mask_provider_names_for_ui(result) or "Pal is unable to reach an external service at this time."}

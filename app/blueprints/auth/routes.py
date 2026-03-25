@@ -293,7 +293,7 @@ def login():
 
         # Determine redirect target
         if u.first_login_at == now:
-            redirect_target = url_for("onboarding.profile_picker")
+            redirect_target = url_for("onboarding.future_self_prompt")
         elif next_page and urlparse(next_page).netloc == "":
             redirect_target = next_page
         else:
@@ -356,7 +356,7 @@ def verify_email():
     flash("Your email has been verified. Welcome to UpliftPal!", "success")
 
     # Set returning user cookie and homepage version
-    resp = make_response(redirect(url_for("onboarding.profile_picker")))
+    resp = make_response(redirect(url_for("onboarding.future_self_prompt")))
     resp.set_cookie('upliftpal_returning', 'true', max_age=31536000)  # 1 year
     asset_version = current_app.config.get('ASSET_VERSION', '1.0.0')
     resp.set_cookie('homepage_version', asset_version, max_age=31536000)  # 1 year
@@ -403,7 +403,7 @@ def verify_email_code():
         flash("Your email is verified.", "success")
 
         # Set returning user cookie and homepage version
-        resp = make_response(redirect(url_for("onboarding.profile_picker")))
+        resp = make_response(redirect(url_for("onboarding.future_self_prompt")))
         resp.set_cookie('upliftpal_returning', 'true', max_age=31536000)  # 1 year
         asset_version = current_app.config.get('ASSET_VERSION', '1.0.0')
         resp.set_cookie('homepage_version', asset_version, max_age=31536000)  # 1 year

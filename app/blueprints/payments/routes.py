@@ -3,6 +3,7 @@
 import os
 from datetime import datetime, timedelta
 
+import httpx
 import stripe
 from flask import render_template, request, redirect, url_for, flash, current_app
 from flask_login import login_required, current_user
@@ -58,6 +59,16 @@ def checkout():
         flash("Stripe checkout failed to start. Please try again shortly.", "danger")
         return redirect(url_for("dashboard"))
     return redirect(session.url, code=303)
+
+@payments_bp.route("/upgrade")
+@login_required
+def upgrade():
+    """Simplified, focused upgrade page — no settings clutter."""
+    return render_template(
+        "payments/upgrade.html",
+        premium_default_price_id=os.getenv("PREMIUM_PRICE_ID", ""),
+        recurring_price_id=os.getenv("RECURRING_PRICE_ID", ""),
+    )
 
 @payments_bp.route("/success")
 @login_required
@@ -149,6 +160,42 @@ def _one_time_period_end():
     return datetime.utcnow() + timedelta(days=ONE_TIME_PREMIUM_DAYS)
 
 
+def _notify_support_new_premium(user, plan_type):
+    """Send an email to support when a user upgrades to premium."""
+    cfg = current_app.config
+    api_key = cfg.get("RESEND_API_KEY")
+    sender = cfg.get("SUPPORT_EMAIL") or cfg.get("PASSWORD_RESET_SENDER")
+    support_to = os.getenv("SUPPORT", "support@upliftpal.com")
+    sales_to = os.getenv("SALES", "")
+    recipients = [r for r in [support_to, sales_to] if r]
+    if not api_key or not sender or not recipients:
+        current_app.logger.warning("Resend not configured; skipping premium notification for user %s", user.id)
+        return
+    name = user.username or user.email
+    subject = f"New Premium Member: {name} ({plan_type})"
+    body = (
+        f"New premium subscription!\n\n"
+        f"User: {name}\n"
+        f"Email: {user.email}\n"
+        f"User ID: {user.id}\n"
+        f"Plan: {plan_type}\n"
+        f"Time: {datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')}\n"
+    )
+    payload = {
+        "from": sender,
+        "to": recipients,
+        "subject": subject,
+        "text": body,
+    }
+    headers = {"Authorization": f"Bearer {api_key}"}
+    try:
+        resp = httpx.post("https://api.resend.com/emails", json=payload, headers=headers, timeout=10.0)
+        if resp.status_code >= 400:
+            current_app.logger.error("Premium notification email failed status=%s body=%s", resp.status_code, resp.text)
+    except Exception:
+        current_app.logger.exception("Premium notification email error for user %s", user.id)
+
+
 def _handle_checkout_completed(payload):
     user = _lookup_user_from_payload(payload)
     if not user:
@@ -158,17 +205,22 @@ def _handle_checkout_completed(payload):
     stripe_customer_id = payload.get("customer")
     stripe_sub_id = payload.get("subscription")
     period_end = None
-    if payload.get("mode") == "payment":
+    mode = payload.get("mode")
+    if mode == "payment":
         if payload.get("payment_status") != "paid":
             return False
         period_end = _one_time_period_end()
-    return _apply_subscription_update(
+    plan_type = "Auto-renew monthly" if mode == "subscription" else "One-time 30 days"
+    result = _apply_subscription_update(
         subscription,
         is_premium=True,
         stripe_customer_id=stripe_customer_id,
         stripe_sub_id=stripe_sub_id,
         period_end=period_end,
     )
+    if result:
+        _notify_support_new_premium(user, plan_type)
+    return result
 
 
 def _find_subscription_by_stripe_ids(customer_id=None, sub_id=None):

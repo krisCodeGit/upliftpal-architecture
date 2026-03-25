@@ -484,24 +484,43 @@
     showStep('upload');
   };
 
+  // Convert base64 data URI to a Blob (memory-safe for mobile)
+  function dataURItoBlob(dataURI) {
+    var parts = dataURI.split(',');
+    var mime = parts[0].match(/:(.*?);/)[1];
+    var raw = atob(parts[1]);
+    var arr = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
+    return new Blob([arr], { type: mime });
+  }
+
   window.shareFutureSelf = function(platform) {
-    const url = encodeURIComponent(window.location.origin + '/future-self');
-    const text = encodeURIComponent('Building this version of me. No excuses.\n\nSee your Future Self →');
+    var pageUrl = window.location.origin + '/future-self';
+    var shareText = 'Building this version of me. No excuses.\n\nSee your Future Self →';
 
     if (platform === 'twitter') {
-      window.open('https://twitter.com/intent/tweet?text=' + text + '&url=' + url, '_blank');
+      window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent(shareText) + '&url=' + encodeURIComponent(pageUrl), '_blank');
     } else if (platform === 'instagram' || platform === 'tiktok') {
-      // Download image for manual sharing on these platforms
-      const img = document.getElementById('fs-result-img');
-      const a = document.createElement('a');
-      a.href = img.src;
-      a.download = 'my-future-self-upliftpal.png';
-      a.click();
+      var img = document.getElementById('fs-result-img');
+      var blob = dataURItoBlob(img.src);
+      var file = new File([blob], 'my-future-self-upliftpal.png', { type: blob.type });
+      // Use native share sheet on mobile if available (opens TikTok/Instagram directly)
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ text: shareText, files: [file] }).catch(function(){});
+      } else {
+        // Fallback: download via Blob URL (memory-safe vs raw data URI)
+        var blobUrl = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = 'my-future-self-upliftpal.png';
+        a.click();
+        setTimeout(function() { URL.revokeObjectURL(blobUrl); }, 1000);
+      }
     } else if (platform === 'copy') {
-      navigator.clipboard.writeText(window.location.origin + '/future-self').then(() => {
-        const btn = event.target.closest('.fs-share-btn');
+      navigator.clipboard.writeText(pageUrl).then(function() {
+        var btn = event.target.closest('.fs-share-btn');
         btn.classList.add('fs-share-btn--copied');
-        setTimeout(() => btn.classList.remove('fs-share-btn--copied'), 2000);
+        setTimeout(function() { btn.classList.remove('fs-share-btn--copied'); }, 2000);
       });
     }
   };

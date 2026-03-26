@@ -682,10 +682,11 @@ def overview():
     first_visit_wealth = current_user.visited_wealth_at is None
     if first_visit_wealth:
         current_user.visited_wealth_at = now
-        # Default $1,000 capital for foundation beginners so allocations calculate on first visit
-        if wealth_profile == "foundation" and prefs is not None and prefs.portfolio_capital is None:
-            prefs.portfolio_capital = 1000.0
-            db.session.add(prefs)
+        db.session.commit()
+    # Default $1,000 capital for foundation beginners so allocations calculate
+    if wealth_profile == "foundation" and prefs is not None and prefs.portfolio_capital is None:
+        prefs.portfolio_capital = 1000.0
+        db.session.add(prefs)
         db.session.commit()
     if request.method == "POST":
         is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"

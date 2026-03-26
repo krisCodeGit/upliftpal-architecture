@@ -5726,8 +5726,8 @@ def _generate_falai_body_render(
     payload: dict[str, Any] = {
         "prompt": f"@1 {prompt}" if (is_flux2_edit and image_url) else prompt,
         "output_format": "png",
-        # 3:4 portrait matches kie.ai output and suits body transformation photos.
-        # Kontext accepts image_size as object or preset string; Flux 2 uses image_size.
+        # 3:4 portrait at Instagram-grade resolution for social sharing.
+        # Kontext Pro may ignore this but it doesn't hurt to send it.
         "image_size": {"width": 768, "height": 1024},
     }
     if image_url:
@@ -5812,7 +5812,11 @@ def _generate_falai_body_render(
     if not images:
         logger.warning("fal.ai result has no images request_id=%s payload=%s", request_id, result_data)
         return None, "fal.ai returned no images"
-    image_download_url = images[0].get("url")
+    img_entry = images[0]
+    img_w = img_entry.get("width", "?")
+    img_h = img_entry.get("height", "?")
+    _ai_log_info("fal.ai output image dimensions=%sx%s", img_w, img_h)
+    image_download_url = img_entry.get("url")
     if not image_download_url:
         logger.warning("fal.ai image entry has no url request_id=%s", request_id)
         return None, "fal.ai image missing URL"

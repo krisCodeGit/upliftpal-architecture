@@ -5905,7 +5905,7 @@ def generate_body_render(
     context_bits: List[str] = []
     gender_normalized = (gender or "").strip().lower()
     if gender_normalized == "female":
-        context_bits.append("identifies as female and prefers feminine curves")
+        context_bits.append("identifies as female and wants a beautiful, lean, elevated look")
     elif gender_normalized == "male":
         context_bits.append("identifies as male and wants a handsome, calm, upgraded look")
     elif gender_normalized == "nonbinary":
@@ -5913,15 +5913,15 @@ def generate_body_render(
     # Gender-aware goal visuals — men default toward muscular/handsome, women toward lean/beautiful
     if gender_normalized == "female":
         goal_visual = {
-            "cut": "a slim, toned feminine figure with a defined waist, lean arms, long elegant lines, and luminous skin — editorial-model striking, the kind of effortlessly beautiful transformation people screenshot and share. Face: refined features, clearer glowing complexion, brighter captivating eyes, the kind of face that stops you mid-scroll",
-            "recomp": "a lean, sculpted feminine physique with toned arms, a slim waist, graceful proportions, and luminous skin — fashion-model lean with a healthy athletic glow, the kind of stunning transformation people screenshot and share. Face: refined features, glowing complexion, bright confident eyes, the kind of face that stops you mid-scroll",
-            "bulk": "a strong, athletic feminine build with defined shoulders, toned legs, and a powerful yet graceful frame — fitness-cover stunning, the kind of powerful beauty that people screenshot and share. Face: radiant glowing skin, bright captivating eyes, a confident expression, the kind of face that stops you mid-scroll",
+            "cut": "a slim, toned feminine figure with a defined waist, lean arms, long elegant lines, and luminous skin — editorial-model striking, the kind of effortlessly beautiful transformation people screenshot and share. Face: defined cheekbones, sculpted bone structure, luminous glowing skin, bright captivating eyes — top-model beautiful while still clearly the same person",
+            "recomp": "a lean, sculpted feminine physique with toned arms, a slim waist, graceful proportions, and luminous skin — fashion-model lean with a healthy athletic glow, the kind of stunning transformation people screenshot and share. Face: defined cheekbones, sculpted bone structure, luminous glowing complexion, bright confident eyes — top-model beautiful while still clearly the same person",
+            "bulk": "a strong, athletic feminine build with defined shoulders, toned legs, and a powerful yet graceful frame — fitness-cover stunning, the kind of powerful beauty that people screenshot and share. Face: defined cheekbones, radiant glowing skin, bright captivating eyes, strong confident expression — top-model beautiful while still clearly the same person",
         }.get(goal_desc, "a healthier, stunningly more beautiful feminine physique with glowing skin, bright eyes, and an obvious wow-factor transformation")
     elif gender_normalized == "male":
         goal_visual = {
-            "cut": "a lean, defined masculine physique with visible muscle tone, a trim waist, and a V-shaped torso — athletic-model tier, like a leading man at peak fitness, the kind of transformation people screenshot and share. Face: sharper jawline definition, clearer glowing skin, calm confident eyes, the kind of face that stops you mid-scroll",
-            "recomp": "a muscular, athletic masculine build with a filled-out chest, defined arms, strong shoulders, and a V-shaped torso — leading-man physique, athletic model tier, the kind of transformation people screenshot and share. Face: sharper jawline, clearer glowing skin, calm composed expression, bright confident eyes, the kind of face that stops you mid-scroll",
-            "bulk": "a powerful, muscular masculine frame with a broad chest, strong arms, wide shoulders, and an imposing athletic presence — elite-level physique that commands a room, the kind of transformation people screenshot and share. Face: strong defined jawline, healthy glowing skin, calm composed eyes, the kind of face that stops you mid-scroll",
+            "cut": "a lean, defined masculine physique with visible muscle tone, a trim waist, and a V-shaped torso — athletic-model tier, like a leading man at peak fitness, the kind of transformation people screenshot and share. Face: chiseled jawline, defined cheekbones, clearer glowing skin, calm confident eyes — top-model handsome while still clearly the same person",
+            "recomp": "a muscular, athletic masculine build with a filled-out chest, defined arms, strong shoulders, and a V-shaped torso — leading-man physique, athletic model tier, the kind of transformation people screenshot and share. Face: chiseled jawline, defined cheekbones, clearer glowing skin, calm composed expression, bright confident eyes — top-model handsome while still clearly the same person",
+            "bulk": "a powerful, muscular masculine frame with a broad chest, strong arms, wide shoulders, and an imposing athletic presence — elite-level physique that commands a room, the kind of transformation people screenshot and share. Face: chiseled jawline, strong defined cheekbones, healthy glowing skin, calm composed eyes — top-model handsome while still clearly the same person",
         }.get(goal_desc, "a healthier, dramatically more handsome masculine physique with a sharper jaw, glowing skin, athletic muscle, and an obvious wow-factor transformation")
     else:
         # Gender unknown or nonbinary — stay conservative, just elevate attractiveness as-is
@@ -5942,28 +5942,15 @@ def generate_body_render(
     base_prompt = (
         f"Create a realistic, aspirational image of a person after a {weeks}-week fitness transformation. "
         f"Transformation intensity: {intensity}. "
-        "THE #1 PRIORITY: The result must be a noticeably MORE ATTRACTIVE version of the person in the reference photo. "
-        "This is non-negotiable regardless of the fitness goal — every output must make the person look better-looking, healthier, and more confident than they do today. "
-        f"Fitness direction: {goal_visual}. But attractiveness always comes first — the goal only flavors the body shape. "
-        "Use flattering, warm lighting with a subtle glow. Show improved posture (straighter back, shoulders back, confident stance), "
-        "healthier and more vibrant skin with a natural glow, and a more confident, attractive overall appearance. "
-        "HEADSHOT/UPPER-BODY PHOTOS: If the reference photo only shows the face, head, or upper body (e.g. a profile picture, selfie, or photo in a shirt), "
-        "the transformation MUST still be dramatic and obvious. Concentrate the upgrade on what IS visible: "
-        "a noticeably more attractive face (clearer glowing skin, brighter eyes, more defined features, healthier complexion), "
-        "a fitter-looking neck and jawline, broader/more defined shoulders visible above the clothing, "
-        "improved hair (healthier, better styled), and an overall glow of health and vitality that is impossible to miss. "
-        "The clothing should look like it fits a fitter body underneath — slightly better-fitting shirt, hints of a stronger frame beneath. "
-        "The improvement must be OBVIOUS at first glance, not subtle. Even from just a headshot, the viewer should immediately think 'wow, they look amazing.' "
-        "IDENTITY: The person must be recognizable as the same person from the reference photo — same general face, same skin tone, same hair color. "
-        "But this is their BEST version, not a copy. Think of it like their most flattering photo ever taken vs a passport photo — same person, dramatically better. "
-        "You are free to enhance and refine their features: sharpen the jawline, clear up the skin, brighten the eyes, improve the hair. "
-        "The goal is that they look at the result and think 'that's me, but I look incredible.' Not 'that's someone else.' "
-        "Keep their clothing vibe consistent with the reference photo. "
-        "If the reference presents as feminine, emphasise beauty — radiant luminous skin, refined elegant proportions, bright captivating eyes, a confident smile, and an overall look that feels editorial-model stunning and aspirational. "
-        "If the reference presents as masculine, emphasise handsomeness — sharper jawline definition, clearer glowing skin, calm confident eyes, athletic-model muscle tone, improved posture, and an overall look that feels like a leading man: strikingly handsome, composed, and powerful. "
-        "If you cannot determine gender from the reference, preserve the subject exactly as they present and simply elevate their attractiveness, fitness, and confidence without changing their appearance category. "
-        "Do not change gender. "
-        "The person should look like someone others would admire — the kind of transformation photo people share on social media because they're proud of it."
+        "THE #1 PRIORITY: a noticeably MORE ATTRACTIVE version of the person in the reference photo — better-looking, healthier, more confident. "
+        f"Fitness direction: {goal_visual}. Attractiveness always comes first — the goal only flavors the body shape. "
+        "Flattering warm lighting with a subtle glow. Improved posture, healthier vibrant skin, confident attractive appearance. "
+        "IDENTITY: Same person, dramatically better — like their most flattering photo ever vs a passport photo. "
+        "Same general face, skin tone, hair color — but you may enhance and refine: sharpen the jawline, clear up skin, brighten eyes, improve hair. "
+        "They should think 'that's me, but I look incredible.' Keep clothing vibe consistent. Do not change gender. "
+        "If feminine: radiant luminous skin, refined proportions, bright captivating eyes, editorial-model stunning. "
+        "If masculine: sharper jawline, clearer glowing skin, calm confident eyes, athletic-model muscle tone, leading-man presence. Clothing should fit a more muscular frame — broader shoulders, visible traps, a shirt that shows the build underneath. "
+        "The result should be the kind of transformation photo people screenshot and share."
     )
     if context_bits:
         base_prompt += " The client " + " and ".join(context_bits) + "."
@@ -5980,25 +5967,13 @@ def generate_body_render(
     openai_prompt = (
         f"Create a realistic, aspirational image of a person after a {weeks}-week fitness transformation. "
         f"Transformation intensity: {intensity}. "
-        "THE #1 PRIORITY: The result must be a noticeably MORE ATTRACTIVE version of the person in the reference photo. "
-        "Every output must make the person look better-looking, healthier, and more confident than they do today. "
+        "THE #1 PRIORITY: a noticeably MORE ATTRACTIVE version of the person in the reference photo — better-looking, healthier, more confident. "
         f"Fitness direction: {goal_visual}. Attractiveness always comes first — the goal only flavors the body shape. "
-        "Use flattering, warm lighting with a subtle glow. Show improved posture (straighter back, shoulders back, confident stance), "
-        "healthier and more vibrant skin with a natural glow, and a more confident, attractive overall appearance. "
-        "HEADSHOT/UPPER-BODY PHOTOS: If the reference photo only shows the face, head, or upper body (e.g. a profile picture, selfie, or photo in a shirt), "
-        "the transformation MUST still be dramatic and obvious. Concentrate the upgrade on what IS visible: "
-        "a noticeably more attractive face (clearer glowing skin, brighter eyes, more defined features, healthier complexion), "
-        "a fitter-looking neck and jawline, broader/more defined shoulders visible above the clothing, "
-        "improved hair (healthier, better styled), and an overall glow of health and vitality that is impossible to miss. "
-        "The clothing should look like it fits a fitter body underneath — slightly better-fitting shirt, hints of a stronger frame beneath. "
-        "The improvement must be OBVIOUS at first glance, not subtle. Even from just a headshot, the viewer should immediately think 'wow, they look amazing.' "
-        "IDENTITY: The person must be recognizable as the same person from the reference photo — same general face, same skin tone, same hair color. "
-        "But this is their BEST version, not a copy. Think of it like their most flattering photo ever taken vs a passport photo — same person, dramatically better. "
-        "You are free to enhance and refine their features: sharpen the jawline, clear up the skin, brighten the eyes, improve the hair. "
-        "The goal is that they look at the result and think 'that's me, but I look incredible.' Not 'that's someone else.' "
-        "Keep their clothing vibe consistent with the reference photo. "
-        "Do not change gender. "
-        "The person should look like someone others would admire — the kind of transformation photo people share on social media because they're proud of it."
+        "Flattering warm lighting with a subtle glow. Improved posture, healthier vibrant skin, confident attractive appearance. "
+        "IDENTITY: Same person, dramatically better — like their most flattering photo ever vs a passport photo. "
+        "Same general face, skin tone, hair color — but you may enhance and refine features. "
+        "They should think 'that's me, but I look incredible.' Keep clothing vibe consistent. Do not change gender. "
+        "The result should be the kind of transformation photo people screenshot and share."
     )
 
     providers = _image_provider_sequence()

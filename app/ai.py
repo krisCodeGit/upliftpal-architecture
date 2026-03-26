@@ -5473,24 +5473,53 @@ def _keyai_poll_sleep(attempt: int, default_delay: float) -> float:
     return max(default_delay, 4.5)
 
 
-def _keyai_poll_result(task_id: str, *, attempts: int = 20, delay: float = 3.0) -> Tuple[Optional[str], Optional[str]]:
+def _keyai_poll_result(
+    task_id: str,
+    *,
+    attempts: int = 20,
+    delay: float = 3.0,
+    deadline: float | None = None,
+) -> Tuple[Optional[str], Optional[str]]:
+    """Poll KeyAI for task completion.
+
+    If *deadline* is provided (a ``time.time()`` wall-clock value), the loop
+    will keep polling until the deadline is reached instead of relying solely
+    on the attempt count.  This ensures the poll phase fills the available
+    time budget (e.g. 85 s) regardless of how long upload / job-creation took.
+    """
     params = {"taskId": task_id}
     last_status = None
     last_error_message = None
-    for attempt in range(attempts):
+    attempt = 0
+    while True:
+        # Decide whether to keep going: honour both attempt cap AND deadline.
+        if deadline is not None:
+            if time.time() >= deadline:
+                break
+        else:
+            if attempt >= attempts:
+                break
         try:
+            # Per-request timeout: at most the remaining budget, capped at 30 s.
+            req_timeout = 30.0
+            if deadline is not None:
+                req_timeout = min(req_timeout, max(deadline - time.time(), 2.0))
             response = httpx.get(
                 f"{KEYAI_API_BASE}/api/v1/flux/kontext/record-info",
                 params=params,
                 headers=_keyai_headers(),
-                timeout=30,
+                timeout=req_timeout,
             )
             response.raise_for_status()
             payload = response.json()
         except Exception as exc:
             logger.warning("KeyAI status check failed task_id=%s attempt=%s error=%s", task_id, attempt + 1, exc)
-            if attempt < attempts - 1:
-                time.sleep(_keyai_poll_sleep(attempt, delay))
+            sleep_dur = _keyai_poll_sleep(attempt, delay)
+            if deadline is not None:
+                sleep_dur = min(sleep_dur, max(deadline - time.time(), 0))
+            if sleep_dur > 0:
+                time.sleep(sleep_dur)
+            attempt += 1
             continue
         code = payload.get("code", 200)
         if code != 200:
@@ -5498,8 +5527,12 @@ def _keyai_poll_result(task_id: str, *, attempts: int = 20, delay: float = 3.0) 
             if code == 401:
                 raise KeyAIAuthError(msg)
             logger.warning("KeyAI status error task_id=%s code=%s msg=%s", task_id, code, msg)
-            if attempt < attempts - 1:
-                time.sleep(_keyai_poll_sleep(attempt, delay))
+            sleep_dur = _keyai_poll_sleep(attempt, delay)
+            if deadline is not None:
+                sleep_dur = min(sleep_dur, max(deadline - time.time(), 0))
+            if sleep_dur > 0:
+                time.sleep(sleep_dur)
+            attempt += 1
             continue
         data = payload.get("data") or {}
         status = data.get("successFlag")
@@ -5508,13 +5541,13 @@ def _keyai_poll_result(task_id: str, *, attempts: int = 20, delay: float = 3.0) 
         error_message = data.get("errorMessage") or details.get("errorMessage") or payload.get("msg")
         if status != last_status or error_message != last_error_message:
             _ai_log_info(
-                "KeyAI poll task_id=%s attempt=%s/%s status=%s has_image=%s error=%s",
+                "KeyAI poll task_id=%s attempt=%s status=%s has_image=%s error=%s remaining=%.1fs",
                 task_id,
                 attempt + 1,
-                attempts,
                 status,
                 bool(image_url),
                 error_message or "",
+                (deadline - time.time()) if deadline else -1,
             )
             last_status = status
             last_error_message = error_message
@@ -5544,13 +5577,17 @@ def _keyai_poll_result(task_id: str, *, attempts: int = 20, delay: float = 3.0) 
                 else:
                     clean_reason = "KeyAI generation error"
             return None, clean_reason
-        if attempt < attempts - 1:
-            time.sleep(_keyai_poll_sleep(attempt, delay))
-    logger.warning("KeyAI task timed out task_id=%s", task_id)
+        sleep_dur = _keyai_poll_sleep(attempt, delay)
+        if deadline is not None:
+            sleep_dur = min(sleep_dur, max(deadline - time.time(), 0))
+        if sleep_dur > 0:
+            time.sleep(sleep_dur)
+        attempt += 1
+    logger.warning("KeyAI task timed out task_id=%s attempts=%s", task_id, attempt)
     _ai_log_info(
         "KeyAI poll timeout task_id=%s attempts=%s last_status=%s last_error=%s",
         task_id,
-        attempts,
+        attempt,
         last_status,
         last_error_message or "",
     )
@@ -5636,10 +5673,24 @@ def _seedream_status_label(data: dict) -> str:
     return str(raw).strip().lower()
 
 
-def _seedream_poll_result(task_id: str, *, attempts: int = 20, delay: float = 3.0) -> Tuple[Optional[str], Optional[str]]:
+def _seedream_poll_result(
+    task_id: str,
+    *,
+    attempts: int = 20,
+    delay: float = 3.0,
+    deadline: float | None = None,
+) -> Tuple[Optional[str], Optional[str]]:
+    """Poll Seedream for task completion (deadline-aware, same as flux poller)."""
     if not task_id:
         return None, "Seedream task id missing"
-    for attempt in range(attempts):
+    attempt = 0
+    while True:
+        if deadline is not None:
+            if time.time() >= deadline:
+                break
+        else:
+            if attempt >= attempts:
+                break
         payload: Optional[dict] = None
         for method, path, payload_type in _SEEDREAM_STATUS_ENDPOINTS:
             url = f"{KEYAI_API_BASE}{path}"
@@ -5647,7 +5698,12 @@ def _seedream_poll_result(task_id: str, *, attempts: int = 20, delay: float = 3.
             if payload is not None:
                 break
         if not payload:
-            time.sleep(delay)
+            sleep_dur = delay
+            if deadline is not None:
+                sleep_dur = min(sleep_dur, max(deadline - time.time(), 0))
+            if sleep_dur > 0:
+                time.sleep(sleep_dur)
+            attempt += 1
             continue
         code = payload.get("code", 200)
         if code != 200:
@@ -5655,7 +5711,12 @@ def _seedream_poll_result(task_id: str, *, attempts: int = 20, delay: float = 3.
             if code == 401:
                 raise KeyAIAuthError(message)
             logger.warning("Seedream status failed task_id=%s code=%s message=%s", task_id, code, message)
-            time.sleep(delay)
+            sleep_dur = delay
+            if deadline is not None:
+                sleep_dur = min(sleep_dur, max(deadline - time.time(), 0))
+            if sleep_dur > 0:
+                time.sleep(sleep_dur)
+            attempt += 1
             continue
         data = payload.get("data") or {}
         image_url = _seedream_extract_url(data)
@@ -5672,8 +5733,13 @@ def _seedream_poll_result(task_id: str, *, attempts: int = 20, delay: float = 3.
                 or "Seedream task failed"
             )
             return None, message
-        time.sleep(delay)
-    logger.warning("Seedream task timed out task_id=%s", task_id)
+        sleep_dur = delay
+        if deadline is not None:
+            sleep_dur = min(sleep_dur, max(deadline - time.time(), 0))
+        if sleep_dur > 0:
+            time.sleep(sleep_dur)
+        attempt += 1
+    logger.warning("Seedream task timed out task_id=%s attempts=%s", task_id, attempt)
     return None, "Seedream task timed out"
 
 
@@ -5683,6 +5749,7 @@ def _keyai_generate_seedream(
     input_image: Optional[str],
     *,
     model: str,
+    deadline: float | None = None,
 ) -> Tuple[Optional[str], Optional[str]]:
     if not input_image:
         return None, "Seedream requires a reference image"
@@ -5718,7 +5785,7 @@ def _keyai_generate_seedream(
     if not task_id:
         logger.warning("Seedream generation missing taskId payload=%s", body)
         return None, "Seedream did not provide a task id"
-    return _seedream_poll_result(task_id)
+    return _seedream_poll_result(task_id, deadline=deadline)
 
 def _keyai_generate_flux(
     prompt: str,
@@ -5726,6 +5793,7 @@ def _keyai_generate_flux(
     input_image: Optional[str],
     *,
     model: str,
+    deadline: float | None = None,
 ) -> Tuple[Optional[str], Optional[str]]:
     if not model:
         logger.warning("KeyAI image model not configured")
@@ -5771,12 +5839,14 @@ def _keyai_generate_flux(
         logger.warning("KeyAI generation response missing taskId payload=%s", body)
         return None, "KeyAI did not provide a task id"
     _ai_log_info("KeyAI generation task created provider=flux model=%s task_id=%s", model, task_id)
-    return _keyai_poll_result(task_id)
+    return _keyai_poll_result(task_id, deadline=deadline)
 
 def _generate_keyai_body_render(
     prompt: str,
     reference_photo: bytes | None,
     reference_mime: str | None,
+    *,
+    deadline: float | None = None,
 ) -> Tuple[Optional[str], Optional[str]]:
     configs = _keyai_model_configs()
     if not configs:
@@ -5800,6 +5870,7 @@ def _generate_keyai_body_render(
                 aspect_ratio="3:4",
                 input_image=input_image,
                 model=model,
+                deadline=deadline,
             )
         else:
             render, error = _keyai_generate_flux(
@@ -5807,6 +5878,7 @@ def _generate_keyai_body_render(
                 aspect_ratio="3:4",
                 input_image=input_image,
                 model=model,
+                deadline=deadline,
             )
         if render:
             _ai_log_info("KeyAI render success provider=%s model=%s", provider, model)
@@ -5835,29 +5907,29 @@ def generate_body_render(
     if gender_normalized == "female":
         context_bits.append("identifies as female and prefers feminine curves")
     elif gender_normalized == "male":
-        context_bits.append("identifies as male and wants the masculine frame preserved")
+        context_bits.append("identifies as male and wants a handsome, calm, upgraded look")
     elif gender_normalized == "nonbinary":
         context_bits.append("identifies as non-binary and wants an androgynous presentation")
     # Gender-aware goal visuals — men default toward muscular/handsome, women toward lean/beautiful
     if gender_normalized == "female":
         goal_visual = {
-            "cut": "a slim, toned feminine figure with a defined waist, lean arms, and graceful proportions",
-            "recomp": "a lean, sculpted feminine physique with toned arms, a slim waist, and elegant posture",
-            "bulk": "a strong, athletic feminine build with defined shoulders, toned legs, and a powerful yet graceful frame",
-        }.get(goal_desc, "a healthier, more beautiful feminine physique with improved tone")
+            "cut": "a slim, toned feminine figure with a defined waist, lean arms, long elegant lines, and luminous skin — editorial-model striking, the kind of effortlessly beautiful transformation people screenshot and share. Face: refined features, clearer glowing complexion, brighter captivating eyes, the kind of face that stops you mid-scroll",
+            "recomp": "a lean, sculpted feminine physique with toned arms, a slim waist, graceful proportions, and luminous skin — fashion-model lean with a healthy athletic glow, the kind of stunning transformation people screenshot and share. Face: refined features, glowing complexion, bright confident eyes, the kind of face that stops you mid-scroll",
+            "bulk": "a strong, athletic feminine build with defined shoulders, toned legs, and a powerful yet graceful frame — fitness-cover stunning, the kind of powerful beauty that people screenshot and share. Face: radiant glowing skin, bright captivating eyes, a confident expression, the kind of face that stops you mid-scroll",
+        }.get(goal_desc, "a healthier, stunningly more beautiful feminine physique with glowing skin, bright eyes, and an obvious wow-factor transformation")
     elif gender_normalized == "male":
         goal_visual = {
-            "cut": "a lean, chiseled masculine physique with visible abs, defined arms, and a V-taper",
-            "recomp": "a muscular, athletic masculine build with broader shoulders, fuller chest, strong arms, and a commanding posture",
-            "bulk": "a powerful, muscular masculine frame with a thick chest, big arms, wide shoulders, and an imposing elite-athlete build",
-        }.get(goal_desc, "a healthier, more handsome masculine physique with improved muscle definition")
+            "cut": "a lean, defined masculine physique with visible muscle tone, a trim waist, and a V-shaped torso — athletic-model tier, like a leading man at peak fitness, the kind of transformation people screenshot and share. Face: sharper jawline definition, clearer glowing skin, calm confident eyes, the kind of face that stops you mid-scroll",
+            "recomp": "a muscular, athletic masculine build with a filled-out chest, defined arms, strong shoulders, and a V-shaped torso — leading-man physique, athletic model tier, the kind of transformation people screenshot and share. Face: sharper jawline, clearer glowing skin, calm composed expression, bright confident eyes, the kind of face that stops you mid-scroll",
+            "bulk": "a powerful, muscular masculine frame with a broad chest, strong arms, wide shoulders, and an imposing athletic presence — elite-level physique that commands a room, the kind of transformation people screenshot and share. Face: strong defined jawline, healthy glowing skin, calm composed eyes, the kind of face that stops you mid-scroll",
+        }.get(goal_desc, "a healthier, dramatically more handsome masculine physique with a sharper jaw, glowing skin, athletic muscle, and an obvious wow-factor transformation")
     else:
         # Gender unknown or nonbinary — stay conservative, just elevate attractiveness as-is
         goal_visual = {
-            "cut": "a leaner, more defined physique with improved tone, a trimmer waist, and clean proportions",
-            "recomp": "a fitter, more athletic physique with better proportions, improved posture, and visible tone",
-            "bulk": "a stronger, more powerful physique with fuller muscles, broader frame, and an athletic presence",
-        }.get(goal_desc, "a healthier, fitter, and more attractive physique with improved definition")
+            "cut": "a leaner, more defined physique with improved tone, a trimmer waist, clean proportions, and luminous skin — strikingly more attractive, the kind of glow-up people screenshot and share. Face: clearer glowing complexion, brighter eyes, refined features, the kind of face that stops you mid-scroll",
+            "recomp": "a fitter, athletic physique with better proportions, improved posture, visible tone, and luminous skin — strikingly more attractive, the kind of transformation people screenshot and share. Face: clearer skin, brighter eyes, more defined features, the kind of face that stops you mid-scroll",
+            "bulk": "a stronger, more powerful physique with fuller muscles, broader frame, athletic presence, and healthy glowing skin — obviously more striking and confident, the kind of transformation people screenshot and share. Face: clearer complexion, brighter eyes, a self-assured expression, the kind of face that stops you mid-scroll",
+        }.get(goal_desc, "a healthier, fitter, and strikingly more attractive physique with glowing skin, bright eyes, and an obvious wow-factor transformation")
 
     # Scale transformation intensity to timeline — short timelines get subtle changes
     if weeks <= 6:
@@ -5865,7 +5937,7 @@ def generate_body_render(
     elif weeks <= 16:
         intensity = "moderate and believable — visible improvement in fitness, definition, and confidence, but still clearly the same person at a similar body composition"
     else:
-        intensity = "significant and aspirational — a clear transformation showing meaningful changes in physique, definition, and overall presence"
+        intensity = "dramatic and aspirational — a striking transformation that makes the person look like a significantly upgraded version of themselves, the kind of before/after that goes viral"
 
     base_prompt = (
         f"Create a realistic, aspirational image of a person after a {weeks}-week fitness transformation. "
@@ -5875,9 +5947,12 @@ def generate_body_render(
         f"Fitness direction: {goal_visual}. But attractiveness always comes first — the goal only flavors the body shape. "
         "Use flattering, warm lighting with a subtle glow. Show improved posture (straighter back, shoulders back, confident stance), "
         "healthier and more vibrant skin with a natural glow, and a more confident, attractive overall appearance. "
-        "Enhance the subject's existing body type rather than replacing it—keep their facial structure, proportions, clothing vibe, and skin tone consistent with the supplied reference photo (if reference photo is included). "
-        "If the reference presents as feminine, emphasise beauty—radiant glowing skin, graceful curves, a slim toned waist, pretty facial features with a confident smile, and an overall look that feels beautiful and aspirational. "
-        "If the reference presents as masculine, emphasise handsomeness—a chiseled jawline, muscular build, strong arms and chest, confident bearing, and an overall look that feels powerful and commanding. "
+        "CRITICAL IDENTITY RULE: This must clearly be THE SAME PERSON as the reference photo — not a different person who is more attractive. "
+        "Preserve their unique facial identity (face shape, nose, eyes, mouth, brow structure), their skin tone, their hair, and their overall proportions. "
+        "The viewer should instantly recognize them. Enhance what they already have — better skin, better lighting, better posture, fitter body — but never replace their features. "
+        "Keep their clothing vibe consistent with the reference photo. "
+        "If the reference presents as feminine, emphasise beauty—radiant luminous skin, refined elegant proportions, bright captivating eyes, a confident smile, and an overall look that feels editorial-model stunning and aspirational. "
+        "If the reference presents as masculine, emphasise handsomeness—sharper jawline definition, clearer glowing skin, calm confident eyes, athletic-model muscle tone, improved posture, and an overall look that feels like a leading man: strikingly handsome, composed, and powerful. "
         "If you cannot determine gender from the reference, preserve the subject exactly as they present and simply elevate their attractiveness, fitness, and confidence without changing their appearance category. "
         "Do not change gender. "
         "The person should look like someone others would admire — the kind of transformation photo people share on social media because they're proud of it."
@@ -5885,6 +5960,31 @@ def generate_body_render(
     if context_bits:
         base_prompt += " The client " + " and ".join(context_bits) + "."
     prompt = base_prompt
+
+    # ------------------------------------------------------------------
+    # OpenAI-safe prompt: keeps the aspirational/attractiveness framing
+    # but avoids body-part-specific attractiveness language (e.g.
+    # "graceful curves", "pretty facial features", "chiseled jawline")
+    # that triggers safety_violations=[sexual] when paired with a
+    # reference photo.  Rule of thumb: high-level "more attractive" is
+    # fine; describing specific body parts in attractiveness terms is not.
+    # ------------------------------------------------------------------
+    openai_prompt = (
+        f"Create a realistic, aspirational image of a person after a {weeks}-week fitness transformation. "
+        f"Transformation intensity: {intensity}. "
+        "THE #1 PRIORITY: The result must be a noticeably MORE ATTRACTIVE version of the person in the reference photo. "
+        "Every output must make the person look better-looking, healthier, and more confident than they do today. "
+        f"Fitness direction: {goal_visual}. Attractiveness always comes first — the goal only flavors the body shape. "
+        "Use flattering, warm lighting with a subtle glow. Show improved posture (straighter back, shoulders back, confident stance), "
+        "healthier and more vibrant skin with a natural glow, and a more confident, attractive overall appearance. "
+        "CRITICAL IDENTITY RULE: This must clearly be THE SAME PERSON as the reference photo — not a different person who is more attractive. "
+        "Preserve their unique facial identity (face shape, nose, eyes, mouth, brow structure), their skin tone, their hair, and their overall proportions. "
+        "The viewer should instantly recognize them. Enhance what they already have — better skin, better lighting, better posture, fitter body — but never replace their features. "
+        "Keep their clothing vibe consistent with the reference photo. "
+        "Do not change gender. "
+        "The person should look like someone others would admire — the kind of transformation photo people share on social media because they're proud of it."
+    )
+
     providers = _image_provider_sequence()
     _ai_log_info(
         "body render request goal=%s level=%s weeks=%s providers=%s with_reference=%s",
@@ -5905,6 +6005,10 @@ def generate_body_render(
         if not providers:
             return None, f"Provider {only_provider} not configured"
     render_start = time.time()
+    # 95 s server-side budget → leaves ~3 s margin inside the client's
+    # 98 s abort and Cloudflare's 100 s proxy timeout.
+    _KEYAI_BUDGET_SECONDS = 95
+    keyai_deadline = render_start + _KEYAI_BUDGET_SECONDS
     keyai_reason: Optional[str] = None
     openai_reason: Optional[str] = None
     openai_notice: Optional[str] = None
@@ -5915,6 +6019,7 @@ def generate_body_render(
                     prompt,
                     reference_photo,
                     reference_mime,
+                    deadline=keyai_deadline,
                 )
             except KeyAIAuthError as exc:
                 logger.error("KeyAI authentication failed: %s", exc)
@@ -5947,7 +6052,7 @@ def generate_body_render(
                 bool(reference_photo),
             )
             try:
-                render, openai_notice = _generate_image(prompt, reference_photo=reference_photo)
+                render, openai_notice = _generate_image(openai_prompt, reference_photo=reference_photo)
             except Exception as exc:
                 logger.warning("OpenAI body render failed: %s", exc)
                 render = None

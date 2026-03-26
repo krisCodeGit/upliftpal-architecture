@@ -412,8 +412,9 @@
         if (provider) fd.append('provider', provider);
 
         const ctrl = new AbortController();
-        // 90s per request — fits within Cloudflare's 100s proxy timeout
-        const timer = setTimeout(() => ctrl.abort(), 90000);
+        // 98s per request — fits within Cloudflare's 100s proxy timeout
+        // (server-side KeyAI budget is 95s, leaving 3s for network/response)
+        const timer = setTimeout(() => ctrl.abort(), 98000);
         const resp = await fetch('/api/future-self/generate', {
           method: 'POST', body: fd, signal: ctrl.signal,
         });
@@ -512,7 +513,8 @@
           fd.append('gender', gender);
           if (provider) fd.append('provider', provider);
           const ctrl = new AbortController();
-          const timer = setTimeout(() => ctrl.abort(), 90000);
+          // 98s per request — fits within Cloudflare's 100s proxy timeout
+          const timer = setTimeout(() => ctrl.abort(), 98000);
           const resp = await fetch('/api/future-self/generate', {
             method: 'POST', body: fd, signal: ctrl.signal,
           });

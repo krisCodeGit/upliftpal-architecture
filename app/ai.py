@@ -2128,14 +2128,132 @@ def swings_plans(candidates: dict, levels: list[dict]) -> list[dict]:
     return plans
 
 
-def swings_watchlist_updates(watchlist: list[str]) -> dict:
+def _desk_market_regime(summary: str, long_watch: list[dict], short_watch: list[dict]) -> str:
+    lowered = (summary or "").lower()
+    if "markets are closed" in lowered or "extended hours" in lowered:
+        return "Neutral"
+    risk_on_markers = (
+        "risk-on",
+        "breadth improved",
+        "leadership broadened",
+        "buyers in control",
+        "strength in cyclicals",
+        "uptrend",
+        "bullish",
+        "constructive",
+    )
+    risk_off_markers = (
+        "risk-off",
+        "defensive leadership",
+        "sellers in control",
+        "flight to safety",
+        "pressure on cyclicals",
+        "downtrend",
+        "bearish",
+        "cautious",
+    )
+    risk_on_score = sum(1 for marker in risk_on_markers if marker in lowered)
+    risk_off_score = sum(1 for marker in risk_off_markers if marker in lowered)
+    if len(long_watch) >= 2 and not short_watch:
+        risk_on_score += 1
+    if len(short_watch) >= 2 and not long_watch:
+        risk_off_score += 1
+    if risk_on_score > risk_off_score:
+        return "Risk-on"
+    if risk_off_score > risk_on_score:
+        return "Risk-off"
+    return "Neutral"
+
+
+def _desk_market_bullets(summary: str, long_watch: list[dict], short_watch: list[dict]) -> list[str]:
+    bullets: list[str] = []
+    parts = re.split(r"(?<=[.!?])\s+|[;\n]+", summary or "")
+    for part in parts:
+        cleaned = _strip_citations(part or "").strip(" -•")
+        cleaned = re.sub(r"\s{2,}", " ", cleaned).strip()
+        if not cleaned:
+            continue
+        if cleaned not in bullets:
+            bullets.append(cleaned)
+        if len(bullets) >= 3:
+            return bullets
+    if long_watch:
+        strength = ", ".join(item.get("ticker") for item in long_watch[:2] if item.get("ticker"))
+        if strength:
+            bullets.append(f"Strength watch: {strength}")
+    if short_watch and len(bullets) < 3:
+        weakness = ", ".join(item.get("ticker") for item in short_watch[:2] if item.get("ticker"))
+        if weakness:
+            bullets.append(f"Weakness watch: {weakness}")
+    return bullets[:3]
+
+
+def _desk_market_notes(summary: str, long_watch: list[dict], short_watch: list[dict], wealth_profile: str | None = None) -> str:
+    profile_value = (wealth_profile or "foundation").strip().lower() or "foundation"
+    if profile_value == "foundation":
+        strength_label = "Areas of strength"
+        weakness_label = "Areas to be careful around"
+    else:
+        strength_label = "Leadership watch"
+        weakness_label = "Weakness watch"
+    note_parts: list[str] = []
+    if long_watch:
+        strength = ", ".join(item.get("ticker") for item in long_watch[:3] if item.get("ticker"))
+        if strength:
+            note_parts.append(f"{strength_label}: {strength}.")
+    if short_watch:
+        weakness = ", ".join(item.get("ticker") for item in short_watch[:3] if item.get("ticker"))
+        if weakness:
+            note_parts.append(f"{weakness_label}: {weakness}.")
+    if note_parts:
+        return " ".join(note_parts)
+    return _strip_citations(summary or "")
+
+
+def _shared_desk_market_context(
+    wealth_profile: str | None,
+    tickers: str,
+    source: str,
+    cache_only: bool = False,
+) -> dict:
+    profile_value = (wealth_profile or "foundation").strip().lower() or "foundation"
+    tickers_value = (tickers or "").strip()
+    brief = cached_daily_wealth_brief(profile_value, tickers_value)
+    if not isinstance(brief, dict) and not cache_only:
+        brief = daily_wealth_brief(profile_value, tickers_value, source=source)
+    if not isinstance(brief, dict):
+        brief = {
+            "summary": "Mixed signals; stay diversified while fresh market context loads.",
+            "long_watch": [],
+            "short_watch": [],
+            "as_of_et": datetime.now(ET_ZONE).strftime("%Y-%m-%d"),
+        }
+    normalized = _normalize_market_pulse(brief)
+    summary = _strip_citations(normalized.get("summary") or "")
+    long_watch = normalized.get("long_watch") or []
+    short_watch = normalized.get("short_watch") or []
+    market_snapshot = {
+        "regime": _desk_market_regime(summary, long_watch, short_watch),
+        "macro_bullets": _desk_market_bullets(summary, long_watch, short_watch),
+        "notes": _desk_market_notes(summary, long_watch, short_watch, wealth_profile=profile_value),
+    }
+    return {
+        "as_of_et": (normalized.get("as_of_et") or datetime.now(ET_ZONE).strftime("%Y-%m-%d")).strip(),
+        "summary": summary,
+        "market_snapshot": market_snapshot,
+    }
+
+
+def swings_watchlist_updates(watchlist: list[str], market_context_summary: str | None = None) -> dict:
     clean = [_sanitize_options_ticker(t) for t in watchlist]
     clean = [t for t in clean if t]
     if not clean:
         return {"as_of_et": _options_as_of_et(), "updates": []}
     tickers_str = ", ".join(clean)
+    context_block = f"Shared market context: {market_context_summary.strip()}\n\n" if (market_context_summary or "").strip() else ""
     user_prompt = (
         "Task: Provide swing-style updates for the user's watchlist.\n\n"
+        f"{context_block}"
         f"Watchlist: {tickers_str}\n\n"
         "For each ticker:\n"
         "- Bias: Bullish, Bearish, or Neutral\n"
@@ -2249,13 +2367,15 @@ def swings_watchlist_updates(watchlist: list[str]) -> dict:
         "updates": filtered_updates,
     }
 
-def swings_ai_suggestions(exclude: list[str] | None = None) -> dict:
+def swings_ai_suggestions(exclude: list[str] | None = None, market_context_summary: str | None = None) -> dict:
     exclude = exclude or []
     clean_exclude = [_sanitize_options_ticker(t) for t in exclude]
     clean_exclude = [t for t in clean_exclude if t]
     exclude_line = ", ".join(clean_exclude) if clean_exclude else "none"
+    context_block = f"Shared market context: {market_context_summary.strip()}\n\n" if (market_context_summary or "").strip() else ""
     user_prompt = (
         "Task: Suggest up to 3 new swing-trade ideas (2 days–4 weeks) NOT on the user's watchlist.\n\n"
+        f"{context_block}"
         f"Exclude tickers: {exclude_line}\n\n"
         "Criteria:\n"
         "- Liquid U.S. equities or ETFs\n"
@@ -2344,11 +2464,18 @@ def swings_ai_suggestions(exclude: list[str] | None = None) -> dict:
 def swings_desk_snapshot(force: bool = False, watchlist: list[str] | None = None, cache_only: bool = False) -> dict:
     watchlist_key = ",".join(_sanitize_options_ticker(t) for t in (watchlist or []) if _sanitize_options_ticker(t))
     cache_key = f"swings_overview_v1:{watchlist_key or 'none'}"
+    market_context = _shared_desk_market_context(
+        "operator",
+        watchlist_key,
+        source="swings_desk_market_context",
+        cache_only=cache_only,
+    )
     now = time.time()
     ttl = _desk_cache_ttl("SWING_DESK_CACHE", DESK_CONFIGS["swing"]["cache_ttl"])
     cached = _SWINGS_DESK_V1_CACHE.get(cache_key)
     if cached:
-        cached_payload = cached[1]
+        cached_payload = dict(cached[1])
+        cached_payload["market_snapshot"] = market_context.get("market_snapshot") or {}
         cache_age = now - cached[0]
         cache_valid = ttl > 0 and cache_age < ttl
         if cache_only:
@@ -2358,14 +2485,16 @@ def swings_desk_snapshot(force: bool = False, watchlist: list[str] | None = None
     if not force:
         file_cached = _read_desk_file_entry(cache_key, ttl)
         if file_cached:
-            cached_payload = file_cached[1]
+            cached_payload = dict(file_cached[1])
+            cached_payload["market_snapshot"] = market_context.get("market_snapshot") or {}
             cache_age = now - file_cached[0]
             if cache_only:
                 return {**cached_payload, "_cache_hit": True, "_cache_age": cache_age}
             return cached_payload
     if cache_only:
         return {
-            "as_of_et": _options_as_of_et(),
+            "as_of_et": market_context.get("as_of_et") or _options_as_of_et(),
+            "market_snapshot": market_context.get("market_snapshot") or {},
             "watchlist_updates": [],
             "ai_suggestions": [],
             "_cache_hit": False,
@@ -2374,7 +2503,8 @@ def swings_desk_snapshot(force: bool = False, watchlist: list[str] | None = None
         if _ai_logging_enabled():
             _ai_log_info("swings desk skipped: sonar not configured")
         return {
-            "as_of_et": _options_as_of_et(),
+            "as_of_et": market_context.get("as_of_et") or _options_as_of_et(),
+            "market_snapshot": market_context.get("market_snapshot") or {},
             "watchlist_updates": [],
             "ai_suggestions": [],
         }
@@ -2385,7 +2515,10 @@ def swings_desk_snapshot(force: bool = False, watchlist: list[str] | None = None
         if not force and ttl > 0 and cached_watch and (now - cached_watch[0]) < ttl:
             watchlist_updates = cached_watch[1]
         else:
-            watchlist_updates = swings_watchlist_updates(watchlist)
+            watchlist_updates = swings_watchlist_updates(
+                watchlist,
+                market_context_summary=market_context.get("summary"),
+            )
             if ttl > 0:
                 _SWINGS_WATCHLIST_CACHE[watch_key] = (now, watchlist_updates)
         if _ai_logging_enabled():
@@ -2393,7 +2526,10 @@ def swings_desk_snapshot(force: bool = False, watchlist: list[str] | None = None
                 "swings watchlist updates=%s",
                 len(watchlist_updates.get("updates") or []),
             )
-    suggestions = swings_ai_suggestions(exclude=watchlist or [])
+    suggestions = swings_ai_suggestions(
+        exclude=watchlist or [],
+        market_context_summary=market_context.get("summary"),
+    )
     if _ai_logging_enabled():
         _ai_log_info(
             "swings ai suggestions=%s",
@@ -2404,6 +2540,7 @@ def swings_desk_snapshot(force: bool = False, watchlist: list[str] | None = None
     as_of = suggestions.get("as_of_et") or watchlist_updates.get("as_of_et") or _options_as_of_et()
     payload = {
         "as_of_et": as_of,
+        "market_snapshot": market_context.get("market_snapshot") or {},
         "watchlist_updates": watchlist_updates.get("updates") or [],
         "ai_suggestions": suggestions.get("items") or [],
     }
@@ -2438,11 +2575,18 @@ def investments_desk_snapshot(
             risk_key,
             cache_key,
         )
+    market_context = _shared_desk_market_context(
+        profile_key,
+        holdings_str if holdings_clean else "",
+        source="investments_desk_market_context",
+        cache_only=cache_only,
+    )
     now = time.time()
     ttl = _desk_cache_ttl("INVESTMENT_DESK_CACHE", DESK_CONFIGS["long"]["cache_ttl"])
     cached = _INVESTMENTS_DESK_V1_CACHE.get(cache_key)
     if cached:
         cached_payload = dict(cached[1])
+        cached_payload["market_snapshot"] = market_context.get("market_snapshot") or {}
         cache_age = now - cached[0]
         cache_valid = ttl > 0 and cache_age < ttl
         if cache_only:
@@ -2455,6 +2599,7 @@ def investments_desk_snapshot(
         file_cached = _read_desk_file_entry(cache_key, ttl)
         if file_cached:
             cached_payload = dict(file_cached[1])
+            cached_payload["market_snapshot"] = market_context.get("market_snapshot") or {}
             cache_age = now - file_cached[0]
             if cache_only:
                 cached_payload["_cache_hit"] = True
@@ -2464,8 +2609,9 @@ def investments_desk_snapshot(
 
     def _minimal_snapshot() -> dict:
         return {
-            "as_of_et": datetime.now(ET_ZONE).strftime("%Y-%m-%d"),
-            "market_snapshot": {
+            "as_of_et": market_context.get("as_of_et") or datetime.now(ET_ZONE).strftime("%Y-%m-%d"),
+            "market_snapshot": market_context.get("market_snapshot")
+            or {
                 "regime": "Neutral",
                 "macro_bullets": ["Mixed signals; prioritize diversification"],
                 "notes": "No fresh macro context available; defaulting to a balanced view.",
@@ -2493,6 +2639,8 @@ def investments_desk_snapshot(
         return _minimal_snapshot()
 
     context_bits = [f"User holdings: {holdings_str}"]
+    if market_context.get("summary"):
+        context_bits.append(f"Shared market context: {market_context.get('summary')}")
     if portfolio_capital:
         context_bits.append(f"Portfolio capital: ${portfolio_capital:,.0f}")
     if risk_appetite:
@@ -2501,19 +2649,12 @@ def investments_desk_snapshot(
         "\n".join(context_bits)
         + "\n\n"
         "Tasks:\n"
-        "1) Summarize market regime.\n"
-        "2) Provide allocation guidance.\n"
-        "3) For each holding, recommend an action (hold, trim, rebalance, etc.) with rationale.\n\n"
+        "1) Provide allocation guidance.\n"
+        "2) For each holding, recommend an action (hold, trim, rebalance, etc.) with rationale.\n\n"
         "Return JSON only matching:\n"
         "{\n"
         '  "as_of_et": "YYYY-MM-DD",\n'
         '  "sections": {\n'
-        '    "market_snapshot": {\n'
-        '      "enabled": true,\n'
-        '      "regime": "Risk-on" | "Neutral" | "Risk-off",\n'
-        '      "macro_bullets": ["Rates", "Inflation", "Earnings"],\n'
-        '      "notes": "Short paragraph"\n'
-        "    },\n"
         '    "holdings": {\n'
         '      "enabled": true,\n'
         '      "items": [\n'
@@ -2545,7 +2686,7 @@ def investments_desk_snapshot(
         user_prompt,
         source="investments_desk_overview",
         temperature=DESK_CONFIGS["long"]["temperature"],
-        skip_repair_if_keys={"sections", "market_snapshot", "regime", "macro_bullets", "notes", "enabled"},
+        skip_repair_if_keys={"sections", "holdings", "allocation", "items", "biases", "rationale", "enabled"},
     )
     if not isinstance(payload, dict):
         if _ai_logging_enabled():
@@ -2557,7 +2698,6 @@ def investments_desk_snapshot(
     holdings_input_count = len(holdings_clean)
     holdings_updates = []
     allocation_section = {}
-    market_snapshot = {}
     sections = {}
     as_of_et = payload.get("as_of_et") if isinstance(payload, dict) else None
     repair_attempted = False
@@ -2569,10 +2709,6 @@ def investments_desk_snapshot(
         if isinstance(sections.get("allocation"), dict):
             allocation_section = sections.get("allocation") or {}
     else:
-        market_snapshot = payload.get("market_snapshot")
-        if not isinstance(market_snapshot, dict) and isinstance(payload, dict):
-            if any(key in payload for key in ("regime", "macro_bullets", "notes", "enabled")):
-                market_snapshot = payload
         if isinstance(payload.get("allocation"), dict):
             allocation_section = payload.get("allocation") or {}
         if isinstance(payload.get("holdings_updates"), list):
@@ -2582,7 +2718,6 @@ def investments_desk_snapshot(
         elif isinstance(payload.get("items"), list):
             holdings_updates = payload.get("items") or []
         sections = {
-            "market_snapshot": market_snapshot or {},
             "holdings": {"items": holdings_updates},
             "allocation": allocation_section or {},
         }
@@ -2788,30 +2923,21 @@ def investments_desk_snapshot(
         if holdings_clean and not holdings_updates:
             _ai_log_info("investments fallback empty holdings updates after repair holdings=%s", holdings_str)
 
-    market_snapshot = sections.get("market_snapshot") if isinstance(sections.get("market_snapshot"), dict) else {}
     holdings_section = sections.get("holdings") if isinstance(sections.get("holdings"), dict) else {}
     allocation_section = sections.get("allocation") if isinstance(sections.get("allocation"), dict) else {}
 
-    macro_bullets = market_snapshot.get("macro_bullets")
-    if not isinstance(macro_bullets, list):
-        if isinstance(macro_bullets, str):
-            macro_bullets = [item.strip(" -•") for item in re.split(r"[;\n]+", macro_bullets) if item.strip()]
-        else:
-            macro_bullets = []
-    if not macro_bullets and isinstance(market_snapshot.get("macro_drivers"), list):
-        macro_bullets = market_snapshot.get("macro_drivers") or []
-    macro_bullets = [_strip_citations(item) for item in macro_bullets if isinstance(item, str) and item.strip()]
-    if _ai_logging_enabled() and not market_snapshot and not allocation_section and not holdings_updates:
+    if _ai_logging_enabled() and not allocation_section and not holdings_updates:
         _ai_log_info(
-            "investments fallback empty sections raw_top_keys=%s holdings_input_count=%s",
+            "investments fallback empty sections raw_top_keys=%s holdings_input_count=%s market_context_present=%s",
             raw_top_keys,
             holdings_input_count,
+            bool(market_context.get("summary") or market_context.get("market_snapshot")),
         )
     if _ai_logging_enabled():
         _ai_log_info(
-            "investments market_snapshot keys=%s macro_bullets=%s",
-            list(market_snapshot.keys()) if isinstance(market_snapshot, dict) else [],
-            len(macro_bullets),
+            "investments market_context regime=%s macro_bullets=%s",
+            (market_context.get("market_snapshot") or {}).get("regime"),
+            len((market_context.get("market_snapshot") or {}).get("macro_bullets") or []),
         )
     items = holdings_section.get("items") if isinstance(holdings_section.get("items"), list) else []
     filtered_items = []
@@ -2863,11 +2989,12 @@ def investments_desk_snapshot(
         )
 
     result = {
-        "as_of_et": (as_of_et or datetime.now(ET_ZONE).strftime("%Y-%m-%d")).strip(),
-        "market_snapshot": {
-            "regime": (market_snapshot.get("regime") or "Neutral").strip(),
-            "macro_bullets": macro_bullets[:3],
-            "notes": _strip_citations(market_snapshot.get("notes") or ""),
+        "as_of_et": (as_of_et or market_context.get("as_of_et") or datetime.now(ET_ZONE).strftime("%Y-%m-%d")).strip(),
+        "market_snapshot": market_context.get("market_snapshot")
+        or {
+            "regime": "Neutral",
+            "macro_bullets": [],
+            "notes": "",
         },
         "holdings": filtered_items,
         "allocation": {
@@ -2889,9 +3016,9 @@ def investments_desk_snapshot(
             "investments parsed holdings=%s rejects=%s macro_bullets=%s biases=%s market_keys=%s allocation_keys=%s",
             len(filtered_items),
             item_rejects,
-            len(result["market_snapshot"].get("macro_bullets") or []),
+            len((result.get("market_snapshot") or {}).get("macro_bullets") or []),
             len(result["allocation"].get("biases") or []),
-            sorted(market_snapshot.keys()) if isinstance(market_snapshot, dict) else type(market_snapshot).__name__,
+            sorted((result.get("market_snapshot") or {}).keys()),
             sorted(allocation_section.keys()) if isinstance(allocation_section, dict) else type(allocation_section).__name__,
         )
     if ttl > 0:

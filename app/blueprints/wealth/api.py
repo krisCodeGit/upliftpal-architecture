@@ -113,6 +113,7 @@ def swings_overview_api():
     payload = {
         "as_of_et": snapshot.get("as_of_et"),
         "sections": {
+            "market_snapshot": {"enabled": True, **(snapshot.get("market_snapshot") or {})},
             "watchlist": {"enabled": bool(watchlist), "updates": watchlist_updates},
             "ai_suggestions": {"enabled": True, "items": suggestions},
             "sizing": {"enabled": bool(sizing_rows), "rows": sizing_rows},

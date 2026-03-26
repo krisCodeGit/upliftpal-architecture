@@ -18,7 +18,7 @@ from typing import Any, Iterable, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 
 import httpx
-from PIL import Image
+from PIL import Image, ImageOps
 from openai import OpenAI
 
 from app.llm import router
@@ -31,6 +31,11 @@ KEYAI_API_BASE = os.getenv("KEYAI_API_BASE", "https://api.kie.ai")
 KEYAI_UPLOAD_ENDPOINT = os.getenv("KEYAI_UPLOAD_ENDPOINT", "https://kieai.redpandaai.co/api/file-base64-upload")
 KEYAI_IMAGE_EDIT_MODEL = os.getenv("KEYAI_IMAGE_EDIT_MODEL", "")
 KEYAI_IMAGE_PROVIDER = (os.getenv("KEYAI_IMAGE_PROVIDER") or "").strip().lower()
+FALAI_API_KEY = os.getenv("FALAI_API_KEY", "")
+FALAI_IMAGE_EDIT_MODEL = os.getenv("FALAI_IMAGE_EDIT_MODEL", "")
+FALAI_IMAGE_PROVIDER = (os.getenv("FALAI_IMAGE_PROVIDER") or "").strip().lower()
+FALAI_API_BASE = "https://queue.fal.run"
+FALAI_SYNC_BASE = "https://fal.run"
 PERPLEXITY_API_URL = os.getenv("PERPLEXITY_API_URL", "https://api.perplexity.ai/chat/completions")
 ET_ZONE = ZoneInfo("America/New_York")
 FINANCIAL_MARKET_RULES = (
@@ -118,7 +123,6 @@ class KeyAIAuthError(RuntimeError):
 _UI_PROVIDER_MASKS = (
     (re.compile(r"\bkeyai\b", re.IGNORECASE), "K*AI"),
     (re.compile(r"\bopenai\b", re.IGNORECASE), "O*AI"),
-    (re.compile(r"\bseedream\b", re.IGNORECASE), "S*Dream"),
     (re.compile(r"\bperplexity\b", re.IGNORECASE), "P*XTY"),
     (re.compile(r"\bsonar\b", re.IGNORECASE), "S*nar"),
     (re.compile(r"\bgemini\b", re.IGNORECASE), "G*mini"),
@@ -5212,6 +5216,9 @@ def _prepare_keyai_upload_image(image_bytes: bytes, mime_type: str | None = None
     try:
         with Image.open(BytesIO(image_bytes)) as img:
             original_size = img.size
+            # Apply EXIF orientation so phone photos aren't sideways
+            # after we strip metadata via convert("RGB").
+            img = ImageOps.exif_transpose(img)
             img = img.convert("RGB")
             resized = False
             if max(img.size) > max_dim:
@@ -5224,7 +5231,7 @@ def _prepare_keyai_upload_image(image_bytes: bytes, mime_type: str | None = None
             should_use_optimized = resized or len(optimized) < len(image_bytes)
             if _ai_logging_enabled():
                 _ai_log_info(
-                    "KeyAI upload prep original_bytes=%s optimized_bytes=%s original_size=%s final_size=%s resized=%s",
+                    "upload prep original_bytes=%s optimized_bytes=%s original_size=%s final_size=%s resized=%s",
                     len(image_bytes),
                     len(optimized),
                     original_size,
@@ -5234,7 +5241,7 @@ def _prepare_keyai_upload_image(image_bytes: bytes, mime_type: str | None = None
             if should_use_optimized:
                 return optimized, optimized_mime
     except Exception as err:
-        logger.warning("KeyAI upload prep failed; using original image error=%s", err)
+        logger.warning("upload prep failed; using original image error=%s", err)
     return image_bytes, mime_type or "image/jpeg"
 
 
@@ -5300,8 +5307,6 @@ def _normalized_keyai_provider(value: str | None) -> str:
     normalized = (value or "").strip().lower()
     if normalized in {"", "flux", "kontext"}:
         return "flux"
-    if normalized.startswith("seedream"):
-        return "seedream"
     return normalized
 
 def _keyai_model_configs() -> List[tuple[str, str]]:
@@ -5314,14 +5319,40 @@ def _keyai_model_configs() -> List[tuple[str, str]]:
 def _keyai_image_configured() -> bool:
     return bool(os.getenv("KEYAI_API_KEY") and _keyai_model_configs())
 
+# ── fal.ai config ────────────────────────────────────────────────────
+_FALAI_MODEL_MAP = {
+    "flux-kontext-pro": "fal-ai/flux-pro/kontext",
+    "flux-kontext-max": "fal-ai/flux-pro/kontext/max",
+    "flux-2-pro": "fal-ai/flux-2-pro/edit",
+    "flux-2-max": "fal-ai/flux-2-max/edit",
+}
+
+def _falai_image_configured() -> bool:
+    return bool(FALAI_API_KEY and (FALAI_IMAGE_EDIT_MODEL or "").strip())
+
+def _falai_model_endpoint() -> str:
+    """Map the user-friendly model name to the fal.ai endpoint path."""
+    model = (FALAI_IMAGE_EDIT_MODEL or "").strip()
+    return _FALAI_MODEL_MAP.get(model, model)
+
+def _falai_headers() -> dict[str, str]:
+    if not FALAI_API_KEY:
+        raise RuntimeError("FALAI_API_KEY is not configured")
+    return {"Authorization": f"Key {FALAI_API_KEY}", "Content-Type": "application/json"}
+
 def _image_provider_sequence() -> List[str]:
     provider = _image_edit_provider()
     if provider == "keyai":
         return ["keyai"] if _keyai_image_configured() else []
+    if provider == "falai":
+        return ["falai"] if _falai_image_configured() else []
     if provider == "openai":
         return ["openai"] if _openai_image_configured() else []
+    # auto: falai first (fastest), then keyai, then openai
     sequence: List[str] = []
-    if _keyai_image_configured():
+    if _falai_image_configured():
+        sequence.append("falai")
+    elif _keyai_image_configured():
         sequence.append("keyai")
     if _openai_image_configured():
         sequence.append("openai")
@@ -5594,198 +5625,6 @@ def _keyai_poll_result(
     return None, "KeyAI task timed out"
 
 
-_SEEDREAM_STATUS_ENDPOINTS: List[tuple[str, str, str]] = [
-    ("GET", "/api/v1/jobs/recordInfo", "params"),
-    ("POST", "/api/v1/jobs/queryTask", "json"),
-    ("GET", "/api/v1/jobs/taskInfo", "params"),
-    ("GET", "/api/v1/jobs/getTask", "params"),
-]
-
-
-def _seedream_request(url: str, method: str, payload_type: str, task_id: str) -> Optional[dict]:
-    kwargs = {"headers": _keyai_headers(), "timeout": 45}
-    if payload_type == "json":
-        kwargs["json"] = {"taskId": task_id}
-    else:
-        kwargs["params"] = {"taskId": task_id}
-    try:
-        response = httpx.request(method, url, **kwargs)
-        if response.status_code == 404:
-            logger.debug("Seedream endpoint unavailable url=%s", url)
-            return None
-        response.raise_for_status()
-        return response.json()
-    except httpx.HTTPStatusError as exc:
-        status = exc.response.status_code if exc.response else "n/a"
-        if status == 401:
-            raise KeyAIAuthError("Seedream authentication failed")
-        if status != 404:
-            logger.warning("Seedream status error url=%s status=%s", url, status)
-        return None
-    except Exception as exc:
-        logger.warning("Seedream status request failed url=%s error=%s", url, exc)
-        return None
-
-
-def _seedream_extract_url(source) -> Optional[str]:
-    if isinstance(source, str):
-        text = source.strip()
-        if text.startswith("http"):
-            return text
-        if (text.startswith("{") and text.endswith("}")) or (text.startswith("[") and text.endswith("]")):
-            try:
-                decoded = json.loads(text)
-                return _seedream_extract_url(decoded)
-            except Exception:
-                return None
-        return None
-    if isinstance(source, dict):
-        for key in ("resultImageUrl", "originImageUrl", "imageUrl", "image_url", "url"):
-            value = source.get(key)
-            found = _seedream_extract_url(value)
-            if found:
-                return found
-        for key in ("images", "imageUrls", "image_urls", "resultUrls", "result", "resultJson", "output", "data"):
-            value = source.get(key)
-            found = _seedream_extract_url(value)
-            if found:
-                return found
-    if isinstance(source, list):
-        for item in source:
-            found = _seedream_extract_url(item)
-            if found:
-                return found
-    return None
-
-
-def _seedream_status_label(data: dict) -> str:
-    raw = (
-        data.get("status")
-        or data.get("taskStatus")
-        or data.get("state")
-        or data.get("jobStatus")
-        or data.get("successFlag")
-    )
-    if raw is None:
-        return ""
-    if isinstance(raw, (int, float)):
-        return str(int(raw))
-    return str(raw).strip().lower()
-
-
-def _seedream_poll_result(
-    task_id: str,
-    *,
-    attempts: int = 20,
-    delay: float = 3.0,
-    deadline: float | None = None,
-) -> Tuple[Optional[str], Optional[str]]:
-    """Poll Seedream for task completion (deadline-aware, same as flux poller)."""
-    if not task_id:
-        return None, "Seedream task id missing"
-    attempt = 0
-    while True:
-        if deadline is not None:
-            if time.time() >= deadline:
-                break
-        else:
-            if attempt >= attempts:
-                break
-        payload: Optional[dict] = None
-        for method, path, payload_type in _SEEDREAM_STATUS_ENDPOINTS:
-            url = f"{KEYAI_API_BASE}{path}"
-            payload = _seedream_request(url, method, payload_type, task_id)
-            if payload is not None:
-                break
-        if not payload:
-            sleep_dur = delay
-            if deadline is not None:
-                sleep_dur = min(sleep_dur, max(deadline - time.time(), 0))
-            if sleep_dur > 0:
-                time.sleep(sleep_dur)
-            attempt += 1
-            continue
-        code = payload.get("code", 200)
-        if code != 200:
-            message = payload.get("message") or payload.get("msg") or "Seedream status error"
-            if code == 401:
-                raise KeyAIAuthError(message)
-            logger.warning("Seedream status failed task_id=%s code=%s message=%s", task_id, code, message)
-            sleep_dur = delay
-            if deadline is not None:
-                sleep_dur = min(sleep_dur, max(deadline - time.time(), 0))
-            if sleep_dur > 0:
-                time.sleep(sleep_dur)
-            attempt += 1
-            continue
-        data = payload.get("data") or {}
-        image_url = _seedream_extract_url(data)
-        status = _seedream_status_label(data)
-        if status in {"success", "finished", "done", "complete", "completed", "1"}:
-            if image_url:
-                return _keyai_fetch_image(image_url), None
-            logger.warning("Seedream reported success but no image url task_id=%s", task_id)
-        if status in {"fail", "failed", "failure", "error", "timeout", "cancelled", "-1"}:
-            message = (
-                data.get("failMsg")
-                or data.get("errorMessage")
-                or data.get("message")
-                or "Seedream task failed"
-            )
-            return None, message
-        sleep_dur = delay
-        if deadline is not None:
-            sleep_dur = min(sleep_dur, max(deadline - time.time(), 0))
-        if sleep_dur > 0:
-            time.sleep(sleep_dur)
-        attempt += 1
-    logger.warning("Seedream task timed out task_id=%s attempts=%s", task_id, attempt)
-    return None, "Seedream task timed out"
-
-
-def _keyai_generate_seedream(
-    prompt: str,
-    aspect_ratio: str,
-    input_image: Optional[str],
-    *,
-    model: str,
-    deadline: float | None = None,
-) -> Tuple[Optional[str], Optional[str]]:
-    if not input_image:
-        return None, "Seedream requires a reference image"
-    payload = {
-        "model": model,
-        "input": {
-            "prompt": prompt,
-            "image_urls": [input_image],
-            "aspect_ratio": aspect_ratio or "3:4",
-            "quality": "basic",
-        },
-    }
-    try:
-        response = httpx.post(
-            f"{KEYAI_API_BASE}/api/v1/jobs/createTask",
-            headers=_keyai_headers(),
-            json=payload,
-            timeout=60,
-        )
-        response.raise_for_status()
-        body = response.json()
-    except Exception as exc:
-        logger.warning("Seedream generation call failed: %s", exc)
-        return None, f"Seedream request failed: {exc}"
-    code = body.get("code", 200)
-    if code != 200:
-        msg = body.get("message") or body.get("msg") or "Seedream generation error"
-        if code == 401:
-            raise KeyAIAuthError(msg)
-        logger.warning("Seedream generation error code=%s msg=%s payload=%s", code, msg, body)
-        return None, f"Seedream request failed: {msg}"
-    task_id = ((body.get("data") or {}).get("taskId") or "").strip()
-    if not task_id:
-        logger.warning("Seedream generation missing taskId payload=%s", body)
-        return None, "Seedream did not provide a task id"
-    return _seedream_poll_result(task_id, deadline=deadline)
 
 def _keyai_generate_flux(
     prompt: str,
@@ -5841,6 +5680,157 @@ def _keyai_generate_flux(
     _ai_log_info("KeyAI generation task created provider=flux model=%s task_id=%s", model, task_id)
     return _keyai_poll_result(task_id, deadline=deadline)
 
+# ── fal.ai provider ──────────────────────────────────────────────────
+
+def _generate_falai_body_render(
+    prompt: str,
+    reference_photo: bytes | None,
+    reference_mime: str | None,
+    *,
+    deadline: float | None = None,
+) -> Tuple[Optional[str], Optional[str]]:
+    """Generate a body render via fal.ai (Flux Kontext Pro or similar).
+
+    Flow:
+      1. Prepare + base64-encode the reference photo (reuse KeyAI prep)
+      2. POST to queue.fal.run to submit the job → get request_id + status/response URLs
+      3. Poll status_url until COMPLETED or deadline
+      4. GET response_url → extract image URL → download → base64
+    """
+    endpoint = _falai_model_endpoint()
+    if not endpoint:
+        return None, "fal.ai model not configured"
+    headers = _falai_headers()
+    _ai_log_info(
+        "fal.ai body render start endpoint=%s has_reference=%s",
+        endpoint,
+        bool(reference_photo),
+    )
+    _ai_log_snippet("falai_prompt", prompt, max_len=220)
+
+    # Prepare reference image as base64 data URI
+    image_url = None
+    if reference_photo:
+        prepped_bytes, prepped_mime = _prepare_keyai_upload_image(reference_photo, reference_mime)
+        try:
+            encoded = base64.b64encode(prepped_bytes).decode("ascii")
+        except Exception:
+            logger.exception("fal.ai base64 encoding failed")
+            return None, "fal.ai image encoding failed"
+        image_url = f"data:{prepped_mime};base64,{encoded}"
+        _ai_log_info("fal.ai reference prepared bytes=%s mime=%s", len(prepped_bytes), prepped_mime)
+
+    # Build payload — Flux 2 Pro/Max Edit uses `image_urls` (array) with @N
+    # prompt references; Kontext uses `image_url` (single string).
+    is_flux2_edit = "flux-2" in (FALAI_IMAGE_EDIT_MODEL or "")
+    payload: dict[str, Any] = {
+        "prompt": f"@1 {prompt}" if (is_flux2_edit and image_url) else prompt,
+        "output_format": "png",
+        # 3:4 portrait matches kie.ai output and suits body transformation photos.
+        # Kontext accepts image_size as object or preset string; Flux 2 uses image_size.
+        "image_size": {"width": 768, "height": 1024},
+    }
+    if image_url:
+        if is_flux2_edit:
+            payload["image_urls"] = [image_url]
+        else:
+            payload["image_url"] = image_url
+
+    # Step 1: Submit to queue
+    submit_url = f"{FALAI_API_BASE}/{endpoint}"
+    try:
+        resp = httpx.post(submit_url, headers=headers, json=payload, timeout=30)
+        resp.raise_for_status()
+        queue_data = resp.json()
+    except httpx.HTTPStatusError as exc:
+        status = exc.response.status_code if exc.response else "n/a"
+        if status == 401:
+            logger.error("fal.ai authentication failed")
+            return None, "fal.ai authentication failed"
+        logger.warning("fal.ai submit failed status=%s error=%s", status, exc)
+        return None, f"fal.ai submit failed: {exc}"
+    except Exception as exc:
+        logger.warning("fal.ai submit failed: %s", exc)
+        return None, f"fal.ai submit failed: {exc}"
+
+    request_id = queue_data.get("request_id")
+    status_url = queue_data.get("status_url")
+    response_url = queue_data.get("response_url")
+    if not request_id or not response_url:
+        logger.warning("fal.ai submit missing request_id or response_url payload=%s", queue_data)
+        return None, "fal.ai did not return a request id"
+    _ai_log_info("fal.ai job submitted request_id=%s", request_id)
+
+    # Step 2: Poll for completion
+    poll_url = status_url or f"{FALAI_API_BASE}/{endpoint}/requests/{request_id}/status"
+    result_url = response_url or f"{FALAI_API_BASE}/{endpoint}/requests/{request_id}"
+    poll_deadline = deadline or (time.time() + 60)
+    attempt = 0
+    while time.time() < poll_deadline:
+        remaining = poll_deadline - time.time()
+        if remaining <= 0:
+            break
+        sleep_dur = min(1.5 if attempt < 5 else 3.0, remaining)
+        if sleep_dur > 0:
+            time.sleep(sleep_dur)
+        attempt += 1
+        try:
+            req_timeout = min(15.0, max(remaining, 2.0))
+            status_resp = httpx.get(poll_url, headers=headers, timeout=req_timeout)
+            status_resp.raise_for_status()
+            status_data = status_resp.json()
+        except Exception as exc:
+            _ai_log_info("fal.ai status poll failed attempt=%s error=%s", attempt, exc)
+            continue
+
+        status = status_data.get("status", "").upper()
+        _ai_log_info(
+            "fal.ai poll attempt=%s status=%s remaining=%.1fs",
+            attempt, status, poll_deadline - time.time(),
+        )
+        if status == "COMPLETED":
+            break
+        if status in ("FAILED", "CANCELLED"):
+            error_msg = status_data.get("error", "fal.ai generation failed")
+            logger.warning("fal.ai job failed request_id=%s status=%s error=%s", request_id, status, error_msg)
+            return None, f"fal.ai generation failed: {error_msg}"
+    else:
+        # while-else: loop ended without break (deadline reached)
+        logger.warning("fal.ai job timed out request_id=%s attempts=%s", request_id, attempt)
+        return None, "fal.ai task timed out"
+
+    # Step 3: Fetch result
+    try:
+        result_resp = httpx.get(result_url, headers=headers, timeout=30)
+        result_resp.raise_for_status()
+        result_data = result_resp.json()
+    except Exception as exc:
+        logger.warning("fal.ai result fetch failed request_id=%s error=%s", request_id, exc)
+        return None, f"fal.ai result fetch failed: {exc}"
+
+    images = result_data.get("images") or []
+    if not images:
+        logger.warning("fal.ai result has no images request_id=%s payload=%s", request_id, result_data)
+        return None, "fal.ai returned no images"
+    image_download_url = images[0].get("url")
+    if not image_download_url:
+        logger.warning("fal.ai image entry has no url request_id=%s", request_id)
+        return None, "fal.ai image missing URL"
+
+    # Step 4: Download and base64-encode
+    try:
+        img_resp = httpx.get(image_download_url, timeout=30)
+        img_resp.raise_for_status()
+        b64_image = base64.b64encode(img_resp.content).decode("ascii")
+    except Exception as exc:
+        logger.warning("fal.ai image download failed url=%s error=%s", image_download_url, exc)
+        return None, f"fal.ai image download failed: {exc}"
+
+    elapsed = round(time.time() - (poll_deadline - 60 if not deadline else deadline - 95), 1)
+    _ai_log_info("fal.ai render success request_id=%s attempts=%s", request_id, attempt)
+    return b64_image, None
+
+
 def _generate_keyai_body_render(
     prompt: str,
     reference_photo: bytes | None,
@@ -5864,22 +5854,13 @@ def _generate_keyai_body_render(
             return None, "KeyAI reference upload failed"
     last_error: Optional[str] = None
     for provider, model in configs:
-        if provider == "seedream":
-            render, error = _keyai_generate_seedream(
-                prompt,
-                aspect_ratio="3:4",
-                input_image=input_image,
-                model=model,
-                deadline=deadline,
-            )
-        else:
-            render, error = _keyai_generate_flux(
-                prompt,
-                aspect_ratio="3:4",
-                input_image=input_image,
-                model=model,
-                deadline=deadline,
-            )
+        render, error = _keyai_generate_flux(
+            prompt,
+            aspect_ratio="3:4",
+            input_image=input_image,
+            model=model,
+            deadline=deadline,
+        )
         if render:
             _ai_log_info("KeyAI render success provider=%s model=%s", provider, model)
             return render, None
@@ -5939,8 +5920,17 @@ def generate_body_render(
     else:
         intensity = "dramatic and aspirational — a striking transformation that makes the person look like a significantly upgraded version of themselves, the kind of before/after that goes viral"
 
+    # Flux 2 Pro Edit is an editing model — framing as "transform this person"
+    # yields better identity preservation than "create an image of a person".
+    # Kontext / KeyAI are generation models, so "Create" phrasing works fine.
+    _is_edit_model = "flux-2" in (FALAI_IMAGE_EDIT_MODEL or "")
+    _open = (
+        f"Transform this person to show a realistic, aspirational {weeks}-week fitness transformation result. "
+        if _is_edit_model
+        else f"Create a realistic, aspirational image of a person after a {weeks}-week fitness transformation. "
+    )
     base_prompt = (
-        f"Create a realistic, aspirational image of a person after a {weeks}-week fitness transformation. "
+        f"{_open}"
         f"Transformation intensity: {intensity}. "
         "THE #1 PRIORITY: a noticeably MORE ATTRACTIVE version of the person in the reference photo — better-looking, healthier, more confident. "
         f"Fitness direction: {goal_visual}. Attractiveness always comes first — the goal only flavors the body shape. "
@@ -6011,28 +6001,55 @@ def generate_body_render(
         configured = _image_edit_provider() or "auto"
         _ai_log_info("No image edit providers configured (IMAGE_EDIT_PROVIDER=%s); returning text preview", configured)
         return None, None
-    # If only_provider is set, filter to just that provider (used by client-side fallback)
+    # If only_provider is set, filter to just that provider (used by client-side fallback).
+    # "primary" is a meta-value: resolves to the first non-openai provider in the sequence.
     if only_provider:
-        providers = [p for p in providers if p == only_provider]
+        if only_provider == "primary":
+            providers = [p for p in providers if p != "openai"]
+        else:
+            providers = [p for p in providers if p == only_provider]
         _ai_log_info("provider filter active only_provider=%s providers=%s", only_provider, providers)
         if not providers:
             return None, f"Provider {only_provider} not configured"
     render_start = time.time()
     # 95 s server-side budget → leaves ~3 s margin inside the client's
     # 98 s abort and Cloudflare's 100 s proxy timeout.
-    _KEYAI_BUDGET_SECONDS = 95
-    keyai_deadline = render_start + _KEYAI_BUDGET_SECONDS
-    keyai_reason: Optional[str] = None
+    _RENDER_BUDGET_SECONDS = 95
+    render_deadline = render_start + _RENDER_BUDGET_SECONDS
+    primary_reason: Optional[str] = None
     openai_reason: Optional[str] = None
     openai_notice: Optional[str] = None
     for provider in providers:
+        if provider == "falai":
+            try:
+                render, falai_error = _generate_falai_body_render(
+                    prompt,
+                    reference_photo,
+                    reference_mime,
+                    deadline=render_deadline,
+                )
+            except Exception as exc:
+                logger.warning("fal.ai body render failed: %s", exc)
+                render = None
+                falai_error = str(exc)
+            if render:
+                _ai_log_info("fal.ai body render success goal=%s level=%s weeks=%s", goal, level, weeks)
+                return render, None
+            primary_reason = falai_error or "fal.ai render unavailable"
+            falai_elapsed = round(time.time() - render_start, 1)
+            logger.warning(
+                "fal.ai body render unavailable goal=%s level=%s weeks=%s reason=%s elapsed=%.1fs",
+                goal, level, weeks, primary_reason, falai_elapsed,
+            )
+            _ai_log_info("fal.ai failed after %.1fs, falling through to next provider", falai_elapsed)
+            continue
         if provider == "keyai":
             try:
                 render, keyai_error = _generate_keyai_body_render(
                     prompt,
                     reference_photo,
                     reference_mime,
-                    deadline=keyai_deadline,
+                    deadline=render_deadline,
                 )
             except KeyAIAuthError as exc:
                 logger.error("KeyAI authentication failed: %s", exc)
@@ -6044,14 +6061,14 @@ def generate_body_render(
             if render:
                 _ai_log_info("KeyAI body render success goal=%s level=%s weeks=%s", goal, level, weeks)
                 return render, None
-            keyai_reason = keyai_error or "KeyAI render unavailable"
+            primary_reason = keyai_error or "KeyAI render unavailable"
             keyai_elapsed = round(time.time() - render_start, 1)
             logger.warning(
                 "KeyAI body render unavailable goal=%s level=%s weeks=%s reason=%s elapsed=%.1fs",
                 goal,
                 level,
                 weeks,
-                keyai_reason,
+                primary_reason,
                 keyai_elapsed,
             )
             _ai_log_info("KeyAI failed after %.1fs, falling through to next provider", keyai_elapsed)
@@ -6072,12 +6089,12 @@ def generate_body_render(
                 openai_reason = str(exc) or "OpenAI render failed"
                 continue
             if render:
-                if keyai_reason and openai_notice:
+                if primary_reason and openai_notice:
                     _ai_log_info("OpenAI body render success via prompt-only fallback goal=%s level=%s weeks=%s", goal, level, weeks)
-                    return render, f"{keyai_reason}. {openai_notice}"
-                if keyai_reason:
+                    return render, f"{primary_reason}. {openai_notice}"
+                if primary_reason:
                     _ai_log_info("OpenAI body render success goal=%s level=%s weeks=%s", goal, level, weeks)
-                    return render, f"{keyai_reason}. Showing OpenAI fallback preview."
+                    return render, f"{primary_reason}. Showing OpenAI fallback preview."
                 if openai_notice:
                     _ai_log_info("OpenAI body render success via prompt-only fallback goal=%s level=%s weeks=%s", goal, level, weeks)
                     return render, openai_notice
@@ -6090,9 +6107,9 @@ def generate_body_render(
                 level,
                 weeks,
             )
-    fallback_message = keyai_reason
-    if keyai_reason and openai_reason:
-        fallback_message = f"{keyai_reason}. {openai_reason}."
+    fallback_message = primary_reason
+    if primary_reason and openai_reason:
+        fallback_message = f"{primary_reason}. {openai_reason}."
     return None, fallback_message
 
 

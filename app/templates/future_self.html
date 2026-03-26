@@ -426,13 +426,13 @@
         return resp.json();
       }
 
-      // Request 1: try KeyAI (primary provider)
+      // Request 1: try primary provider (falai or keyai, whichever is configured)
       let data = null;
       try {
-        data = await doGenerate('keyai');
+        data = await doGenerate('primary');
         if (!data.image) throw new Error('No image returned');
-      } catch (keyaiErr) {
-        // KeyAI failed — show transparent message + Skip, try OpenAI
+      } catch (primaryErr) {
+        // Primary failed — show transparent message + Skip, try OpenAI
         var statusEl = document.getElementById('fs-loading-status');
         if (statusEl) statusEl.textContent = 'High demand right now \u2014 Pal is switching to an alternate model.';
         document.getElementById('fs-loading-skip').style.display = '';
@@ -528,9 +528,9 @@
 
         let data = null;
         try {
-          data = await doRegen('keyai');
+          data = await doRegen('primary');
           if (!data.image) throw new Error('No image returned');
-        } catch (keyaiErr) {
+        } catch (primaryErr) {
           var statusEl = document.getElementById('fs-loading-status');
           if (statusEl) statusEl.textContent = 'High demand right now \u2014 Pal is switching to an alternate model.';
           document.getElementById('fs-loading-skip').style.display = '';

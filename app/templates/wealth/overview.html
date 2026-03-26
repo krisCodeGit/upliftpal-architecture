@@ -16,7 +16,7 @@
         </p>
         <div class="d-flex flex-column gap-1 mb-3" style="padding-left: 0.6rem;">
           <p class="microcopy text-muted mb-0">a) Tap <strong>Start Investing</strong> below</p>
-          <p class="microcopy text-muted mb-0">b) Tap <strong>Use Pal suggests</strong></p>
+          <p class="microcopy text-muted mb-0">b) Tap <strong>Replace holdings with Pal suggests</strong></p>
           <p class="microcopy text-muted mb-0">c) Tap <strong>Refresh</strong></p>
         </div>
 
@@ -59,7 +59,7 @@
           <summary class="microcopy text-muted" style="cursor: pointer;">How to use this desk</summary>
           <div class="text-muted mt-2">
             <p class="microcopy mb-2">Set your optional capital and goal to personalize guidance. Pal does not move money.</p>
-            <p class="microcopy mb-2">Add stocks or ETFs to <strong>Your holdings</strong>, or click <strong>Use Pal suggests</strong> for ideas.</p>
+            <p class="microcopy mb-2">Add stocks or ETFs to <strong>Your holdings</strong>, or click <strong>Replace holdings with Pal suggests</strong>.</p>
             <p class="microcopy mb-2">Use <strong>Refresh</strong> for the latest market snapshot, holdings updates, and allocation targets.</p>
             <p class="microcopy mb-0">Place trades in your own broker. Broker integrations may be added in a future release.</p>
           </div>
@@ -146,8 +146,9 @@
             <input type="hidden" name="update_mode" value="custom">
             <div class="d-flex align-items-center justify-content-between mb-2">
               <button class="btn btn-link btn-sm p-0 section-refresh-link d-none" type="button" data-role="ai-refresh" data-mode="long">Refresh</button>
-              <button class="btn btn-outline-primary btn-glass text-amber btn-sm flex-shrink-0 ms-auto" type="button" data-role="apply-pal-suggests" data-mode="long">Use Pal suggests</button>
+              <button class="btn btn-outline-primary btn-glass text-amber btn-sm flex-shrink-0 ms-auto" type="button" data-role="apply-pal-suggests" data-mode="long">Replace holdings with Pal suggests</button>
             </div>
+            <p class="microcopy text-muted tiny-note mt-1 mb-2">This replaces the tickers currently in Your holdings.</p>
             <span class="microcopy text-muted">
               <strong class="text-amber">Pal suggests:</strong>
               <span data-role="ai-suggested" data-mode="long">{{ long_ai_value }}</span>
@@ -160,7 +161,7 @@
             {% if long_ai_error %}
               {% if long_ai_error.startswith("Pal's processing") %}
               <p class="microcopy text-muted mt-1 mb-0" data-role="ai-error" data-mode="long">
-                Get latest Pal suggests <span class="ai-refresh-logo" aria-hidden="true"></span>
+                See latest Pal suggests <span class="ai-refresh-logo" aria-hidden="true"></span>
                 <button class="btn btn-link btn-sm p-0 section-refresh-link" type="button" data-role="processing-refresh" data-mode="long">Refresh</button>
               </p>
               {% else %}
@@ -244,7 +245,7 @@
           <summary class="microcopy text-muted" style="cursor: pointer;">How to use this desk</summary>
           <div class="text-muted mt-2">
             <p class="microcopy mb-2">Use Swings for short-term trade ideas that may last a few days to a few weeks.</p>
-            <p class="microcopy mb-2">Open the desk, set your optional capital and risk per trade, then add names to <strong>Your watchlist</strong> or click <strong>Use Pal suggests</strong>.</p>
+            <p class="microcopy mb-2">Open the desk, set your optional capital and risk per trade, then add names to <strong>Your watchlist</strong> or click <strong>Replace watchlist with Pal suggests</strong>.</p>
             <p class="microcopy mb-2">Use <strong>Refresh</strong> when you want a current setup, then review key levels and position sizing before acting.</p>
             <p class="microcopy mb-0">In the current version of Pal, execute the trade in your own broker. Broker integrations may be added in a future release.</p>
           </div>
@@ -326,8 +327,9 @@
             <input type="hidden" name="update_mode" value="custom">
             <div class="d-flex align-items-center justify-content-between mb-2">
               <button class="btn btn-link btn-sm p-0 section-refresh-link d-none" type="button" data-role="ai-refresh" data-mode="swing">Refresh</button>
-              <button class="btn btn-outline-primary btn-glass text-amber btn-sm flex-shrink-0 ms-auto" type="button" data-role="apply-pal-suggests" data-mode="swing">Use Pal suggests</button>
+              <button class="btn btn-outline-primary btn-glass text-amber btn-sm flex-shrink-0 ms-auto" type="button" data-role="apply-pal-suggests" data-mode="swing">Replace watchlist with Pal suggests</button>
             </div>
+            <p class="microcopy text-muted tiny-note mt-1 mb-2">This replaces the tickers currently in Your watchlist.</p>
             <span class="microcopy text-muted">
               <strong class="text-amber">Pal suggests:</strong>
               <span data-role="ai-suggested" data-mode="swing">{{ swing_ai_value }}</span>
@@ -340,7 +342,7 @@
             {% if swing_ai_error %}
               {% if swing_ai_error.startswith("Pal's processing") %}
               <p class="microcopy text-muted mt-1 mb-0" data-role="ai-error" data-mode="swing">
-                Get latest Pal suggests <span class="ai-refresh-logo" aria-hidden="true"></span>
+                See latest Pal suggests <span class="ai-refresh-logo" aria-hidden="true"></span>
                 <button class="btn btn-link btn-sm p-0 section-refresh-link" type="button" data-role="processing-refresh" data-mode="swing">Refresh</button>
               </p>
               {% else %}

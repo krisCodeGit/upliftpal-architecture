@@ -670,6 +670,7 @@ def _long_section_context(options_list, swing_list, long_list, capital_value, ri
         "investments_has_holdings": bool(long_list),
         "wealth_profile": wealth_profile,
         "investments_closed_notice": None,
+        "portfolio_capital": portfolio_capital,
     }
 
 @wealth_bp.route("/", methods=["GET", "POST"])
@@ -681,6 +682,10 @@ def overview():
     first_visit_wealth = current_user.visited_wealth_at is None
     if first_visit_wealth:
         current_user.visited_wealth_at = now
+        # Default $1,000 capital for foundation beginners so allocations calculate on first visit
+        if wealth_profile == "foundation" and prefs is not None and prefs.portfolio_capital is None:
+            prefs.portfolio_capital = 1000.0
+            db.session.add(prefs)
         db.session.commit()
     if request.method == "POST":
         is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"

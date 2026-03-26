@@ -60,7 +60,13 @@
     </div>
 
     <div class="mt-4">
-      <p class="microcopy text-muted mb-2">Allocation overview.</p>
+      <p class="microcopy text-muted mb-2">
+        {% if wealth_profile == "foundation" and portfolio_capital %}
+          Here's how to spread your ${{ "{:,.0f}".format(portfolio_capital) }}.
+        {% else %}
+          Allocation overview.
+        {% endif %}
+      </p>
       <div class="border rounded p-3">
         {% if investments_allocation_rows %}
         <div class="table-responsive">

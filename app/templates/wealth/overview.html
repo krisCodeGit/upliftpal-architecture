@@ -8,31 +8,34 @@
   <section class="section-block" id="foundationSection">
     <div class="card border-0" style="background: rgba(246, 163, 33, 0.04); border: 1px solid rgba(246, 163, 33, 0.1) !important; border-radius: 12px;">
       <div class="card-body py-3">
-        <p class="microcopy mb-2" style="color: #f6a321; font-weight: 600;">Your Foundation playbook</p>
+        <p class="microcopy mb-1" style="color: #f6a321; font-weight: 600;">Your first investment, made simple</p>
         <p class="microcopy text-muted mb-3">Pal suggests what to buy (holdings) based on AI research at the moment, along with how much to buy (allocations). It also explains why, and helps manage risk.</p>
 
         <p class="microcopy text-muted mb-2" style="color: #ccc !important;">
-          <strong style="color: #f5f5f5;">Step 1 — Research with Pal</strong>
+          <strong style="color: #f5f5f5;">Step 1 — See what to buy</strong>
         </p>
         <div class="d-flex flex-column gap-1 mb-3" style="padding-left: 0.6rem;">
-          <p class="microcopy text-muted mb-0">a) Open the <strong>Investments</strong> desk below and click <strong>Use Pal suggests</strong> to get starter ETF/stock ideas</p>
-          <p class="microcopy text-muted mb-0">b) Hit <strong>Refresh</strong> to see today's market snapshot, what Pal recommends, and why</p>
-          <p class="microcopy text-muted mb-0">c) Expand <strong>Quick overview</strong> to read a plain-English summary of each pick</p>
+          <p class="microcopy text-muted mb-0">a) Tap <strong>Start Investing</strong> below</p>
+          <p class="microcopy text-muted mb-0">b) Tap <strong>Use Pal suggests</strong></p>
+          <p class="microcopy text-muted mb-0">c) Tap <strong>Refresh</strong></p>
         </div>
 
-        <p class="microcopy text-muted mb-2" style="color: #ccc !important;">
-          <strong style="color: #f5f5f5;">Step 2 — Place your first trade</strong>
-        </p>
-        <div class="d-flex flex-column gap-1 mb-3" style="padding-left: 0.6rem;">
-          <p class="microcopy text-muted mb-0">a) Open a free account with a broker like <a href="https://robinhood.com" target="_blank" rel="noopener" class="link-accent">Robinhood</a>, <a href="https://www.fidelity.com" target="_blank" rel="noopener" class="link-accent">Fidelity</a>, or <a href="https://www.schwab.com" target="_blank" rel="noopener" class="link-accent">Schwab</a></p>
-          <p class="microcopy text-muted mb-0">b) Search for the ticker Pal suggested (e.g. VOO) and buy your first share</p>
-          <p class="microcopy text-muted mb-0">c) Come back to Pal daily for your market snapshot — no need to check all day</p>
-        </div>
+        <details class="mb-3">
+          <summary class="microcopy mb-0" style="cursor: pointer; list-style: none;">
+            <strong style="color: #f5f5f5;">Step 2 — Place your first trade</strong>
+            <span class="link-accent" style="font-size: 0.72rem; margin-left: 0.3rem;">how to place your first trade ›</span>
+          </summary>
+          <div class="d-flex flex-column gap-1 mt-2" style="padding-left: 0.6rem; opacity: 0.75;">
+            <p class="microcopy text-muted mb-0">a) When you're ready, open a free account with <a href="https://robinhood.com" target="_blank" rel="noopener" class="link-accent">Robinhood</a>, <a href="https://www.fidelity.com" target="_blank" rel="noopener" class="link-accent">Fidelity</a>, or <a href="https://www.schwab.com" target="_blank" rel="noopener" class="link-accent">Schwab</a></p>
+            <p class="microcopy text-muted mb-0">b) Search for the ticker Pal suggested (e.g. VOO) and buy your first share</p>
+            <p class="microcopy text-muted mb-0">c) Check back daily for your market snapshot — no need to watch all day</p>
+            <p class="microcopy text-muted mt-2 mb-0" style="font-size: 0.72rem; opacity: 0.7;">
+              New to brokers? <a href="https://robinhood.com/us/en/learn/" target="_blank" rel="noopener" class="link-accent">Robinhood's free beginner guide</a> walks you through it.
+            </p>
+          </div>
+        </details>
 
-        <p class="microcopy text-muted mb-0" style="font-size: 0.72rem; opacity: 0.6;">
-          New to brokers? <a href="https://robinhood.com/us/en/learn/" target="_blank" rel="noopener" class="link-accent">Robinhood's free beginner guide</a> walks you through it.
-        </p>
-
+        <p class="microcopy text-muted mb-0" style="font-size: 0.75rem; opacity: 0.7;">Start building wealth today, one smart decision at a time.</p>
         <p class="microcopy text-muted mt-2 mb-0">Already experienced? <a href="{{ url_for('settings.settings_home') }}" class="link-accent">Switch profiles</a> anytime.</p>
       </div>
     </div>
@@ -42,7 +45,7 @@
   <section class="section-block {% if not first_visit_wealth %}collapsed{% endif %}" id="longSection">
     <div class="section-header">
       <div>
-        <h2 class="mb-0 section-title">Investments</h2>
+        <h2 class="mb-0 section-title">{% if wealth_profile == "foundation" %}Start Investing{% else %}Investments{% endif %}</h2>
         <p class="text-muted small mb-0">
           {% if wealth_profile == "foundation" %}
             Start with long-term growth
@@ -84,7 +87,7 @@
             <input type="hidden" name="form_id" value="portfolio_settings">
             <div class="d-flex align-items-center gap-2">
               <span class="microcopy text-muted">{% if wealth_profile == "foundation" %}Amount to work with:{% else %}Capital:{% endif %}</span>
-              <input class="form-control form-control-sm" type="text" name="portfolio_capital" value="{{ '{:,.0f}'.format(portfolio_capital) if portfolio_capital else '' }}" placeholder="$25,000">
+              <input class="form-control form-control-sm" type="text" name="portfolio_capital" value="{{ '{:,.0f}'.format(portfolio_capital) if portfolio_capital else '' }}" placeholder="{% if wealth_profile == 'foundation' %}$1,000{% else %}$25,000{% endif %}">
             </div>
             <div class="d-flex align-items-center gap-2">
               <span class="microcopy text-muted">Goal:</span>
@@ -110,7 +113,7 @@
               <input type="hidden" name="form_id" value="portfolio_settings">
               <div class="d-flex align-items-center gap-2">
                 <span class="microcopy text-muted">Amount to work with:</span>
-              <input class="form-control form-control-sm" type="text" name="portfolio_capital" value="" placeholder="$25,000">
+              <input class="form-control form-control-sm" type="text" name="portfolio_capital" value="" placeholder="$1,000">
               </div>
               <div class="d-flex align-items-center gap-2">
                 <span class="microcopy text-muted">Goal:</span>
@@ -169,7 +172,7 @@
             {% endif %}
             {% if long_ai_rationale %}
             <details class="mt-2">
-              <summary class="microcopy text-muted">Quick overview of Pal suggested buys</summary>
+              <summary class="microcopy link-accent" style="cursor: pointer;">Why Pal suggests these — tap to read</summary>
               <p class="microcopy text-muted mt-2 mb-0" data-role="ai-rationale" data-mode="long">
                 {% for item in long_ai_rationale %}
                   {{ item.ticker }} — {{ item.reason }}{% if not loop.last %} · {% endif %}
@@ -180,20 +183,20 @@
           </form>
         </div>
       </div>
-      <div class="lazy-fragment" data-role="section-loader" data-force-refresh="true" data-cache-ttl-ms="{{ long_cache_ttl_ms }}" data-endpoint="{{ url_for('wealth.section_fragment', section_id='long', capital=capital_value, risk_pct=risk_pct_value, ui='disclosures_v2') }}">
-        <p class="microcopy mb-0 text-muted">Today's market snapshot, holdings updates, and allocation targets are ready.</p>
+      <div class="lazy-fragment" data-role="section-loader" data-force-refresh="true" data-cache-ttl-ms="{{ long_cache_ttl_ms }}" data-loading-text="Tap Refresh to load your latest snapshot &amp; allocations" data-endpoint="{{ url_for('wealth.section_fragment', section_id='long', capital=capital_value, risk_pct=risk_pct_value, ui='disclosures_v2') }}">
+        <p class="microcopy mb-0 link-accent">Tap Refresh to load your latest snapshot &amp; allocations</p>
       </div>
 
     </div>
   </section>
 
   {% if wealth_profile == "foundation" and foundation_disclosures and foundation_disclosures.get('items') %}
-  <section class="section-block" id="foundationDisclosures">
+  <section class="section-block mt-5 pt-3" id="foundationDisclosures" style="opacity: 0.55;">
     <details class="p-2">
       <summary class="d-flex justify-content-between align-items-center">
         <div>
           <span class="microcopy" style="font-weight: 600;">Who’s Making Big Moves</span>
-          <span class="microcopy text-muted d-block">Notable institutional &amp; public disclosures</span>
+          <span class="microcopy text-muted d-block">Optional — notable institutional &amp; public disclosures</span>
         </div>
         <span class="microcopy text-muted">👆</span>
       </summary>
@@ -348,17 +351,20 @@
               {% endif %}
             {% endif %}
             {% if swing_ai_rationale %}
-            <p class="microcopy text-muted mt-1 mb-0" data-role="ai-rationale" data-mode="swing">
-              {% for item in swing_ai_rationale %}
-                {{ item.ticker }} — {{ item.reason }}{% if not loop.last %} · {% endif %}
-              {% endfor %}
-            </p>
+            <details class="mt-2">
+              <summary class="microcopy link-accent" style="cursor: pointer;">Why Pal suggests these — tap to read</summary>
+              <p class="microcopy text-muted mt-2 mb-0" data-role="ai-rationale" data-mode="swing">
+                {% for item in swing_ai_rationale %}
+                  {{ item.ticker }} — {{ item.reason }}{% if not loop.last %} · {% endif %}
+                {% endfor %}
+              </p>
+            </details>
             {% endif %}
           </form>
         </div>
       </div>
-      <div class="lazy-fragment" data-role="section-loader" data-force-refresh="true" data-cache-ttl-ms="{{ swing_cache_ttl_ms }}" data-endpoint="{{ url_for('wealth.section_fragment', section_id='swing', capital=capital_value, risk_pct=risk_pct_value) }}">
-        <p class="microcopy mb-0 text-muted">Watchlist key levels and position sizing are ready.</p>
+      <div class="lazy-fragment" data-role="section-loader" data-force-refresh="true" data-cache-ttl-ms="{{ swing_cache_ttl_ms }}" data-loading-text="Tap Refresh to load key levels &amp; position sizing" data-endpoint="{{ url_for('wealth.section_fragment', section_id='swing', capital=capital_value, risk_pct=risk_pct_value) }}">
+        <p class="microcopy mb-0 link-accent">Tap Refresh to load key levels &amp; position sizing</p>
       </div>
 
     </div>
@@ -401,8 +407,8 @@
       </div>
     </div>
     <div class="section-body collapsed" id="optionsBody">
-      <div class="lazy-fragment" data-role="section-loader" data-preload="true" data-preload-delay="1200" data-cache-ttl-ms="{{ options_cache_ttl_ms }}" data-endpoint="{{ url_for('wealth.section_fragment', section_id='options', capital=capital_value, risk_pct=risk_pct_value) }}">
-        <p class="microcopy mb-0 text-muted">Live 0DTE setups, key levels, and trade plans are ready.</p>
+      <div class="lazy-fragment" data-role="section-loader" data-preload="true" data-preload-delay="1200" data-cache-ttl-ms="{{ options_cache_ttl_ms }}" data-loading-text="Tap Refresh to load live setups &amp; trade plans" data-endpoint="{{ url_for('wealth.section_fragment', section_id='options', capital=capital_value, risk_pct=risk_pct_value) }}">
+        <p class="microcopy mb-0 link-accent">Tap Refresh to load live setups &amp; trade plans</p>
       </div>
     </div>
   </section>

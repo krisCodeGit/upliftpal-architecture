@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 from datetime import datetime, timedelta
 
+import stripe
 from flask import render_template, request, redirect, url_for, flash, current_app, jsonify
 from flask_login import login_required, current_user, logout_user
 
@@ -419,13 +420,32 @@ def change_password():
 @login_required
 def close_account():
     subscription = current_user.subscription
-    if subscription and subscription.stripe_sub_id and subscription.is_active():
-        flash("Please cancel your subscription before closing your account.", "warning")
-        return redirect(url_for("settings.settings_home") + "#close-account")
     confirm = (request.form.get("confirm") or "").strip()
     if confirm != "1":
         flash("Please confirm before closing your account.", "warning")
         return redirect(url_for("settings.settings_home") + "#close-account")
+    if subscription and subscription.stripe_sub_id and subscription.is_active():
+        stripe.api_key = current_app.config.get("STRIPE_SECRET_KEY") or os.getenv("STRIPE_SECRET_KEY", "")
+        if not stripe.api_key:
+            flash("Stripe is not configured right now. Please contact support to close your account safely.", "warning")
+            return redirect(url_for("settings.settings_home") + "#close-account")
+        try:
+            stripe.Subscription.cancel(
+                subscription.stripe_sub_id,
+                prorate=False,
+                invoice_now=False,
+            )
+        except Exception as exc:
+            current_app.logger.error(
+                "Stripe subscription cancel failed user_id=%s subscription=%s error=%s",
+                current_user.id,
+                subscription.stripe_sub_id,
+                exc,
+            )
+            flash("We could not cancel recurring billing right now. Please try again in a moment.", "warning")
+            return redirect(url_for("settings.settings_home") + "#close-account")
+        subscription.is_premium = False
+        subscription.current_period_end = datetime.utcnow()
     now = datetime.utcnow()
     current_user.is_deactivated = True
     current_user.deactivated_at = now

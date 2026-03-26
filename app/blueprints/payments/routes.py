@@ -64,10 +64,25 @@ def checkout():
 @login_required
 def upgrade():
     """Simplified, focused upgrade page — no settings clutter."""
+    subscription = current_user.subscription
+    is_premium = bool(subscription and subscription.is_active())
+    has_active_subscription = bool(subscription and subscription.stripe_sub_id and subscription.is_active())
+    premium_status_label = None
+    if is_premium and subscription.current_period_end:
+        now = datetime.utcnow()
+        seconds_left = max(0, (subscription.current_period_end - now).total_seconds())
+        days_left = max(1, int(seconds_left // 86400 + (1 if seconds_left % 86400 else 0)))
+        if subscription.stripe_sub_id:
+            premium_status_label = f"Renews in {days_left} days"
+        else:
+            premium_status_label = f"{days_left} days left"
     return render_template(
         "payments/upgrade.html",
         premium_default_price_id=os.getenv("PREMIUM_PRICE_ID", ""),
         recurring_price_id=os.getenv("RECURRING_PRICE_ID", ""),
+        is_premium=is_premium,
+        has_active_subscription=has_active_subscription,
+        premium_status_label=premium_status_label,
     )
 
 @payments_bp.route("/success")

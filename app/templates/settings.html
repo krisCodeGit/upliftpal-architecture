@@ -378,13 +378,18 @@
           </div>
 
           <!-- Close Account -->
-          <div class="card {% if has_active_subscription %}bg-light{% endif %}">
+          <div class="card">
             <div class="card-body">
               <h6 class="mb-1">Close account</h6>
               <p class="microcopy text-muted mb-3">Permanently delete your account and all data. You can reactivate within 30 days.</p>
               {% if has_active_subscription %}
-                <button class="btn btn-outline-secondary btn-sm w-100" disabled>Cancel subscription first</button>
-                <p class="microcopy text-muted mt-2 mb-0"><small>Please cancel your subscription before closing your account.</small></p>
+                <p class="microcopy text-muted mt-2 mb-3"><small>Closing your account will immediately cancel recurring billing in Stripe and remove access.</small></p>
+                <form method="post" action="{{ url_for('settings.close_account') }}" class="w-100" data-role="close-account-form">
+                  <input type="hidden" name="confirm" value="1">
+                  <label class="microcopy text-muted mb-1 d-block">Type <strong>{{ current_user.username }}</strong> to confirm:</label>
+                  <input type="text" class="form-control form-control-sm confirm-delete-input mb-2" data-role="confirm-username" placeholder="{{ current_user.username }}" autocomplete="off" required>
+                  <button class="btn btn-outline-danger btn-sm w-100" type="submit" data-role="close-account-btn" disabled>Cancel recurring and close account</button>
+                </form>
               {% else %}
                 {% if is_premium %}
                   <p class="microcopy text-muted mt-2 mb-3"><small>Closing your account will remove access even if Premium time remains.</small></p>

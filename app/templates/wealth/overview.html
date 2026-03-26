@@ -93,9 +93,9 @@
               <span class="microcopy text-muted">Goal:</span>
               <select class="form-select form-select-sm" name="risk_appetite">
                 {% set goal = (risk_appetite or '').lower() %}
-                <option value="Growth" {% if goal == 'growth' %}selected{% endif %}>Growth</option>
-                <option value="Balanced" {% if goal == 'balanced' %}selected{% endif %}>Balanced</option>
-                <option value="Income" {% if goal == 'income' %}selected{% endif %}>Income</option>
+                <option value="Growth" {% if goal == 'growth' %}selected{% endif %}>{% if wealth_profile == "foundation" %}Grow my wealth{% else %}Growth{% endif %}</option>
+                <option value="Balanced" {% if goal == 'balanced' %}selected{% endif %}>{% if wealth_profile == "foundation" %}Mix growth and stability{% else %}Balanced{% endif %}</option>
+                <option value="Income" {% if goal == 'income' %}selected{% endif %}>{% if wealth_profile == "foundation" %}Generate regular income{% else %}Income{% endif %}</option>
               </select>
             </div>
             <p class="microcopy text-muted tiny-note mt-1 mb-0 d-none" data-role="autosave-status"></p>
@@ -118,9 +118,9 @@
               <div class="d-flex align-items-center gap-2">
                 <span class="microcopy text-muted">Goal:</span>
                 <select class="form-select form-select-sm" name="risk_appetite">
-                  <option value="Growth">Growth</option>
-                  <option value="Balanced">Balanced</option>
-                  <option value="Income">Income</option>
+                  <option value="Growth">{% if wealth_profile == "foundation" %}Grow my wealth{% else %}Growth{% endif %}</option>
+                  <option value="Balanced">{% if wealth_profile == "foundation" %}Mix growth and stability{% else %}Balanced{% endif %}</option>
+                  <option value="Income">{% if wealth_profile == "foundation" %}Generate regular income{% else %}Income{% endif %}</option>
                 </select>
               </div>
               <p class="microcopy text-muted tiny-note mt-1 mb-0 d-none" data-role="autosave-status"></p>

@@ -31,6 +31,46 @@
 {% endblock %}
 {% block content %}
 <div class="upgrade-page">
+  {% if has_active_subscription %}
+  <h1 class="upgrade-page__headline">Your Premium plan is already active</h1>
+  <p class="upgrade-page__sub">Auto-renew monthly is already on. Manage billing anytime in Settings.</p>
+
+  {% if premium_status_label %}
+  <p class="upgrade-page__welcome">{{ premium_status_label }}</p>
+  {% endif %}
+
+  <a href="{{ url_for('settings.settings_home') }}" class="upgrade-page__btn upgrade-page__btn--primary">
+    Manage Billing in Settings
+  </a>
+
+  <a href="{{ url_for('dashboard') }}" class="upgrade-page__btn upgrade-page__btn--secondary">
+    Back to Dashboard
+  </a>
+
+  <p class="upgrade-page__note">Need to make changes? Open Settings and use the billing portal.</p>
+
+  {% elif is_premium %}
+  <h1 class="upgrade-page__headline">Keep Premium active without interruption</h1>
+  <p class="upgrade-page__sub">Your one-time Premium access is already active. Set up auto-renew monthly to keep it going seamlessly.</p>
+
+  {% if premium_status_label %}
+  <p class="upgrade-page__welcome">{{ premium_status_label }}</p>
+  {% endif %}
+
+  <p class="upgrade-page__price">$5 / month</p>
+  <p class="upgrade-page__price-note">Early access pricing — locked in for you</p>
+
+  <a href="{{ url_for('payments.checkout', price_id=recurring_price_id) }}" class="upgrade-page__btn upgrade-page__btn--primary">
+    Set Up Auto-renew Monthly
+  </a>
+
+  <a href="{{ url_for('dashboard') }}" class="upgrade-page__btn upgrade-page__btn--secondary">
+    Keep Current Premium
+  </a>
+
+  <p class="upgrade-page__note">Your current one-time Premium access stays active until it expires.</p>
+
+  {% else %}
   <h1 class="upgrade-page__headline">Unlock the full performance layer</h1>
   <p class="upgrade-page__sub">Health, mindset, and wealth — working together. Deeper insights, sharper signals, smarter decisions.</p>
 
@@ -52,5 +92,6 @@
   <a href="{{ url_for('dashboard') }}" class="upgrade-page__cancel">Not now — back to my free version</a>
 
   <p class="upgrade-page__note">Canceling is 2 seconds — go to Settings and hit Cancel. No contracts, no hidden fees.</p>
+  {% endif %}
 </div>
 {% endblock %}

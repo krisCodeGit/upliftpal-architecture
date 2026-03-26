@@ -148,7 +148,7 @@
               <button class="btn btn-link btn-sm p-0 section-refresh-link d-none" type="button" data-role="ai-refresh" data-mode="long">Refresh</button>
               <button class="btn btn-outline-primary btn-glass text-amber btn-sm flex-shrink-0 ms-auto" type="button" data-role="apply-pal-suggests" data-mode="long">Replace holdings with Pal suggests</button>
             </div>
-            <p class="microcopy text-muted tiny-note mt-1 mb-2">This replaces the tickers currently in Your holdings.</p>
+            <p class="microcopy text-muted tiny-note mt-1 mb-2">You can edit your holdings anytime.</p>
             <span class="microcopy text-muted">
               <strong class="text-amber">Pal suggests:</strong>
               <span data-role="ai-suggested" data-mode="long">{{ long_ai_value }}</span>
@@ -184,8 +184,8 @@
           </form>
         </div>
       </div>
-      <div class="lazy-fragment" data-role="section-loader" data-force-refresh="true" data-cache-ttl-ms="{{ long_cache_ttl_ms }}" data-loading-text="Tap Refresh to load your latest snapshot &amp; allocations" data-endpoint="{{ url_for('wealth.section_fragment', section_id='long', capital=capital_value, risk_pct=risk_pct_value, ui='disclosures_v2') }}">
-        <p class="microcopy mb-0 link-accent">Tap Refresh to load your latest snapshot &amp; allocations</p>
+      <div class="lazy-fragment" data-role="section-loader" data-force-refresh="true" data-cache-ttl-ms="{{ long_cache_ttl_ms }}" data-loading-text="See latest snapshot &amp; allocations" data-endpoint="{{ url_for('wealth.section_fragment', section_id='long', capital=capital_value, risk_pct=risk_pct_value, ui='disclosures_v2') }}">
+        <p class="microcopy mb-0 link-accent">See latest snapshot &amp; allocations</p>
       </div>
 
     </div>
@@ -329,7 +329,7 @@
               <button class="btn btn-link btn-sm p-0 section-refresh-link d-none" type="button" data-role="ai-refresh" data-mode="swing">Refresh</button>
               <button class="btn btn-outline-primary btn-glass text-amber btn-sm flex-shrink-0 ms-auto" type="button" data-role="apply-pal-suggests" data-mode="swing">Replace watchlist with Pal suggests</button>
             </div>
-            <p class="microcopy text-muted tiny-note mt-1 mb-2">This replaces the tickers currently in Your watchlist.</p>
+            <p class="microcopy text-muted tiny-note mt-1 mb-2">You can edit your watchlist anytime.</p>
             <span class="microcopy text-muted">
               <strong class="text-amber">Pal suggests:</strong>
               <span data-role="ai-suggested" data-mode="swing">{{ swing_ai_value }}</span>
@@ -365,8 +365,8 @@
           </form>
         </div>
       </div>
-      <div class="lazy-fragment" data-role="section-loader" data-force-refresh="true" data-cache-ttl-ms="{{ swing_cache_ttl_ms }}" data-loading-text="Tap Refresh to load key levels &amp; position sizing" data-endpoint="{{ url_for('wealth.section_fragment', section_id='swing', capital=capital_value, risk_pct=risk_pct_value) }}">
-        <p class="microcopy mb-0 link-accent">Tap Refresh to load key levels &amp; position sizing</p>
+      <div class="lazy-fragment" data-role="section-loader" data-force-refresh="true" data-cache-ttl-ms="{{ swing_cache_ttl_ms }}" data-loading-text="See latest key levels &amp; position sizing" data-endpoint="{{ url_for('wealth.section_fragment', section_id='swing', capital=capital_value, risk_pct=risk_pct_value) }}">
+        <p class="microcopy mb-0 link-accent">See latest key levels &amp; position sizing</p>
       </div>
 
     </div>
@@ -409,8 +409,8 @@
       </div>
     </div>
     <div class="section-body collapsed" id="optionsBody">
-      <div class="lazy-fragment" data-role="section-loader" data-preload="true" data-preload-delay="1200" data-cache-ttl-ms="{{ options_cache_ttl_ms }}" data-loading-text="Tap Refresh to load live setups &amp; trade plans" data-endpoint="{{ url_for('wealth.section_fragment', section_id='options', capital=capital_value, risk_pct=risk_pct_value) }}">
-        <p class="microcopy mb-0 link-accent">Tap Refresh to load live setups &amp; trade plans</p>
+      <div class="lazy-fragment" data-role="section-loader" data-preload="true" data-preload-delay="1200" data-cache-ttl-ms="{{ options_cache_ttl_ms }}" data-loading-text="See latest live setups &amp; trade plans" data-endpoint="{{ url_for('wealth.section_fragment', section_id='options', capital=capital_value, risk_pct=risk_pct_value) }}">
+        <p class="microcopy mb-0 link-accent">See latest live setups &amp; trade plans</p>
       </div>
     </div>
   </section>

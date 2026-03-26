@@ -315,10 +315,95 @@ def _watchlists_from_preferences(prefs) -> dict:
         "swing_ai_rationale": swing_ai_rationale,
     }
 
+
+def _watchlist_refresh_seed(mode: str, prefs) -> tuple[str, str, int]:
+    from app.ai import DESK_CONFIGS
+
+    if mode == "swing":
+        user_raw = prefs.swing_watchlist if prefs and prefs.swing_watchlist else DEFAULT_SWING_LIST
+        fallback = DEFAULT_SWING_LIST
+        size = DESK_CONFIGS["swing"]["ticker_count"]
+    elif mode == "long":
+        user_raw = prefs.long_watchlist if prefs and prefs.long_watchlist else DEFAULT_LONG_LIST
+        fallback = DEFAULT_LONG_LIST
+        size = DESK_CONFIGS["long"]["ticker_count"]
+    else:
+        raise ValueError(f"Unknown watchlist mode: {mode}")
+    return user_raw, fallback, size
+
+
+def _persist_watchlist(prefs, mode: str, items: list[str]) -> tuple[Preference, str]:
+    normalized = [ticker for ticker in (_normalize_watchlist(",".join(items)) if items else []) if ticker]
+    if mode == "swing":
+        if len(normalized) > 5 and not _is_premium_user():
+            raise ValueError("Free tier is limited to 5 tickers on the Swing desk.")
+        if prefs is None:
+            prefs = Preference(user=current_user)
+        prefs.swing_watchlist = ",".join(normalized)
+        saved = prefs.swing_watchlist
+    elif mode == "long":
+        if len(normalized) > 6 and not _is_premium_user():
+            raise ValueError("Free tier is limited to 6 tickers on the Long-term desk.")
+        if prefs is None:
+            prefs = Preference(user=current_user)
+        prefs.long_watchlist = ",".join(normalized)
+        saved = prefs.long_watchlist
+    else:
+        raise ValueError(f"Unknown watchlist mode: {mode}")
+    db.session.add(prefs)
+    db.session.commit()
+    return prefs, saved
+
+
+def _render_section_fragment_html(
+    section_id: str,
+    options_list,
+    swing_list,
+    long_list,
+    capital_value,
+    risk_fraction,
+    wealth_profile: str,
+    force_refresh: bool = False,
+    manual_refresh: bool = False,
+) -> str:
+    if section_id == "options":
+        context = _options_section_context(
+            options_list,
+            swing_list,
+            long_list,
+            capital_value,
+            risk_fraction,
+            manual_refresh=manual_refresh,
+        )
+        template = "wealth/partials/options_panel.html"
+    elif section_id == "swing":
+        context = _swing_section_context(
+            options_list,
+            swing_list,
+            long_list,
+            capital_value,
+            risk_fraction,
+            force=force_refresh,
+        )
+        template = "wealth/partials/swing_panel.html"
+    elif section_id == "long":
+        context = _long_section_context(
+            options_list,
+            swing_list,
+            long_list,
+            capital_value,
+            risk_fraction,
+            wealth_profile,
+            force=force_refresh,
+        )
+        template = "wealth/partials/long_panel.html"
+    else:
+        raise ValueError(f"Unknown section: {section_id}")
+    return render_template(template, **context)
+
 @wealth_bp.route("/watchlist/refresh/<mode>", methods=["POST"])
 @login_required
 def refresh_watchlist(mode):
-    from app.ai import DESK_CONFIGS
     mode = (mode or "").lower()
     prefs = current_user.preferences
     if mode == "options":
@@ -339,16 +424,9 @@ def refresh_watchlist(mode):
                 "rationale": [],
             }
         )
-    elif mode == "swing":
-        user_raw = prefs.swing_watchlist if prefs and prefs.swing_watchlist else DEFAULT_SWING_LIST
-        fallback = DEFAULT_SWING_LIST
-        size = DESK_CONFIGS["swing"]["ticker_count"]
-    elif mode == "long":
-        user_raw = prefs.long_watchlist if prefs and prefs.long_watchlist else DEFAULT_LONG_LIST
-        fallback = DEFAULT_LONG_LIST
-        size = DESK_CONFIGS["long"]["ticker_count"]
-    else:
+    if mode not in {"swing", "long"}:
         return jsonify({"error": "Unknown watchlist"}), 404
+    user_raw, fallback, size = _watchlist_refresh_seed(mode, prefs)
     tickers, error, raw_text, timestamp, rationale = _ai_watchlist_suggestion(mode, user_raw, fallback, size=size, force=True)
     error = mask_provider_names_for_ui(error)
     if tickers and error and error.startswith("Pal is processing"):
@@ -369,6 +447,68 @@ def refresh_watchlist(mode):
             "rationale": rationale,
         }
     )
+
+
+@wealth_bp.route("/watchlist/apply/<mode>", methods=["POST"])
+@login_required
+def apply_watchlist(mode):
+    mode = (mode or "").lower()
+    if mode not in {"swing", "long"}:
+        return jsonify({"error": "Unknown watchlist"}), 404
+
+    prefs = current_user.preferences
+    wealth_profile = _resolve_wealth_profile(prefs)
+    if wealth_profile == "foundation" and mode == "swing":
+        return jsonify({"error": "This desk is hidden for Foundation Builder."}), 403
+
+    try:
+        user_raw, fallback, size = _watchlist_refresh_seed(mode, prefs)
+        tickers, error, raw_text, timestamp, rationale = _ai_watchlist_suggestion(
+            mode,
+            user_raw,
+            fallback,
+            size=size,
+            force=True,
+        )
+        error = mask_provider_names_for_ui(error)
+        if tickers and error and error.startswith("Pal is processing"):
+            error = None
+        _AI_WATCHLIST_CACHE[mode] = {
+            "tickers": tickers,
+            "error": error,
+            "raw": raw_text,
+            "time": timestamp,
+            "rationale": rationale,
+            "timestamp": time.time(),
+        }
+
+        prefs, saved_watchlist = _persist_watchlist(prefs, mode, tickers)
+        capital_value, _, risk_fraction = _capital_and_risk_from_request()
+        options_list: list[str] = []
+        swing_list = _normalize_watchlist(prefs.swing_watchlist or "") if prefs and prefs.swing_watchlist else []
+        long_list = _normalize_watchlist(prefs.long_watchlist or "") if prefs and prefs.long_watchlist else []
+        section_html = _render_section_fragment_html(
+            "swing" if mode == "swing" else "long",
+            options_list,
+            swing_list,
+            long_list,
+            capital_value,
+            risk_fraction,
+            wealth_profile,
+            force_refresh=True,
+        )
+        return jsonify(
+            {
+                "tickers": ", ".join(tickers),
+                "watchlist": saved_watchlist,
+                "time": timestamp,
+                "error": error,
+                "rationale": rationale,
+                "section_html": section_html,
+            }
+        )
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
 
 
 def _capital_and_risk_from_request():
@@ -885,42 +1025,21 @@ def section_fragment(section_id):
     long_list = lists["long"]
 
     try:
-        if section_id == "options":
-            manual_refresh = request.args.get("manual_refresh") == "1"
-            context = _options_section_context(
-                options_list,
-                swing_list,
-                long_list,
-                capital_value,
-                risk_fraction,
-                manual_refresh=manual_refresh,
-            )
-            template = "wealth/partials/options_panel.html"
-        elif section_id == "swing":
-            context = _swing_section_context(
-                options_list,
-                swing_list,
-                long_list,
-                capital_value,
-                risk_fraction,
-                force=force_refresh,
-            )
-            template = "wealth/partials/swing_panel.html"
-        elif section_id == "long":
-            context = _long_section_context(
-                options_list,
-                swing_list,
-                long_list,
-                capital_value,
-                risk_fraction,
-                wealth_profile,
-                force=force_refresh,
-            )
-            template = "wealth/partials/long_panel.html"
-        else:
-            return jsonify({"error": "Unknown section"}), 404
-        html = render_template(template, **context)
+        manual_refresh = request.args.get("manual_refresh") == "1"
+        html = _render_section_fragment_html(
+            section_id,
+            options_list,
+            swing_list,
+            long_list,
+            capital_value,
+            risk_fraction,
+            wealth_profile,
+            force_refresh=force_refresh,
+            manual_refresh=manual_refresh,
+        )
         return html
+    except ValueError:
+        return jsonify({"error": "Unknown section"}), 404
     except Exception:
         raise
 

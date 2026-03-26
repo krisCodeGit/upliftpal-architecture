@@ -6025,27 +6025,37 @@ def generate_body_render(
     openai_notice: Optional[str] = None
     for provider in providers:
         if provider == "falai":
-            try:
-                render, falai_error = _generate_falai_body_render(
-                    prompt,
-                    reference_photo,
-                    reference_mime,
-                    deadline=render_deadline,
+            _FALAI_QUICK_FAIL_THRESHOLD = 45  # seconds — if first attempt fails faster than this, retry with fresh budget
+            for falai_attempt in range(1, 3):  # max 2 attempts
+                attempt_start = time.time()
+                attempt_deadline = attempt_start + _RENDER_BUDGET_SECONDS
+                try:
+                    render, falai_error = _generate_falai_body_render(
+                        prompt,
+                        reference_photo,
+                        reference_mime,
+                        deadline=attempt_deadline,
+                    )
+                except Exception as exc:
+                    logger.warning("fal.ai body render failed attempt=%s: %s", falai_attempt, exc)
+                    render = None
+                    falai_error = str(exc)
+                if render:
+                    _ai_log_info("fal.ai body render success goal=%s level=%s weeks=%s attempt=%s", goal, level, weeks, falai_attempt)
+                    return render, None
+                falai_elapsed = round(time.time() - attempt_start, 1)
+                logger.warning(
+                    "fal.ai body render unavailable goal=%s level=%s weeks=%s attempt=%s reason=%s elapsed=%.1fs",
+                    goal, level, weeks, falai_attempt, falai_error, falai_elapsed,
                 )
-            except Exception as exc:
-                logger.warning("fal.ai body render failed: %s", exc)
-                render = None
-                falai_error = str(exc)
-            if render:
-                _ai_log_info("fal.ai body render success goal=%s level=%s weeks=%s", goal, level, weeks)
-                return render, None
+                # Only retry if the first attempt failed quickly (transient error).
+                # If it used most of the budget (timeout), don't waste another 95s.
+                if falai_attempt == 1 and falai_elapsed < _FALAI_QUICK_FAIL_THRESHOLD:
+                    _ai_log_info("fal.ai quick fail (%.1fs < %ss), retrying with fresh budget", falai_elapsed, _FALAI_QUICK_FAIL_THRESHOLD)
+                    continue
+                break
             primary_reason = falai_error or "fal.ai render unavailable"
-            falai_elapsed = round(time.time() - render_start, 1)
-            logger.warning(
-                "fal.ai body render unavailable goal=%s level=%s weeks=%s reason=%s elapsed=%.1fs",
-                goal, level, weeks, primary_reason, falai_elapsed,
-            )
-            _ai_log_info("fal.ai failed after %.1fs, falling through to next provider", falai_elapsed)
+            _ai_log_info("fal.ai failed, falling through to next provider")
             continue
         if provider == "keyai":
             try:

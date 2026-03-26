@@ -171,8 +171,7 @@
               </div>
               {% endif %}
             {% endif %}
-            {% if long_ai_rationale %}
-            <details class="mt-2">
+            <details class="mt-2 {% if not long_ai_rationale %}d-none{% endif %}" data-role="ai-rationale-wrap" data-mode="long">
               <summary class="microcopy link-accent" style="cursor: pointer;">Why Pal suggests these — tap to read</summary>
               <p class="microcopy text-muted mt-2 mb-0" data-role="ai-rationale" data-mode="long">
                 {% for item in long_ai_rationale %}
@@ -180,7 +179,6 @@
                 {% endfor %}
               </p>
             </details>
-            {% endif %}
           </form>
         </div>
       </div>
@@ -352,8 +350,7 @@
               </div>
               {% endif %}
             {% endif %}
-            {% if swing_ai_rationale %}
-            <details class="mt-2">
+            <details class="mt-2 {% if not swing_ai_rationale %}d-none{% endif %}" data-role="ai-rationale-wrap" data-mode="swing">
               <summary class="microcopy link-accent" style="cursor: pointer;">Why Pal suggests these — tap to read</summary>
               <p class="microcopy text-muted mt-2 mb-0" data-role="ai-rationale" data-mode="swing">
                 {% for item in swing_ai_rationale %}
@@ -361,7 +358,6 @@
                 {% endfor %}
               </p>
             </details>
-            {% endif %}
           </form>
         </div>
       </div>

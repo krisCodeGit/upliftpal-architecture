@@ -5957,22 +5957,44 @@ def generate_body_render(
     prompt = base_prompt
 
     # ------------------------------------------------------------------
-    # OpenAI-safe prompt: keeps the aspirational/attractiveness framing
-    # but avoids body-part-specific attractiveness language (e.g.
-    # "graceful curves", "pretty facial features", "chiseled jawline")
-    # that triggers safety_violations=[sexual] when paired with a
-    # reference photo.  Rule of thumb: high-level "more attractive" is
-    # fine; describing specific body parts in attractiveness terms is not.
+    # OpenAI-safe prompt: uses a separate openai_goal_visual that
+    # describes the same transformation as fitness outcomes without
+    # body-part + attractiveness combos that trigger safety_violations.
+    # The full goal_visual (with "chiseled jawline", "filled-out chest"
+    # etc.) triggers [sexual] when paired with a reference photo via
+    # images.edit, even on an innocent headshot in a shirt.
     # ------------------------------------------------------------------
+    if gender_normalized == "female":
+        openai_goal_visual = {
+            "cut": "a slim, toned figure with elegant proportions and a healthy glow — editorial-model striking, the kind of effortlessly beautiful transformation people screenshot and share",
+            "recomp": "a lean, sculpted figure with graceful proportions and a healthy athletic glow — fashion-model fit, the kind of stunning transformation people screenshot and share",
+            "bulk": "a strong, athletic figure with a powerful yet graceful presence — fitness-cover worthy, the kind of transformation people screenshot and share",
+        }.get(goal_desc, "a healthier, fitter physique with a radiant glow — strikingly more attractive")
+    elif gender_normalized == "male":
+        openai_goal_visual = {
+            "cut": "a lean, defined athletic build with visible tone and a commanding frame — leading-man physique, the kind of transformation people screenshot and share",
+            "recomp": "a muscular, athletic build with a commanding frame, strong posture, and visible power — leading-man physique, athletic-model tier, the kind of transformation people screenshot and share",
+            "bulk": "a powerful, imposing athletic build with a commanding frame and unmistakable strength — elite-level physique that commands a room, the kind of transformation people screenshot and share",
+        }.get(goal_desc, "a healthier, fitter physique with athletic presence — strikingly more attractive")
+    else:
+        openai_goal_visual = {
+            "cut": "a leaner, more defined physique with improved tone and a healthy glow — strikingly more attractive, the kind of transformation people screenshot and share",
+            "recomp": "a fitter, athletic physique with better proportions and a healthy glow — strikingly more attractive, the kind of transformation people screenshot and share",
+            "bulk": "a stronger, more powerful physique with athletic presence and a healthy glow — strikingly more attractive, the kind of transformation people screenshot and share",
+        }.get(goal_desc, "a healthier, fitter physique with a radiant glow — strikingly more attractive")
+
     openai_prompt = (
         f"Create a realistic, aspirational image of a person after a {weeks}-week fitness transformation. "
         f"Transformation intensity: {intensity}. "
         "THE #1 PRIORITY: a noticeably MORE ATTRACTIVE version of the person in the reference photo — better-looking, healthier, more confident. "
-        f"Fitness direction: {goal_visual}. Attractiveness always comes first — the goal only flavors the body shape. "
+        f"Fitness direction: {openai_goal_visual}. Attractiveness always comes first — the goal only flavors the body shape. "
+        "Face: sharper, more refined features with glowing healthy skin, bright captivating eyes, and a striking polished look — like a magazine-cover version of themselves while still clearly the same person. "
         "Flattering warm lighting with a subtle glow. Improved posture, healthier vibrant skin, confident attractive appearance. "
         "IDENTITY: Same person, dramatically better — like their most flattering photo ever vs a passport photo. "
         "Same general face, skin tone, hair color — but you may enhance and refine features. "
         "They should think 'that's me, but I look incredible.' Keep clothing vibe consistent. Do not change gender. "
+        "If feminine: luminous radiant skin, elegant refined look, bright captivating eyes — editorial-model stunning. "
+        "If masculine: sharper more defined features, healthy glowing skin, calm confident presence, athletic-model build — leading-man striking. Clothing should suggest a more athletic frame. "
         "The result should be the kind of transformation photo people screenshot and share."
     )
 

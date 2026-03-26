@@ -17,19 +17,29 @@
         <h1 class="h3 mb-3">Checkout Canceled</h1>
 
         <p class="text-muted mb-4">
+          {% if is_premium %}
+          No problem—you can upgrade anytime. Your Premium access remains active.
+          {% else %}
           No problem—you can upgrade anytime. Your account remains on the free plan.
+          {% endif %}
         </p>
 
         <div class="bg-light rounded p-3 mb-4">
-          <p class="microcopy mb-2"><strong>What you still get for free:</strong></p>
+          <p class="microcopy mb-2"><strong>{% if is_premium %}Your account status:{% else %}What you still get for free:{% endif %}</strong></p>
           <p class="microcopy text-muted mb-0">
+            {% if is_premium %}
+            {{ premium_status_label or "Your Premium plan is still active." }}
+            {% else %}
             Daily market briefs, health guidance, and access to your personalized dashboard.
+            {% endif %}
           </p>
         </div>
 
         <div class="d-flex gap-2 justify-content-center flex-wrap">
           <a href="{{ url_for('dashboard') }}" class="btn btn-primary btn-glass text-white btn-lg px-4">Go to Dashboard</a>
-          <a href="{{ url_for('payments.upgrade') }}" class="btn btn-outline-primary btn-glass text-amber btn-lg px-4">View upgrade options</a>
+          <a href="{% if is_premium %}{{ url_for('settings.settings_home') }}{% else %}{{ url_for('payments.upgrade') }}{% endif %}" class="btn btn-outline-primary btn-glass text-amber btn-lg px-4">
+            {% if is_premium %}Back to Settings{% else %}View upgrade options{% endif %}
+          </a>
         </div>
 
         <p class="microcopy text-muted mt-4 mb-0">

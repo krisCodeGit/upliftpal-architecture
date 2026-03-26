@@ -78,7 +78,19 @@ def success():
 @payments_bp.route("/cancel")
 @login_required
 def cancel():
-    return render_template("payments/cancel.html")
+    subscription = current_user.subscription
+    is_premium = bool(subscription and subscription.is_active())
+    premium_status_label = None
+    if is_premium and subscription.current_period_end:
+        now = datetime.utcnow()
+        seconds_left = max(0, (subscription.current_period_end - now).total_seconds())
+        days_left = max(1, int(seconds_left // 86400 + (1 if seconds_left % 86400 else 0)))
+        premium_status_label = f"Premium remains active for {days_left} more day{'s' if days_left != 1 else ''}."
+    return render_template(
+        "payments/cancel.html",
+        is_premium=is_premium,
+        premium_status_label=premium_status_label,
+    )
 
 
 @payments_bp.route("/portal")

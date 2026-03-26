@@ -341,25 +341,38 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
-        <p class="text-muted mb-4">You're in control. Cancel your subscription or close your account anytime.</p>
+        <p class="text-muted mb-4">You're in control. Manage recurring billing or close your account anytime.</p>
 
         <div class="d-grid gap-3">
           <!-- Cancel Subscription -->
           <div class="card {% if not has_active_subscription %}bg-light{% endif %}">
             <div class="card-body">
               <div class="d-flex justify-content-between align-items-start mb-2">
-                <h6 class="mb-1">Cancel subscription</h6>
+                <h6 class="mb-1">Recurring billing</h6>
                 {% if has_active_subscription %}
                   <span class="badge bg-success">Active</span>
+                {% elif is_premium %}
+                  <span class="badge bg-info text-dark">One-time Premium</span>
                 {% else %}
-                  <span class="badge bg-secondary">No subscription</span>
+                  <span class="badge bg-secondary">Not active</span>
                 {% endif %}
               </div>
-              <p class="microcopy text-muted mb-3">Stop recurring charges. You'll keep premium access until your current period ends.</p>
+              {% if has_active_subscription %}
+                <p class="microcopy text-muted mb-3">Stop recurring charges. You'll keep premium access until your current period ends.</p>
+              {% elif is_premium %}
+                <p class="microcopy text-muted mb-3">You do not have recurring billing turned on. Your current Premium access will continue until it expires.</p>
+              {% else %}
+                <p class="microcopy text-muted mb-3">You do not have recurring billing turned on right now.</p>
+              {% endif %}
               {% if has_active_subscription %}
                 <a href="{{ url_for('payments.portal') }}" class="btn btn-outline-primary btn-sm w-100">Go to billing portal</a>
+              {% elif is_premium %}
+                <button class="btn btn-outline-secondary btn-sm w-100" disabled>No recurring billing to cancel</button>
+                {% if premium_status_label %}
+                  <p class="microcopy text-muted mt-2 mb-0"><small>{{ premium_status_label }}</small></p>
+                {% endif %}
               {% else %}
-                <button class="btn btn-outline-secondary btn-sm w-100" disabled>No active subscription</button>
+                <button class="btn btn-outline-secondary btn-sm w-100" disabled>No recurring billing</button>
               {% endif %}
             </div>
           </div>
@@ -373,6 +386,9 @@
                 <button class="btn btn-outline-secondary btn-sm w-100" disabled>Cancel subscription first</button>
                 <p class="microcopy text-muted mt-2 mb-0"><small>Please cancel your subscription before closing your account.</small></p>
               {% else %}
+                {% if is_premium %}
+                  <p class="microcopy text-muted mt-2 mb-3"><small>Closing your account will remove access even if Premium time remains.</small></p>
+                {% endif %}
                 <form method="post" action="{{ url_for('settings.close_account') }}" class="w-100" data-role="close-account-form">
                   <input type="hidden" name="confirm" value="1">
                   <label class="microcopy text-muted mb-1 d-block">Type <strong>{{ current_user.username }}</strong> to confirm:</label>

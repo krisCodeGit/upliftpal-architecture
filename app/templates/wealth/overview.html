@@ -53,7 +53,6 @@
     #foundation-howto>summary::-webkit-details-marker{display:none;}
     #foundation-howto>summary::marker{display:none;content:'';}
   </style>
-  <p class="microcopy text-muted text-center mt-2 mb-2" style="font-size:.75rem;opacity:.5;">Already experienced? <a href="{{ url_for('settings.settings_home') }}" class="link-accent">Switch to Market Operator</a> for swing trades, same-day options, and more.</p>
   {% endif %}
 
   <section class="section-block {% if not first_visit_wealth %}collapsed{% endif %}" id="longSection">
@@ -202,6 +201,10 @@
 
     </div>
   </section>
+
+  {% if wealth_profile == "foundation" %}
+  <p class="microcopy text-muted text-center mt-3 mb-2" style="font-size:.75rem;opacity:.5;"><a href="{{ url_for('settings.settings_home') }}" class="link-accent">Switch to Market Operator</a> for swing trades, same-day options, and more.</p>
+  {% endif %}
 
   {% if wealth_profile == "foundation" and foundation_disclosures and foundation_disclosures.get('items') %}
   <section class="section-block mt-5 pt-3" id="foundationDisclosures" style="opacity: 0.55;">

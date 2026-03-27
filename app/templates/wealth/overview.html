@@ -7,27 +7,52 @@
   {% if wealth_profile == "foundation" %}
   {% include "wealth/partials/future_wealth.html" %}
   <section class="section-block" id="foundationSection">
-    <div class="card border-0" style="background: rgba(246, 163, 33, 0.04); border: 1px solid rgba(246, 163, 33, 0.1) !important; border-radius: 12px;">
-      <div class="card-body py-3">
-        <p class="microcopy mb-1" style="color: #f6a321; font-weight: 600;">Your first investment, made simple</p>
-        <p class="microcopy text-muted mb-3">Pal researches the market and suggests what to buy. Here's how to get started.</p>
-
-        <p class="microcopy text-muted mb-2" style="color: #ccc !important;">
-          <strong style="color: #f5f5f5;">Step 1 — See what to buy</strong>
-        </p>
-        <div class="d-flex flex-column gap-1 mb-3" style="padding-left: 0.6rem;">
-          <p class="microcopy text-muted mb-0">a) Tap <strong>Start Investing</strong> below</p>
-          <p class="microcopy text-muted mb-0">b) Choose your goal: <strong>Grow my wealth</strong>, <strong>Generate regular income</strong>, or <strong>Mix growth and stability</strong></p>
-          <p class="microcopy text-muted mb-0">c) Tap <strong>Replace holdings with Pal suggests</strong> — your holdings box will fill with what Pal recommends you consider buying</p>
+    <details id="foundation-howto">
+      <summary style="list-style:none;cursor:pointer;">
+        <div class="card border-0" style="background:rgba(246,163,33,0.04);border:1px solid rgba(246,163,33,0.1) !important;border-radius:12px;">
+          <div class="card-body py-3 d-flex justify-content-between align-items-center">
+            <div>
+              <p class="microcopy mb-0" style="color:#f6a321;font-weight:600;">Your first investment, made simple</p>
+              <p class="microcopy text-muted mb-0" style="font-size:.78rem;">Pal researches the market and suggests what to buy. Tap to see how.</p>
+            </div>
+            <span class="foundation-chevron" style="color:rgba(247,165,63,.5);font-size:1.2rem;transition:transform .3s ease;">&#x203A;</span>
+          </div>
         </div>
+      </summary>
+      <div class="card border-0 mt-1" style="background:rgba(246,163,33,0.03);border:1px solid rgba(246,163,33,0.08) !important;border-radius:12px;">
+        <div class="card-body py-3">
+          <p class="microcopy text-muted mb-2" style="color: #ccc !important;">
+            <strong style="color: #f5f5f5;">Step 1 — See what to buy</strong>
+          </p>
+          <div class="d-flex flex-column gap-1 mb-3" style="padding-left: 0.6rem;">
+            <p class="microcopy text-muted mb-0">a) Tap <strong>Start Investing</strong> below</p>
+            <p class="microcopy text-muted mb-0">b) Choose your goal: <strong>Grow my wealth</strong>, <strong>Generate regular income</strong>, or <strong>Mix growth and stability</strong></p>
+            <p class="microcopy text-muted mb-0">c) Tap <strong>Replace holdings with Pal suggests</strong> — your holdings box will fill with what Pal recommends you consider buying</p>
+          </div>
 
-        <p class="microcopy text-muted mb-0" style="color: #ccc !important;">
-          <strong style="color: #f5f5f5;">Step 2 — Buy your first investment</strong><br>
-          <span style="opacity: 0.75;">When you're ready, consider buying what Pal suggests — using a simple app like <a href="https://robinhood.com" target="_blank" rel="noopener" class="link-accent">Robinhood</a> or <a href="https://www.fidelity.com" target="_blank" rel="noopener" class="link-accent">Fidelity</a>.</span>
-        </p>
+          <p class="microcopy text-muted mb-0" style="color: #ccc !important;">
+            <strong style="color: #f5f5f5;">Step 2 — Buy your first investment</strong><br>
+            <span style="opacity: 0.75;">When you're ready, consider buying what Pal suggests — using a simple app like <a href="https://robinhood.com" target="_blank" rel="noopener" class="link-accent">Robinhood</a> or <a href="https://www.fidelity.com" target="_blank" rel="noopener" class="link-accent">Fidelity</a>.</span>
+          </p>
+        </div>
       </div>
-    </div>
+    </details>
   </section>
+  <script>
+  (function(){
+    var d=document.getElementById('foundation-howto');
+    var c=d&&d.querySelector('.foundation-chevron');
+    if(d&&c)d.addEventListener('toggle',function(){c.style.transform=d.open?'rotate(90deg)':'rotate(0deg)';});
+    /* hide summary marker */
+    var s=d&&d.querySelector('summary');
+    if(s){s.style.listStyle='none';}
+  })();
+  </script>
+  <style>
+    #foundation-howto>summary{list-style:none;}
+    #foundation-howto>summary::-webkit-details-marker{display:none;}
+    #foundation-howto>summary::marker{display:none;content:'';}
+  </style>
   <p class="microcopy text-muted text-center mt-2 mb-2" style="font-size:.75rem;opacity:.5;">Already experienced? <a href="{{ url_for('settings.settings_home') }}" class="link-accent">Switch to Market Operator</a> for swing trades, same-day options, and more.</p>
   {% endif %}
 

@@ -4771,17 +4771,17 @@ html{
   justify-content:center;
   width:48px;
   height:48px;
-  border:1px solid rgba(255,255,255,.1);
+  border:1px solid rgba(247,165,63,.3);
   border-radius:14px;
-  background:rgba(255,255,255,.03);
-  color:rgba(255,255,255,.5);
+  background:rgba(247,165,63,.06);
+  color:rgba(247,165,63,.7);
   cursor:pointer;
   transition:all .2s;
 }
 .fs-share-btn:hover{
-  border-color:rgba(255,255,255,.2);
-  color:var(--text);
-  background:rgba(255,255,255,.06);
+  border-color:rgba(247,165,63,.5);
+  color:#fbb24c;
+  background:rgba(247,165,63,.12);
 }
 .fs-share-btn--copied{
   border-color:rgba(23,193,189,.5);

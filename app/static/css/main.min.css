@@ -4553,10 +4553,10 @@ html{
   justify-content:center;
   gap:0.5rem;
   padding:0.75rem 1.5rem;
-  border:1px solid rgba(255,255,255,.12);
+  border:1px solid rgba(247,165,63,.3);
   border-radius:10px;
-  background:var(--surface);
-  color:var(--text);
+  background:rgba(247,165,63,.06);
+  color:rgba(247,165,63,.7);
   font-size:0.9rem;
   font-weight:500;
   cursor:pointer;
@@ -4564,8 +4564,8 @@ html{
   text-decoration:none;
 }
 .fs-share-btn:hover{
-  border-color:var(--accent-2);
-  color:var(--text);
+  border-color:rgba(247,165,63,.5);
+  color:#fbb24c;
 }
 .fs-share-row{
   display:flex;

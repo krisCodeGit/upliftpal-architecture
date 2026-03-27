@@ -14,8 +14,9 @@ from . import onboarding_bp
 def future_self_prompt():
     """Full-screen prompt asking new users if they want to see their Future Self."""
     if request.method == "POST":
-        # User chose "Skip" — send to wealth profile picker (current flow)
-        return redirect(url_for("onboarding.profile_picker"))
+        # All new users start with Foundation profile (default in model).
+        # They can switch to Market Operator anytime in Settings.
+        return redirect(url_for("dashboard"))
     return render_template("onboarding/future_self_prompt.html")
 
 

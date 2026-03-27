@@ -1268,9 +1268,11 @@ def create_app(test_config=None):
         active_nudge = None
         has_active_banners = show_first_look_overlay or show_first_session_banner or show_resurface_banner or show_dashboard_empty_state
         if not has_active_banners and first_login_at and hours_since_login is not None and hours_since_login >= 168:
-            # Priority: Future Self → Meal Snap → Mind Reset
+            # Priority: Future Self → Future Wealth → Meal Snap → Mind Reset
             if not current_user.first_future_self_at and not current_user.nudge_dismissed_future_self:
                 active_nudge = "future_self"
+            elif not current_user.first_future_wealth_at and not current_user.nudge_dismissed_future_wealth:
+                active_nudge = "future_wealth"
             elif not current_user.first_meal_snap_at and not current_user.nudge_dismissed_meal_snap:
                 active_nudge = "meal_snap"
             elif not current_user.first_mind_reset_at and not current_user.nudge_dismissed_mind_reset:
@@ -1356,6 +1358,8 @@ def create_app(test_config=None):
         now = datetime.utcnow()
         if nudge_type == "future_self":
             current_user.nudge_dismissed_future_self = now
+        elif nudge_type == "future_wealth":
+            current_user.nudge_dismissed_future_wealth = now
         elif nudge_type == "meal_snap":
             current_user.nudge_dismissed_meal_snap = now
         elif nudge_type == "mind_reset":

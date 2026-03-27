@@ -95,6 +95,9 @@
         {% elif active_nudge == "mind_reset" %}
         <p class="mb-1" style="font-size:.9rem;"><strong style="color:#fbb24c;">2-Minute Mind Reset</strong> — a quick reset to cut through noise and sharpen your next decision. <a href="/health#mindReset" style="color:#fbb24c;text-decoration:underline;text-underline-offset:2px;">Try it now →</a></p>
         <p class="mb-0" style="font-size:.75rem;color:rgba(255,255,255,.4);">For a quick overview of all features, see <a href="{{ url_for('getting_started') }}" style="color:rgba(255,255,255,.5);text-decoration:underline;text-underline-offset:2px;">Getting Started</a>.</p>
+        {% elif active_nudge == "future_wealth" %}
+        <p class="mb-1" style="font-size:.9rem;"><strong style="color:#fbb24c;">See Your Future Wealth</strong> — enter a small weekly amount and see what it becomes over 10 or 20 years. It takes 10 seconds. <a href="/wealth" style="color:#fbb24c;text-decoration:underline;text-underline-offset:2px;">Try it now →</a></p>
+        <p class="mb-0" style="font-size:.75rem;color:rgba(255,255,255,.4);">For a quick overview of all features, see <a href="{{ url_for('getting_started') }}" style="color:rgba(255,255,255,.5);text-decoration:underline;text-underline-offset:2px;">Getting Started</a>.</p>
         {% endif %}
       </div>
       <button type="button" class="btn-close btn-close-white ms-2" style="font-size:.6rem;opacity:.4;" data-role="nudge-dismiss" aria-label="Dismiss"></button>

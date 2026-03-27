@@ -5,6 +5,7 @@
 
   <!-- Desk 1: Investments (Long-Term) -->
   {% if wealth_profile == "foundation" %}
+  {% include "wealth/partials/future_wealth.html" %}
   <section class="section-block" id="foundationSection">
     <div class="card border-0" style="background: rgba(246, 163, 33, 0.04); border: 1px solid rgba(246, 163, 33, 0.1) !important; border-radius: 12px;">
       <div class="card-body py-3">
@@ -20,23 +21,13 @@
           <p class="microcopy text-muted mb-0">c) Tap <strong>Replace holdings with Pal suggests</strong></p>
         </div>
 
-        <details class="mb-3">
-          <summary class="microcopy mb-0" style="cursor: pointer; list-style: none;">
-            <strong style="color: #f5f5f5;">Step 2 — Place your first trade</strong>
-            <span class="link-accent" style="font-size: 0.72rem; margin-left: 0.3rem;">how to place your first trade ›</span>
-          </summary>
-          <div class="d-flex flex-column gap-1 mt-2" style="padding-left: 0.6rem; opacity: 0.75;">
-            <p class="microcopy text-muted mb-0">a) When you're ready, open a free account with <a href="https://robinhood.com" target="_blank" rel="noopener" class="link-accent">Robinhood</a>, <a href="https://www.fidelity.com" target="_blank" rel="noopener" class="link-accent">Fidelity</a>, or <a href="https://www.schwab.com" target="_blank" rel="noopener" class="link-accent">Schwab</a></p>
-            <p class="microcopy text-muted mb-0">b) Search for the ticker Pal suggested (e.g. VOO) and buy your first share</p>
-            <p class="microcopy text-muted mb-0">c) Check back daily for your market snapshot — no need to watch all day</p>
-            <p class="microcopy text-muted mt-2 mb-0" style="font-size: 0.72rem; opacity: 0.7;">
-              New to brokers? <a href="https://robinhood.com/us/en/learn/" target="_blank" rel="noopener" class="link-accent">Robinhood's free beginner guide</a> walks you through it.
-            </p>
-          </div>
-        </details>
+        <p class="microcopy text-muted mb-3" style="color: #ccc !important;">
+          <strong style="color: #f5f5f5;">Step 2 — Buy your first investment</strong><br>
+          <span style="opacity: 0.75;">When you're ready, buy what Pal suggests — using a simple app like <a href="https://robinhood.com" target="_blank" rel="noopener" class="link-accent">Robinhood</a> or <a href="https://www.fidelity.com" target="_blank" rel="noopener" class="link-accent">Fidelity</a>.</span>
+        </p>
 
         <p class="microcopy text-muted mb-0" style="font-size: 0.75rem; opacity: 0.7;">Start building wealth today, one smart decision at a time.</p>
-        <p class="microcopy text-muted mt-2 mb-0">Already experienced? <a href="{{ url_for('settings.settings_home') }}" class="link-accent">Switch profiles</a> anytime.</p>
+        <p class="microcopy text-muted mt-2 mb-0">Want swing trades or same-day options? <a href="{{ url_for('settings.settings_home') }}" class="link-accent">Switch to Market Operator</a> in Settings — you can switch back anytime.</p>
       </div>
     </div>
   </section>

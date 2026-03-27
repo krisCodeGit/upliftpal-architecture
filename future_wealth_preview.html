@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>See Your Future Wealth — UpliftPal Preview</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <style>
+    :root {
+      --bg: #060506;
+      --surface: #151213;
+      --text: #fdf6ec;
+      --accent: #f7a53f;
+      --accent-2: #17c1bd;
+    }
+    * { box-sizing: border-box; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      margin: 0;
+      padding: 16px;
+      min-height: 100vh;
+    }
+    .microcopy { font-size: .82rem; line-height: 1.5; }
+    .text-muted { color: rgba(255,255,255,.45) !important; }
+    .card {
+      background: var(--surface);
+      border: 1px solid rgba(255,255,255,.06);
+      border-radius: 18px;
+      color: var(--text);
+    }
+    .form-control, .form-control-sm {
+      background: rgba(255,255,255,.04) !important;
+      border-color: rgba(246,163,33,.15) !important;
+      color: #fdf6ec !important;
+      border-radius: 10px;
+    }
+    .form-control:focus {
+      border-color: rgba(246,163,33,.4) !important;
+      box-shadow: 0 0 0 2px rgba(246,163,33,.1) !important;
+    }
+    .preview-nav {
+      text-align: center;
+      padding: 12px 0 20px;
+      border-bottom: 1px solid rgba(255,255,255,.06);
+      margin-bottom: 20px;
+    }
+    .preview-nav span { font-size: 1.1rem; font-weight: 600; color: var(--text); }
+    .preview-label {
+      text-align: center; font-size: .72rem; color: rgba(255,255,255,.3);
+      margin-bottom: 16px; text-transform: uppercase; letter-spacing: .08em;
+    }
+
+    /* Timeline buttons */
+    .fw-time-btn {
+      border: 1px solid rgba(255,255,255,.1);
+      background: transparent;
+      color: rgba(255,255,255,.5);
+      border-radius: 999px;
+      padding: 4px 16px;
+      font-size: .82rem;
+      transition: all .2s;
+      cursor: pointer;
+    }
+    .fw-time-btn:hover {
+      border-color: rgba(247,165,63,.3);
+      color: rgba(247,165,63,.7);
+    }
+    .fw-time-btn.active {
+      border-color: rgba(247,165,63,.5);
+      background: rgba(247,165,63,.1);
+      color: #fbb24c;
+      font-weight: 600;
+    }
+
+    /* Details marker hidden */
+    #fw-details > summary { list-style: none; cursor: pointer; }
+    #fw-details > summary::-webkit-details-marker { display: none; }
+    #fw-details > summary::marker { display: none; content: ''; }
+
+    /* Share buttons */
+    .fw-share-btn {
+      width: 40px; height: 40px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,.1);
+      background: transparent;
+      color: rgba(255,255,255,.5);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      transition: all .2s;
+    }
+    .fw-share-btn:hover {
+      border-color: rgba(247,165,63,.3);
+      color: rgba(247,165,63,.7);
+    }
+
+    /* First-visit pulse */
+    @keyframes fwPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(247,165,63,0); }
+      50% { box-shadow: 0 0 20px 4px rgba(247,165,63,.15); }
+    }
+    .fw-pulse { animation: fwPulse 1.5s ease-in-out infinite; }
+
+    /* Big number reveal */
+    .fw-big-number {
+      transform-origin: center;
+      will-change: transform, opacity, text-shadow;
+    }
+
+    /* Dimmed existing card */
+    .existing-card-preview { opacity: .4; pointer-events: none; margin-top: 16px; }
+  </style>
+</head>
+<body>
+  <div style="max-width:420px;margin:0 auto;">
+
+    <div class="preview-nav"><span>UpliftPal</span></div>
+    <p class="preview-label">Wealth Page — Foundation Profile</p>
+
+    <!-- ═══ STEP 0: SEE YOUR FUTURE WEALTH ═══ -->
+    <section id="futureWealthSection">
+      <details id="fw-details">
+        <summary style="list-style:none;cursor:pointer;">
+          <div class="card border-0 fw-collapsed-card" style="background:rgba(246,163,33,0.04);border:1px solid rgba(246,163,33,0.1) !important;border-radius:12px;">
+            <div class="card-body py-3 d-flex justify-content-between align-items-center">
+              <div>
+                <p class="microcopy mb-1" style="color:#f6a321;font-weight:600;">See your future wealth</p>
+                <p class="microcopy text-muted mb-0">What happens if you just start with $100/week?</p>
+              </div>
+              <span class="fw-chevron" style="color:rgba(247,165,63,.5);font-size:1.2rem;transition:transform .3s ease;">&#x203A;</span>
+            </div>
+          </div>
+        </summary>
+
+        <div class="card border-0 mt-2" style="background:rgba(246,163,33,0.03);border:1px solid rgba(246,163,33,0.08) !important;border-radius:14px;">
+          <div class="card-body py-3">
+            <p class="microcopy text-muted mb-3" style="text-align:center;max-width:320px;margin:0 auto 16px;">Before we show you how to invest — see what happens if you just start.</p>
+
+            <div class="d-flex flex-column gap-3" id="fw-inputs">
+              <div>
+                <label class="microcopy text-muted mb-1 d-block">I can start with</label>
+                <div class="d-flex align-items-center gap-2">
+                  <span class="microcopy" style="color:rgba(247,165,63,.7);">$</span>
+                  <input class="form-control form-control-sm" type="text" id="fw-start" value="1,000" inputmode="numeric" style="max-width:140px;">
+                </div>
+              </div>
+              <div>
+                <label class="microcopy text-muted mb-1 d-block">I'll add every week</label>
+                <div class="d-flex align-items-center gap-2">
+                  <span class="microcopy" style="color:rgba(247,165,63,.7);">$</span>
+                  <input class="form-control form-control-sm" type="text" id="fw-weekly" value="100" inputmode="numeric" style="max-width:140px;">
+                </div>
+              </div>
+              <div>
+                <label class="microcopy text-muted mb-1 d-block">My goal</label>
+                <div class="d-flex gap-2 flex-wrap" id="fw-timeline-btns">
+                  <button type="button" class="btn btn-sm fw-time-btn" data-years="5">5 years</button>
+                  <button type="button" class="btn btn-sm fw-time-btn active" data-years="10">10 years</button>
+                  <button type="button" class="btn btn-sm fw-time-btn" data-years="20">20 years</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Live preview (inviting, appears as user types) -->
+            <div id="fw-live-preview" style="display:none;margin-top:16px;text-align:center;opacity:.75;transition:opacity .3s;">
+              <p class="mb-0" style="color:rgba(247,165,63,.6);font-size:.85rem;">
+                <span id="fw-live-number" style="font-weight:800;font-size:1.15rem;color:rgba(247,165,63,.8);">$0</span>
+                <span style="color:rgba(255,255,255,.4);"> in </span>
+                <span id="fw-live-years" style="font-weight:600;">10</span><span style="color:rgba(255,255,255,.4);"> years</span>
+              </p>
+            </div>
+
+            <!-- CTA -->
+            <button type="button" class="fw-cta" id="fw-calculate"
+              style="display:block;width:100%;height:54px;border-radius:999px;font-size:17px;font-weight:700;
+                     margin-top:16px;border:2px solid rgba(247,165,63,.55);
+                     background:linear-gradient(180deg,rgba(247,165,63,.2) 0%,rgba(247,165,63,.06) 100%);
+                     color:#fbb24c;cursor:pointer;
+                     box-shadow:0 0 36px -4px rgba(247,165,63,.3),0 6px 20px -4px rgba(0,0,0,.4);
+                     text-shadow:0 0 20px rgba(247,165,63,.3);transition:all .25s;">
+              Show My Future
+            </button>
+
+            <!-- ═══ RESULT (hidden until CTA clicked) ═══ -->
+            <div id="fw-result" style="display:none;margin-top:24px;">
+
+              <div style="text-align:center;padding:20px 0 12px;">
+                <p class="microcopy text-muted mb-1">Your future wealth in <span id="fw-result-years">10</span> years</p>
+                <div id="fw-big-number" class="fw-big-number"
+                  style="font-size:2.8rem;font-weight:800;color:#fbb24c;letter-spacing:-.02em;
+                         text-shadow:0 0 40px rgba(247,165,63,.35);line-height:1.1;
+                         transition:transform .4s cubic-bezier(.34,1.56,.64,1), text-shadow .6s ease;">
+                  $0
+                </div>
+                <p id="fw-identity-line" style="font-size:14px;font-weight:600;color:rgba(247,165,63,.75);margin:8px 0 0;letter-spacing:.02em;">
+                  This is the version of you who didn't quit.
+                </p>
+              </div>
+
+              <!-- Killer micro-moment: the screenshot line -->
+              <p id="fw-micro-moment" style="text-align:center;font-size:13px;font-weight:500;color:rgba(255,255,255,.55);margin:0 auto 6px;max-width:280px;letter-spacing:.01em;">
+                This is what most people never see.
+              </p>
+
+              <!-- Time compression line -->
+              <p id="fw-time-compression" style="text-align:center;font-size:.75rem;color:rgba(255,255,255,.3);margin:0 auto 14px;">
+                <span id="fw-weeks-count">520</span> small decisions. One powerful outcome.
+              </p>
+
+              <div class="d-flex justify-content-center gap-4 mt-2 mb-3" style="text-align:center;">
+                <div>
+                  <p class="microcopy text-muted mb-0" style="font-size:.72rem;">You invested</p>
+                  <p class="microcopy mb-0" style="color:#fdf6ec;font-weight:600;" id="fw-invested">$0</p>
+                </div>
+                <div style="width:1px;background:rgba(255,255,255,.08);"></div>
+                <div>
+                  <p class="microcopy text-muted mb-0" style="font-size:.72rem;">Your money earned</p>
+                  <p class="microcopy mb-0" style="color:#5eead4;font-weight:600;" id="fw-growth">$0</p>
+                </div>
+              </div>
+
+              <p id="fw-reframe" class="microcopy text-muted" style="text-align:center;max-width:300px;margin:0 auto 16px;font-size:.8rem;line-height:1.5;"></p>
+
+              <!-- What if you delay? -->
+              <div style="margin-top:16px;padding:14px 16px;border-radius:12px;background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.06);">
+                <div class="d-flex justify-content-between align-items-center">
+                  <p class="microcopy mb-0" style="color:rgba(255,255,255,.6);font-weight:500;">What if you wait 2 years?</p>
+                  <label style="position:relative;display:inline-block;width:42px;height:24px;cursor:pointer;">
+                    <input type="checkbox" id="fw-delay-toggle" style="opacity:0;width:0;height:0;">
+                    <span class="fw-toggle-track" style="position:absolute;inset:0;border-radius:999px;background:rgba(255,255,255,.1);transition:.3s;"></span>
+                    <span class="fw-toggle-thumb" style="position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#666;transition:.3s;"></span>
+                  </label>
+                </div>
+                <div id="fw-delay-result" style="display:none;margin-top:12px;">
+                  <div class="d-flex gap-3" style="text-align:center;">
+                    <div style="flex:1;padding:10px;border-radius:10px;background:rgba(247,165,63,.06);border:1px solid rgba(247,165,63,.12);">
+                      <p class="microcopy text-muted mb-0" style="font-size:.7rem;">Start now</p>
+                      <p class="mb-0" style="font-size:1.1rem;font-weight:700;color:#fbb24c;" id="fw-delay-now">$0</p>
+                    </div>
+                    <div style="flex:1;padding:10px;border-radius:10px;background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.06);">
+                      <p class="microcopy text-muted mb-0" style="font-size:.7rem;">Wait 2 years</p>
+                      <p class="mb-0" style="font-size:1.1rem;font-weight:700;color:rgba(255,255,255,.5);" id="fw-delay-later">$0</p>
+                    </div>
+                  </div>
+                  <p class="microcopy mt-2 mb-0" style="text-align:center;font-size:.78rem;color:rgba(255,107,107,.7);">
+                    That decision costs you <strong id="fw-delay-cost">$0</strong>.
+                  </p>
+                </div>
+              </div>
+
+              <!-- Brand connection -->
+              <div style="margin-top:18px;text-align:center;">
+                <p class="microcopy mb-1" style="color:rgba(247,165,63,.6);font-weight:500;font-size:.82rem;">"The same consistency that builds your body builds your wealth."</p>
+                <p class="microcopy text-muted mb-0" style="font-size:.75rem;">Pal says: The best time to start was yesterday. The second best time is right now.</p>
+              </div>
+
+              <p id="fw-cost-reframe" class="microcopy text-muted" style="text-align:center;margin:12px auto 0;font-size:.75rem;opacity:.65;max-width:300px;"></p>
+
+              <!-- Share -->
+              <div style="margin-top:20px;">
+                <p class="microcopy text-muted mb-2" style="text-align:center;font-size:.78rem;">Most people never calculate this. Be the one who did.</p>
+                <div class="d-flex justify-content-center gap-2">
+                  <button class="fw-share-btn" onclick="shareFutureWealth('instagram')" aria-label="Share on Instagram">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="5"/><circle cx="17.5" cy="6.5" r="1.5" fill="currentColor" stroke="none"/></svg>
+                  </button>
+                  <button class="fw-share-btn" onclick="shareFutureWealth('tiktok')" aria-label="Share on TikTok">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1 0-5.78c.27 0 .54.04.79.1v-3.5a6.37 6.37 0 0 0-.79-.05A6.34 6.34 0 0 0 3.15 15.2a6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.7a8.16 8.16 0 0 0 4.76 1.52v-3.4a4.85 4.85 0 0 1-1-.13z"/></svg>
+                  </button>
+                  <button class="fw-share-btn" onclick="shareFutureWealth('twitter')" aria-label="Share on X">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+                  </button>
+                  <button class="fw-share-btn" onclick="shareFutureWealth('copy')" aria-label="Copy result">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <p class="microcopy text-muted mt-3 mb-0" style="text-align:center;font-size:.68rem;opacity:.45;">
+                Based on 8% historical avg. return (S&amp;P 500). Investing involves risk. This is education, not advice.
+              </p>
+            </div>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <!-- Dimmed existing Step 1/2 for context -->
+    <div class="existing-card-preview">
+      <div class="card border-0 mt-3" style="background:rgba(246,163,33,0.04);border:1px solid rgba(246,163,33,0.1) !important;border-radius:12px;">
+        <div class="card-body py-3">
+          <p class="microcopy mb-1" style="color:#f6a321;font-weight:600;">Your first investment, made simple</p>
+          <p class="microcopy text-muted mb-2">Step 1 — See what to buy</p>
+          <p class="microcopy text-muted mb-2">Step 2 — Place your first trade</p>
+          <p class="microcopy text-muted mb-0" style="font-size:.75rem;">Start building wealth today, one smart decision at a time.</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+  (function(){
+    function calcFutureValue(principal, weeklyAdd, years, annualRate) {
+      var r = annualRate / 52;
+      var n = years * 52;
+      return principal * Math.pow(1 + r, n) + weeklyAdd * ((Math.pow(1 + r, n) - 1) / r);
+    }
+    function parseMoney(str) { return parseFloat(String(str).replace(/[^0-9.]/g, '')) || 0; }
+    function formatMoney(n) { return '$' + Math.round(n).toLocaleString('en-US'); }
+
+    /* Number animation with scale-up + glow intensification + haptic */
+    function animateNumber(el, target, duration, onComplete) {
+      duration = duration || 1200;
+      var startTime = null;
+      el.style.transform = 'scale(0.85)';
+      el.style.opacity = '0.6';
+      function step(ts) {
+        if (!startTime) startTime = ts;
+        var progress = Math.min((ts - startTime) / duration, 1);
+        var ease = 1 - Math.pow(1 - progress, 3);
+        el.textContent = formatMoney(Math.round(target * ease));
+        var scale = 0.85 + (0.15 * ease);
+        var glowStrength = Math.round(35 + (30 * ease));
+        el.style.transform = 'scale(' + scale + ')';
+        el.style.opacity = String(0.6 + (0.4 * ease));
+        el.style.textShadow = '0 0 ' + glowStrength + 'px rgba(247,165,63,' + (0.35 + 0.25 * ease).toFixed(2) + ')';
+        if (progress < 1) {
+          requestAnimationFrame(step);
+        } else {
+          el.style.transform = 'scale(1.06)';
+          setTimeout(function() {
+            el.style.transform = 'scale(1)';
+            if (navigator.vibrate) navigator.vibrate(12);
+            if (onComplete) onComplete();
+          }, 150);
+        }
+      }
+      requestAnimationFrame(step);
+    }
+
+    var details    = document.getElementById('fw-details');
+    var calcBtn    = document.getElementById('fw-calculate');
+    var resultDiv  = document.getElementById('fw-result');
+    var bigNum     = document.getElementById('fw-big-number');
+    var startIn    = document.getElementById('fw-start');
+    var weeklyIn   = document.getElementById('fw-weekly');
+    var timeBtns   = document.querySelectorAll('.fw-time-btn');
+    var delayTgl   = document.getElementById('fw-delay-toggle');
+    var chevron    = document.querySelector('.fw-chevron');
+    var livePreview = document.getElementById('fw-live-preview');
+    var liveNumber  = document.getElementById('fw-live-number');
+    var liveYears   = document.getElementById('fw-live-years');
+
+    var selectedYears = 10, annualRate = 0.08, lastResult = {};
+    var hasRevealed = false, liveDebounce = null;
+
+    /* Chevron rotation */
+    if (details && chevron) {
+      details.addEventListener('toggle', function() {
+        chevron.style.transform = details.open ? 'rotate(90deg)' : 'rotate(0deg)';
+      });
+    }
+
+    /* First-visit auto-expand with pulse */
+    (function() {
+      var key = 'fw_seen', seen = false;
+      try { seen = !!localStorage.getItem(key); } catch(e) {}
+      if (!seen && details) {
+        var card = document.querySelector('.fw-collapsed-card');
+        if (card) card.classList.add('fw-pulse');
+        setTimeout(function() {
+          if (!details.open) details.open = true;
+          if (card) card.classList.remove('fw-pulse');
+        }, 1200);
+        try { localStorage.setItem(key, '1'); } catch(e) {}
+      }
+    })();
+
+    /* Timeline buttons */
+    timeBtns.forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        timeBtns.forEach(function(b) { b.classList.remove('active'); });
+        btn.classList.add('active');
+        selectedYears = parseInt(btn.dataset.years);
+        updateLivePreview();
+        if (hasRevealed) doCalculate(false);
+      });
+    });
+
+    /* Format inputs */
+    [startIn, weeklyIn].forEach(function(input) {
+      if (!input) return;
+      input.addEventListener('blur', function() {
+        var v = parseMoney(input.value);
+        if (v > 0) input.value = Math.round(v).toLocaleString('en-US');
+      });
+      input.addEventListener('focus', function() {
+        var v = parseMoney(input.value);
+        if (v > 0) input.value = v;
+      });
+      input.addEventListener('input', function() {
+        clearTimeout(liveDebounce);
+        liveDebounce = setTimeout(function() {
+          updateLivePreview();
+          if (hasRevealed) doCalculate(false);
+        }, 200);
+      });
+    });
+
+    /* Live preview */
+    function updateLivePreview() {
+      var p = parseMoney(startIn.value), w = parseMoney(weeklyIn.value);
+      if (p <= 0 && w <= 0) { livePreview.style.display = 'none'; return; }
+      liveNumber.textContent = formatMoney(calcFutureValue(p, w, selectedYears, annualRate));
+      liveYears.textContent = selectedYears;
+      if (!hasRevealed) livePreview.style.display = '';
+    }
+
+    /* Core calculate */
+    function doCalculate(withDrama) {
+      var principal = parseMoney(startIn.value), weekly = parseMoney(weeklyIn.value), years = selectedYears;
+      var totalFV = calcFutureValue(principal, weekly, years, annualRate);
+      var totalInvested = principal + (weekly * 52 * years);
+      var growth = totalFV - totalInvested;
+      lastResult = { fv: totalFV, invested: totalInvested, growth: growth, years: years, weekly: weekly, principal: principal };
+
+      resultDiv.style.display = '';
+      livePreview.style.display = 'none';
+      hasRevealed = true;
+
+      if (withDrama) {
+        animateNumber(bigNum, totalFV, 1400);
+      } else {
+        bigNum.textContent = formatMoney(totalFV);
+        bigNum.style.transform = 'scale(1)';
+        bigNum.style.opacity = '1';
+      }
+
+      document.getElementById('fw-result-years').textContent = years;
+      document.getElementById('fw-invested').textContent = formatMoney(totalInvested);
+      document.getElementById('fw-growth').textContent = formatMoney(growth);
+      document.getElementById('fw-reframe').textContent =
+        'Your money earned ' + formatMoney(growth) + ' while you went to work, hit the gym, and lived your life.';
+
+      /* Micro-moment line (the screenshot line) */
+      var microEl = document.getElementById('fw-micro-moment');
+      if (growth > 80000) microEl.textContent = 'This is what starting early looks like.';
+      else if (growth > 30000) microEl.textContent = 'This is what most people never see.';
+      else microEl.textContent = 'This is the cost of consistency \u2014 in a good way.';
+
+      /* Time compression line */
+      document.getElementById('fw-weeks-count').textContent = (years * 52).toLocaleString('en-US');
+
+      /* Sharper identity lines */
+      var id = document.getElementById('fw-identity-line');
+      if (growth > 100000) { id.textContent = 'You\'re building serious momentum.'; }
+      else if (growth > 50000) { id.textContent = 'Most people never see this version of themselves.'; }
+      else if (growth > 20000) {
+        var lines = ['This is the version of you who didn\'t quit.', 'You didn\'t get lucky. You stayed consistent.', 'Not luck. Just showing up every week.'];
+        id.textContent = lines[Math.floor(Math.random() * lines.length)];
+      }
+      else if (growth > 5000) { id.textContent = 'This is the version of you who stayed consistent.'; }
+      else { id.textContent = 'Even small starts compound into something real.'; }
+
+      var costEl = document.getElementById('fw-cost-reframe');
+      if (weekly <= 50) costEl.textContent = '$' + Math.round(weekly) + '/week is one takeout meal. One builds wealth. The choice is yours.';
+      else if (weekly <= 150) costEl.textContent = '$' + Math.round(weekly) + '/week is two DoorDash orders. One builds a future. One doesn\'t.';
+      else if (weekly <= 300) costEl.textContent = '$' + Math.round(weekly) + '/week sounds like a lot — until you see what it becomes.';
+      else costEl.textContent = 'You\'re putting real money to work. That compounds into something powerful.';
+
+      var fvLater = calcFutureValue(principal, weekly, Math.max(years - 2, 1), annualRate);
+      document.getElementById('fw-delay-now').textContent = formatMoney(totalFV);
+      document.getElementById('fw-delay-later').textContent = formatMoney(fvLater);
+      document.getElementById('fw-delay-cost').textContent = formatMoney(totalFV - fvLater);
+
+      if (!withDrama) return;
+      delayTgl.checked = false;
+      document.getElementById('fw-delay-result').style.display = 'none';
+      var thumb = delayTgl.parentElement.querySelector('.fw-toggle-thumb');
+      var track = delayTgl.parentElement.querySelector('.fw-toggle-track');
+      if (thumb) { thumb.style.left = '2px'; thumb.style.background = '#666'; }
+      if (track) { track.style.background = 'rgba(255,255,255,.1)'; }
+      setTimeout(function() { resultDiv.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 200);
+    }
+
+    calcBtn.addEventListener('click', function() { doCalculate(true); });
+
+    /* Delay toggle */
+    delayTgl.addEventListener('change', function() {
+      var show = delayTgl.checked;
+      document.getElementById('fw-delay-result').style.display = show ? '' : 'none';
+      var thumb = delayTgl.parentElement.querySelector('.fw-toggle-thumb');
+      var track = delayTgl.parentElement.querySelector('.fw-toggle-track');
+      if (show) { thumb.style.left = '20px'; thumb.style.background = '#f7a53f'; track.style.background = 'rgba(247,165,63,.25)'; }
+      else { thumb.style.left = '2px'; thumb.style.background = '#666'; track.style.background = 'rgba(255,255,255,.1)'; }
+    });
+
+    /* Share */
+    window.shareFutureWealth = function(platform) {
+      var r = lastResult;
+      var text = 'In ' + r.years + ' years, $' + Math.round(r.weekly) + '/week turns into ' + formatMoney(r.fv) + '. '
+        + formatMoney(r.growth) + ' earned by compounding alone.\n\nSee your future wealth \u2192 ' + location.origin + '/wealth';
+      if (platform === 'twitter') { window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent(text), '_blank'); }
+      else if (platform === 'copy') {
+        navigator.clipboard.writeText(text).then(function() {
+          var btn = event.target.closest('.fw-share-btn') || event.target;
+          var o = btn.style.borderColor;
+          btn.style.borderColor = 'rgba(247,165,63,.5)';
+          setTimeout(function() { btn.style.borderColor = o; }, 1500);
+        });
+      } else {
+        if (navigator.share) navigator.share({ text: text }).catch(function(){});
+        else navigator.clipboard.writeText(text);
+      }
+    };
+  })();
+  </script>
+</body>
+</html>

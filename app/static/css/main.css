@@ -4546,7 +4546,6 @@ html{
   display:grid;
   grid-template-columns:1fr 1fr;
   gap:1rem;
-  margin-top:-34px;
   margin-bottom:8px;
 }
 .fs-reveal__image-card{

@@ -647,6 +647,9 @@
     ['capture', 'gender', 'loading', 'reveal', 'error'].forEach(function(s) {
       document.getElementById('fs-step-' + s).style.display = (s === step) ? '' : 'none';
     });
+    // Reclaim top space on reveal; restore for other steps
+    var gen = document.getElementById('fs-generator');
+    gen.style.paddingTop = (step === 'reveal') ? '4px' : '';
     if (step === 'loading') { _startTipRotation(); } else { _stopTipRotation(); }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }

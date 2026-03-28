@@ -54,6 +54,12 @@ body[data-path^="/settings/"] main.container{
   padding-left:.5rem;
   padding-right:.5rem;
 }
+body[data-path="/future-self"] main.container{
+  padding-top:0 !important;
+  padding-bottom:.75rem !important;
+  padding-left:.5rem;
+  padding-right:.5rem;
+}
 body[data-path="/wealth"] .navbar,
 body[data-path^="/wealth/"] .navbar,
 body[data-path="/health"] .navbar,
@@ -4601,6 +4607,29 @@ html{
   font-size:0.95rem;
   color:var(--muted);
   margin-bottom:0;
+}
+
+@media (max-width: 575.98px){
+  .fs-reveal{
+    padding:0 0 2rem;
+  }
+  .fs-reveal__images{
+    width:calc(100vw - 8px);
+    margin-left:calc(50% - 50vw + 4px);
+    grid-template-columns:minmax(0, .8fr) minmax(0, 1.2fr);
+    gap:8px;
+    margin-bottom:6px;
+  }
+  .fs-reveal__image-card{
+    border-radius:18px;
+  }
+  .fs-reveal__image-card--after{
+    transform:translateY(-2px);
+    box-shadow:0 18px 42px -22px rgba(23,193,189,.42);
+  }
+  .fs-reveal__headline{
+    margin-top:6px;
+  }
 }
 
 /* Gap Analysis — redesigned as compact card */

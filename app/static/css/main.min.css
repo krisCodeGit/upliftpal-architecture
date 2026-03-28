@@ -74,7 +74,7 @@ body[data-path^="/settings/"] main.container{
   }
   body[data-path="/future-self"].fs-reveal-mode .navbar .container{
     max-width:none;
-    padding:0 .75rem;
+    padding:0;
     justify-content:flex-end;
   }
   body[data-path="/future-self"].fs-reveal-mode .navbar .navbar-brand,
@@ -84,23 +84,25 @@ body[data-path^="/settings/"] main.container{
   }
   body[data-path="/future-self"].fs-reveal-mode .navbar .navbar-toggler{
     pointer-events:auto;
-    width:58px;
-    height:58px;
+    width:46px;
+    height:52px;
     display:inline-flex;
     align-items:center;
     justify-content:center;
-    border-radius:18px;
+    border-radius:16px 0 0 16px;
     border:1px solid rgba(255,255,255,.12);
-    background:rgba(15,13,13,.76);
+    border-right:none;
+    background:rgba(15,13,13,.78);
     backdrop-filter:blur(14px);
     box-shadow:0 16px 34px -24px rgba(0,0,0,.9);
+    transform:translateX(6px);
   }
   body[data-path="/future-self"].fs-reveal-mode .navbar .navbar-collapse{
     pointer-events:auto;
   }
   body[data-path="/future-self"].fs-reveal-mode .navbar .navbar-collapse.show{
     position:fixed;
-    top:calc(env(safe-area-inset-top, 0px) + 74px);
+    top:calc(env(safe-area-inset-top, 0px) + 66px);
     left:12px;
     right:12px;
     padding:14px 16px;
@@ -4532,6 +4534,9 @@ html{
 }
 
 @media (max-width: 575.98px){
+  body[data-path="/future-self"].fs-reveal-mode .fs-reveal__images{
+    margin-top:46px;
+  }
   .fs-reveal__images{
     align-items:start;
     width:calc(100vw - 8px);
@@ -4554,7 +4559,9 @@ html{
     font-size:clamp(18px, 5.2vw, 24px);
     line-height:1.12;
     margin-bottom:4px;
-    max-width:340px;
+    max-width:360px;
+    margin-left:auto;
+    margin-right:auto;
   }
   .fs-reveal__identity{
     font-size:13px !important;
@@ -4562,10 +4569,16 @@ html{
   }
   .fs-reveal__sub{
     font-size:.9rem;
+    max-width:340px;
+    margin-left:auto;
+    margin-right:auto;
   }
   .fs-gap-compact{
     margin-top:8px !important;
     padding:8px 12px !important;
+    width:min(100%, 420px);
+    margin-left:auto;
+    margin-right:auto;
   }
   .fs-gap-compact > p:first-child{
     margin-bottom:4px !important;
@@ -4581,6 +4594,9 @@ html{
   }
   .fs-reveal__actions{
     gap:.35rem;
+    width:min(100%, 420px);
+    margin-left:auto;
+    margin-right:auto;
   }
 }
 

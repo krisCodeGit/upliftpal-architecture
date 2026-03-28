@@ -2,7 +2,7 @@
 {% extends "base.html" %}
 {% block content %}
 {% if show_first_session_banner %}
-<div class="alert alert-info alert-dismissible fade show onboarding-banner">
+<div class="alert alert-info fade show onboarding-banner" data-role="dashboard-onboarding-banner" data-banner-type="first_session">
   <div class="d-flex align-items-start">
     <div class="flex-grow-1 pe-3">
       <p class="microcopy text-muted mb-0">
@@ -11,41 +11,51 @@
     </div>
     <div class="d-flex align-items-center gap-2">
       <a class="btn btn-outline-primary btn-glass text-amber btn-sm" href="{{ url_for('first_look') }}">First Look</a>
-      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+      <button type="button" class="btn-close" data-role="dashboard-banner-close" aria-label="Close"></button>
     </div>
   </div>
 </div>
 {% endif %}
 
 {% if show_dashboard_empty_state %}
-<div class="card mb-3" data-role="welcome-card">
+<div class="card mb-3" data-role="dashboard-onboarding-banner" data-banner-type="welcome">
   <div class="card-body">
     <div class="d-flex justify-content-between align-items-start">
       <div class="flex-grow-1">
         <h6 class="mb-1">Welcome, {{ current_user.first_name or current_user.username }}!</h6>
         <p class="microcopy text-muted mb-2">
+          {% if show_future_self_prompt %}
           Your AI performance layer for health, mindset, and financial decisions — all in one place. Start with
           <a href="/future-self" class="link-accent">See Your Future Self</a>, or check out
           <a href="{{ url_for('getting_started') }}" class="link-accent">Getting Started</a> (top right menu) for a full walkthrough.
+          {% else %}
+          Your AI performance layer for health, mindset, and financial decisions — all in one place.
+          Check out <a href="{{ url_for('getting_started') }}" class="link-accent">Getting Started</a> for a quick walkthrough.
+          {% endif %}
         </p>
       </div>
-      <button type="button" class="btn-close" data-role="welcome-close" aria-label="Close welcome message" style="filter: invert(1) grayscale(100%) brightness(200%);"></button>
+      <button type="button" class="btn-close" data-role="dashboard-banner-close" aria-label="Close welcome message" style="filter: invert(1) grayscale(100%) brightness(200%);"></button>
     </div>
   </div>
 </div>
 {% elif show_returning_banner %}
-<div class="card mb-3" data-role="daily-snapshot-card">
+<div class="card mb-3" data-role="dashboard-onboarding-banner" data-banner-type="daily_snapshot">
   <div class="card-body">
     <div class="d-flex justify-content-between align-items-start">
       <div>
         <h6 class="mb-1">Your daily snapshot</h6>
         <p class="microcopy text-muted mb-0">
+          {% if show_future_self_prompt %}
           Health, mindset, and financial decisions — aligned in one place.
           Haven't tried <a href="/future-self" class="link-accent">See Your Future Self</a> yet? It takes 15 seconds.
           Or check <a href="{{ url_for('getting_started') }}" class="link-accent">Getting Started</a> for a full walkthrough.
+          {% else %}
+          Health, mindset, and financial decisions — aligned in one place.
+          Check <a href="{{ url_for('getting_started') }}" class="link-accent">Getting Started</a> for a quick walkthrough, or jump into Wealth and Health below.
+          {% endif %}
         </p>
       </div>
-      <button type="button" class="btn-close" data-role="daily-snapshot-close" aria-label="Close daily snapshot" style="filter: invert(1) grayscale(100%) brightness(200%);"></button>
+      <button type="button" class="btn-close" data-role="dashboard-banner-close" aria-label="Close daily snapshot" style="filter: invert(1) grayscale(100%) brightness(200%);"></button>
     </div>
   </div>
 </div>
@@ -414,38 +424,26 @@
 })();
 
 (() => {
-  const welcomeCard = document.querySelector("[data-role='welcome-card']");
-  if (!welcomeCard) return;
+  const banners = document.querySelectorAll("[data-role='dashboard-onboarding-banner']");
+  if (!banners.length) return;
 
-  // Check if already dismissed in this browsing session only
-  if (sessionStorage.getItem("welcome_dismissed") === "true") {
-    welcomeCard.remove();
-    return;
-  }
+  const dismissBanner = async (banner) => {
+    const bannerType = banner.dataset.bannerType || "";
+    await fetch("/api/dashboard-banner/dismiss", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ banner_type: bannerType }),
+    }).catch(() => {});
+    banner.remove();
+  };
 
-  const closeBtn = welcomeCard.querySelector("[data-role='welcome-close']");
-  if (!closeBtn) return;
-
-  closeBtn.addEventListener("click", () => {
-    sessionStorage.setItem("welcome_dismissed", "true");
-    welcomeCard.remove();
-  });
-})();
-
-(() => {
-  const snapshotCard = document.querySelector("[data-role='daily-snapshot-card']");
-  if (!snapshotCard) return;
-
-  if (sessionStorage.getItem("snapshot_dismissed") === "true") {
-    snapshotCard.remove();
-    return;
-  }
-
-  const closeBtn = snapshotCard.querySelector("[data-role='daily-snapshot-close']");
-  if (!closeBtn) return;
-  closeBtn.addEventListener("click", () => {
-    sessionStorage.setItem("snapshot_dismissed", "true");
-    snapshotCard.remove();
+  banners.forEach((banner) => {
+    const closeBtn = banner.querySelector("[data-role='dashboard-banner-close']");
+    if (!closeBtn) return;
+    closeBtn.addEventListener("click", () => {
+      dismissBanner(banner);
+    });
   });
 })();
 

@@ -28,6 +28,7 @@ class User(db.Model, UserMixin):
     first_meal_snap_at = db.Column(db.DateTime)
     first_mind_reset_at = db.Column(db.DateTime)
     first_future_wealth_at = db.Column(db.DateTime)
+    dashboard_onboarding_dismissed_at = db.Column(db.DateTime)
     # Nudge dismissal tracking (permanent dismiss)
     nudge_dismissed_future_self = db.Column(db.DateTime)
     nudge_dismissed_meal_snap = db.Column(db.DateTime)

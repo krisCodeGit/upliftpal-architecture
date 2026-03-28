@@ -378,12 +378,18 @@ def _ensure_user_schema(app: Flask) -> None:
             # Feature usage tracking columns (onboarding redesign)
             if "first_future_self_at" not in columns:
                 cursor.execute("ALTER TABLE user ADD COLUMN first_future_self_at DATETIME")
+            if "first_future_wealth_at" not in columns:
+                cursor.execute("ALTER TABLE user ADD COLUMN first_future_wealth_at DATETIME")
             if "first_meal_snap_at" not in columns:
                 cursor.execute("ALTER TABLE user ADD COLUMN first_meal_snap_at DATETIME")
             if "first_mind_reset_at" not in columns:
                 cursor.execute("ALTER TABLE user ADD COLUMN first_mind_reset_at DATETIME")
+            if "dashboard_onboarding_dismissed_at" not in columns:
+                cursor.execute("ALTER TABLE user ADD COLUMN dashboard_onboarding_dismissed_at DATETIME")
             if "nudge_dismissed_future_self" not in columns:
                 cursor.execute("ALTER TABLE user ADD COLUMN nudge_dismissed_future_self DATETIME")
+            if "nudge_dismissed_future_wealth" not in columns:
+                cursor.execute("ALTER TABLE user ADD COLUMN nudge_dismissed_future_wealth DATETIME")
             if "nudge_dismissed_meal_snap" not in columns:
                 cursor.execute("ALTER TABLE user ADD COLUMN nudge_dismissed_meal_snap DATETIME")
             if "nudge_dismissed_mind_reset" not in columns:
@@ -1240,12 +1246,13 @@ def create_app(test_config=None):
         if first_login_at:
             hours_since_login = (now_utc - first_login_at).total_seconds() / 3600.0
         show_first_look_overlay = bool(session.get("first_look_prompt")) and not current_user.has_seen_first_look
+        onboarding_banner_dismissed = current_user.dashboard_onboarding_dismissed_at is not None
         resurface_first_look = False
-        if first_login_at and not current_user.has_seen_first_look:
-            if hours_since_login is not None and hours_since_login >= 24:
+        if first_login_at and not current_user.has_seen_first_look and not onboarding_banner_dismissed:
+            if hours_since_login is not None and 24 <= hours_since_login <= 72:
                 if current_user.visited_wealth_at is None or current_user.visited_health_at is None:
                     resurface_first_look = True
-            if hours_since_login is not None and hours_since_login >= 48:
+            if hours_since_login is not None and 48 <= hours_since_login <= 72:
                 if (current_user.page_interaction_count or 0) < 2:
                     resurface_first_look = True
         show_first_session_banner = bool(
@@ -1253,20 +1260,34 @@ def create_app(test_config=None):
             and hours_since_login is not None
             and 24 <= hours_since_login <= 72
             and not current_user.has_seen_first_look
+            and not onboarding_banner_dismissed
         )
-        show_returning_banner = bool(first_login_at and hours_since_login is not None and 24 < hours_since_login <= 72)
+        show_returning_banner = bool(
+            first_login_at
+            and hours_since_login is not None
+            and 24 < hours_since_login <= 72
+            and not onboarding_banner_dismissed
+        )
         show_resurface_banner = resurface_first_look and not show_first_look_overlay
         show_dashboard_empty_state = (
             not show_first_look_overlay
             and not (show_first_session_banner or show_resurface_banner)
             and first_login_at is not None
             and hours_since_login is not None
-            and hours_since_login <= 72
+            and hours_since_login <= 24
             and (current_user.page_interaction_count or 0) < 5
+            and not current_user.has_seen_first_look
+            and not onboarding_banner_dismissed
         )
         # ── Feature nudge system (7+ days, one at a time, no overlap) ──
         active_nudge = None
-        has_active_banners = show_first_look_overlay or show_first_session_banner or show_resurface_banner or show_dashboard_empty_state
+        has_active_banners = (
+            show_first_look_overlay
+            or show_first_session_banner
+            or show_resurface_banner
+            or show_dashboard_empty_state
+            or show_returning_banner
+        )
         if not has_active_banners and first_login_at and hours_since_login is not None and hours_since_login >= 168:
             # Priority: Future Self → Future Wealth → Meal Snap → Mind Reset
             if not current_user.first_future_self_at and not current_user.nudge_dismissed_future_self:
@@ -1300,9 +1321,10 @@ def create_app(test_config=None):
             wealth_notice=wealth_notice,
             show_first_look_overlay=show_first_look_overlay,
             show_first_session_banner=show_first_session_banner or show_resurface_banner,
-            show_returning_banner=show_returning_banner and not show_first_session_banner,
+            show_returning_banner=show_returning_banner and not (show_first_session_banner or show_resurface_banner or show_dashboard_empty_state),
             show_dashboard_empty_state=show_dashboard_empty_state,
             has_seen_first_look=current_user.has_seen_first_look,
+            show_future_self_prompt=not bool(current_user.first_future_self_at),
             active_nudge=active_nudge,
         )
 
@@ -1347,6 +1369,18 @@ def create_app(test_config=None):
         current_user.has_seen_first_look = True
         db.session.commit()
         session.pop("first_look_prompt", None)
+        return jsonify({"status": "ok"})
+
+    @app.route("/api/dashboard-banner/dismiss", methods=["POST"])
+    @login_required
+    def dismiss_dashboard_banner():
+        """Permanently dismiss early dashboard onboarding banners."""
+        data = request.get_json(silent=True) or {}
+        banner_type = (data.get("banner_type") or "").strip()
+        if banner_type not in {"first_session", "welcome", "daily_snapshot"}:
+            return jsonify({"status": "ignored"}), 400
+        current_user.dashboard_onboarding_dismissed_at = datetime.utcnow()
+        db.session.commit()
         return jsonify({"status": "ok"})
 
     @app.route("/api/nudge/dismiss", methods=["POST"])

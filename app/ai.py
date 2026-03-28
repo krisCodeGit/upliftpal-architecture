@@ -5475,11 +5475,11 @@ def _image_provider_sequence() -> List[str]:
         return ["falai"] if _falai_image_configured() else []
     if provider == "openai":
         return ["openai"] if _openai_image_configured() else []
-    # auto: falai first (fastest), then keyai, then openai
+    # auto: falai first (fastest), then keyai (same flux model, different pipe), then openai
     sequence: List[str] = []
     if _falai_image_configured():
         sequence.append("falai")
-    elif _keyai_image_configured():
+    if _keyai_image_configured():
         sequence.append("keyai")
     if _openai_image_configured():
         sequence.append("openai")
@@ -5866,7 +5866,7 @@ def _generate_falai_body_render(
     # Step 1: Submit to queue
     submit_url = f"{FALAI_API_BASE}/{endpoint}"
     try:
-        resp = httpx.post(submit_url, headers=headers, json=payload, timeout=30)
+        resp = httpx.post(submit_url, headers=headers, json=payload, timeout=httpx.Timeout(30, connect=5.0, read=15.0))
         resp.raise_for_status()
         queue_data = resp.json()
     except httpx.HTTPStatusError as exc:
@@ -5902,7 +5902,11 @@ def _generate_falai_body_render(
             time.sleep(sleep_dur)
         attempt += 1
         try:
-            req_timeout = min(15.0, max(remaining, 2.0))
+            req_budget = min(15.0, max(remaining, 2.0))
+            # Explicit connect + read timeouts prevent fal.ai slow-drip stalls
+            # where the TCP connection is open but data trickles just enough
+            # to defeat a simple total-request timeout.
+            req_timeout = httpx.Timeout(req_budget, connect=5.0, read=10.0)
             status_resp = httpx.get(poll_url, headers=headers, timeout=req_timeout)
             status_resp.raise_for_status()
             status_data = status_resp.json()
@@ -5928,7 +5932,7 @@ def _generate_falai_body_render(
 
     # Step 3: Fetch result
     try:
-        result_resp = httpx.get(result_url, headers=headers, timeout=30)
+        result_resp = httpx.get(result_url, headers=headers, timeout=httpx.Timeout(30, connect=5.0, read=15.0))
         result_resp.raise_for_status()
         result_data = result_resp.json()
     except Exception as exc:
@@ -5950,7 +5954,7 @@ def _generate_falai_body_render(
 
     # Step 4: Download and base64-encode
     try:
-        img_resp = httpx.get(image_download_url, timeout=30)
+        img_resp = httpx.get(image_download_url, timeout=httpx.Timeout(30, connect=5.0, read=15.0))
         img_resp.raise_for_status()
         b64_image = base64.b64encode(img_resp.content).decode("ascii")
     except Exception as exc:
@@ -6017,7 +6021,7 @@ def generate_body_render(
     context_bits: List[str] = []
     gender_normalized = (gender or "").strip().lower()
     if gender_normalized == "female":
-        context_bits.append("identifies as female and wants a beautiful, lean, elevated look")
+        context_bits.append("identifies as female and wants a beautiful, lean, sculpted, elevated look with noticeably refined facial features")
     elif gender_normalized == "male":
         context_bits.append("identifies as male and wants a handsome, calm, upgraded look")
     elif gender_normalized == "nonbinary":
@@ -6025,10 +6029,10 @@ def generate_body_render(
     # Gender-aware goal visuals — men default toward muscular/handsome, women toward lean/beautiful
     if gender_normalized == "female":
         goal_visual = {
-            "cut": "a slim, toned feminine figure with a defined waist, lean arms, long elegant lines, and luminous skin — editorial-model striking, the kind of effortlessly beautiful transformation people screenshot and share. Face: defined cheekbones, sculpted bone structure, luminous glowing skin, bright captivating eyes — top-model beautiful while still clearly the same person",
-            "recomp": "a lean, sculpted feminine physique with toned arms, a slim waist, graceful proportions, and luminous skin — fashion-model lean with a healthy athletic glow, the kind of stunning transformation people screenshot and share. Face: defined cheekbones, sculpted bone structure, luminous glowing complexion, bright confident eyes — top-model beautiful while still clearly the same person",
-            "bulk": "a strong, athletic feminine build with defined shoulders, toned legs, and a powerful yet graceful frame — fitness-cover stunning, the kind of powerful beauty that people screenshot and share. Face: defined cheekbones, radiant glowing skin, bright captivating eyes, strong confident expression — top-model beautiful while still clearly the same person",
-        }.get(goal_desc, "a healthier, stunningly more beautiful feminine physique with glowing skin, bright eyes, and an obvious wow-factor transformation")
+            "cut": "a slim, toned feminine figure with a defined waist, lean arms, visible waist-to-hip definition, and luminous skin — editorial-model striking, the kind of effortlessly beautiful transformation people screenshot and share. Face: refined contoured jawline, sculpted high cheekbones, slightly slimmer face shape, fuller lashes, luminous dewy skin, bright captivating eyes — top-model beautiful while still clearly the same person",
+            "recomp": "a lean, sculpted feminine physique with toned arms, a cinched waist, defined hourglass proportions, and luminous skin — fashion-model lean with a healthy athletic glow, the kind of stunning transformation people screenshot and share. Face: refined contoured jawline, sculpted high cheekbones, slightly slimmer face shape, fuller lashes, luminous glowing complexion, bright confident eyes — top-model beautiful while still clearly the same person",
+            "bulk": "a strong, athletic feminine build with defined shoulders, toned legs, a sculpted waist, and a powerful yet graceful hourglass frame — fitness-cover stunning, the kind of powerful beauty that people screenshot and share. Face: refined contoured jawline, sculpted high cheekbones, radiant glowing skin, fuller lashes, bright captivating eyes, strong confident expression — top-model beautiful while still clearly the same person",
+        }.get(goal_desc, "a healthier, stunningly more beautiful feminine physique with a refined jawline, sculpted cheekbones, glowing skin, bright eyes, and an obvious wow-factor transformation")
     elif gender_normalized == "male":
         goal_visual = {
             "cut": "a lean, defined masculine physique with visible muscle tone, a trim waist, and a V-shaped torso — athletic-model tier, like a leading man at peak fitness, the kind of transformation people screenshot and share. Face: chiseled jawline, defined cheekbones, clearer glowing skin, calm confident eyes — top-model handsome while still clearly the same person",
@@ -6067,9 +6071,9 @@ def generate_body_render(
         f"Fitness direction: {goal_visual}. Attractiveness always comes first — the goal only flavors the body shape. "
         "Flattering warm lighting with a subtle glow. Improved posture, healthier vibrant skin, confident attractive appearance. "
         "IDENTITY: Same person, dramatically better — like their most flattering photo ever vs a passport photo. "
-        "Same general face, skin tone, hair color — but you may enhance and refine: sharpen the jawline, clear up skin, brighten eyes, improve hair. "
+        "Same general face, skin tone, hair color — but you may enhance and refine: sharpen and contour the jawline, slim the face slightly, clear up skin, brighten eyes, improve hair, enhance lashes. "
         "They should think 'that's me, but I look incredible.' Keep clothing vibe consistent. Do not change gender. "
-        "If feminine: radiant luminous skin, refined proportions, bright captivating eyes, editorial-model stunning. "
+        "If feminine: refined contoured jawline, sculpted cheekbones, slightly slimmer face, fuller lashes, luminous dewy skin, bright captivating eyes, editorial-model stunning. Clothing should flatter a toned figure — a fitted silhouette that shows a defined waist and sculpted frame. "
         "If masculine: sharper jawline, clearer glowing skin, calm confident eyes, athletic-model muscle tone, leading-man presence. Clothing should fit a more muscular frame — broader shoulders, visible traps, a shirt that shows the build underneath. "
         "The result should be the kind of transformation photo people screenshot and share."
     )
@@ -6087,10 +6091,10 @@ def generate_body_render(
     # ------------------------------------------------------------------
     if gender_normalized == "female":
         openai_goal_visual = {
-            "cut": "a slim, toned figure with elegant proportions and a healthy glow — editorial-model striking, the kind of effortlessly beautiful transformation people screenshot and share",
-            "recomp": "a lean, sculpted figure with graceful proportions and a healthy athletic glow — fashion-model fit, the kind of stunning transformation people screenshot and share",
-            "bulk": "a strong, athletic figure with a powerful yet graceful presence — fitness-cover worthy, the kind of transformation people screenshot and share",
-        }.get(goal_desc, "a healthier, fitter physique with a radiant glow — strikingly more attractive")
+            "cut": "a slim, toned figure with a defined waist, elegant proportions, and a healthy glow — editorial-model striking, the kind of effortlessly beautiful transformation people screenshot and share",
+            "recomp": "a lean, sculpted figure with a cinched waist, graceful hourglass proportions, and a healthy athletic glow — fashion-model fit, the kind of stunning transformation people screenshot and share",
+            "bulk": "a strong, athletic figure with sculpted proportions, a powerful yet graceful presence — fitness-cover worthy, the kind of transformation people screenshot and share",
+        }.get(goal_desc, "a healthier, fitter physique with refined proportions and a radiant glow — strikingly more attractive")
     elif gender_normalized == "male":
         openai_goal_visual = {
             "cut": "a lean, defined athletic build with visible tone and a commanding frame — leading-man physique, the kind of transformation people screenshot and share",
@@ -6109,12 +6113,12 @@ def generate_body_render(
         f"Transformation intensity: {intensity}. "
         "THE #1 PRIORITY: a noticeably MORE ATTRACTIVE version of the person in the reference photo — better-looking, healthier, more confident. "
         f"Fitness direction: {openai_goal_visual}. Attractiveness always comes first — the goal only flavors the body shape. "
-        "Face: sharper, more refined features with glowing healthy skin, bright captivating eyes, and a striking polished look — like a magazine-cover version of themselves while still clearly the same person. "
+        "Face: sharper, more refined and contoured features with glowing healthy skin, bright captivating eyes, and a striking polished look — like a magazine-cover version of themselves while still clearly the same person. "
         "Flattering warm lighting with a subtle glow. Improved posture, healthier vibrant skin, confident attractive appearance. "
         "IDENTITY: Same person, dramatically better — like their most flattering photo ever vs a passport photo. "
         "Same general face, skin tone, hair color — but you may enhance and refine features. "
         "They should think 'that's me, but I look incredible.' Keep clothing vibe consistent. Do not change gender. "
-        "If feminine: luminous radiant skin, elegant refined look, bright captivating eyes — editorial-model stunning. "
+        "If feminine: refined contoured face, sculpted cheekbones, luminous radiant skin, bright captivating eyes — editorial-model stunning. Clothing should flatter a toned, sculpted figure. "
         "If masculine: sharper more defined features, healthy glowing skin, calm confident presence, athletic-model build — leading-man striking. Clothing should suggest a more athletic frame. "
         "The result should be the kind of transformation photo people screenshot and share."
     )
@@ -6134,9 +6138,12 @@ def generate_body_render(
         return None, None
     # If only_provider is set, filter to just that provider (used by client-side fallback).
     # "primary" is a meta-value: resolves to the first non-openai provider in the sequence.
+    # "fallback" is a meta-value: KeyAI (full budget) then OpenAI (remaining).
     if only_provider:
         if only_provider == "primary":
-            providers = [p for p in providers if p != "openai"]
+            providers = [p for p in providers if p not in ("openai", "keyai")]
+        elif only_provider == "fallback":
+            providers = [p for p in providers if p in ("keyai", "openai")]
         else:
             providers = [p for p in providers if p == only_provider]
         _ai_log_info("provider filter active only_provider=%s providers=%s", only_provider, providers)
@@ -6150,12 +6157,14 @@ def generate_body_render(
     primary_reason: Optional[str] = None
     openai_reason: Optional[str] = None
     openai_notice: Optional[str] = None
+    keyai_deadline: Optional[float] = None  # set when KeyAI runs; OpenAI shares this budget
     for provider in providers:
         if provider == "falai":
-            _FALAI_QUICK_FAIL_THRESHOLD = 45  # seconds — if first attempt fails faster than this, retry with fresh budget
+            _FALAI_QUICK_FAIL_THRESHOLD = 45  # seconds — if first attempt fails faster than this, retry
+            falai_deadline = time.time() + _RENDER_BUDGET_SECONDS  # single 95s budget for all fal.ai attempts
             for falai_attempt in range(1, 3):  # max 2 attempts
                 attempt_start = time.time()
-                attempt_deadline = attempt_start + _RENDER_BUDGET_SECONDS
+                attempt_deadline = falai_deadline  # retry gets whatever's left of the 95s
                 try:
                     render, falai_error = _generate_falai_body_render(
                         prompt,
@@ -6178,19 +6187,22 @@ def generate_body_render(
                 # Only retry if the first attempt failed quickly (transient error).
                 # If it used most of the budget (timeout), don't waste another 95s.
                 if falai_attempt == 1 and falai_elapsed < _FALAI_QUICK_FAIL_THRESHOLD:
-                    _ai_log_info("fal.ai quick fail (%.1fs < %ss), retrying with fresh budget", falai_elapsed, _FALAI_QUICK_FAIL_THRESHOLD)
+                    _ai_log_info("fal.ai quick fail (%.1fs < %ss), retrying with %.0fs remaining budget", falai_elapsed, _FALAI_QUICK_FAIL_THRESHOLD, falai_deadline - time.time())
                     continue
                 break
             primary_reason = falai_error or "fal.ai render unavailable"
             _ai_log_info("fal.ai failed, falling through to next provider")
             continue
         if provider == "keyai":
+            # KeyAI gets a full fresh budget (not the remainder of fal.ai's budget)
+            keyai_start = time.time()
+            keyai_deadline = keyai_start + _RENDER_BUDGET_SECONDS
             try:
                 render, keyai_error = _generate_keyai_body_render(
                     prompt,
                     reference_photo,
                     reference_mime,
-                    deadline=render_deadline,
+                    deadline=keyai_deadline,
                 )
             except KeyAIAuthError as exc:
                 logger.error("KeyAI authentication failed: %s", exc)
@@ -6203,7 +6215,7 @@ def generate_body_render(
                 _ai_log_info("KeyAI body render success goal=%s level=%s weeks=%s", goal, level, weeks)
                 return render, None
             primary_reason = keyai_error or "KeyAI render unavailable"
-            keyai_elapsed = round(time.time() - render_start, 1)
+            keyai_elapsed = round(time.time() - keyai_start, 1)
             logger.warning(
                 "KeyAI body render unavailable goal=%s level=%s weeks=%s reason=%s elapsed=%.1fs",
                 goal,
@@ -6215,6 +6227,10 @@ def generate_body_render(
             _ai_log_info("KeyAI failed after %.1fs, falling through to next provider", keyai_elapsed)
             continue
         if provider == "openai":
+            # OpenAI shares KeyAI's 95s budget — only run if time remains
+            if keyai_deadline is not None and time.time() >= keyai_deadline:
+                _ai_log_info("OpenAI skipped — no budget remaining from KeyAI's 95s window")
+                continue
             _ai_log_info(
                 "OpenAI body render attempt goal=%s level=%s weeks=%s reference=%s",
                 goal,

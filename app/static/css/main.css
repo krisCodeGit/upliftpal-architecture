@@ -4539,14 +4539,15 @@ html{
 .fs-reveal{
   max-width:600px;
   margin:0 auto;
-  padding:1rem 20px 3rem;
+  padding:0 20px 3rem;
   text-align:center;
 }
 .fs-reveal__images{
   display:grid;
   grid-template-columns:1fr 1fr;
   gap:1rem;
-  margin-bottom:1.5rem;
+  margin-top:-12px;
+  margin-bottom:1rem;
 }
 .fs-reveal__image-card{
   position:relative;

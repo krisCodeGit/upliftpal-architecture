@@ -9,56 +9,62 @@
 
 <div class="fs-gen" id="fs-generator">
 
-  {# ── STEP 1: Upload + Goal ── #}
-  <div id="fs-step-upload">
+  {# ── Shared hidden fields ── #}
+  {% set user_gender = current_user.preferences.gender if current_user.is_authenticated and current_user.preferences and current_user.preferences.gender in ('male', 'female') else '' %}
+  {% set user_goal = current_user.preferences.health_goal if current_user.is_authenticated and current_user.preferences and current_user.preferences.health_goal else 'recomp' %}
+  {% set goal_map = {'cut': 'lean', 'recomp': 'athletic', 'bulk': 'peak'} %}
+  <input type="hidden" id="fs-goal-val" value="{{ goal_map.get(user_goal, 'athletic') }}">
+  <input type="hidden" id="fs-timeline-val" value="180">
+
+  {# ── STEP 1a: Photo Capture ── #}
+  <div id="fs-step-capture">
     <h1 class="fs-gen__title">See who you become<br>when body, mind &amp; money align.</h1>
     <p class="fs-gen__subtitle" style="text-align:center;margin:0 auto 18px;max-width:340px;">This is the version of you that executes across health, mindset, and financial decisions.</p>
     <p class="fs-gen__tension" style="text-align:center;margin:0 auto 28px;max-width:320px;">Most people optimize one area and neglect the rest. Your Future Self doesn't.</p>
 
-    <form id="fs-form" enctype="multipart/form-data">
-      {# Photo — two large tiles + preview #}
-      <div class="fs-photo" id="fs-upload-area">
-        <img class="fs-photo__preview" id="fs-preview" alt="Your photo">
-        <div class="fs-photo__actions" id="fs-photo-actions">
-          <button type="button" class="fs-photo__btn fs-photo__btn--camera" id="fs-btn-camera" style="border-color:rgba(247,165,63,.3);background:rgba(247,165,63,.06);color:#f7a53f;">
-            <span class="fs-photo__btn-icon">&#x1F4F8;</span> Take photo
-          </button>
-          <button type="button" class="fs-photo__btn fs-photo__btn--library" id="fs-btn-library" style="opacity:.7;">
-            <span class="fs-photo__btn-icon">&#x1F5BC;</span> Pick an existing photo
-          </button>
-        </div>
-        <input type="file" accept="image/*" capture="environment" class="fs-photo__input" id="fs-camera-input" name="photo">
-        <input type="file" accept="image/*" class="fs-photo__input" id="fs-library-input">
+    <div class="fs-photo" id="fs-upload-area">
+      <div class="fs-photo__actions" id="fs-photo-actions">
+        <button type="button" class="fs-photo__btn fs-photo__btn--camera" id="fs-btn-camera" style="border-color:rgba(247,165,63,.3);background:rgba(247,165,63,.06);color:#f7a53f;">
+          <span class="fs-photo__btn-icon">&#x1F4F8;</span> Take photo
+        </button>
+        <button type="button" class="fs-photo__btn fs-photo__btn--library" id="fs-btn-library" style="opacity:.7;">
+          <span class="fs-photo__btn-icon">&#x1F5BC;</span> Pick an existing photo
+        </button>
       </div>
+      <input type="file" accept="image/*" capture="environment" class="fs-photo__input" id="fs-camera-input" name="photo">
+      <input type="file" accept="image/*" class="fs-photo__input" id="fs-library-input">
+    </div>
 
-      {# Gender — only pre-select if explicitly male or female in settings #}
-      {% set user_gender = current_user.preferences.gender if current_user.is_authenticated and current_user.preferences and current_user.preferences.gender in ('male', 'female') else '' %}
-      <div class="fs-options">
-        <p class="fs-options__label">I am</p>
-        <div class="fs-options__group" data-field="gender" style="display:flex;gap:12px;">
-          <div class="fs-option{% if user_gender == 'male' %} active{% endif %}" data-value="male" style="flex:1;text-align:center;">Male</div>
-          <div class="fs-option{% if user_gender == 'female' %} active{% endif %}" data-value="female" style="flex:1;text-align:center;">Female</div>
-        </div>
+    <p class="fs-gen__micro" style="text-align:center;font-size:13px;color:rgba(255,255,255,.45);margin-top:18px;">Private &bull; Photos never stored<br>Any casual photo works — AI is mapping your features, not judging the outfit.</p>
+    <p class="fs-gen__social-proof" style="text-align:center;font-size:13px;color:rgba(255,255,255,.45);margin-top:6px;">Thousands are already becoming their Future Self</p>
+  </div>
+
+  {# ── STEP 1b: Gender → tap = instant submit ── #}
+  <div id="fs-step-gender" style="display:none;">
+    <h2 style="text-align:center;font-size:clamp(1.3rem,4vw,1.6rem);font-weight:800;margin:0 auto 20px;max-width:340px;
+      background:linear-gradient(180deg,#fff 30%,rgba(247,165,63,.85));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">
+      Looking good — one more tap
+    </h2>
+    <img id="fs-preview" alt="Your photo"
+      style="max-width:260px;max-height:300px;border-radius:16px;margin:0 auto 24px;display:block;object-fit:cover;
+             box-shadow:0 8px 32px rgba(0,0,0,.4),0 0 0 1px rgba(255,255,255,.08);">
+    <div style="max-width:320px;margin:0 auto;">
+      <p style="text-align:center;font-size:15px;font-weight:600;color:rgba(255,255,255,.7);margin:0 0 12px;">I am</p>
+      <div style="display:flex;gap:12px;" id="fs-gender-group">
+        <button type="button" class="fs-gender-btn" data-value="male" data-preselect="{{ 'true' if user_gender == 'male' else 'false' }}"
+          style="flex:1;padding:18px 0;border-radius:14px;font-size:18px;font-weight:700;cursor:pointer;
+                 border:2px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:rgba(255,255,255,.8);
+                 transition:all .2s ease;">Male</button>
+        <button type="button" class="fs-gender-btn" data-value="female" data-preselect="{{ 'true' if user_gender == 'female' else 'false' }}"
+          style="flex:1;padding:18px 0;border-radius:14px;font-size:18px;font-weight:700;cursor:pointer;
+                 border:2px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:rgba(255,255,255,.8);
+                 transition:all .2s ease;">Female</button>
       </div>
-
-      {# Hidden defaults — goal from settings, timeline default; surfaced after reveal #}
-      {% set user_goal = current_user.preferences.health_goal if current_user.is_authenticated and current_user.preferences and current_user.preferences.health_goal else 'recomp' %}
-      {% set goal_map = {'cut': 'lean', 'recomp': 'athletic', 'bulk': 'peak'} %}
-      <input type="hidden" id="fs-goal-val" value="{{ goal_map.get(user_goal, 'athletic') }}">
-      <input type="hidden" id="fs-timeline-val" value="180">
-
-      <p class="fs-gen__momentum" style="text-align:center;font-size:13px;color:rgba(255,255,255,.5);margin:20px 0 0;font-weight:500;">Takes ~15 seconds</p>
-      <button type="submit" class="fs-gen__submit" id="fs-submit-btn" disabled
-        style="display:block;width:100%;height:64px;border-radius:999px;font-size:20px;font-weight:700;
-               border:1px solid rgba(247,165,63,.15);
-               background:rgba(247,165,63,.03);
-               color:rgba(247,165,63,.3);cursor:default;margin-top:18px;
-               box-shadow:0 0 20px -8px rgba(247,165,63,.1);text-shadow:none;transition:all .3s;">
-        Show Me Who I Become
-      </button>
-      <p class="fs-gen__micro" style="text-align:center;font-size:13px;color:rgba(255,255,255,.45);margin-top:10px;">Private &bull; Photos never stored<br>Any casual photo works — AI is mapping your features, not judging the outfit.</p>
-      <p class="fs-gen__social-proof" style="text-align:center;font-size:13px;color:rgba(255,255,255,.45);margin-top:6px;">Thousands are already becoming their Future Self</p>
-    </form>
+    </div>
+    <p style="text-align:center;font-size:13px;color:rgba(255,255,255,.4);margin-top:16px;">Takes ~15 seconds</p>
+    <button type="button" id="fs-retake-btn"
+      style="display:block;margin:10px auto 0;font-size:13px;color:rgba(255,255,255,.5);text-decoration:underline;
+             text-underline-offset:3px;cursor:pointer;border:none;background:none;">Retake photo</button>
   </div>
 
   {# ── STEP 2: Loading/Generation ── #}
@@ -67,7 +73,7 @@
       <div class="fs-loading__spinner is-loading"><span class="refresh-logo" aria-hidden="true"></span></div>
       <h2 class="fs-loading__title">Your Future Self is taking shape...</h2>
       <p id="fs-loading-status" style="font-size:.82rem;color:rgba(247,165,63,.6);margin:6px auto 0;max-width:320px;text-align:center;min-height:1.4em;transition:opacity .3s ease;">Pal is analyzing your photo...</p>
-      <p class="fs-loading__sub" style="margin-top:14px;">If you are not thrilled to see your future self, you can update your goal and timeline in your <a href="/settings" style="color:rgba(247,165,63,.6);text-decoration:underline;text-underline-offset:2px;">settings</a>, and Pal will regenerate a more tailored version that you aspire to become.</p>
+      <p class="fs-loading__sub" style="margin-top:14px;">Sit tight — Pal is crafting a version of you that reflects your goal, timeline, and real potential.</p>
 
       {# ── While you wait: rotating tips about UpliftPal ── #}
       <div id="fs-loading-tips" style="margin-top:24px;min-height:120px;">
@@ -144,7 +150,7 @@
           <div class="fs-reveal__watermark">UpliftPal</div>
         </div>
       </div>
-      <p style="text-align:center;font-size:12px;color:rgba(255,255,255,.4);margin:8px 0 0;">Not quite right? <a href="/settings" style="color:rgba(247,165,63,.6);text-decoration:underline;text-underline-offset:2px;">Adjust in Settings</a> and regenerate</p>
+      <p style="text-align:center;font-size:13px;color:rgba(255,255,255,.55);margin:10px 0 0;">Not thrilled? Try a different <a href="#fs-refine-section" onclick="document.getElementById('fs-refine-section').scrollIntoView({behavior:'smooth'});return false;" style="color:rgba(247,165,63,.8);text-decoration:underline;text-underline-offset:2px;font-weight:600;">goal or timeline</a> below</p>
 
       {# 2. Headline #}
       <h2 class="fs-reveal__headline">This is who you become when your health, mindset, and financial decisions align.</h2>
@@ -155,7 +161,27 @@
       {# 4. Timeline sub #}
       <p class="fs-reveal__sub" id="fs-reveal-timeline">In <strong>6 months</strong>, with discipline and the right system.</p>
 
-      {# 5. Primary CTA — smart routing based on tier #}
+      {# 5. Compact gap nudge — fits above CTA in first mobile viewport #}
+      <div class="fs-gap-compact" style="margin-top:16px;padding:14px 16px;border-radius:14px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);">
+        <p style="text-align:center;font-size:13px;font-weight:600;color:rgba(255,255,255,.55);margin:0 0 10px;">The gap between you and this version?</p>
+        <div style="display:flex;justify-content:center;gap:20px;">
+          <div style="text-align:center;">
+            <span id="fs-score-discipline" style="font-size:20px;font-weight:800;color:#fbb24c;">6.2</span><span style="font-size:13px;color:rgba(255,255,255,.35);">/10</span>
+            <p style="font-size:11px;color:rgba(255,255,255,.4);margin:2px 0 0;">Discipline</p>
+          </div>
+          <div style="text-align:center;">
+            <span id="fs-score-consistency" style="font-size:20px;font-weight:800;color:#fbb24c;">5.8</span><span style="font-size:13px;color:rgba(255,255,255,.35);">/10</span>
+            <p style="font-size:11px;color:rgba(255,255,255,.4);margin:2px 0 0;">Consistency</p>
+          </div>
+          <div style="text-align:center;">
+            <span id="fs-score-decisions" style="font-size:20px;font-weight:800;color:#fbb24c;">6.4</span><span style="font-size:13px;color:rgba(255,255,255,.35);">/10</span>
+            <p style="font-size:11px;color:rgba(255,255,255,.4);margin:2px 0 0;">Decisions</p>
+          </div>
+        </div>
+        <p style="text-align:center;font-size:12px;color:rgba(255,255,255,.35);margin:8px 0 0;">It's not potential — it's a system.</p>
+      </div>
+
+      {# 6. Primary CTA — smart routing based on tier #}
       {% set is_premium = current_user.is_authenticated and current_user.subscription and current_user.subscription.is_active() %}
 
       {# Premium users → straight to dashboard #}
@@ -189,54 +215,45 @@
                  transition:all .25s;">
           Unlock My Path — Go Premium
         </a>
-        <p class="fs-reveal__signup-prompt" style="font-size:.85rem;color:rgba(255,255,255,.5);margin:6px 0 0;">Premium unlocks the full performance layer — health, mindset, and wealth working together.</p>
+        <p class="fs-reveal__signup-prompt" style="font-size:.85rem;color:rgba(255,255,255,.5);margin:6px 0 0;">Your Future Self runs on a system. Premium is that system.</p>
         <a href="/dashboard" style="display:inline-block;margin-top:10px;font-size:13px;color:rgba(255,255,255,.55);text-decoration:underline;text-underline-offset:3px;">
           or continue with my free version →
         </a>
       </div>
       {% endif %}
 
-      {# 6. Gap Analysis Card #}
-      <div class="fs-gap" style="margin-top:20px;">
-        <h3 class="fs-gap__lead">The gap between you and this version? It's not potential — it's a system.</h3>
-        <p class="fs-gap__sublead">What holds most people back</p>
-        <div class="fs-gap__points">
-          <div class="fs-gap__point">
-            <span class="fs-gap__point-icon">&#x26A0;</span>
-            <span>Inconsistency across health, mindset, and money</span>
-          </div>
-          <div class="fs-gap__point">
-            <span class="fs-gap__point-icon">&#x1F4A4;</span>
-            <span>Fatigue-driven decisions — in the gym and the market</span>
-          </div>
-          <div class="fs-gap__point">
-            <span class="fs-gap__point-icon">&#x1F504;</span>
-            <span>No daily loop connecting body, mind, and financial performance</span>
+      {# 7. Refine projection — always visible #}
+      <div id="fs-refine-section" style="margin-top:22px;padding:20px 16px;border-radius:16px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);">
+        <p style="text-align:center;font-size:15px;font-weight:700;color:rgba(255,255,255,.75);margin:0 0 14px;">Try a different look</p>
+        <div class="fs-options">
+          <p class="fs-options__label">Goal</p>
+          <div class="fs-options__group" data-field="goal">
+            <div class="fs-option active" data-value="lean">Lean &amp; Toned</div>
+            <div class="fs-option" data-value="athletic">Athletic Build</div>
+            <div class="fs-option" data-value="peak">Peak Performance</div>
           </div>
         </div>
-        <div class="fs-gap__scores">
-          <div class="fs-gap__score">
-            <div class="fs-gap__score-bar" style="--score:62;">
-              <div class="fs-gap__score-fill"></div>
-            </div>
-            <span class="fs-gap__score-label">Discipline <strong>62</strong></span>
-          </div>
-          <div class="fs-gap__score">
-            <div class="fs-gap__score-bar" style="--score:58;">
-              <div class="fs-gap__score-fill"></div>
-            </div>
-            <span class="fs-gap__score-label">Consistency <strong>58</strong></span>
-          </div>
-          <div class="fs-gap__score">
-            <div class="fs-gap__score-bar" style="--score:64;">
-              <div class="fs-gap__score-fill"></div>
-            </div>
-            <span class="fs-gap__score-label">Decision Quality <strong>64</strong></span>
+        <div class="fs-options" style="margin-top:10px;">
+          <p class="fs-options__label">Timeline</p>
+          <div class="fs-options__group" data-field="timeline">
+            <div class="fs-option" data-value="90">90 Days</div>
+            <div class="fs-option active" data-value="180">6 Months</div>
+            <div class="fs-option" data-value="365">1 Year</div>
           </div>
         </div>
+        <button type="button" id="fs-regen-btn"
+          style="display:block;width:100%;height:52px;border-radius:999px;font-size:17px;font-weight:700;margin-top:16px;cursor:pointer;
+                 border:2px solid rgba(247,165,63,.45);
+                 background:linear-gradient(180deg, rgba(247,165,63,.15) 0%, rgba(247,165,63,.04) 100%);
+                 color:#fbb24c;
+                 box-shadow:0 0 24px -4px rgba(247,165,63,.25);
+                 text-shadow:0 0 16px rgba(247,165,63,.2);
+                 transition:all .2s;">
+          Regenerate My Future Self
+        </button>
       </div>
 
-      {# 7. Share & Save — post your bar, hold yourself accountable #}
+      {# 8. Share & Save — post your bar, hold yourself accountable #}
       <div class="fs-share" style="margin-top:20px;">
         <p class="fs-share__label">Post your bar. Let them watch you build it.</p>
         <div class="fs-share-row">
@@ -257,30 +274,6 @@
           </button>
         </div>
       </div>
-
-      {# 8. Refine projection #}
-      <details class="fs-personalize" style="margin-top:18px;">
-        <summary class="fs-personalize__toggle">Refine your projection</summary>
-        <div class="fs-personalize__body">
-          <div class="fs-options">
-            <p class="fs-options__label">Goal</p>
-            <div class="fs-options__group" data-field="goal">
-              <div class="fs-option active" data-value="lean">Lean &amp; Toned</div>
-              <div class="fs-option" data-value="athletic">Athletic Build</div>
-              <div class="fs-option" data-value="peak">Peak Performance</div>
-            </div>
-          </div>
-          <div class="fs-options">
-            <p class="fs-options__label">Timeline</p>
-            <div class="fs-options__group" data-field="timeline">
-              <div class="fs-option" data-value="90">90 Days</div>
-              <div class="fs-option active" data-value="180">6 Months</div>
-              <div class="fs-option" data-value="365">1 Year</div>
-            </div>
-          </div>
-          <button type="button" class="btn fs-personalize__regen" id="fs-regen-btn">Regenerate</button>
-        </div>
-      </details>
 
     </div>
   </div>
@@ -312,170 +305,185 @@
 
 <script>
 (function(){
-  const uploadArea = document.getElementById('fs-upload-area');
-  const cameraInput = document.getElementById('fs-camera-input');
-  const libraryInput = document.getElementById('fs-library-input');
-  const btnCamera = document.getElementById('fs-btn-camera');
-  const btnLibrary = document.getElementById('fs-btn-library');
-  const photoActions = document.getElementById('fs-photo-actions');
-  const preview = document.getElementById('fs-preview');
-  const form = document.getElementById('fs-form');
-  const submitBtn = document.getElementById('fs-submit-btn');
+  var cameraInput = document.getElementById('fs-camera-input');
+  var libraryInput = document.getElementById('fs-library-input');
+  var btnCamera = document.getElementById('fs-btn-camera');
+  var btnLibrary = document.getElementById('fs-btn-library');
+  var preview = document.getElementById('fs-preview');
+  var genderGroup = document.getElementById('fs-gender-group');
+  var retakeBtn = document.getElementById('fs-retake-btn');
 
-  // CTA visual state management (inline styles override Bootstrap)
-  function setCTAEnabled(enabled) {
-    if (enabled) {
-      submitBtn.style.border = '2px solid rgba(247,165,63,.65)';
-      submitBtn.style.background = 'linear-gradient(180deg, rgba(247,165,63,.25) 0%, rgba(247,165,63,.08) 100%)';
-      submitBtn.style.color = '#fbb24c';
-      submitBtn.style.boxShadow = '0 0 40px -2px rgba(247,165,63,.4), 0 8px 24px -4px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.15), inset 0 0 16px -6px rgba(247,165,63,.2)';
-      submitBtn.style.textShadow = '0 0 24px rgba(247,165,63,.35)';
-      submitBtn.style.opacity = '1';
-      submitBtn.style.cursor = 'pointer';
-    } else {
-      submitBtn.style.border = '1px solid rgba(247,165,63,.15)';
-      submitBtn.style.background = 'rgba(247,165,63,.03)';
-      submitBtn.style.color = 'rgba(247,165,63,.3)';
-      submitBtn.style.boxShadow = '0 0 20px -8px rgba(247,165,63,.1)';
-      submitBtn.style.textShadow = 'none';
-      submitBtn.style.opacity = '1';
-      submitBtn.style.cursor = 'default';
-    }
-  }
-  // Set initial disabled state
-  setCTAEnabled(false);
-  let selectedFile = null;
+  var selectedFile = null;
+  var compressedBlob = null;
+  var previewDataURL = null;
+  var _lastGender = '';
 
-  // Enable submit only when both photo and gender are selected
-  function checkReady() {
-    const hasPhoto = !!selectedFile;
-    const hasGender = !!document.querySelector('#fs-step-upload [data-field="gender"] .fs-option.active');
-    const ready = hasPhoto && hasGender;
-    submitBtn.disabled = !ready;
-    setCTAEnabled(ready);
-  }
-
-  // Option pill selection
-  document.querySelectorAll('.fs-options__group').forEach(group => {
-    group.querySelectorAll('.fs-option').forEach(opt => {
-      opt.addEventListener('click', () => {
-        group.querySelectorAll('.fs-option').forEach(o => o.classList.remove('active'));
-        opt.classList.add('active');
-        checkReady();
-      });
+  // ── Background image compression (runs while user picks gender) ──
+  function compressImage(dataURL, maxDim, quality) {
+    return new Promise(function(resolve) {
+      var img = new Image();
+      img.onload = function() {
+        var canvas = document.createElement('canvas');
+        var w = img.width, h = img.height;
+        if (w > maxDim || h > maxDim) {
+          if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+          else { w = Math.round(w * maxDim / h); h = maxDim; }
+        }
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        canvas.toBlob(function(blob) { resolve(blob); }, 'image/jpeg', quality);
+      };
+      img.src = dataURL;
     });
-  });
+  }
 
-  // Camera button → opens camera directly
-  btnCamera.addEventListener('click', () => cameraInput.click());
-  // Library button → opens photo library
-  btnLibrary.addEventListener('click', () => libraryInput.click());
+  // ── Camera / Library buttons ──
+  btnCamera.addEventListener('click', function() { cameraInput.click(); });
+  btnLibrary.addEventListener('click', function() { libraryInput.click(); });
 
-  // Handle file from either input
+  // ── Handle photo from either input → compress + show gender step ──
   function handleFile(file) {
     if (!file || !file.type.startsWith('image/')) return;
     selectedFile = file;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      preview.src = ev.target.result;
-      uploadArea.classList.add('fs-photo--has-photo');
-      checkReady();
+    compressedBlob = null;
+    var reader = new FileReader();
+    reader.onload = function(ev) {
+      previewDataURL = ev.target.result;
+      preview.src = previewDataURL;
+
+      // Start compression in background — typically finishes before gender tap
+      compressImage(previewDataURL, 1024, 0.85).then(function(blob) {
+        compressedBlob = blob;
+      });
+
+      // Pre-highlight saved gender preference (visual hint, not auto-submit)
+      genderGroup.querySelectorAll('.fs-gender-btn').forEach(function(btn) {
+        if (btn.dataset.preselect === 'true') {
+          btn.style.border = '2px solid rgba(247,165,63,.35)';
+          btn.style.background = 'rgba(247,165,63,.06)';
+        } else {
+          btn.style.border = '2px solid rgba(255,255,255,.12)';
+          btn.style.background = 'rgba(255,255,255,.04)';
+        }
+      });
+
+      showStep('gender');
     };
     reader.readAsDataURL(file);
   }
 
-  cameraInput.addEventListener('change', (e) => handleFile(e.target.files[0]));
-  libraryInput.addEventListener('change', (e) => {
+  cameraInput.addEventListener('change', function(e) { handleFile(e.target.files[0]); });
+  libraryInput.addEventListener('change', function(e) {
     handleFile(e.target.files[0]);
     try { cameraInput.files = e.target.files; } catch(_) {}
   });
 
-  // Form submission
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
+  // ── Gender tap = instant submit ──
+  genderGroup.querySelectorAll('.fs-gender-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      // Visual feedback: highlight selected
+      genderGroup.querySelectorAll('.fs-gender-btn').forEach(function(b) {
+        b.style.border = '2px solid rgba(255,255,255,.12)';
+        b.style.background = 'rgba(255,255,255,.04)';
+      });
+      btn.style.border = '2px solid rgba(247,165,63,.65)';
+      btn.style.background = 'rgba(247,165,63,.15)';
+      btn.style.color = '#fbb24c';
+
+      var gender = btn.dataset.value;
+      // Brief flash so user sees their selection, then fire
+      setTimeout(function() { submitGeneration(gender); }, 180);
+    });
+  });
+
+  // ── Retake photo ──
+  retakeBtn.addEventListener('click', function() {
+    selectedFile = null;
+    compressedBlob = null;
+    previewDataURL = null;
+    cameraInput.value = '';
+    libraryInput.value = '';
+    showStep('capture');
+  });
+
+  // ── Main generation submit ──
+  async function submitGeneration(gender) {
     if (!selectedFile) return;
-    const gender = document.querySelector('#fs-step-upload [data-field="gender"] .fs-option.active')?.dataset.value;
-    if (!gender) return;
-    const goal = document.getElementById('fs-goal-val').value || 'athletic';
-    const timeline = document.getElementById('fs-timeline-val').value;
+    _lastGender = gender;
+    var goal = document.getElementById('fs-goal-val').value || 'athletic';
+    var timeline = document.getElementById('fs-timeline-val').value;
 
     showStep('loading');
 
+    // Use compressed blob if ready, otherwise fall back to original
+    var photoFile = compressedBlob
+      ? new File([compressedBlob], 'photo.jpg', { type: 'image/jpeg' })
+      : selectedFile;
+
     try {
-      // Helper: send generate request with optional provider filter
       async function doGenerate(provider) {
-        const fd = new FormData();
-        fd.append('photo', selectedFile);
+        var fd = new FormData();
+        fd.append('photo', photoFile);
         fd.append('goal', goal);
         fd.append('timeline', timeline);
         fd.append('gender', gender);
         if (provider) fd.append('provider', provider);
 
-        const ctrl = new AbortController();
+        var ctrl = new AbortController();
         // 98s per request — fits within Cloudflare's 100s proxy timeout
-        // (server-side KeyAI budget is 95s, leaving 3s for network/response)
-        const timer = setTimeout(() => ctrl.abort(), 98000);
-        const resp = await fetch('/api/future-self/generate', {
+        var timer = setTimeout(function() { ctrl.abort(); }, 98000);
+        var resp = await fetch('/api/future-self/generate', {
           method: 'POST', body: fd, signal: ctrl.signal,
         });
         clearTimeout(timer);
         if (!resp.ok) {
-          const errData = await resp.json().catch(() => ({}));
+          var errData = await resp.json().catch(function() { return {}; });
           throw new Error(errData.error || 'Generation failed');
         }
         return resp.json();
       }
 
-      // Request 1: try primary provider (falai or keyai, whichever is configured)
-      let data = null;
+      // Request 1: primary provider (falai or keyai)
+      var data = null;
       try {
         data = await doGenerate('primary');
         if (!data.image) throw new Error('No image returned');
       } catch (primaryErr) {
-        // Primary failed — show transparent message + Skip, try OpenAI
         var statusEl = document.getElementById('fs-loading-status');
-        if (statusEl) statusEl.textContent = 'High demand right now \u2014 Pal is switching to an alternate model.';
+        if (statusEl) statusEl.textContent = 'High demand right now \u2014 Pal is trying an alternate route...';
         document.getElementById('fs-loading-skip').style.display = '';
-
-        data = await doGenerate('openai');
+        data = await doGenerate('fallback');
         if (!data.image) throw new Error('No image returned');
       }
 
       document.getElementById('fs-loading-skip').style.display = 'none';
-      document.getElementById('fs-original-img').src = preview.src;
+      document.getElementById('fs-original-img').src = previewDataURL;
       document.getElementById('fs-result-img').src = 'data:image/png;base64,' + data.image;
 
-      const timelineMap = {'90': '90 days', '180': '6 months', '365': '1 year'};
+      var timelineMap = {'90': '90 days', '180': '6 months', '365': '1 year'};
       document.getElementById('fs-reveal-timeline').innerHTML =
         'In <strong>' + (timelineMap[timeline] || '6 months') + '</strong>, with discipline and the right system.';
 
-      // Dynamic identity anchoring line — gender-first, goal as accent
-      const genderIdentity = {
-        'male': 'Stronger. Sharper. Built different.',
-        'female': 'Confident. Radiant. Unstoppable.',
-      };
-      const goalIdentity = {
-        'lean': 'Lean. Disciplined. In control.',
-        'athletic': 'Strong. Focused. Unstoppable.',
-        'peak': 'Elite. Sharp. Peak performance.',
-      };
+      // Dynamic identity anchoring — gender-first, goal as accent
+      var genderIdentity = { 'male': 'Stronger. Sharper. Built different.', 'female': 'Confident. Radiant. Unstoppable.' };
+      var goalIdentity = { 'lean': 'Lean. Disciplined. In control.', 'athletic': 'Strong. Focused. Unstoppable.', 'peak': 'Elite. Sharp. Peak performance.' };
       document.getElementById('fs-reveal-identity').textContent =
         genderIdentity[gender] || goalIdentity[goal] || 'Fitter. Sharper. Unstoppable.';
 
-      // Animate gap scores after reveal
-      setTimeout(() => {
-        document.querySelectorAll('.fs-gap__score-fill').forEach(fill => {
-          const bar = fill.parentElement;
-          const score = getComputedStyle(bar).getPropertyValue('--score');
-          fill.style.width = score + '%';
-        });
-      }, 600);
+      // Randomize gap scores (5.5–6.8 range — "room to improve" without insulting)
+      function randScore(min, max) {
+        return (min + Math.random() * (max - min)).toFixed(1);
+      }
+      document.getElementById('fs-score-discipline').textContent = randScore(5.6, 6.8);
+      document.getElementById('fs-score-consistency').textContent = randScore(5.2, 6.4);
+      document.getElementById('fs-score-decisions').textContent = randScore(5.8, 6.9);
 
       showStep('reveal');
 
     } catch (err) {
-      const isTimeout = err.name === 'AbortError';
-      const isNetwork = err.message === 'Failed to fetch' || err.name === 'TypeError';
+      var isTimeout = err.name === 'AbortError';
+      var isNetwork = err.message === 'Failed to fetch' || err.name === 'TypeError';
       document.getElementById('fs-loading-skip').style.display = 'none';
       document.getElementById('fs-error-title').textContent =
         isTimeout ? 'This is taking too long' :
@@ -486,69 +494,70 @@
         err.message || 'We couldn\'t generate your Future Self this time. Please try again.';
       showStep('error');
     }
-  });
+  }
 
-  // Regenerate with refined goal/timeline from reveal screen
-  const regenBtn = document.getElementById('fs-regen-btn');
+  // ── Regenerate from reveal screen ──
+  var regenBtn = document.getElementById('fs-regen-btn');
   if (regenBtn) {
-    regenBtn.addEventListener('click', async () => {
+    regenBtn.addEventListener('click', async function() {
       if (!selectedFile) return;
-      const goal = document.querySelector('#fs-step-reveal [data-field="goal"] .fs-option.active')?.dataset.value || 'lean';
-      const timeline = document.querySelector('#fs-step-reveal [data-field="timeline"] .fs-option.active')?.dataset.value || '180';
-      const gender = document.querySelector('#fs-step-upload [data-field="gender"] .fs-option.active')?.dataset.value || '';
+      var goal = document.querySelector('#fs-step-reveal [data-field="goal"] .fs-option.active')?.dataset.value || 'lean';
+      var timeline = document.querySelector('#fs-step-reveal [data-field="timeline"] .fs-option.active')?.dataset.value || '180';
+      var gender = _lastGender || '';
 
-      // Update hidden fields
       document.getElementById('fs-goal-val').value = goal;
       document.getElementById('fs-timeline-val').value = timeline;
+
+      var photoFile = compressedBlob
+        ? new File([compressedBlob], 'photo.jpg', { type: 'image/jpeg' })
+        : selectedFile;
 
       showStep('loading');
 
       try {
-        // Reuse the same two-request fallback pattern
         async function doRegen(provider) {
-          const fd = new FormData();
-          fd.append('photo', selectedFile);
+          var fd = new FormData();
+          fd.append('photo', photoFile);
           fd.append('goal', goal);
           fd.append('timeline', timeline);
           fd.append('gender', gender);
           if (provider) fd.append('provider', provider);
-          const ctrl = new AbortController();
-          // 98s per request — fits within Cloudflare's 100s proxy timeout
-          const timer = setTimeout(() => ctrl.abort(), 98000);
-          const resp = await fetch('/api/future-self/generate', {
+          var ctrl = new AbortController();
+          var timer = setTimeout(function() { ctrl.abort(); }, 98000);
+          var resp = await fetch('/api/future-self/generate', {
             method: 'POST', body: fd, signal: ctrl.signal,
           });
           clearTimeout(timer);
           if (!resp.ok) {
-            const errData = await resp.json().catch(() => ({}));
+            var errData = await resp.json().catch(function() { return {}; });
             throw new Error(errData.error || 'Generation failed');
           }
           return resp.json();
         }
 
-        let data = null;
+        var data = null;
         try {
           data = await doRegen('primary');
           if (!data.image) throw new Error('No image returned');
         } catch (primaryErr) {
           var statusEl = document.getElementById('fs-loading-status');
-          if (statusEl) statusEl.textContent = 'High demand right now \u2014 Pal is switching to an alternate model.';
+          if (statusEl) statusEl.textContent = 'High demand right now \u2014 Pal is trying an alternate route...';
           document.getElementById('fs-loading-skip').style.display = '';
-          data = await doRegen('openai');
+          data = await doRegen('fallback');
           if (!data.image) throw new Error('No image returned');
         }
 
         document.getElementById('fs-loading-skip').style.display = 'none';
         document.getElementById('fs-result-img').src = 'data:image/png;base64,' + data.image;
 
-        const timelineMap = {'90': '90 days', '180': '6 months', '365': '1 year'};
+        var timelineMap = {'90': '90 days', '180': '6 months', '365': '1 year'};
         document.getElementById('fs-reveal-timeline').innerHTML =
           'In <strong>' + (timelineMap[timeline] || '6 months') + '</strong>, with discipline and the right system.';
 
         showStep('reveal');
       } catch (err) {
-        const isTimeout = err.name === 'AbortError';
-        const isNetwork = err.message === 'Failed to fetch' || err.name === 'TypeError';
+        var isTimeout = err.name === 'AbortError';
+        var isNetwork = err.message === 'Failed to fetch' || err.name === 'TypeError';
         document.getElementById('fs-loading-skip').style.display = 'none';
         document.getElementById('fs-error-title').textContent =
           isTimeout ? 'This is taking too long' :
@@ -562,12 +571,21 @@
     });
   }
 
+  // ── Option pill selection (for reveal screen refine) ──
+  document.querySelectorAll('#fs-step-reveal .fs-options__group').forEach(function(group) {
+    group.querySelectorAll('.fs-option').forEach(function(opt) {
+      opt.addEventListener('click', function() {
+        group.querySelectorAll('.fs-option').forEach(function(o) { o.classList.remove('active'); });
+        opt.classList.add('active');
+      });
+    });
+  });
+
   // ── Loading tips rotation ──
   var _tipTimer = null;
   var _tipIndex = 0;
   var _tipCount = 10;
   var _wakeLock = null;
-  // ── Dynamic status messages (progresses over time) ──
   var _statusTimer = null;
   var _statusMessages = [
     'Pal is analyzing your photo...',
@@ -607,7 +625,6 @@
       _showTip(_tipIndex);
     }, 6000);
     _startStatusRotation();
-    // Prevent phone from locking during generation
     if ('wakeLock' in navigator) {
       navigator.wakeLock.request('screen').then(function(wl) { _wakeLock = wl; }).catch(function() {});
     }
@@ -625,8 +642,9 @@
     if (fill) fill.style.width = ((idx + 1) / _tipCount * 100) + '%';
   }
 
+  // ── Step management ──
   function showStep(step) {
-    ['upload', 'loading', 'reveal', 'error'].forEach(s => {
+    ['capture', 'gender', 'loading', 'reveal', 'error'].forEach(function(s) {
       document.getElementById('fs-step-' + s).style.display = (s === step) ? '' : 'none';
     });
     if (step === 'loading') { _startTipRotation(); } else { _stopTipRotation(); }
@@ -635,13 +653,11 @@
 
   window.resetGenerator = function() {
     selectedFile = null;
+    compressedBlob = null;
+    previewDataURL = null;
     cameraInput.value = '';
     libraryInput.value = '';
-    preview.src = '';
-    uploadArea.classList.remove('fs-photo--has-photo');
-    submitBtn.disabled = true;
-    setCTAEnabled(false);
-    showStep('upload');
+    showStep('capture');
   };
 
   // Convert base64 data URI to a Blob (memory-safe for mobile)
@@ -658,7 +674,6 @@
     var pageUrl = window.location.origin + '/future-self';
     var shareText = 'This is the version of me I\'m building toward. No excuses.\n\nSee your Future Self → ' + pageUrl;
 
-    // Build image blob + file for native sharing
     var img = document.getElementById('fs-result-img');
     var blob = dataURItoBlob(img.src);
     var file = new File([blob], 'my-future-self-upliftpal.png', { type: blob.type });
@@ -666,13 +681,10 @@
 
     if (platform === 'twitter' || platform === 'instagram' || platform === 'tiktok') {
       if (canNativeShare) {
-        // Mobile: native share sheet — user picks X, Instagram, TikTok, etc.
         navigator.share({ text: shareText, files: [file] }).catch(function(){});
       } else if (platform === 'twitter') {
-        // Desktop fallback for X: tweet with link
         window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent(shareText), '_blank');
       } else {
-        // Desktop fallback for Instagram/TikTok: download image
         var blobUrl = URL.createObjectURL(blob);
         var a = document.createElement('a');
         a.href = blobUrl;
@@ -681,7 +693,6 @@
         setTimeout(function() { URL.revokeObjectURL(blobUrl); }, 1000);
       }
     } else if (platform === 'save') {
-      // Save image locally via Blob URL
       var blobUrl = URL.createObjectURL(blob);
       var a = document.createElement('a');
       a.href = blobUrl;

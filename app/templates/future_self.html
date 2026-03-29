@@ -139,11 +139,6 @@
   <div id="fs-step-reveal" style="display:none;">
     <div class="fs-reveal">
 
-      {# 0. Small brand icon — visible when nav is minimized #}
-      <div style="text-align:left;margin-bottom:6px;">
-        <img src="{{ url_for('static', filename='img/hero_icon_160.webp') }}" alt="UpliftPal" style="width:30px;height:30px;opacity:.85;">
-      </div>
-
       {# 1. Side-by-side images #}
       <div class="fs-reveal__images">
         <div class="fs-reveal__image-card fs-reveal__image-card--before">
@@ -152,7 +147,7 @@
         </div>
         <div class="fs-reveal__image-card fs-reveal__image-card--after">
           <img id="fs-result-img" src="" alt="Your Future Self">
-          <div class="fs-reveal__image-label fs-reveal__image-label--future">Your Future Self</div>
+          <div class="fs-reveal__image-label fs-reveal__image-label--future">Your Future Self<span style="display:block;font-size:8px;font-weight:600;letter-spacing:.12em;opacity:.7;margin-top:1px;">by UpliftPal</span></div>
           <div class="fs-reveal__watermark">UpliftPal</div>
         </div>
       </div>
@@ -688,21 +683,77 @@
     return new Blob([arr], { type: mime });
   }
 
+  // ── Watermark: stamp "UpliftPal" onto the result image (client-side, cached) ──
+  var _watermarkedBlob = null;
+  var _watermarkedSrc = null; // tracks which img.src was watermarked
+
+  function getWatermarkedBlob(callback) {
+    var img = document.getElementById('fs-result-img');
+    // Return cached blob if image hasn't changed
+    if (_watermarkedBlob && _watermarkedSrc === img.src) { return callback(_watermarkedBlob); }
+
+    var source = new Image();
+    source.onload = function() {
+      var c = document.createElement('canvas');
+      c.width = source.width;
+      c.height = source.height;
+      var ctx = c.getContext('2d');
+      ctx.drawImage(source, 0, 0);
+
+      // Subtle watermark — bottom-right, semi-transparent
+      var fontSize = Math.max(14, Math.round(source.width * 0.028));
+      ctx.font = '700 ' + fontSize + 'px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'bottom';
+      // Shadow for legibility on any background
+      ctx.shadowColor = 'rgba(0,0,0,.6)';
+      ctx.shadowBlur = 4;
+      ctx.shadowOffsetX = 1;
+      ctx.shadowOffsetY = 1;
+      ctx.fillStyle = 'rgba(255,255,255,.55)';
+      ctx.fillText('UpliftPal', source.width - fontSize * 0.7, source.height - fontSize * 0.5);
+
+      c.toBlob(function(blob) {
+        _watermarkedBlob = blob;
+        _watermarkedSrc = img.src;
+        callback(blob);
+      }, 'image/png');
+    };
+    source.src = img.src;
+  }
+
   window.shareFutureSelf = function(platform) {
     var pageUrl = window.location.origin + '/future-self';
     var shareText = 'This is the version of me I\'m building toward. No excuses.\n\nSee your Future Self → ' + pageUrl;
 
-    var img = document.getElementById('fs-result-img');
-    var blob = dataURItoBlob(img.src);
-    var file = new File([blob], 'my-future-self-upliftpal.png', { type: blob.type });
-    var canNativeShare = navigator.canShare && navigator.canShare({ files: [file] });
+    if (platform === 'copy') {
+      navigator.clipboard.writeText(pageUrl).then(function() {
+        var btn = event.target.closest('.fs-share-btn');
+        btn.classList.add('fs-share-btn--copied');
+        setTimeout(function() { btn.classList.remove('fs-share-btn--copied'); }, 2000);
+      });
+      return;
+    }
 
-    if (platform === 'twitter' || platform === 'instagram' || platform === 'tiktok') {
-      if (canNativeShare) {
-        navigator.share({ text: shareText, files: [file] }).catch(function(){});
-      } else if (platform === 'twitter') {
-        window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent(shareText), '_blank');
-      } else {
+    // All image-based actions go through watermark
+    getWatermarkedBlob(function(blob) {
+      var file = new File([blob], 'my-future-self-upliftpal.png', { type: 'image/png' });
+      var canNativeShare = navigator.canShare && navigator.canShare({ files: [file] });
+
+      if (platform === 'twitter' || platform === 'instagram' || platform === 'tiktok') {
+        if (canNativeShare) {
+          navigator.share({ text: shareText, files: [file] }).catch(function(){});
+        } else if (platform === 'twitter') {
+          window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent(shareText), '_blank');
+        } else {
+          var blobUrl = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = blobUrl;
+          a.download = 'my-future-self-upliftpal.png';
+          a.click();
+          setTimeout(function() { URL.revokeObjectURL(blobUrl); }, 1000);
+        }
+      } else if (platform === 'save') {
         var blobUrl = URL.createObjectURL(blob);
         var a = document.createElement('a');
         a.href = blobUrl;
@@ -710,20 +761,7 @@
         a.click();
         setTimeout(function() { URL.revokeObjectURL(blobUrl); }, 1000);
       }
-    } else if (platform === 'save') {
-      var blobUrl = URL.createObjectURL(blob);
-      var a = document.createElement('a');
-      a.href = blobUrl;
-      a.download = 'my-future-self-upliftpal.png';
-      a.click();
-      setTimeout(function() { URL.revokeObjectURL(blobUrl); }, 1000);
-    } else if (platform === 'copy') {
-      navigator.clipboard.writeText(pageUrl).then(function() {
-        var btn = event.target.closest('.fs-share-btn');
-        btn.classList.add('fs-share-btn--copied');
-        setTimeout(function() { btn.classList.remove('fs-share-btn--copied'); }, 2000);
-      });
-    }
+    });
   };
 })();
 </script>

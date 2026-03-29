@@ -35,7 +35,8 @@
       <input type="file" accept="image/*" class="fs-photo__input" id="fs-library-input">
     </div>
 
-    <p class="fs-gen__micro" style="text-align:center;font-size:13px;color:rgba(255,255,255,.45);margin-top:18px;">Private &bull; Photos never stored<br>Any casual photo works — AI is mapping your features, not judging the outfit.</p>
+    <p style="text-align:center;font-size:13px;color:rgba(255,255,255,.5);margin-top:14px;">Results in ~15 seconds</p>
+    <p class="fs-gen__micro" style="text-align:center;font-size:13px;color:rgba(255,255,255,.45);margin-top:6px;">Private &bull; Photos never stored<br>Any casual photo works — AI is mapping your features, not judging the outfit.</p>
     <p class="fs-gen__social-proof" style="text-align:center;font-size:13px;color:rgba(255,255,255,.45);margin-top:6px;">Thousands are already becoming their Future Self</p>
   </div>
 
@@ -138,6 +139,11 @@
   <div id="fs-step-reveal" style="display:none;">
     <div class="fs-reveal">
 
+      {# 0. Small brand icon — visible when nav is minimized #}
+      <div style="text-align:left;margin-bottom:6px;">
+        <img src="{{ url_for('static', filename='img/hero_icon_160.webp') }}" alt="UpliftPal" style="width:30px;height:30px;opacity:.85;">
+      </div>
+
       {# 1. Side-by-side images #}
       <div class="fs-reveal__images">
         <div class="fs-reveal__image-card fs-reveal__image-card--before">
@@ -150,10 +156,9 @@
           <div class="fs-reveal__watermark">UpliftPal</div>
         </div>
       </div>
-      <p style="text-align:center;font-size:12px;color:rgba(255,255,255,.45);margin:4px 0 0;">Not thrilled? Try a different <a href="#fs-refine-section" onclick="document.getElementById('fs-refine-section').scrollIntoView({behavior:'smooth'});return false;" style="color:rgba(247,165,63,.7);text-decoration:underline;text-underline-offset:2px;font-weight:600;">goal or timeline</a> below</p>
 
       {# 2. Headline #}
-      <h2 class="fs-reveal__headline">This is who you become when your health, mindset, and financial decisions align.</h2>
+      <h2 class="fs-reveal__headline">This is who you become when your health, mindset, and money align.</h2>
 
       {# 3. Identity anchoring line — dynamic based on goal #}
       <p class="fs-reveal__identity" id="fs-reveal-identity" style="text-align:center;font-size:14px;font-weight:600;color:rgba(247,165,63,.85);margin:0 auto 4px;letter-spacing:.02em;">Lean. Disciplined. In control.</p>
@@ -162,7 +167,7 @@
       <p class="fs-reveal__sub" id="fs-reveal-timeline" style="margin-bottom:0;">In <strong>6 months</strong>, with discipline and the right system.</p>
 
       {# 5. Compact gap nudge — fits above CTA in first mobile viewport #}
-      <div class="fs-gap-compact" style="margin-top:10px;padding:10px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);">
+      <div class="fs-gap-compact" style="margin-top:8px;padding:10px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);">
         <p style="text-align:center;font-size:12px;font-weight:600;color:rgba(255,255,255,.55);margin:0 0 6px;">The gap between you and this version?</p>
         <div style="display:flex;justify-content:center;gap:20px;">
           <div style="text-align:center;">
@@ -178,7 +183,6 @@
             <p style="font-size:11px;color:rgba(255,255,255,.4);margin:2px 0 0;">Decisions</p>
           </div>
         </div>
-        <p style="text-align:center;font-size:11px;color:rgba(255,255,255,.35);margin:4px 0 0;">It's not potential — it's a system.</p>
       </div>
 
       {# 6. Primary CTA — smart routing based on tier #}
@@ -186,7 +190,7 @@
 
       {# Premium users → straight to dashboard #}
       {% if is_premium %}
-      <div class="fs-reveal__actions" style="margin-top:18px;">
+      <div class="fs-reveal__actions" style="margin-top:8px;">
         <a href="/dashboard" class="fs-reveal__cta" id="fs-reveal-cta-btn"
           style="display:flex;align-items:center;justify-content:center;width:100%;height:70px;border-radius:999px;
                  font-size:22px;font-weight:700;text-decoration:none;
@@ -198,12 +202,12 @@
                  transition:all .25s;">
           Go To My Dashboard
         </a>
-        <p class="fs-reveal__signup-prompt" style="font-size:.85rem;color:rgba(255,255,255,.5);margin:6px 0 0;">Your Premium system is ready.</p>
+        <p class="fs-reveal__signup-prompt" style="font-size:.85rem;color:rgba(255,255,255,.5);margin:4px 0 0;">Your Premium system is ready.</p>
       </div>
 
       {% else %}
       {# Free users → choice: upgrade or continue free #}
-      <div class="fs-reveal__actions" style="margin-top:18px;">
+      <div class="fs-reveal__actions" style="margin-top:8px;">
         <a href="{{ url_for('payments.upgrade') }}" class="fs-reveal__cta" id="fs-reveal-cta-btn"
           style="display:flex;align-items:center;justify-content:center;width:100%;height:70px;border-radius:999px;
                  font-size:22px;font-weight:700;text-decoration:none;
@@ -215,12 +219,14 @@
                  transition:all .25s;">
           Unlock My Path — Go Premium
         </a>
-        <p class="fs-reveal__signup-prompt" style="font-size:.85rem;color:rgba(255,255,255,.5);margin:6px 0 0;">Your Future Self runs on a system. Premium is that system.</p>
-        <a href="/dashboard" style="display:inline-block;margin-top:10px;font-size:13px;color:rgba(255,255,255,.55);text-decoration:underline;text-underline-offset:3px;">
-          or continue with my free version →
+        <p class="fs-reveal__signup-prompt" style="font-size:.85rem;color:rgba(255,255,255,.5);margin:4px 0 0;">Your Future Self runs on a system. Premium is that system.</p>
+        <a href="/dashboard" class="fs-reveal__continue-link" style="display:inline-block;margin-top:10px;font-size:13px;color:rgba(255,255,255,.55);text-decoration:underline;text-underline-offset:3px;">
+          Continue with free version
         </a>
       </div>
       {% endif %}
+
+      <p style="text-align:center;font-size:12px;color:rgba(255,255,255,.4);margin:14px 0 0;">Not thrilled? Try a different look below</p>
 
       {# 7. Refine projection — always visible #}
       <div id="fs-refine-section" style="margin-top:22px;padding:20px 16px;border-radius:16px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);">

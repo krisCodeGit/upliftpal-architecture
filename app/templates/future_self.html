@@ -147,9 +147,9 @@
         </div>
         <div class="fs-reveal__image-card fs-reveal__image-card--after">
           <img id="fs-result-img" src="" alt="Your Future Self">
-          <div class="fs-reveal__image-label fs-reveal__image-label--future">Your Future Self<span style="display:block;font-size:8px;font-weight:600;letter-spacing:.12em;opacity:.7;margin-top:1px;">by UpliftPal</span></div>
-          <div class="fs-reveal__watermark">UpliftPal</div>
+          <div class="fs-reveal__image-label fs-reveal__image-label--future">Your Future Self</div>
         </div>
+        <span class="fs-reveal__watermark">UpliftPal</span>
       </div>
 
       {# 2. Headline #}
@@ -212,7 +212,7 @@
                  box-shadow:0 0 44px -2px rgba(247,165,63,.35), 0 8px 28px -4px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.12), inset 0 0 20px -6px rgba(247,165,63,.18);
                  text-shadow:0 0 24px rgba(247,165,63,.3);
                  transition:all .25s;">
-          Unlock My Path — Go Premium
+          <img src="{{ url_for('static', filename='img/favicon-48x48.png') }}" alt="" style="width:20px;height:20px;vertical-align:middle;margin-right:6px;margin-top:-2px;">Unlock My Path — Go Premium
         </a>
         <p class="fs-reveal__signup-prompt" style="font-size:.85rem;color:rgba(255,255,255,.5);margin:4px 0 0;">Your Future Self runs on a system. Premium is that system.</p>
         <a href="/dashboard" class="fs-reveal__continue-link" style="display:inline-block;margin-top:10px;font-size:13px;color:rgba(255,255,255,.55);text-decoration:underline;text-underline-offset:3px;">

@@ -129,11 +129,6 @@
             <p class="microcopy text-muted mb-0">Pal helps you push when you're sharp — and hold when you're not. So you operate with an edge.</p>
           </div>
         </div>
-        <div class="d-flex justify-content-center gap-3 mt-3 pt-2" style="border-top: 1px solid rgba(0,0,0,0.06);">
-          <span class="microcopy" style="font-size: 0.75rem; font-weight: 600; color: #4caf50;">🟢 Peak → Push</span>
-          <span class="microcopy" style="font-size: 0.75rem; font-weight: 600; color: #ff9800;">🟡 Controlled → Stay sharp</span>
-          <span class="microcopy" style="font-size: 0.75rem; font-weight: 600; color: #f44336;">🔴 Guard → Hold</span>
-        </div>
       </div>
     </div>
   </section>
@@ -190,7 +185,7 @@
         </picture>
       </div>
       <p class="transformation-tagline mt-3">UpliftPal shows you who you become — not just what to do.</p>
-      <div class="section-divider text-center mt-2">See the future. Read the signal. Act with an edge.</div>
+      <div class="section-divider text-center mt-2">But when do you push, and when do you hold?</div>
     </section>
 
     <!-- Your Edge — Decision-Timing System -->
@@ -228,7 +223,8 @@
               </div>
             </div>
           </div>
-          <p class="microcopy text-center mt-3 mb-0" style="font-weight: 600;"><a href="{{ url_for('auth.register') }}" class="text-decoration-none" style="color: #4caf50;">Unlock your edge</a> with Oura. Apple Watch support coming soon.</p>
+          <p class="microcopy text-center mt-3 mb-0" style="font-weight: 600;"><a href="{{ url_for('auth.register') }}" class="text-decoration-none" style="color: #4caf50;">Unlock your edge →</a></p>
+          <p class="microcopy text-center text-muted mt-1 mb-0" style="font-size: 0.72rem; opacity: 0.7;">Works with Oura. Apple Watch coming soon.</p>
         </div>
       </div>
     </section>
@@ -272,7 +268,7 @@
               </div>
             </details>
 
-            <a href="{{ url_for('auth.login', next=url_for('dashboard')) }}" class="btn btn-outline-primary btn-glass w-100 btn-pill-lg card-btn">Grow my wealth</a>
+            <a href="{{ url_for('auth.register') }}" class="btn btn-outline-primary btn-glass w-100 btn-pill-lg card-btn">Grow my wealth</a>
           </div>
         </div>
       </article>
@@ -302,7 +298,7 @@
               </div>
             </details>
 
-            <a href="{{ url_for('auth.login', next=url_for('dashboard')) }}" class="btn btn-outline-primary btn-glass w-100 btn-pill-lg card-btn">Upgrade my performance</a>
+            <a href="{{ url_for('auth.register') }}" class="btn btn-outline-primary btn-glass w-100 btn-pill-lg card-btn">Upgrade my performance</a>
           </div>
         </div>
       </article>

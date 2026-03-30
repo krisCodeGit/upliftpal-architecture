@@ -3839,6 +3839,20 @@ const bootstrapApp = () => {
   initWealthControls();
   initSectionLabelReveal();
 
+  // Panel toggle bindings — critical so hash auto-expand on /health works
+  const panels = [
+    ["[data-role='macro-toggle']", "[data-role='macro-panel']"],
+    ["[data-role='workout-toggle']", "[data-role='coach-panel'][data-type='workout']"],
+    ["[data-role='vision-toggle']", "[data-role='vision-panel']"],
+    ["[data-role='preview-toggle']", "[data-role='coach-panel'][data-type='preview']"],
+    ["[data-role='meal-toggle']", "[data-role='meal-panel']"],
+  ];
+  panels.forEach(([toggleSel, panelSel]) => {
+    const toggle = document.querySelector(toggleSel);
+    const panel = document.querySelector(panelSel);
+    if (toggle && panel) bindPanelToggle(toggle, panel);
+  });
+
   // ── Deferred: heavy modules run after critical paint ──
   const runDeferred = () => {
     // Pal Chat + voice (heaviest single module)
@@ -3864,19 +3878,6 @@ const bootstrapApp = () => {
     primeTicker();
     initStickyCTA();
     warmDashboardCards();
-    // Panel toggle bindings
-    const panels = [
-      ["[data-role='macro-toggle']", "[data-role='macro-panel']"],
-      ["[data-role='workout-toggle']", "[data-role='coach-panel'][data-type='workout']"],
-      ["[data-role='vision-toggle']", "[data-role='vision-panel']"],
-      ["[data-role='preview-toggle']", "[data-role='coach-panel'][data-type='preview']"],
-      ["[data-role='meal-toggle']", "[data-role='meal-panel']"],
-    ];
-    panels.forEach(([toggleSel, panelSel]) => {
-      const toggle = document.querySelector(toggleSel);
-      const panel = document.querySelector(panelSel);
-      if (toggle && panel) bindPanelToggle(toggle, panel);
-    });
   };
 
   if ("requestIdleCallback" in window) {

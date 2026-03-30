@@ -1,24 +1,24 @@
 <!-- Hero / marketing splash for the landing experience -->
 {% extends "base.html" %}
-{% block title %}UpliftPal — The First AI Performance Layer for Health, Mindset & Financial Decisions{% endblock %}
-{% block meta_description %}Psychology as alpha. Health as fuel. AI as your edge. UpliftPal helps ambitious professionals make better decisions, perform under pressure, and build wealth — with wearable intelligence that tells you when to push and when to hold.{% endblock %}
+{% block title %}UpliftPal — The First AI Performance Layer for Health, Mindset & Money{% endblock %}
+{% block meta_description %}See your future self. Sharpen your decisions. Act when your edge is real. UpliftPal is the first AI performance layer for health, mindset & money.{% endblock %}
 {% block extra_head %}
 <link rel="preload" as="image" type="image/avif" href="{{ url_for('static', filename='img/hero_icon_320.avif') }}" imagesrcset="{{ url_for('static', filename='img/hero_icon_160.avif') }} 160w, {{ url_for('static', filename='img/hero_icon_320.avif') }} 320w, {{ url_for('static', filename='img/hero_icon_480.avif') }} 480w" imagesizes="(max-width: 576px) 80px, 120px">
 <link rel="canonical" href="https://upliftpal.com/" />
 <meta property="og:site_name" content="UpliftPal" />
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://upliftpal.com/" />
-<meta property="og:title" content="UpliftPal — The First AI Performance Layer for Health, Mindset & Financial Decisions" />
-<meta property="og:description" content="Psychology as alpha. Health as fuel. AI as your edge. UpliftPal helps ambitious professionals make better decisions, perform under pressure, and build wealth — with wearable intelligence that tells you when to push and when to hold." />
+<meta property="og:title" content="UpliftPal — The First AI Performance Layer for Health, Mindset & Money" />
+<meta property="og:description" content="See your future self. Sharpen your decisions. Act when your edge is real. UpliftPal is the first AI performance layer for health, mindset & money." />
 <meta property="og:image" content="https://upliftpal.com/static/img/social-preview.png" />
 <meta property="og:image:width" content="1536" />
 <meta property="og:image:height" content="1024" />
-<meta property="og:image:alt" content="UpliftPal — The first AI Performance Layer for health, mindset & financial decisions." />
+<meta property="og:image:alt" content="UpliftPal — The first AI Performance Layer for health, mindset & money." />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="UpliftPal — The First AI Performance Layer for Health, Mindset & Financial Decisions" />
-<meta name="twitter:description" content="Psychology as alpha. Health as fuel. AI as your edge. UpliftPal helps ambitious professionals make better decisions, perform under pressure, and build wealth — with wearable intelligence that tells you when to push and when to hold." />
+<meta name="twitter:title" content="UpliftPal — The First AI Performance Layer for Health, Mindset & Money" />
+<meta name="twitter:description" content="See your future self. Sharpen your decisions. Act when your edge is real. UpliftPal is the first AI performance layer for health, mindset & money." />
 <meta name="twitter:image" content="https://upliftpal.com/static/img/social-preview.png" />
-<meta name="twitter:image:alt" content="UpliftPal — The first AI Performance Layer for health, mindset & financial decisions." />
+<meta name="twitter:image:alt" content="UpliftPal — The first AI Performance Layer for health, mindset & money." />
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -26,7 +26,7 @@
   "name": "UpliftPal",
   "url": "https://upliftpal.com/",
   "logo": "https://upliftpal.com/static/img/upliftpal_logo_entity_512.png",
-  "description": "The first AI Performance Layer for health, mindset & financial decisions. Psychology as alpha. Health as fuel. AI as your edge.",
+  "description": "The first AI Performance Layer for health, mindset & money. See your future self. Sharpen your decisions. Act when your edge is real.",
   "sameAs": [
     "https://www.linkedin.com/company/upliftpal",
     "https://x.com/UpliftPal"
@@ -75,8 +75,8 @@
         >
       </picture>
     </div>
-    <h1 class="hero-tagline mt-3">The first AI Performance Layer for your health, mindset &amp; financial decisions.</h1>
-    <p class="hero-subcopy">Psychology as alpha &bull; Health as fuel &bull; AI as your edge</p>
+    <h1 class="hero-tagline mt-3">The first AI Performance Layer for health, mindset &amp; money.</h1>
+    <p class="hero-subheadline"><strong>See your future self</strong> &bull; Sharpen your decisions &bull; Act when your edge is real.</p>
     {% if current_user.is_authenticated %}
       <div class="cta-row hero-cta hero-cta-auth">
         <div>
@@ -90,7 +90,7 @@
           <a href="{{ url_for('auth.login') }}" class="btn btn-glass btn-lg px-4 text-amber">Sign in</a>
           <p class="microcopy text-muted mt-1 mb-0">No commitment. Upgrade anytime.</p>
         </div>
-        <a href="#how-it-works-start" class="btn btn-link px-3 mt-1 text-muted">See your future self →</a>
+        <a href="#how-it-works-start" class="btn btn-link px-3 mt-1 text-muted">See how it works →</a>
       </div>
     {% else %}
       <div class="cta-row hero-cta hero-cta-guest">
@@ -98,10 +98,10 @@
           <a href="{{ url_for('auth.register') }}" class="btn btn-glass btn-lg px-4 text-amber">Start free</a>
           <p class="microcopy text-muted mt-1 mb-0">No commitment. Upgrade anytime.</p>
         </div>
-        <a href="#how-it-works-start" class="btn btn-link px-3 mt-1 text-muted">See your future self →</a>
+        <a href="#how-it-works-start" class="btn btn-link px-3 mt-1 text-muted">See how it works →</a>
       </div>
     {% endif %}
-    <p class="microcopy text-muted hero-wearable-hint mt-4 mb-0" style="font-size: 0.82rem; opacity: 0.65;">Pal connects to wearables like Oura — so you know when to push, and when to hold.</p>
+    <p class="hero-subcopy hero-brand-sig">Psychology as alpha &bull; Health as fuel &bull; AI as your edge</p>
   </div>
  </div>
 </section>

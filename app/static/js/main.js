@@ -462,12 +462,11 @@ const initMealTableScrollHints = (root = document) => {
 const renderMacroResult = (container, data) => {
   if (!container) return;
   const stats = data.macros || data;
-  const proteinPerMeal = Math.round((stats.protein_g || 0) / 4);
   const entries = [
-    { label: "Calories", value: `${stats.calories} kcal`, hint: "" },
-    { label: "Protein", value: `${stats.protein_g} g`, hint: proteinPerMeal ? `~${proteinPerMeal}g per meal` : "" },
-    { label: "Carbs", value: `${stats.carbs_g} g`, hint: "fuel around activity" },
-    { label: "Fats", value: `${stats.fats_g} g`, hint: "keeps things steady" },
+    { label: "Calories", value: `${stats.calories} kcal` },
+    { label: "Protein", value: `${stats.protein_g} g` },
+    { label: "Carbs", value: `${stats.carbs_g} g` },
+    { label: "Fats", value: `${stats.fats_g} g` },
   ];
   container.innerHTML = `
     <div class="metric-grid">
@@ -477,7 +476,6 @@ const renderMacroResult = (container, data) => {
         <div class="metric-chip">
           <span>${item.label}</span>
           <strong>${item.value}</strong>
-          ${item.hint ? `<span class="metric-hint">${item.hint}</span>` : ""}
         </div>`
         )
         .join("")}
@@ -1162,6 +1160,32 @@ const writeSectionCache = (key, html) => {
 
 const SECTION_REQUEST_CONTROLLERS = {};
 
+const waitForMinimumDelay = async (startedAt, minMs = 0) => {
+  if (!minMs) return;
+  const elapsed = Date.now() - startedAt;
+  if (elapsed >= minMs) return;
+  await new Promise((resolve) => setTimeout(resolve, minMs - elapsed));
+};
+
+const renderSectionLoaderMessage = (container, text, loading = false) => {
+  const loadingClass = loading ? " is-loading" : "";
+  const disabledAttr = loading ? " disabled" : "";
+  container.innerHTML = `
+    <p class="microcopy mb-0 d-flex align-items-center gap-2" style="color: #5eead4;">
+      <span>${text}</span>
+      <button type="button" class="btn btn-link btn-sm p-0 section-refresh-link d-inline-flex align-items-center gap-1${loadingClass}" data-role="section-refresh"${disabledAttr}>
+        <span class="refresh-logo" aria-hidden="true"></span> Refresh
+      </button>
+    </p>
+  `;
+};
+
+const getSectionLoaderForMode = (mode) => {
+  if (mode !== "long" && mode !== "swing") return null;
+  const sectionId = mode === "swing" ? "#swingSection" : "#longSection";
+  return document.querySelector(`${sectionId} [data-role='section-loader']`);
+};
+
 const refreshSectionLoader = async (container, options = {}) => {
   if (!container || container.dataset.loading === "true") return false;
   const endpoint = container.dataset.endpoint;
@@ -1170,6 +1194,8 @@ const refreshSectionLoader = async (container, options = {}) => {
   const cacheKey = `section:${userKey}:${endpoint}`;
   const forceRefresh = options.force === true;
   const manualRefresh = options.manualRefresh === true;
+  const minVisibleMs = Number.isFinite(options.minVisibleMs) ? options.minVisibleMs : options.showLoadingLine === true ? 450 : 0;
+  const responseHtml = typeof options.responseHtml === "string" ? options.responseHtml : null;
   const focusTarget =
     container.closest(".section-block") ||
     container.closest(".card") ||
@@ -1185,10 +1211,33 @@ const refreshSectionLoader = async (container, options = {}) => {
         return url.toString();
       })()
     : endpoint;
+  if (options.showLoadingLine === true) {
+    const loadingText = options.loadingText || container.dataset.loadingText || "See latest snapshot &amp; allocations";
+    renderSectionLoaderMessage(container, loadingText, true);
+  }
+  const startedAt = Date.now();
   const refreshBtn = container.querySelector("[data-role='section-refresh']");
   container.dataset.loading = "true";
   container.classList.add("section-refreshing");
   if (refreshBtn) refreshBtn.classList.add("is-loading");
+  if (responseHtml !== null) {
+    try {
+      await waitForMinimumDelay(startedAt, minVisibleMs);
+      container.innerHTML = responseHtml;
+      container.dataset.hasWarmCache = "true";
+      writeSectionCache(cacheKey, responseHtml);
+      initWealthControls(container);
+      initIdeasBoard();
+      if (manualRefresh) {
+        queueScrollIntoView(focusTarget, 16);
+      }
+      return true;
+    } finally {
+      container.classList.remove("section-refreshing");
+      delete container.dataset.loading;
+      if (refreshBtn) refreshBtn.classList.remove("is-loading");
+    }
+  }
   if (SECTION_REQUEST_CONTROLLERS[endpoint]) {
     SECTION_REQUEST_CONTROLLERS[endpoint].abort();
   }
@@ -1203,6 +1252,7 @@ const refreshSectionLoader = async (container, options = {}) => {
       throw new Error(`HTTP ${res.status}`);
     }
     const html = await res.text();
+    await waitForMinimumDelay(startedAt, minVisibleMs);
     container.innerHTML = html;
     container.dataset.hasWarmCache = "true";
     writeSectionCache(cacheKey, html);
@@ -1261,15 +1311,8 @@ const initSectionLoaders = () => {
       if (container.dataset.hasWarmCache === "true") {
         container.classList.add("section-refreshing");
       } else {
-        const loadingText = container.dataset.loadingText || "Tap Refresh to load your latest snapshot &amp; allocations";
-        container.innerHTML = `
-          <p class="microcopy mb-0 d-flex align-items-center gap-2" style="color: #5eead4;">
-            <span>${loadingText}</span>
-            <button type="button" class="btn btn-link btn-sm p-0 section-refresh-link d-inline-flex align-items-center gap-1" data-role="section-refresh">
-              <span class="refresh-logo" aria-hidden="true"></span> Refresh
-            </button>
-          </p>
-        `;
+        const loadingText = container.dataset.loadingText || "See latest snapshot &amp; allocations";
+        renderSectionLoaderMessage(container, loadingText);
       }
       try {
         loaded = await refreshSectionLoader(container);
@@ -1311,34 +1354,140 @@ const initSectionLoaders = () => {
   });
 };
 
+const getWatchlistRefreshContext = (root, mode, form = null) => {
+  const activeForm =
+    form ||
+    root.querySelector(`[data-role='watchlist-form'][data-watchlist-mode='${mode}']`);
+  return {
+    form: activeForm,
+    span: root.querySelector(`[data-role='ai-suggested'][data-mode='${mode}']`),
+    rationaleWrap: root.querySelector(`[data-role='ai-rationale-wrap'][data-mode='${mode}']`),
+    rationale: root.querySelector(`[data-role='ai-rationale'][data-mode='${mode}']`),
+    updated: root.querySelector(`[data-role='ai-updated'][data-mode='${mode}']`),
+    errorLine: root.querySelector(`[data-role='ai-error'][data-mode='${mode}']`),
+    hiddenInput: activeForm ? activeForm.querySelector("input[name='ai_value']") : null,
+  };
+};
+
+const wireProcessingRefresh = (root, mode) => {
+  const errorLine = root.querySelector(`[data-role='ai-error'][data-mode='${mode}']`);
+  const aiRefreshBtn = root.querySelector(`[data-role='ai-refresh'][data-mode='${mode}']`);
+  if (!errorLine || !aiRefreshBtn) return;
+  const refreshBtn = errorLine.querySelector("[data-role='processing-refresh']");
+  if (!refreshBtn || refreshBtn.dataset.processingInit === "true") return;
+  refreshBtn.dataset.processingInit = "true";
+  refreshBtn.addEventListener("click", () => {
+    aiRefreshBtn.click();
+  });
+};
+
+const refreshDeskForMode = async (mode, options = {}) => {
+  const loader = getSectionLoaderForMode(mode);
+  if (!loader || typeof refreshSectionLoader !== "function") return false;
+  return refreshSectionLoader(loader, {
+    force: loader.dataset.forceRefresh === "true",
+    manualRefresh: true,
+    showLoadingLine: options.showLoadingLine === true,
+    minVisibleMs: options.minVisibleMs,
+    responseHtml: options.responseHtml,
+  });
+};
+
+const buildApplyWatchlistEndpoint = (mode) => {
+  const url = new URL(`/wealth/watchlist/apply/${mode}`, window.location.origin);
+  const loader = getSectionLoaderForMode(mode);
+  if (loader && loader.dataset.endpoint) {
+    const endpointUrl = new URL(loader.dataset.endpoint, window.location.origin);
+    endpointUrl.searchParams.forEach((value, key) => {
+      url.searchParams.set(key, value);
+    });
+  }
+  return url.toString();
+};
+
+const refreshPalSuggestions = async (root, mode, options = {}) => {
+  const startedAt = Date.now();
+  const minVisibleMs = Number.isFinite(options.minVisibleMs) ? options.minVisibleMs : 450;
+  const { form, span, rationaleWrap, rationale, updated, errorLine, hiddenInput } = getWatchlistRefreshContext(
+    root,
+    mode,
+    options.form
+  );
+  try {
+    const res = await fetch(`/wealth/watchlist/refresh/${mode}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || "Pal is unable to reach an external service at this time.");
+    }
+    await waitForMinimumDelay(startedAt, minVisibleMs);
+    if (span) {
+      const suffix = data.error ? ` (${data.error})` : "";
+      span.textContent = `${data.tickers}${suffix}`;
+    }
+    if (errorLine) {
+      if (data.error) {
+        if (data.error.startsWith("Pal's processing")) {
+          errorLine.innerHTML = `See latest Pal suggests <span class="ai-refresh-logo" aria-hidden="true"></span> <button class="btn btn-link btn-sm p-0 section-refresh-link" type="button" data-role="processing-refresh" data-mode="${mode}">Refresh</button>`;
+          wireProcessingRefresh(root, mode);
+        } else {
+          errorLine.textContent = data.error;
+        }
+        errorLine.classList.remove("d-none");
+      } else {
+        errorLine.textContent = "";
+        errorLine.classList.add("d-none");
+      }
+    }
+    if (updated && data.time) {
+      updated.textContent = data.time;
+    }
+    if (hiddenInput) {
+      hiddenInput.value = (data.tickers || "").replace(/\s+/g, "");
+    }
+    if (rationale) {
+      if (Array.isArray(data.rationale) && data.rationale.length) {
+        if (rationaleWrap) rationaleWrap.classList.remove("d-none");
+        rationale.textContent = data.rationale
+          .map((item) => `${item.ticker} — ${item.reason}`)
+          .join(" · ");
+      } else {
+        rationale.textContent = "";
+        if (rationaleWrap) rationaleWrap.classList.add("d-none");
+      }
+    }
+    return { ok: true, data, form, span, rationale, updated, errorLine, hiddenInput };
+  } catch (error) {
+    await waitForMinimumDelay(startedAt, minVisibleMs);
+    if (span) {
+      span.textContent = `[Refresh error] ${error.message}`;
+    }
+    if (rationale) {
+      rationale.textContent = `[Refresh error] ${error.message}`;
+    }
+    if (errorLine) {
+      errorLine.textContent = `[Refresh error] ${error.message}`;
+      errorLine.classList.remove("d-none");
+    }
+    return { ok: false, error, form, span, rationale, updated, errorLine, hiddenInput };
+  }
+};
+
 const initWatchlistRefresh = (root = document) => {
   const buttons = root.querySelectorAll("[data-role='ai-refresh']");
   if (!buttons.length) return;
   buttons.forEach((btn) => {
     if (btn.dataset.refreshInit === "true") return;
     btn.dataset.refreshInit = "true";
-    const wireProcessingRefresh = () => {
-      const mode = btn.dataset.mode;
-      const errorLine = root.querySelector(`[data-role='ai-error'][data-mode='${mode}']`);
-      if (!errorLine) return;
-      const refreshBtn = errorLine.querySelector("[data-role='processing-refresh']");
-      if (!refreshBtn || refreshBtn.dataset.processingInit === "true") return;
-      refreshBtn.dataset.processingInit = "true";
-      refreshBtn.addEventListener("click", () => {
-        btn.click();
-      });
-    };
-    wireProcessingRefresh();
+    wireProcessingRefresh(root, btn.dataset.mode);
     btn.addEventListener("click", async () => {
       const mode = btn.dataset.mode;
-      const span = root.querySelector(`[data-role='ai-suggested'][data-mode='${mode}']`);
-      const rationale = root.querySelector(`[data-role='ai-rationale'][data-mode='${mode}']`);
-      const updated = root.querySelector(`[data-role='ai-updated'][data-mode='${mode}']`);
-      const errorLine = root.querySelector(`[data-role='ai-error'][data-mode='${mode}']`);
+      const { span, rationaleWrap, rationale, errorLine } = getWatchlistRefreshContext(root, mode, btn.closest("form"));
       const processingBtn = errorLine ? errorLine.querySelector("[data-role='processing-refresh']") : null;
       const refreshWrap = btn.closest(".ai-refresh-wrap");
-      const form = btn.closest("form");
-      const hiddenInput = form ? form.querySelector("input[name='ai_value']") : null;
       const originalLabel = btn.textContent;
       const processingLabel = processingBtn ? processingBtn.textContent : "";
       btn.disabled = true;
@@ -1347,74 +1496,16 @@ const initWatchlistRefresh = (root = document) => {
         processingBtn.textContent = "Refreshing...";
       }
       if (span) span.textContent = "Refreshing Pal suggestion";
-      if (rationale) rationale.textContent = "Refreshing rationale";
+      if (rationale) {
+        if (rationaleWrap) rationaleWrap.classList.remove("d-none");
+        rationale.textContent = "Refreshing rationale";
+      }
       if (refreshWrap) refreshWrap.classList.add("is-loading");
       if (errorLine) errorLine.classList.add("is-loading");
       try {
-        const res = await fetch(`/wealth/watchlist/refresh/${mode}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "same-origin",
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || "Pal is unable to reach an external service at this time.");
-        }
-        if (span) {
-          const suffix = data.error ? ` (${data.error})` : "";
-          span.textContent = `${data.tickers}${suffix}`;
-        }
-        if (errorLine) {
-          if (data.error) {
-            if (data.error.startsWith("Pal's processing")) {
-              errorLine.innerHTML = `Get latest Pal suggests <span class="ai-refresh-logo" aria-hidden="true"></span> <button class="btn btn-link btn-sm p-0 section-refresh-link" type="button" data-role="processing-refresh" data-mode="${mode}">Refresh</button>`;
-              wireProcessingRefresh();
-            } else {
-              errorLine.textContent = data.error;
-            }
-            errorLine.classList.remove("d-none");
-          } else {
-            errorLine.textContent = "";
-            errorLine.classList.add("d-none");
-          }
-        }
-        if (updated && data.time) {
-          updated.textContent = data.time;
-        }
-        if (hiddenInput) {
-          hiddenInput.value = (data.tickers || "").replace(/\s+/g, "");
-        }
-        if (rationale) {
-          if (Array.isArray(data.rationale) && data.rationale.length) {
-            rationale.textContent = data.rationale
-              .map((item) => `${item.ticker} — ${item.reason}`)
-              .join(" · ");
-          } else {
-            rationale.textContent = "Rationale pending; refresh for latest.";
-          }
-        }
-        if (mode === "long") {
-          const longSection = document.querySelector("#longSection [data-role='section-loader']");
-          if (longSection) {
-            await refreshSectionLoader(longSection, { manualRefresh: true });
-          }
-        }
-        if (mode === "swing") {
-          const swingSection = document.querySelector("#swingSection [data-role='section-loader']");
-          if (swingSection) {
-            await refreshSectionLoader(swingSection, { manualRefresh: true });
-          }
-        }
-      } catch (error) {
-        if (span) {
-          span.textContent = `[Refresh error] ${error.message}`;
-        }
-        if (rationale) {
-          rationale.textContent = `[Refresh error] ${error.message}`;
-        }
-        if (errorLine) {
-          errorLine.textContent = `[Refresh error] ${error.message}`;
-          errorLine.classList.remove("d-none");
+        const result = await refreshPalSuggestions(root, mode, { form: btn.closest("form"), minVisibleMs: 500 });
+        if (result.ok) {
+          await refreshDeskForMode(mode, { showLoadingLine: true, minVisibleMs: 500 });
         }
       } finally {
         btn.disabled = false;
@@ -1581,34 +1672,93 @@ const initWatchlistForms = (root = document) => {
     if (applyBtn) {
       applyBtn.addEventListener("click", async () => {
         const mode = applyBtn.dataset.mode;
-        const span = root.querySelector(`[data-role='ai-suggested'][data-mode='${mode}']`);
-        const updated = root.querySelector(`[data-role='ai-updated'][data-mode='${mode}']`);
-        const res = await fetch(`/wealth/watchlist/refresh/${mode}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "same-origin",
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          console.warn("Pal suggests refresh failed", data.error);
-          showStatus("Couldn't refresh. Try again.", true);
-          return;
+        const { span, rationaleWrap, rationale, updated, errorLine, hiddenInput } = getWatchlistRefreshContext(root, mode, form);
+        const suggestionsRow = span ? span.closest("span") : null;
+        const updatedRow = updated ? updated.closest("div") : null;
+        let progressLine = errorLine || root.querySelector(`[data-role='ai-error'][data-mode='${mode}']`);
+        let createdProgressLine = false;
+        let refreshSucceeded = false;
+        let keepProgressLine = false;
+        if (!progressLine) {
+          progressLine = document.createElement("p");
+          progressLine.className = "microcopy text-muted mt-1 mb-0 ai-processing";
+          progressLine.dataset.role = "ai-error";
+          progressLine.dataset.mode = mode;
+          const anchor = updatedRow || suggestionsRow;
+          if (anchor) {
+            anchor.insertAdjacentElement("afterend", progressLine);
+          } else {
+            form.appendChild(progressLine);
+          }
+          createdProgressLine = true;
         }
-        if (manualInput) {
-          manualInput.value = data.tickers || "";
-        }
-        if (span) {
-          span.textContent = data.tickers || "";
-        }
-        if (updated && data.time) {
-          updated.textContent = data.time;
-        }
-        await submitForm("custom");
-        // Refresh the section loader so the panel reflects the new watchlist
-        const sectionId = mode === "swing" ? "#swingSection" : "#longSection";
-        const loader = document.querySelector(`${sectionId} [data-role='section-loader']`);
-        if (loader && typeof refreshSectionLoader === "function") {
-          await refreshSectionLoader(loader, { manualRefresh: true });
+        const originalLabel = applyBtn.textContent;
+        applyBtn.disabled = true;
+        applyBtn.textContent = "Refreshing...";
+        progressLine.classList.remove("d-none");
+        progressLine.classList.add("ai-processing", "is-loading");
+        progressLine.innerHTML = `See latest Pal suggests <span class="ai-refresh-logo" aria-hidden="true"></span> <span class="section-refresh-link">Refreshing...</span>`;
+        try {
+          const res = await fetch(buildApplyWatchlistEndpoint(mode), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showStatus(data.error || "Couldn't refresh. Try again.", true);
+            return;
+          }
+          if (manualInput) {
+            manualInput.value = data.watchlist || data.tickers || "";
+            lastSavedValue = manualInput.value;
+          }
+          if (span) {
+            const suffix = data.error ? ` (${data.error})` : "";
+            span.textContent = `${data.tickers || ""}${suffix}`;
+          }
+          if (updated && data.time) {
+            updated.textContent = data.time;
+          }
+          if (hiddenInput) {
+            hiddenInput.value = (data.tickers || "").replace(/\s+/g, "");
+          }
+          if (rationale) {
+            if (Array.isArray(data.rationale) && data.rationale.length) {
+              if (rationaleWrap) rationaleWrap.classList.remove("d-none");
+              rationale.textContent = data.rationale
+                .map((item) => `${item.ticker} — ${item.reason}`)
+                .join(" · ");
+            } else {
+              rationale.textContent = "";
+              if (rationaleWrap) rationaleWrap.classList.add("d-none");
+            }
+          }
+          if (progressLine) {
+            if (data.error) {
+              progressLine.textContent = data.error;
+              progressLine.classList.remove("d-none");
+              keepProgressLine = true;
+            } else {
+              progressLine.innerHTML = "";
+              progressLine.classList.add("d-none");
+            }
+          }
+          showStatus("Saved");
+          await refreshDeskForMode(mode, {
+            showLoadingLine: true,
+            minVisibleMs: 500,
+            responseHtml: data.section_html || "",
+          });
+          refreshSucceeded = true;
+        } finally {
+          applyBtn.disabled = false;
+          applyBtn.textContent = originalLabel;
+          progressLine.classList.remove("is-loading");
+          progressLine.classList.remove("ai-processing");
+          if (createdProgressLine && refreshSucceeded && !keepProgressLine) {
+            progressLine.remove();
+          }
         }
       });
     }
@@ -1779,24 +1929,11 @@ const hydrateCoachPanels = () => {
     const parts = [];
     const durationLabel = compactMinutesLabel(totalTime || `${workoutDurationField?.value || ""} min`);
     if (ctx) {
-      const edgeHooks = [
-        `${ctx.memberName}, this ${durationLabel || "quick"} session keeps you moving forward — even on low-energy days.`,
-        `${ctx.memberName}, this is how you stay consistent without burning out.`,
-        `${ctx.memberName}, ${durationLabel || "a quick"} session now beats a perfect one you skip.`,
-        `${ctx.memberName}, this is what keeps people in shape when motivation is low.`,
-      ];
-      const edgeSupports = [
-        "Easy to start. Hard to skip.",
-        "Start with just 1 round. Momentum handles the rest.",
-        "Show up. Move. That's the whole plan.",
-        "Don't think. Just start.",
-      ];
-      const idx = Math.floor(Math.random() * edgeHooks.length);
       parts.push(
         renderPalMessageBlock({
           eyebrow: "⚡ Today's Edge",
-          headline: edgeHooks[idx],
-          support: edgeSupports[idx],
+          headline: `${ctx.memberName}, this ${durationLabel || "quick"} plan keeps your ${ctx.goalLabel.toLowerCase()} momentum moving.`,
+          support: "Fits today without overwhelming you.",
         })
       );
     }
@@ -1948,57 +2085,14 @@ const hydrateVision = () => {
   const renderStatus = (html) => {
     target.innerHTML = html;
   };
-  // Dynamic status messages + tips during vision generation
-  const visionStatusText = visionSection ? visionSection.querySelector("[data-role='vision-status-text']") : null;
-  const visionStatusTip = visionSection ? visionSection.querySelector("[data-role='vision-status-tip']") : null;
-  const visionStatuses = [
-    "Pal is analyzing your photo...",
-    "Mapping your body composition and features...",
-    "Working with agentic AI to generate your future version...",
-    "Applying your goal and timeline to shape the transformation...",
-    "Rendering your Future Self — almost there...",
-    "Fine-tuning the details...",
-  ];
-  const visionTips = [
-    "UpliftPal connects health, mindset & financial decisions into one performance layer.",
-    "Better body, sharper decisions — when your health performs, your financial clarity follows.",
-    "Small daily inputs across mind, body & money compound into big results.",
-    "Sleep affects risk tolerance. Nutrition affects focus. Pal connects the dots.",
-  ];
-  let _visionStatusTimer = null;
-  let _visionTipTimer = null;
-  const _startVisionTimers = () => {
-    let sIdx = 0;
-    let tIdx = 0;
-    if (visionStatusText) visionStatusText.textContent = visionStatuses[0];
-    if (visionStatusTip) { visionStatusTip.textContent = visionTips[0]; visionStatusTip.hidden = false; }
-    _visionStatusTimer = setInterval(() => {
-      sIdx++;
-      if (sIdx < visionStatuses.length && visionStatusText) visionStatusText.textContent = visionStatuses[sIdx];
-    }, 7000);
-    _visionTipTimer = setInterval(() => {
-      tIdx = (tIdx + 1) % visionTips.length;
-      if (visionStatusTip) {
-        visionStatusTip.style.opacity = "0";
-        setTimeout(() => { visionStatusTip.textContent = visionTips[tIdx]; visionStatusTip.style.opacity = "1"; }, 300);
-      }
-    }, 6000);
-  };
-  const _stopVisionTimers = () => {
-    if (_visionStatusTimer) { clearInterval(_visionStatusTimer); _visionStatusTimer = null; }
-    if (_visionTipTimer) { clearInterval(_visionTipTimer); _visionTipTimer = null; }
-    if (visionStatusTip) visionStatusTip.hidden = true;
-  };
   const renderAnalyzing = () => {
     if (status) status.hidden = false;
     renderStatus("");
-    _startVisionTimers();
   };
   const renderError = (message) => {
     const fallback =
       "Pal is having trouble with this photo. Please try a different, well-lit shot under 10MB or retry in a bit.";
     if (status) status.hidden = true;
-    _stopVisionTimers();
     renderStatus(`<span class="microcopy text-warning">${message || fallback}</span>`);
   };
   const submitVision = async () => {
@@ -2062,7 +2156,6 @@ const hydrateVision = () => {
       }
       html += renderHealthSettingsNudge("vision");
       if (status) status.hidden = true;
-      _stopVisionTimers();
       renderStatus(html);
     } catch (error) {
       if (status) status.hidden = true;
@@ -3517,13 +3610,6 @@ const hydrateMindReset = () => {
     }
     if (optionalLine.textContent) {
       content.appendChild(optionalLine);
-    }
-    const payoff = (expanded.payoff || "").trim();
-    if (payoff) {
-      const payoffEl = document.createElement("p");
-      payoffEl.className = "mind-reset-payoff mt-3 mb-0";
-      payoffEl.textContent = payoff;
-      content.appendChild(payoffEl);
     }
     if (shouldScroll) {
       const scrollTarget = content.querySelector(".pal-message-block") || content;

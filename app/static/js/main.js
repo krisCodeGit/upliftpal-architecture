@@ -3838,17 +3838,30 @@ const bootstrapApp = () => {
   initSectionToggles();
   initWealthControls();
   initSectionLabelReveal();
+  // Health hydration + panel toggles — all early-exit when elements absent,
+  // but must be ready immediately on /health for hash auto-expand + spinners
+  hydrateCoachPanels();
+  hydrateVision();
+  hydrateMealPreview();
+  hydrateMindReset();
+  hydrateMacroPreview();
+  const panels = [
+    ["[data-role='macro-toggle']", "[data-role='macro-panel']"],
+    ["[data-role='workout-toggle']", "[data-role='coach-panel'][data-type='workout']"],
+    ["[data-role='vision-toggle']", "[data-role='vision-panel']"],
+    ["[data-role='preview-toggle']", "[data-role='coach-panel'][data-type='preview']"],
+    ["[data-role='meal-toggle']", "[data-role='meal-panel']"],
+  ];
+  panels.forEach(([toggleSel, panelSel]) => {
+    const toggle = document.querySelector(toggleSel);
+    const panel = document.querySelector(panelSel);
+    if (toggle && panel) bindPanelToggle(toggle, panel);
+  });
 
   // ── Deferred: heavy modules run after critical paint ──
   const runDeferred = () => {
     // Pal Chat + voice (heaviest single module)
     initPalChat();
-    // Health hydration (all have DOM early exits)
-    hydrateCoachPanels();
-    hydrateVision();
-    hydrateMealPreview();
-    hydrateMindReset();
-    hydrateMacroPreview();
     // Forms, ideas, events
     attachForms();
     initIdeasBoard();
@@ -3864,20 +3877,7 @@ const bootstrapApp = () => {
     primeTicker();
     initStickyCTA();
     warmDashboardCards();
-    // Panel toggle bindings
-    const panels = [
-      ["[data-role='macro-toggle']", "[data-role='macro-panel']"],
-      ["[data-role='workout-toggle']", "[data-role='coach-panel'][data-type='workout']"],
-      ["[data-role='vision-toggle']", "[data-role='vision-panel']"],
-      ["[data-role='preview-toggle']", "[data-role='coach-panel'][data-type='preview']"],
-      ["[data-role='meal-toggle']", "[data-role='meal-panel']"],
-    ];
-    panels.forEach(([toggleSel, panelSel]) => {
-      const toggle = document.querySelector(toggleSel);
-      const panel = document.querySelector(panelSel);
-      if (toggle && panel) bindPanelToggle(toggle, panel);
-    });
-    // Signal that all deferred modules are ready (used by health page hash auto-expand)
+    // Signal that all deferred modules are ready
     document.dispatchEvent(new Event("upliftpal:deferred-ready"));
   };
 

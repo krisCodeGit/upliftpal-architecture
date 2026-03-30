@@ -284,10 +284,25 @@ const initSectionLabelReveal = () => {
 };
 
 // ============================================================================
+// Toast Auto-Dismiss (flash messages on homepage, e.g. after logout)
+// ============================================================================
+
+const initToastDismiss = () => {
+  document.querySelectorAll('.flash-toast').forEach(function(toast){
+    var closeBtn = toast.querySelector('.flash-toast-close');
+    if (closeBtn) closeBtn.addEventListener('click', function(){ toast.remove(); });
+    var isImportant = toast.classList.contains('flash-warning') || toast.classList.contains('flash-success');
+    var delay = isImportant ? 10000 : 5000;
+    setTimeout(function(){ toast.style.opacity = '0'; toast.style.transition = 'opacity 0.3s'; setTimeout(function(){ toast.remove(); }, 300); }, delay);
+  });
+};
+
+// ============================================================================
 // Bootstrap Entry Point
 // ============================================================================
 
 const bootstrapApp = () => {
+  initToastDismiss();
   initHowItWorksVideo();
   initStickyCTA();
   initSectionLabelReveal();

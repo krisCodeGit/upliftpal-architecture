@@ -2990,6 +2990,12 @@ const initPalChat = () => {
 };
 
 const hydrateDashboardCards = () => {
+  // Fast exit on non-dashboard pages to avoid 30 unnecessary DOM queries
+  const currentPath = document?.body?.dataset?.path || "";
+  if (currentPath !== "/dashboard") {
+    const quickCheck = document.querySelector("[data-role='wealth-brief']") || document.querySelector("[data-role='health-tip']");
+    if (!quickCheck) return;
+  }
   const wealthSummaryEl = document.querySelector("[data-role='wealth-brief']");
   const wealthHeadlineEl = document.querySelector("[data-role='wealth-headline']");
   const wealthWhatEl = document.querySelector("[data-role='wealth-what']");
@@ -3773,57 +3779,111 @@ const initEventShare = () => {
 };
 
 
+// Auth page controls: password toggle, submit spinner, strength meter, toast dismiss
+// (moved from inline <script> in base.html to avoid parser-blocking)
+const initAuthPageControls = () => {
+  document.querySelectorAll('[data-role="password-toggle"]').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var input = btn.closest('.position-relative').querySelector('input');
+      var icon = btn.querySelector('[data-role="toggle-icon"]');
+      if (input.type === 'password') { input.type = 'text'; icon.textContent = '\u{1F512}'; }
+      else { input.type = 'password'; icon.textContent = '\u{1F441}'; }
+    });
+  });
+  document.querySelectorAll('[data-role="auth-form"]').forEach(function(form){
+    form.addEventListener('submit', function(){
+      var btn = form.querySelector('.btn-submit');
+      if (btn) btn.classList.add('is-loading');
+    });
+  });
+  var pwField = document.querySelector('[autocomplete="new-password"]');
+  var strengthBar = document.querySelector('[data-role="password-strength"]');
+  if (pwField && strengthBar) {
+    var fill = strengthBar.querySelector('[data-role="strength-fill"]');
+    var label = strengthBar.querySelector('[data-role="strength-label"]');
+    pwField.addEventListener('input', function(){
+      var v = pwField.value;
+      if (!v) { strengthBar.hidden = true; return; }
+      strengthBar.hidden = false;
+      var score = 0;
+      if (v.length >= 6) score++;
+      if (v.length >= 10) score++;
+      if (/[A-Z]/.test(v) && /[a-z]/.test(v)) score++;
+      if (/\d/.test(v)) score++;
+      if (/[^a-zA-Z0-9]/.test(v)) score++;
+      var pct = Math.min(score * 20, 100);
+      var color = pct <= 40 ? '#ef5350' : pct <= 60 ? '#f6a321' : '#4caf50';
+      var text = pct <= 40 ? 'Weak' : pct <= 60 ? 'Fair' : pct <= 80 ? 'Good' : 'Strong';
+      fill.style.width = pct + '%';
+      fill.style.background = color;
+      label.textContent = text;
+      label.style.color = color;
+    });
+  }
+  document.querySelectorAll('.flash-toast').forEach(function(toast){
+    var closeBtn = toast.querySelector('.flash-toast-close');
+    if (closeBtn) closeBtn.addEventListener('click', function(){ toast.remove(); });
+    var isImportant = toast.classList.contains('flash-warning') || toast.classList.contains('flash-success');
+    var delay = isImportant ? 10000 : 5000;
+    setTimeout(function(){ toast.style.opacity = '0'; toast.style.transition = 'opacity 0.3s'; setTimeout(function(){ toast.remove(); }, 300); }, delay);
+  });
+};
+
 const bootstrapApp = () => {
-  attachForms();
-  initIdeasBoard();
-  initDashboardClock();
-  initEmailValidation();
-  initSectionLabelReveal();
-  hydrateCoachPanels();
-  hydrateVision();
-  hydrateMealPreview();
-  hydrateMindReset();
-  hydrateMacroPreview();
+  // ── Critical path: Market Pulse first, then essential dashboard UI ──
+  initAuthPageControls();
   hydrateDashboardCards();
-  warmDashboardCards();
-  initHowItWorksVideo();
-  cycleHeroFeed();
-  rotateQuotes();
-  primeTicker();
-  initStickyCTA();
-  initSectionToggles();
+  initDashboardClock();
   initSectionLoaders();
+  initSectionToggles();
   initWealthControls();
-  initPalChat();
-  initEventRsvp();
-  initEventShare();
-  initSettingsAutosave();
-  const macroToggle = document.querySelector("[data-role='macro-toggle']");
-  const macroPanel = document.querySelector("[data-role='macro-panel']");
-  if (macroToggle && macroPanel) {
-    bindPanelToggle(macroToggle, macroPanel);
+  initSectionLabelReveal();
+
+  // ── Deferred: heavy modules run after critical paint ──
+  const runDeferred = () => {
+    // Pal Chat + voice (heaviest single module)
+    initPalChat();
+    // Health hydration (all have DOM early exits)
+    hydrateCoachPanels();
+    hydrateVision();
+    hydrateMealPreview();
+    hydrateMindReset();
+    hydrateMacroPreview();
+    // Forms, ideas, events
+    attachForms();
+    initIdeasBoard();
+    initEventRsvp();
+    initEventShare();
+    initSettingsAutosave();
+    initPreferenceAutosave();
+    initEmailValidation();
+    // Homepage-only (all early-exit when elements absent)
+    initHowItWorksVideo();
+    cycleHeroFeed();
+    rotateQuotes();
+    primeTicker();
+    initStickyCTA();
+    warmDashboardCards();
+    // Panel toggle bindings
+    const panels = [
+      ["[data-role='macro-toggle']", "[data-role='macro-panel']"],
+      ["[data-role='workout-toggle']", "[data-role='coach-panel'][data-type='workout']"],
+      ["[data-role='vision-toggle']", "[data-role='vision-panel']"],
+      ["[data-role='preview-toggle']", "[data-role='coach-panel'][data-type='preview']"],
+      ["[data-role='meal-toggle']", "[data-role='meal-panel']"],
+    ];
+    panels.forEach(([toggleSel, panelSel]) => {
+      const toggle = document.querySelector(toggleSel);
+      const panel = document.querySelector(panelSel);
+      if (toggle && panel) bindPanelToggle(toggle, panel);
+    });
+  };
+
+  if ("requestIdleCallback" in window) {
+    requestIdleCallback(runDeferred, { timeout: 3000 });
+  } else {
+    setTimeout(runDeferred, 2500);
   }
-  const workoutToggle = document.querySelector("[data-role='workout-toggle']");
-  const workoutPanel = document.querySelector("[data-role='coach-panel'][data-type='workout']");
-  if (workoutToggle && workoutPanel) {
-    bindPanelToggle(workoutToggle, workoutPanel);
-  }
-  const visionToggle = document.querySelector("[data-role='vision-toggle']");
-  const visionPanel = document.querySelector("[data-role='vision-panel']");
-  if (visionToggle && visionPanel) {
-    bindPanelToggle(visionToggle, visionPanel);
-  }
-  const previewToggle = document.querySelector("[data-role='preview-toggle']");
-  const previewPanel = document.querySelector("[data-role='coach-panel'][data-type='preview']");
-  if (previewToggle && previewPanel) {
-    bindPanelToggle(previewToggle, previewPanel);
-  }
-  const mealToggle = document.querySelector("[data-role='meal-toggle']");
-  const mealPanel = document.querySelector("[data-role='meal-panel']");
-  if (mealToggle && mealPanel) {
-    bindPanelToggle(mealToggle, mealPanel);
-  }
-  initPreferenceAutosave();
 };
 
 document.addEventListener("DOMContentLoaded", bootstrapApp);

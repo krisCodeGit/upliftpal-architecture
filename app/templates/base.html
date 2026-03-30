@@ -113,62 +113,6 @@
     {% block main_js %}
     <script src="{{ url_for('static', filename='js/main.min.js', v=asset_version) }}" defer></script>
     {% endblock %}
-    <script>
-    // Auth: password toggle, submit spinner, password strength, toast auto-dismiss
-    document.addEventListener('DOMContentLoaded', function(){
-      // Password toggle
-      document.querySelectorAll('[data-role="password-toggle"]').forEach(function(btn){
-        btn.addEventListener('click', function(){
-          var input = btn.closest('.position-relative').querySelector('input');
-          var icon = btn.querySelector('[data-role="toggle-icon"]');
-          if (input.type === 'password') { input.type = 'text'; icon.textContent = '🔒'; }
-          else { input.type = 'password'; icon.textContent = '👁'; }
-        });
-      });
-
-      // Submit spinner
-      document.querySelectorAll('[data-role="auth-form"]').forEach(function(form){
-        form.addEventListener('submit', function(){
-          var btn = form.querySelector('.btn-submit');
-          if (btn) btn.classList.add('is-loading');
-        });
-      });
-
-      // Password strength (register page)
-      var pwField = document.querySelector('[autocomplete="new-password"]');
-      var strengthBar = document.querySelector('[data-role="password-strength"]');
-      if (pwField && strengthBar) {
-        var fill = strengthBar.querySelector('[data-role="strength-fill"]');
-        var label = strengthBar.querySelector('[data-role="strength-label"]');
-        pwField.addEventListener('input', function(){
-          var v = pwField.value;
-          if (!v) { strengthBar.hidden = true; return; }
-          strengthBar.hidden = false;
-          var score = 0;
-          if (v.length >= 6) score++;
-          if (v.length >= 10) score++;
-          if (/[A-Z]/.test(v) && /[a-z]/.test(v)) score++;
-          if (/\d/.test(v)) score++;
-          if (/[^a-zA-Z0-9]/.test(v)) score++;
-          var pct = Math.min(score * 20, 100);
-          var color = pct <= 40 ? '#ef5350' : pct <= 60 ? '#f6a321' : '#4caf50';
-          var text = pct <= 40 ? 'Weak' : pct <= 60 ? 'Fair' : pct <= 80 ? 'Good' : 'Strong';
-          fill.style.width = pct + '%';
-          fill.style.background = color;
-          label.textContent = text;
-          label.style.color = color;
-        });
-      }
-
-      // Toast auto-dismiss (longer for warning/success on auth pages)
-      document.querySelectorAll('.flash-toast').forEach(function(toast){
-        var closeBtn = toast.querySelector('.flash-toast-close');
-        if (closeBtn) closeBtn.addEventListener('click', function(){ toast.remove(); });
-        var isImportant = toast.classList.contains('flash-warning') || toast.classList.contains('flash-success');
-        var delay = isImportant ? 10000 : 5000;
-        setTimeout(function(){ toast.style.opacity = '0'; toast.style.transition = 'opacity 0.3s'; setTimeout(function(){ toast.remove(); }, 300); }, delay);
-      });
-    });
-    </script>
+    <!-- Auth page controls (password toggle, strength, toast dismiss) now in main.js → initAuthPageControls() -->
   </body>
 </html>

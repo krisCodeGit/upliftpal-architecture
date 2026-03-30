@@ -675,8 +675,10 @@ pre{
   50%{ transform:translateY(-4px); }
 }
 @keyframes hero-glow{
-  0%,100%{ opacity:.55; }
-  50%{ opacity:1; }
+  0%,100%{ opacity:.55; filter:hue-rotate(0deg) saturate(1); }
+  25%{ opacity:.85; }
+  50%{ opacity:1; filter:hue-rotate(-135deg) saturate(.65); }
+  75%{ opacity:.85; }
 }
 .hero-logo-shell{
   padding:0;
@@ -703,7 +705,7 @@ pre{
     radial-gradient(ellipse 18% 28% at 47% 42%, rgba(255,180,60,.08) 0%, transparent 45%);
   pointer-events:none;
   z-index:-1;
-  animation:hero-glow 6s ease-in-out infinite;
+  animation:hero-glow 8s ease-in-out infinite;
 }
 .hero-tagline{
   font-size:1.8rem;

@@ -1234,8 +1234,8 @@ pre{
   to{ transform:translateY(0) scale(1); opacity:1; }
 }
 @keyframes heroFloat{
-  0%,100%{ transform:translateY(0) scale(1); }
-  50%{ transform:translateY(-6px) scale(1); }
+  0%,100%{ translate:0 0; }
+  50%{ translate:0 -6px; }
 }
 
 /* Forms */

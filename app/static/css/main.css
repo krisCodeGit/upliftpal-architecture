@@ -730,6 +730,12 @@ pre{
   text-align:center;
   text-wrap:balance;
 }
+.hero-wearable-hint{
+  text-wrap:balance;
+  max-width:340px;
+  margin-left:auto;
+  margin-right:auto;
+}
 @media (min-width: 992px){
   .hero-tagline{
     white-space:normal;

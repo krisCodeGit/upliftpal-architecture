@@ -351,4 +351,10 @@
   </div>
 </div>
 {% endblock %}
+{% block main_js %}
+{# Slim homepage JS — 94% smaller than main.min.js #}
+<script src="{{ url_for('static', filename='js/homepage.min.js', v=asset_version) }}" defer></script>
+{# Preload full JS so it's cached when user navigates to dashboard #}
+<link rel="prefetch" href="{{ url_for('static', filename='js/main.min.js', v=asset_version) }}">
+{% endblock %}
 {% block site_footer %}{% endblock %}

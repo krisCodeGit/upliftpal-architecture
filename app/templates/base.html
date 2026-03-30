@@ -110,7 +110,9 @@
       };
     </script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+    {% block main_js %}
     <script src="{{ url_for('static', filename='js/main.min.js', v=asset_version) }}" defer></script>
+    {% endblock %}
     <script>
     // Auth: password toggle, submit spinner, password strength, toast auto-dismiss
     document.addEventListener('DOMContentLoaded', function(){

@@ -2,6 +2,9 @@
 {% extends "base.html" %}
 {% block title %}See Your Future Self — UpliftPal{% endblock %}
 {% block meta_description %}Upload a photo, pick your goal, and meet the version of yourself that executes consistently. Powered by AI and behavioral science.{% endblock %}
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/future-self.min.css', v=asset_version) }}">
+{% endblock %}
 {% block extra_head %}
 <meta name="robots" content="noindex, nofollow">
 {% endblock %}

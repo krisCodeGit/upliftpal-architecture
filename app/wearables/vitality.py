@@ -4,9 +4,16 @@ from __future__ import annotations
 
 import logging
 import random
+import threading
 from datetime import date, datetime, timedelta
 
 logger = logging.getLogger("upliftpal.wearables")
+
+# Lock to prevent multiple background syncs for the same user at the same time.
+# Keyed by user_id; lightweight since gunicorn workers are separate processes
+# and this only guards within a single worker.
+_sync_locks: dict[int, threading.Lock] = {}
+_sync_locks_guard = threading.Lock()
 
 # ── Vitality Signal Computation ──────────────────────────────────────────
 
@@ -196,11 +203,20 @@ def get_today_edge(user, bypass_cache: bool = False) -> dict | None:
 
 
 def get_or_sync_vitality(user):
-    """Get the current VitalitySignal for a user, syncing if stale.
+    """Get the current VitalitySignal for a user — **never blocks on Oura API**.
+
+    Strategy (stale-while-revalidate):
+      1. If a fresh signal exists in DB → return it immediately.
+      2. If a stale signal exists → return it immediately AND kick off a
+         background thread to refresh from Oura for the *next* request.
+      3. If no signal exists at all (e.g. freshly connected, Oura hasn't
+         synced yet) → return None immediately AND kick off a background
+         refresh so data is ready on a subsequent page load.
+
+    This ensures page rendering is never held hostage by Oura API latency.
 
     Returns: VitalitySignal instance or None.
     """
-    from app import db
     from app.models import WearableConnection, VitalitySignal
     import os
 
@@ -220,27 +236,73 @@ def get_or_sync_vitality(user):
     ).first()
 
     if signal is not None:
-        # Check if it's fresh enough (within stale threshold)
         stale_hours = int(os.getenv("WEARABLE_SYNC_STALE_HOURS", "4"))
-        if signal.created_at and (
-            datetime.utcnow() - signal.created_at
-        ).total_seconds() < stale_hours * 3600:
+        is_fresh = (
+            signal.created_at
+            and (datetime.utcnow() - signal.created_at).total_seconds()
+            < stale_hours * 3600
+        )
+        if is_fresh:
             return signal
+        # Stale — return it now, refresh in background
+        _schedule_background_sync(user.id, conn.id, today)
+        return signal
 
-    # Sync from provider
-    try:
-        signal = _sync_from_oura(user, conn, today)
-    except Exception as exc:
-        logger.error("Vitality sync failed for user %s: %s", user.id, exc)
-        # Return stale signal if available
-        if signal is not None:
-            return signal
-        # Try to return most recent signal as fallback
-        return VitalitySignal.query.filter_by(
-            user_id=user.id
-        ).order_by(VitalitySignal.date.desc()).first()
+    # No signal at all — return None now, refresh in background
+    _schedule_background_sync(user.id, conn.id, today)
+    return None
 
-    return signal
+
+def _schedule_background_sync(user_id: int, connection_id: int, target_date: date):
+    """Fire-and-forget background Oura sync. Safe to call multiple times;
+    a per-user lock prevents duplicate concurrent syncs within the same
+    gunicorn worker."""
+
+    # Get or create a per-user lock
+    with _sync_locks_guard:
+        if user_id not in _sync_locks:
+            _sync_locks[user_id] = threading.Lock()
+        lock = _sync_locks[user_id]
+
+    # If another thread is already syncing for this user, skip
+    if not lock.acquire(blocking=False):
+        logger.debug("Background sync already running for user %s, skipping", user_id)
+        return
+
+    def _do_sync():
+        try:
+            from flask import current_app
+            from app import db
+            from app.models import WearableConnection
+
+            # We need our own app context since this runs in a background thread
+            app = current_app._get_current_object()
+            with app.app_context():
+                conn = db.session.get(WearableConnection, connection_id)
+                if conn is None or not conn.is_active:
+                    logger.warning(
+                        "Background sync: connection %s not found/inactive",
+                        connection_id,
+                    )
+                    return
+
+                # Re-fetch user to bind to this session
+                from app.models import User
+                user = db.session.get(User, user_id)
+                if user is None:
+                    return
+
+                _sync_from_oura(user, conn, target_date)
+        except Exception as exc:
+            logger.error(
+                "Background Oura sync failed for user %s: %s", user_id, exc
+            )
+        finally:
+            lock.release()
+
+    thread = threading.Thread(target=_do_sync, daemon=True, name=f"oura-sync-{user_id}")
+    thread.start()
+    logger.info("Kicked off background Oura sync for user %s", user_id)
 
 
 def _sync_from_oura(user, connection, target_date: date):

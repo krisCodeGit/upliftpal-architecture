@@ -125,6 +125,15 @@
   <span style="font-size:0.8rem;font-weight:600;color:{{ user_edge.color }};">{{ user_edge.state }}</span>
   <span style="font-size:0.75rem;color:rgba(255,255,255,0.5);">Vitality {{ user_edge.vitality_score }}/100</span>
 </div>
+{% elif oura_syncing %}
+{# ═══ OURA SYNCING NOTICE (only when connected but zero data yet) ═══ #}
+<div class="d-flex align-items-center gap-2 mb-2" style="padding:8px 12px;border-radius:8px;background:rgba(21,101,192,0.06);border:1px solid rgba(21,101,192,0.15);">
+  <span style="width:8px;height:8px;border-radius:50%;background:#1565C0;display:inline-block;animation:pulse-dot 1.5s ease-in-out infinite;"></span>
+  <span style="font-size:0.82rem;color:rgba(255,255,255,0.7);">Your Oura data is syncing with Pal — your personal insights will be ready shortly.</span>
+</div>
+<style>
+@keyframes pulse-dot { 0%,100%{opacity:.4} 50%{opacity:1} }
+</style>
 {% endif %}
 
 {# ═══ FEATURE NUDGE (gentle, one at a time, 30+ days inactive) ═══ #}

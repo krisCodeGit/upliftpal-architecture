@@ -381,36 +381,34 @@
 </div>
 
 <script>
-// Wait for main.js bootstrapApp to finish binding event listeners
-document.addEventListener('DOMContentLoaded', () => {
-  // Small delay to ensure bootstrapApp + bindPanelToggle are done
-  setTimeout(() => {
-    const hash = window.location.hash.replace('#', '');
+// Wait for main.js deferred modules (hydrateMindReset, etc.) to finish binding
+const expandFromHash = () => {
+  const hash = window.location.hash.replace('#', '');
 
-    // ── Auto-expand section from dashboard hub links ──
-    if (hash) {
-      const sectionMap = {
-        mindReset: { panel: '[data-role="mind-panel"]', toggle: '[data-role="mind-toggle"]' },
-        macros:    { panel: '[data-role="macro-panel"]', toggle: '[data-role="macro-toggle"]' },
-        mealLab:   { panel: '[data-role="meal-panel"]', toggle: '[data-role="meal-toggle"]' },
-        workout:   { panel: '[data-role="coach-panel"][data-type="workout"]', toggle: '[data-role="workout-toggle"]' },
-        vision:    { panel: '[data-role="vision-panel"]', toggle: '[data-role="vision-toggle"]' }
-      };
-      const sel = sectionMap[hash];
-      if (sel) {
-        const panel = document.querySelector(sel.panel);
-        const toggle = document.querySelector(sel.toggle);
-        // Only click the toggle if the panel is collapsed — the click handler
-        // does classList.toggle, so one click expands it
-        if (panel && panel.classList.contains('collapsed') && toggle) {
-          toggle.click();
-        }
-        const target = document.getElementById(hash);
-        if (target) {
-          setTimeout(() => target.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
-        }
+  // ── Auto-expand section from dashboard hub links ──
+  if (hash) {
+    const sectionMap = {
+      mindReset: { panel: '[data-role="mind-panel"]', toggle: '[data-role="mind-toggle"]' },
+      macros:    { panel: '[data-role="macro-panel"]', toggle: '[data-role="macro-toggle"]' },
+      mealLab:   { panel: '[data-role="meal-panel"]', toggle: '[data-role="meal-toggle"]' },
+      workout:   { panel: '[data-role="coach-panel"][data-type="workout"]', toggle: '[data-role="workout-toggle"]' },
+      vision:    { panel: '[data-role="vision-panel"]', toggle: '[data-role="vision-toggle"]' }
+    };
+    const sel = sectionMap[hash];
+    if (sel) {
+      const panel = document.querySelector(sel.panel);
+      const toggle = document.querySelector(sel.toggle);
+      // Only click the toggle if the panel is collapsed — the click handler
+      // does classList.toggle, so one click expands it
+      if (panel && panel.classList.contains('collapsed') && toggle) {
+        toggle.click();
+      }
+      const target = document.getElementById(hash);
+      if (target) {
+        setTimeout(() => target.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
       }
     }
+  }
 
     // ── Receive meal photo from dashboard snap flow ──
     const dataUrl = sessionStorage.getItem('dashMealPhoto');
@@ -437,7 +435,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // Dispatch change — main.js listeners are now bound and will
     // auto-expand the panel, show preview, and run analysis
     input.dispatchEvent(new Event('change', { bubbles: true }));
-  }, 500);
-});
+};
+// Listen for deferred modules ready signal from main.js
+document.addEventListener("upliftpal:deferred-ready", expandFromHash, { once: true });
 </script>
 {% endblock %}

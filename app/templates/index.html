@@ -2,16 +2,13 @@
 {% extends "base.html" %}
 {% block title %}UpliftPal — The First AI Performance Layer for Health, Mindset & Money{% endblock %}
 {% block meta_description %}See your future self. Sharpen your decisions. Act when your edge is real. UpliftPal is the first AI performance layer for health, mindset & money.{% endblock %}
-{% block main_css %}
-{# Inline critical above-the-fold CSS for instant first paint #}
+{% block page_css %}
+{# Inline critical homepage CSS so hero paints before async stylesheet arrives #}
 <style>{% include 'critical-homepage.css' %}</style>
-{# Load full CSS files asynchronously — no render-blocking #}
-<link rel="preload" as="style" href="{{ url_for('static', filename='css/main.min.css', v=asset_version) }}" onload="this.onload=null;this.rel='stylesheet'">
-<noscript><link rel="stylesheet" href="{{ url_for('static', filename='css/main.min.css', v=asset_version) }}"></noscript>
-<link rel="preload" as="style" href="{{ url_for('static', filename='css/homepage.min.css', v=asset_version) }}" onload="this.onload=null;this.rel='stylesheet'">
+{# Load homepage CSS async — Rocket Loader safe via media swap #}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/homepage.min.css', v=asset_version) }}" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="{{ url_for('static', filename='css/homepage.min.css', v=asset_version) }}"></noscript>
 {% endblock %}
-{% block page_css %}{% endblock %}
 {% block extra_head %}
 <link rel="preload" as="image" type="image/avif" href="{{ url_for('static', filename='img/hero_icon_320.avif') }}" imagesrcset="{{ url_for('static', filename='img/hero_icon_160.avif') }} 160w, {{ url_for('static', filename='img/hero_icon_320.avif') }} 320w, {{ url_for('static', filename='img/hero_icon_480.avif') }} 480w" imagesizes="(max-width: 576px) 80px, 120px">
 <link rel="canonical" href="https://upliftpal.com/" />

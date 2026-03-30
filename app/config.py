@@ -51,3 +51,10 @@ class Config:
     SESSION_HARD_TIMEOUT_DAYS = max(1, int(os.getenv("SESSION_HARD_TIMEOUT_DAYS", "7")))
     SESSION_ACTIVITY_TOUCH_SECONDS = max(60, int(os.getenv("SESSION_ACTIVITY_TOUCH_SECONDS", "300")))
     PERMANENT_SESSION_LIFETIME = timedelta(days=SESSION_INACTIVITY_DAYS)
+
+    # Wearables / Oura integration
+    OURA_CLIENT_ID = os.getenv("OURA_CLIENT_ID", "")
+    OURA_CLIENT_SECRET = os.getenv("OURA_CLIENT_SECRET", "")
+    OURA_REDIRECT_URI = os.getenv("OURA_REDIRECT_URI", "")
+    WEARABLE_SYNC_STALE_HOURS = int(os.getenv("WEARABLE_SYNC_STALE_HOURS", "4"))
+    FERNET_KEY = os.getenv("FERNET_KEY", "")

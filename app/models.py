@@ -40,6 +40,8 @@ class User(db.Model, UserMixin):
     audit_events = db.relationship("AuditEvent", backref="user", lazy=True)
     events = db.relationship("Event", backref="creator", lazy=True)
     event_rsvps = db.relationship("EventRSVP", backref="member", lazy=True)
+    wearable_connections = db.relationship("WearableConnection", backref="user", lazy=True)
+    vitality_signals = db.relationship("VitalitySignal", backref="user", lazy=True)
 
     def set_password(self, password):
         # Explicitly use pbkdf2 since macOS system Python lacks hashlib.scrypt
@@ -80,6 +82,51 @@ class Preference(db.Model):
     target_weight = db.Column(db.Float, default=180.0)
     projection_weeks = db.Column(db.Integer, default=12)
     gender = db.Column(db.String(32), default="")
+    # Wearable preferences
+    wearable_nudges_enabled = db.Column(db.Boolean, default=True)
+    morning_declaration_enabled = db.Column(db.Boolean, default=True)
+
+
+class WearableConnection(db.Model):
+    __tablename__ = "wearable_connections"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    provider = db.Column(db.String(32), nullable=False)
+    access_token = db.Column(db.Text)
+    refresh_token = db.Column(db.Text)
+    token_expires_at = db.Column(db.DateTime)
+    connected_at = db.Column(db.DateTime, default=datetime.utcnow)
+    last_sync_at = db.Column(db.DateTime)
+    is_active = db.Column(db.Boolean, default=True)
+    metadata_json = db.Column(db.Text, default="{}")
+
+    __table_args__ = (
+        db.UniqueConstraint("user_id", "provider", name="uq_wearable_user_provider"),
+    )
+
+
+class VitalitySignal(db.Model):
+    __tablename__ = "vitality_signals"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    date = db.Column(db.Date, nullable=False)
+    readiness_score = db.Column(db.Integer)
+    sleep_score = db.Column(db.Integer)
+    hrv_balance = db.Column(db.Integer)
+    resting_hr = db.Column(db.Float)
+    stress_pct = db.Column(db.Float)
+    vitality_score = db.Column(db.Integer, nullable=False)
+    vitality_tier = db.Column(db.String(16), nullable=False)
+    edge_state = db.Column(db.String(32), nullable=False)
+    source_provider = db.Column(db.String(32), default="oura")
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+    __table_args__ = (
+        db.UniqueConstraint("user_id", "date", name="uq_vitality_user_date"),
+        db.Index("idx_vitality_user_date", "user_id", "date"),
+    )
 
 
 class AdminSetting(db.Model):

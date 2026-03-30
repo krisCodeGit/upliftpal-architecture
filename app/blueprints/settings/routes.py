@@ -22,7 +22,7 @@ from app.ai import (
     refresh_notable_disclosures,
     swings_desk_snapshot,
 )
-from app.models import AdminSetting, Preference, User
+from app.models import AdminSetting, Preference, User, WearableConnection
 from . import settings_bp
 
 
@@ -64,6 +64,11 @@ def settings_home():
     admin_emails = current_app.config.get("ADMIN_EMAILS", []) or []
     is_admin = (current_user.email or "").lower() in {email.lower() for email in admin_emails}
 
+    # Wearable connection (for settings UI)
+    wearable_connection = WearableConnection.query.filter_by(
+        user_id=current_user.id, provider="oura"
+    ).first()
+
     default_swing_watchlist = _get_admin_setting("default_swing_watchlist", "SMCI,LLY,AVGO,XLE,XLF")
     default_long_watchlist = _get_admin_setting("default_long_watchlist", "VTI,VOO,XLK,LLY,MSFT")
     dashboard_visits = []
@@ -89,6 +94,7 @@ def settings_home():
         default_long_watchlist=default_long_watchlist,
         dashboard_visits=dashboard_visits,
         dashboard_visits_meta=dashboard_visits_meta,
+        wearable_connection=wearable_connection,
     )
 
 

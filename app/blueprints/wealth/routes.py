@@ -942,6 +942,22 @@ def overview():
         if disclosures.get("items"):
             foundation_disclosures = disclosures
 
+    # Wearable edge state nudge (Controlled / Guard Mode)
+    wearable_nudge = None
+    try:
+        user_prefs = current_user.preferences
+        if user_prefs and getattr(user_prefs, "wearable_nudges_enabled", True):
+            from app.wearables.vitality import get_today_edge
+            _edge = get_today_edge(current_user)
+            if _edge and _edge.get("tier") in ("recovery", "conserve"):
+                wearable_nudge = {
+                    "state": _edge["state"],
+                    "color": _edge["color"],
+                    "message": "Today's edge is patience. Consider bookmarking ideas for a Peak Execution day.",
+                }
+    except Exception:
+        pass
+
     capital_value, risk_pct_value, _ = _capital_and_risk_from_request()
     portfolio_capital = prefs.portfolio_capital if prefs else None
     risk_appetite = (prefs.risk_appetite or "").strip() if prefs else ""
@@ -1000,6 +1016,7 @@ def overview():
         wealth_profile=wealth_profile,
         first_visit_wealth=first_visit_wealth,
         foundation_disclosures=foundation_disclosures,
+        wearable_nudge=wearable_nudge,
     )
 
 

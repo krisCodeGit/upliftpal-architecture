@@ -1,7 +1,7 @@
 <!-- Hero / marketing splash for the landing experience -->
 {% extends "base.html" %}
 {% block title %}UpliftPal — The First AI Performance Layer for Health, Mindset & Financial Decisions{% endblock %}
-{% block meta_description %}Psychology as alpha. Health as fuel. AI as your edge. UpliftPal helps ambitious professionals make better decisions, perform under pressure, and build wealth.{% endblock %}
+{% block meta_description %}Psychology as alpha. Health as fuel. AI as your edge. UpliftPal helps ambitious professionals make better decisions, perform under pressure, and build wealth — with wearable intelligence that tells you when to push and when to hold.{% endblock %}
 {% block extra_head %}
 <link rel="preload" as="image" type="image/avif" href="{{ url_for('static', filename='img/hero_icon_320.avif') }}" imagesrcset="{{ url_for('static', filename='img/hero_icon_160.avif') }} 160w, {{ url_for('static', filename='img/hero_icon_320.avif') }} 320w, {{ url_for('static', filename='img/hero_icon_480.avif') }} 480w" imagesizes="(max-width: 576px) 80px, 120px">
 <link rel="canonical" href="https://upliftpal.com/" />
@@ -9,14 +9,14 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://upliftpal.com/" />
 <meta property="og:title" content="UpliftPal — The First AI Performance Layer for Health, Mindset & Financial Decisions" />
-<meta property="og:description" content="Psychology as alpha. Health as fuel. AI as your edge. UpliftPal helps ambitious professionals make better decisions, perform under pressure, and build wealth." />
+<meta property="og:description" content="Psychology as alpha. Health as fuel. AI as your edge. UpliftPal helps ambitious professionals make better decisions, perform under pressure, and build wealth — with wearable intelligence that tells you when to push and when to hold." />
 <meta property="og:image" content="https://upliftpal.com/static/img/social-preview.png" />
 <meta property="og:image:width" content="1536" />
 <meta property="og:image:height" content="1024" />
 <meta property="og:image:alt" content="UpliftPal — The first AI Performance Layer for health, mindset & financial decisions." />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="UpliftPal — The First AI Performance Layer for Health, Mindset & Financial Decisions" />
-<meta name="twitter:description" content="Psychology as alpha. Health as fuel. AI as your edge. UpliftPal helps ambitious professionals make better decisions, perform under pressure, and build wealth." />
+<meta name="twitter:description" content="Psychology as alpha. Health as fuel. AI as your edge. UpliftPal helps ambitious professionals make better decisions, perform under pressure, and build wealth — with wearable intelligence that tells you when to push and when to hold." />
 <meta name="twitter:image" content="https://upliftpal.com/static/img/social-preview.png" />
 <meta name="twitter:image:alt" content="UpliftPal — The first AI Performance Layer for health, mindset & financial decisions." />
 <script type="application/ld+json">
@@ -90,7 +90,7 @@
           <a href="{{ url_for('auth.login') }}" class="btn btn-glass btn-lg px-4 text-amber">Sign in</a>
           <p class="microcopy text-muted mt-1 mb-0">No commitment. Upgrade anytime.</p>
         </div>
-        <a href="#how-it-works-start" class="btn btn-link px-3 mt-1 text-muted">See your future →</a>
+        <a href="#how-it-works-start" class="btn btn-link px-3 mt-1 text-muted">See your future self →</a>
       </div>
     {% else %}
       <div class="cta-row hero-cta hero-cta-guest">
@@ -98,16 +98,17 @@
           <a href="{{ url_for('auth.register') }}" class="btn btn-glass btn-lg px-4 text-amber">Start free</a>
           <p class="microcopy text-muted mt-1 mb-0">No commitment. Upgrade anytime.</p>
         </div>
-        <a href="#how-it-works-start" class="btn btn-link px-3 mt-1 text-muted">See your future →</a>
+        <a href="#how-it-works-start" class="btn btn-link px-3 mt-1 text-muted">See your future self →</a>
       </div>
     {% endif %}
+    <p class="microcopy text-muted mt-4 mb-0" style="font-size: 0.82rem; opacity: 0.65;">Pal connects to wearables like Oura — so you know when to push, and when to hold.</p>
   </div>
  </div>
 </section>
 
 <div class="home-shell">
   <section class="home-intro mt-3 mb-2" id="how-it-works-start">
-    <p class="section-label text-center text-muted mb-2" style="font-size: 0.95rem; font-style: italic; opacity: 0.85;">Most people optimize their tools. You're about to optimize yourself.</p>
+    <p class="section-label text-center text-muted mb-2" style="font-size: 0.95rem; font-style: italic; opacity: 0.85;">Most people optimize their tools. You're about to optimize the operator.</p>
     <p class="section-label text-center text-muted mb-1">How it works</p>
     <div class="card border-0 shadow-sm">
       <div class="card-body">
@@ -115,25 +116,30 @@
           <div class="col-md-4">
             <p class="eyebrow text-muted text-uppercase small mb-1">Step 1</p>
             <h2 class="h6 mb-1">Set your direction</h2>
-            <p class="microcopy text-muted mb-0">Snap a photo → pick a focus → Pal shows you who you become.</p>
+            <p class="microcopy text-muted mb-0">Snap a photo → choose your focus → see who you become.</p>
           </div>
           <div class="col-md-4">
             <p class="eyebrow text-muted text-uppercase small mb-1">STEP 2</p>
-            <h2 class="h6 mb-1">Read the snapshot</h2>
-            <p class="microcopy text-muted mb-0">Get a daily brief with one clear next step — for your money and your body.</p>
+            <h2 class="h6 mb-1">Read the signal</h2>
+            <p class="microcopy text-muted mb-0">A real-time read on your market and mindset — no noise. Connect a wearable like Oura and the signal gets even sharper.</p>
           </div>
           <div class="col-md-4">
             <p class="eyebrow text-muted text-uppercase small mb-1">STEP 3</p>
-            <h2 class="h6 mb-1">Follow through</h2>
-            <p class="microcopy text-muted mb-0">Act with confidence — Pal keeps you steady when emotions run high.</p>
+            <h2 class="h6 mb-1">Act with an edge</h2>
+            <p class="microcopy text-muted mb-0">Pal helps you push when you're sharp — and hold when you're not. So you operate with an edge.</p>
           </div>
+        </div>
+        <div class="d-flex justify-content-center gap-3 mt-3 pt-2" style="border-top: 1px solid rgba(0,0,0,0.06);">
+          <span class="microcopy" style="font-size: 0.75rem; font-weight: 600; color: #4caf50;">🟢 Peak → Push</span>
+          <span class="microcopy" style="font-size: 0.75rem; font-weight: 600; color: #ff9800;">🟡 Controlled → Stay sharp</span>
+          <span class="microcopy" style="font-size: 0.75rem; font-weight: 600; color: #f44336;">🔴 Guard → Hold</span>
         </div>
       </div>
     </div>
   </section>
 
   <section id="how-it-works" class="howitworks-section" style="margin-top:0;">
-    <p class="microcopy text-center text-muted mb-0">↓ A quick look at Pal in action (60 sec)</p>
+    <p class="microcopy text-center text-muted mb-0">↓ See Pal in action (60 sec)</p>
     <div class="howitworks-video-card" style="padding-top:8px;">
       <div class="howitworks-video-frame" style="margin-top:0;">
         <video
@@ -184,7 +190,47 @@
         </picture>
       </div>
       <p class="transformation-tagline mt-3">UpliftPal shows you who you become — not just what to do.</p>
-      <div class="section-divider text-center mt-2">Everyone optimizes tools. UpliftPal optimizes the operator.</div>
+      <div class="section-divider text-center mt-2">See the future. Read the signal. Act with an edge.</div>
+    </section>
+
+    <!-- Your Edge — Decision-Timing System -->
+    <section class="mt-4 mb-3">
+      <p class="microcopy text-center text-muted mb-2" style="font-size: 0.88rem; font-style: italic; opacity: 0.85;">Your body decides more than you realize.</p>
+      <div class="card border-0 shadow-sm" style="background: rgba(76,175,80,0.04); border: 1px solid rgba(76,175,80,0.12) !important; border-radius: 12px;">
+        <div class="card-body py-3">
+          <p class="text-center mb-2" style="font-size: 1.5rem;">🎯</p>
+          <h2 class="h6 text-center mb-2" style="font-weight: 700;">Your Edge — a system that times your decisions to your state</h2>
+          <p class="microcopy text-muted text-center mb-1" style="max-width: 540px; margin: 0 auto;">Every morning, Pal reads your readiness, sleep, and stress — and shows you what kind of day you're built for.</p>
+          <p class="microcopy text-muted text-center mb-3" style="max-width: 540px; margin: 0 auto;">No guessing. No forcing it. Just clarity before your first decision.</p>
+          <div class="row g-2" style="max-width: 540px; margin: 0 auto;">
+            <div class="col-6">
+              <div class="p-2 rounded" style="background: rgba(76,175,80,0.08); text-align: center;">
+                <p class="microcopy mb-0" style="font-weight: 600; color: #4caf50;">Peak Execution</p>
+                <p class="microcopy text-muted mb-0" style="font-size: 0.72rem;">Go mode — trade, decide, push</p>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="p-2 rounded" style="background: rgba(33,150,243,0.08); text-align: center;">
+                <p class="microcopy mb-0" style="font-weight: 600; color: #2196f3;">Steady State</p>
+                <p class="microcopy text-muted mb-0" style="font-size: 0.72rem;">Balanced — plan, research, execute</p>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="p-2 rounded" style="background: rgba(255,152,0,0.08); text-align: center;">
+                <p class="microcopy mb-0" style="font-weight: 600; color: #ff9800;">Controlled Mode</p>
+                <p class="microcopy text-muted mb-0" style="font-size: 0.72rem;">Patience — observe, prepare, don't act</p>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="p-2 rounded" style="background: rgba(244,67,54,0.08); text-align: center;">
+                <p class="microcopy mb-0" style="font-weight: 600; color: #f44336;">Guard Mode</p>
+                <p class="microcopy text-muted mb-0" style="font-size: 0.72rem;">Protect — rest, reset, recover</p>
+              </div>
+            </div>
+          </div>
+          <p class="microcopy text-center mt-3 mb-0" style="font-weight: 600;"><a href="{{ url_for('auth.register') }}" class="text-decoration-none" style="color: #4caf50;">Unlock your edge</a> with Oura. Apple Watch support coming soon.</p>
+        </div>
+      </div>
     </section>
 
     <p class="section-label text-center text-muted mt-4 mb-1" style="font-size: 0.95rem; font-style: italic; opacity: 0.85;">See what happens when every decision gets sharper.</p>
@@ -193,12 +239,12 @@
         <div class="pillar-card hover-lift card-wealth">
           <div class="card-body">
             <h3 class="pillar-title">📈 Turn Your Decisions into Wealth</h3>
-            <p class="card-intro">Too much noise → impulse financial decisions → poor returns. <strong>A 5-second read</strong> cuts through it all — Pal shows you exactly what matters, and nudges you calmly to better financial decisions.</p>
+            <p class="card-intro">Too much noise → impulse decisions → poor returns.<br>Pal gives you <strong>one calm daily read</strong> — the signal that actually matters.<br>When Your Edge says Guard Mode, you don't force it. You hold.<br>That's the advantage.</p>
 
             <div class="mt-3 mb-3">
-              <p class="mb-2 card-bullet">✓ <strong>Long-term investments</strong>—portfolio guidance, allocation targets, and risk sizing</p>
-              <p class="mb-2 card-bullet">✓ <strong>Short-term swings</strong>—key levels, entry/exit scaffolds, and position sizing</p>
-              <p class="mb-2 card-bullet">✓ <strong>Same-day options (0DTE)</strong>—real-time setups, scalp plans, and risk controls</p>
+              <p class="mb-2 card-bullet">✓ <strong>Long-term investing</strong>—portfolio guidance, allocation, risk sizing</p>
+              <p class="mb-2 card-bullet">✓ <strong>Short-term swings</strong>—key levels, entries, position sizing</p>
+              <p class="mb-2 card-bullet">✓ <strong>Same-day options (0DTE)</strong>—real-time setups, scalp plans, risk controls</p>
             </div>
 
             <details class="advanced-features mb-2" style="cursor: pointer;">
@@ -234,12 +280,13 @@
         <div class="pillar-card hover-lift card-health">
           <div class="card-body">
             <h3 class="pillar-title">🧠 Perform at Your Best</h3>
-            <p class="card-intro">Poor energy → poor focus → poor decisions. <strong>See who you become</strong> — and if you like what you see, let Pal guide you there.</p>
+            <p class="card-intro">Poor energy → poor focus → poor decisions.<br><strong>See who you become</strong> — then let Pal guide you there.<br>When your body is your input, every output gets sharper.</p>
 
             <div class="mt-3 mb-3">
-              <p class="mb-2 card-bullet">✓ <strong>AI future physique in seconds</strong>—visualize your transformation before you start</p>
+              <p class="mb-2 card-bullet">✓ <strong>See your future physique in seconds</strong>—visualize your transformation before you start</p>
               <p class="mb-2 card-bullet">✓ <strong>2-min nervous system resets</strong>—calm your mind before financial decisions</p>
-              <p class="mb-2 card-bullet">✓ <strong>Snap your meal, get instant macros</strong>—zero manual logging</p>
+              <p class="mb-2 card-bullet">✓ <strong>Snap your meals, get instant macros</strong>—zero manual logging</p>
+              <p class="mb-2 card-bullet">✓ <strong>Your Edge from wearables</strong>—Oura readiness guides when to push or hold</p>
             </div>
 
             <details class="advanced-features mb-3" style="cursor: pointer;">

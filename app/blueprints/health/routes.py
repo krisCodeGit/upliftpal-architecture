@@ -73,6 +73,24 @@ def _vision_hook(name: str, goal: str, weeks: int) -> Dict[str, str]:
     }
 
 
+def _edge_mind_reset_default() -> str:
+    """Return the suggested Mind Reset type based on Your Edge state, or empty string."""
+    try:
+        from app.wearables.vitality import get_today_edge
+        _edge = get_today_edge(current_user)
+        if _edge:
+            _tier = _edge.get("tier", "")
+            if _tier == "peak":
+                return "ENERGIZED"
+            elif _tier in ("recovery", "conserve"):
+                return "CALM"
+            elif _tier == "steady":
+                return "FOCUSED"
+    except Exception:
+        pass
+    return ""
+
+
 def _mind_reset_hook(name: str, desired_effect: str, total_time: str) -> Dict[str, str]:
     import random
     effect = (desired_effect or "CALM").strip().upper()
@@ -283,6 +301,7 @@ def overview():
         first_visit_health=first_visit_health,
         has_seen_first_look=current_user.has_seen_first_look,
         health_cache_ttl_ms=cache_seconds * 1000,
+        edge_mind_reset_default=_edge_mind_reset_default(),
     )
 
 @health_bp.route("/macros", methods=["POST"])
@@ -570,7 +589,24 @@ def mind_reset():
             "clarity": "FOCUSED",
             "calm": "CALM",
         }
-        desired_effect = legacy_map.get(legacy_focus, "CALM")
+        desired_effect = legacy_map.get(legacy_focus, "")
+    # Default based on Your Edge state if no explicit selection
+    if not desired_effect:
+        try:
+            from app.wearables.vitality import get_today_edge
+            _edge = get_today_edge(current_user)
+            if _edge:
+                _tier = _edge.get("tier", "")
+                if _tier == "peak":
+                    desired_effect = "ENERGIZED"
+                elif _tier in ("recovery", "conserve"):
+                    desired_effect = "CALM"
+                else:
+                    desired_effect = "FOCUSED"
+        except Exception:
+            pass
+    if not desired_effect:
+        desired_effect = "CALM"
     total_time = request.args.get("total_time") or ""
     if not total_time:
         legacy_duration = request.args.get("duration") or "2"

@@ -12,7 +12,7 @@ import time
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Optional
 from xml.sax.saxutils import escape as xml_escape
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -441,6 +441,78 @@ def _ensure_admin_setting_schema(app: Flask) -> None:
                 pass
             conn.close()
 
+def _ensure_wearable_schema(app: Flask) -> None:
+    uri = app.config.get("SQLALCHEMY_DATABASE_URI", "") or ""
+    if not uri.startswith("sqlite"):
+        return
+    with app.app_context():
+        engine = db.engine
+        conn = engine.raw_connection()
+        try:
+            cursor = conn.cursor()
+            # Wearable connections table
+            cursor.execute(
+                "CREATE TABLE IF NOT EXISTS wearable_connections ("
+                "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                "user_id INTEGER NOT NULL,"
+                "provider VARCHAR(32) NOT NULL,"
+                "access_token TEXT,"
+                "refresh_token TEXT,"
+                "token_expires_at DATETIME,"
+                "connected_at DATETIME,"
+                "last_sync_at DATETIME,"
+                "is_active INTEGER DEFAULT 1,"
+                "metadata_json TEXT DEFAULT '{}',"
+                "FOREIGN KEY(user_id) REFERENCES user(id),"
+                "UNIQUE(user_id, provider)"
+                ")"
+            )
+            # Vitality signals table
+            cursor.execute(
+                "CREATE TABLE IF NOT EXISTS vitality_signals ("
+                "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                "user_id INTEGER NOT NULL,"
+                "date DATE NOT NULL,"
+                "readiness_score INTEGER,"
+                "sleep_score INTEGER,"
+                "hrv_balance INTEGER,"
+                "resting_hr REAL,"
+                "stress_pct REAL,"
+                "vitality_score INTEGER NOT NULL,"
+                "vitality_tier VARCHAR(16) NOT NULL,"
+                "edge_state VARCHAR(32) NOT NULL,"
+                "source_provider VARCHAR(32) DEFAULT 'oura',"
+                "created_at DATETIME NOT NULL,"
+                "FOREIGN KEY(user_id) REFERENCES user(id),"
+                "UNIQUE(user_id, date)"
+                ")"
+            )
+            cursor.execute(
+                "CREATE INDEX IF NOT EXISTS idx_vitality_user_date "
+                "ON vitality_signals (user_id, date)"
+            )
+            # Add wearable preference columns if missing
+            cursor.execute("PRAGMA table_info(preference)")
+            columns = {row[1] for row in cursor.fetchall()}
+            if "wearable_nudges_enabled" not in columns:
+                cursor.execute(
+                    "ALTER TABLE preference ADD COLUMN wearable_nudges_enabled INTEGER DEFAULT 1"
+                )
+            if "morning_declaration_enabled" not in columns:
+                cursor.execute(
+                    "ALTER TABLE preference ADD COLUMN morning_declaration_enabled INTEGER DEFAULT 1"
+                )
+            conn.commit()
+        except Exception as exc:
+            app.logger.warning("wearable schema check failed: %s", exc)
+        finally:
+            try:
+                cursor.close()
+            except Exception:
+                pass
+            conn.close()
+
+
 def create_app(test_config=None):
     load_dotenv()
     app = Flask(__name__, template_folder="templates", static_folder="static")
@@ -457,6 +529,7 @@ def create_app(test_config=None):
     _ensure_event_schema(app)
     _ensure_user_schema(app)
     _ensure_admin_setting_schema(app)
+    _ensure_wearable_schema(app)
 
     from app.blueprints.auth.routes import auth_bp
     from app.blueprints.wealth.routes import wealth_bp
@@ -467,6 +540,7 @@ def create_app(test_config=None):
     from app.blueprints.settings.routes import settings_bp
     from app.blueprints.events.routes import events_api_bp
     from app.blueprints.blog.routes import blog_bp
+    from app.blueprints.wearables.routes import wearables_bp
 
     app.register_blueprint(auth_bp, url_prefix="/auth")
     app.register_blueprint(wealth_bp, url_prefix="/wealth")
@@ -477,15 +551,25 @@ def create_app(test_config=None):
     app.register_blueprint(events_api_bp, url_prefix="/api")
     app.register_blueprint(wealth_api_bp, url_prefix="/api")
     app.register_blueprint(blog_bp, url_prefix="/blog")
+    app.register_blueprint(wearables_bp, url_prefix="/wearables")
 
     @app.context_processor
     def inject_template_globals():
-        return {
+        ctx = {
             "recurring_price_id": app.config.get("RECURRING_PRICE_ID", ""),
             "premium_default_price_id": app.config.get("PREMIUM_PRICE_ID", ""),
             "asset_version": app.config.get("ASSET_VERSION", "1"),
             "wealth_profile_enabled": True,
+            "user_edge": None,
         }
+        # Inject Your Edge state for wearable-connected users
+        if current_user.is_authenticated:
+            try:
+                from app.wearables.vitality import get_today_edge
+                ctx["user_edge"] = get_today_edge(current_user)
+            except Exception:
+                pass  # graceful degradation — no edge data
+        return ctx
 
     @app.errorhandler(RequestEntityTooLarge)
     def handle_large_upload(exc):
@@ -779,6 +863,24 @@ def create_app(test_config=None):
             .replace("AM", "am")
             .replace("PM", "pm")
         )
+
+    def _should_show_morning_declaration(user) -> bool:
+        """Show Morning State Declaration once per day if wearable connected + pref enabled."""
+        try:
+            prefs = user.preferences
+            if prefs and not prefs.morning_declaration_enabled:
+                return False
+            # Check session flag — only show once per day
+            today_str = date.today().isoformat()
+            if session.get("edge_declared_date") == today_str:
+                return False
+            # Must have an active edge state (injected by context processor)
+            # If user_edge is present in context, wearable is connected
+            from app.wearables.vitality import get_today_edge
+            edge = get_today_edge(user)
+            return edge is not None
+        except Exception:
+            return False
 
     def _format_cached_timestamp(epoch_seconds: Optional[float]) -> str:
         if not epoch_seconds:
@@ -1326,6 +1428,7 @@ def create_app(test_config=None):
             has_seen_first_look=current_user.has_seen_first_look,
             show_future_self_prompt=not bool(current_user.first_future_self_at),
             active_nudge=active_nudge,
+            show_morning_declaration=_should_show_morning_declaration(current_user),
         )
 
     @app.route("/getting-started")
@@ -1401,6 +1504,13 @@ def create_app(test_config=None):
         else:
             return jsonify({"status": "ignored"}), 400
         db.session.commit()
+        return jsonify({"status": "ok"})
+
+    @app.route("/api/edge-declaration/seen", methods=["POST"])
+    @login_required
+    def edge_declaration_seen():
+        """Mark the morning edge declaration as shown for today."""
+        session["edge_declared_date"] = date.today().isoformat()
         return jsonify({"status": "ok"})
 
     @app.route("/dashboard/cards")
@@ -1750,6 +1860,26 @@ def create_app(test_config=None):
             "If asked how to use the app, reference the 3-step rhythm: (1) See Getting Started, top right menu. "
             "(2) Review the plan (Wealth lane or Health routine), (3) Use Pal for real-time support. "
         )
+        # Inject Your Edge context if wearable is connected
+        try:
+            from app.wearables.vitality import get_today_edge
+            _edge = get_today_edge(current_user)
+            if _edge:
+                _tier_guidance = {
+                    "peak": "be ambitious and action-oriented",
+                    "steady": "be balanced and supportive",
+                    "recovery": "be compassionate and patient, discourage high-stakes decisions",
+                    "conserve": "prioritize rest and recovery, defer financial actions",
+                }
+                _tier = _edge.get("tier", "steady")
+                system += (
+                    f"[User Context: The user's current state is '{_edge['state']}' "
+                    f"(Vitality Score: {_edge['vitality_score']}/100). "
+                    f"Adjust your tone accordingly — {_tier_guidance.get(_tier, 'be balanced and supportive')}.] "
+                )
+        except Exception:
+            pass
+
         clock_lines = [f"Current US Eastern time: {member_clock}"]
         if user_clock_line:
             clock_lines.append(user_clock_line)

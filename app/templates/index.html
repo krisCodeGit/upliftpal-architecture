@@ -3,9 +3,7 @@
 {% block title %}UpliftPal — The First AI Performance Layer for Health, Mindset & Money{% endblock %}
 {% block meta_description %}See your future self. Sharpen your decisions. Act when your edge is real. UpliftPal is the first AI performance layer for health, mindset & money.{% endblock %}
 {% block page_css %}
-{# Inline critical homepage CSS so hero paints before async stylesheet arrives #}
-<style>{% include 'critical-homepage.css' %}</style>
-{# Load homepage CSS async — Rocket Loader safe via media swap #}
+{# Load homepage CSS async via media swap — Rocket Loader safe #}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/homepage.min.css', v=asset_version) }}" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="{{ url_for('static', filename='css/homepage.min.css', v=asset_version) }}"></noscript>
 {% endblock %}

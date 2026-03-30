@@ -2,9 +2,16 @@
 {% extends "base.html" %}
 {% block title %}UpliftPal — The First AI Performance Layer for Health, Mindset & Money{% endblock %}
 {% block meta_description %}See your future self. Sharpen your decisions. Act when your edge is real. UpliftPal is the first AI performance layer for health, mindset & money.{% endblock %}
-{% block page_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/homepage.min.css', v=asset_version) }}">
+{% block main_css %}
+{# Inline critical above-the-fold CSS for instant first paint #}
+<style>{% include 'critical-homepage.css' %}</style>
+{# Load full CSS files asynchronously — no render-blocking #}
+<link rel="preload" as="style" href="{{ url_for('static', filename='css/main.min.css', v=asset_version) }}" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="{{ url_for('static', filename='css/main.min.css', v=asset_version) }}"></noscript>
+<link rel="preload" as="style" href="{{ url_for('static', filename='css/homepage.min.css', v=asset_version) }}" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="{{ url_for('static', filename='css/homepage.min.css', v=asset_version) }}"></noscript>
 {% endblock %}
+{% block page_css %}{% endblock %}
 {% block extra_head %}
 <link rel="preload" as="image" type="image/avif" href="{{ url_for('static', filename='img/hero_icon_320.avif') }}" imagesrcset="{{ url_for('static', filename='img/hero_icon_160.avif') }} 160w, {{ url_for('static', filename='img/hero_icon_320.avif') }} 320w, {{ url_for('static', filename='img/hero_icon_480.avif') }} 480w" imagesizes="(max-width: 576px) 80px, 120px">
 <link rel="canonical" href="https://upliftpal.com/" />
@@ -175,8 +182,8 @@
           <span class="transformation-label label-after">You in 6 months</span>
         </div>
         <picture>
-          <source type="image/avif" srcset="{{ url_for('static', filename='img/before_after_casual_320.avif') }} 320w, {{ url_for('static', filename='img/before_after_casual_640.avif') }} 640w, {{ url_for('static', filename='img/before_after_casual_720.avif') }} 720w" sizes="(max-width: 768px) 100vw, 720px">
-          <source type="image/webp" srcset="{{ url_for('static', filename='img/before_after_casual_320.webp') }} 320w, {{ url_for('static', filename='img/before_after_casual_640.webp') }} 640w, {{ url_for('static', filename='img/before_after_casual_720.webp') }} 720w" sizes="(max-width: 768px) 100vw, 720px">
+          <source type="image/avif" srcset="{{ url_for('static', filename='img/before_after_casual_320.avif') }} 320w, {{ url_for('static', filename='img/before_after_casual_640.avif') }} 640w, {{ url_for('static', filename='img/before_after_casual_720.avif') }} 720w" sizes="(max-width: 480px) calc(100vw - 2rem), (max-width: 768px) calc(100vw - 3rem), 720px">
+          <source type="image/webp" srcset="{{ url_for('static', filename='img/before_after_casual_320.webp') }} 320w, {{ url_for('static', filename='img/before_after_casual_640.webp') }} 640w, {{ url_for('static', filename='img/before_after_casual_720.webp') }} 720w" sizes="(max-width: 480px) calc(100vw - 2rem), (max-width: 768px) calc(100vw - 3rem), 720px">
           <img
             src="{{ url_for('static', filename='img/before_after_casual_720.png') }}"
             alt="Before and after: from overwhelmed to calm, fit, and in control"

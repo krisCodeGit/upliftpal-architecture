@@ -162,10 +162,10 @@
                 </div>
                 <div class="d-flex gap-2 flex-wrap">
                   <button class="btn btn-primary btn-glass btn-sm" type="submit">Save preferences</button>
-                  <form method="post" action="{{ url_for('wearables.oura_disconnect') }}" style="display:inline;">
-                    <button class="btn btn-outline-danger btn-sm" type="submit" onclick="return confirm('Disconnect Oura Ring? All wearable data will be removed.');">Disconnect Oura</button>
-                  </form>
                 </div>
+              </form>
+              <form method="post" action="{{ url_for('wearables.oura_disconnect') }}" class="mt-2" style="display:inline-block;">
+                <button class="btn btn-outline-danger btn-sm" type="submit" onclick="return confirm('Disconnect Oura Ring? All wearable data will be removed.');">Disconnect Oura</button>
               </form>
 
             {% else %}

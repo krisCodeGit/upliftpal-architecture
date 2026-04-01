@@ -28,6 +28,7 @@ from werkzeug.exceptions import RequestEntityTooLarge
 db = SQLAlchemy()
 login_manager = LoginManager()
 login_manager.login_view = "auth.login"
+logger = logging.getLogger("upliftpal")
 ET_ZONE = ZoneInfo("America/New_York")
 _PAL_CHAT_HISTORY: dict[str, list[dict[str, str]]] = {}
 _PAL_CHAT_LOCK = threading.Lock()
@@ -264,7 +265,7 @@ def _ensure_preference_schema(app: Flask) -> None:
                 cursor.execute("ALTER TABLE preference ADD COLUMN swing_risk_level VARCHAR(32) DEFAULT ''")
                 conn.commit()
         except Exception as exc:  # pragma: no cover - best-effort upgrade
-            app.logger.warning("preference schema check failed: %s", exc)
+            logger.warning("preference schema check failed: %s", exc)
         finally:
             try:
                 cursor.close()
@@ -333,7 +334,7 @@ def _ensure_event_schema(app: Flask) -> None:
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_event_rsvps_user_id ON event_rsvps (user_id)")
             conn.commit()
         except Exception as exc:  # pragma: no cover - best-effort upgrade
-            app.logger.warning("event schema check failed: %s", exc)
+            logger.warning("event schema check failed: %s", exc)
         finally:
             try:
                 cursor.close()
@@ -396,7 +397,7 @@ def _ensure_user_schema(app: Flask) -> None:
                 cursor.execute("ALTER TABLE user ADD COLUMN nudge_dismissed_mind_reset DATETIME")
             conn.commit()
         except Exception as exc:  # pragma: no cover - best-effort upgrade
-            app.logger.warning("user schema check failed: %s", exc)
+            logger.warning("user schema check failed: %s", exc)
         finally:
             try:
                 cursor.close()
@@ -433,7 +434,7 @@ def _ensure_admin_setting_schema(app: Flask) -> None:
                 cursor.execute("ALTER TABLE admin_setting ADD COLUMN updated_at DATETIME")
                 conn.commit()
         except Exception as exc:  # pragma: no cover - best-effort upgrade
-            app.logger.warning("admin setting schema check failed: %s", exc)
+            logger.warning("admin setting schema check failed: %s", exc)
         finally:
             try:
                 cursor.close()
@@ -504,7 +505,7 @@ def _ensure_wearable_schema(app: Flask) -> None:
                 )
             conn.commit()
         except Exception as exc:
-            app.logger.warning("wearable schema check failed: %s", exc)
+            logger.warning("wearable schema check failed: %s", exc)
         finally:
             try:
                 cursor.close()
@@ -1193,10 +1194,10 @@ def create_app(test_config=None):
         _fs_elapsed = round(time.monotonic() - _fs_start, 1)
 
         if result["raw_error"]:
-            app.logger.info("Future Self render note: %s", result["raw_error"])
+            logger.info("Future Self render note: %s", result["raw_error"])
 
         if result["image"]:
-            app.logger.info(
+            logger.warning(
                 "Future Self generated | user=%s provider=%s elapsed=%.1fs",
                 current_user.username if current_user.is_authenticated else "anon",
                 only_provider or "auto",
@@ -2014,6 +2015,6 @@ def create_app(test_config=None):
             with app.app_context():
                 prune_old_events()
         except Exception as exc:  # pragma: no cover
-            app.logger.warning("event prune on startup failed: %s", exc)
+            logger.warning("event prune on startup failed: %s", exc)
 
     return app

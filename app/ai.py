@@ -4037,6 +4037,12 @@ def _pulse_watch_list(blocks) -> list[dict[str, str]]:
                 reason = ""
         if not ticker:
             continue
+        # Validate ticker format: 1-5 uppercase letters, optional .XX suffix (e.g. BRK.B)
+        sanitized = re.sub(r"[^A-Z\.]", "", ticker)
+        if not sanitized or not _OPTIONS_TICKER_PATTERN.match(sanitized):
+            logger.warning("pulse_watch_list rejected invalid ticker: %r", ticker)
+            continue
+        ticker = sanitized
         if not reason:
             reason = "Monitoring price action."
         normalized.append({"ticker": ticker, "reason": reason})
@@ -4518,6 +4524,34 @@ def _time_of_day_label() -> str:
     return "evening"
 
 
+def clear_market_pulse_cache() -> dict:
+    """Clear only Market Pulse (dashboard wealth brief) entries from caches."""
+    cleared = 0
+    keys_to_remove = [k for k in _BRIEF_CACHE if k.startswith("wealth_brief:")]
+    for k in keys_to_remove:
+        _BRIEF_CACHE.pop(k, None)
+        cleared += 1
+    file_cache = _read_brief_file_cache()
+    file_keys = [k for k in file_cache if k.startswith("wealth_brief:") or k.startswith("wealth_brief_last_open:")]
+    for k in file_keys:
+        file_cache.pop(k, None)
+        cleared += 1
+    if file_keys:
+        _write_brief_file_cache(file_cache)
+    response_cache = None
+    try:
+        from flask import current_app
+        response_cache = current_app.extensions.get("dashboard_response_cache")
+    except Exception:
+        pass
+    if isinstance(response_cache, dict):
+        resp_keys = [k for k in response_cache if "wealth" in k.lower() or "dashboard" in k.lower()]
+        for k in resp_keys:
+            response_cache.pop(k, None)
+            cleared += 1
+    return {"cleared": cleared}
+
+
 def clear_ai_cache() -> dict:
     """Clear in-memory and file-backed AI caches used across desks."""
     counts = {
@@ -4635,6 +4669,17 @@ def _markets_closed(summary: str) -> bool:
         return False
     return "market" in lowered or "markets" in lowered or "holiday" in lowered
 
+def _has_valid_pulse_tickers(watch_list: list) -> bool:
+    """Return True if at least one entry has a valid-format ticker."""
+    if not watch_list:
+        return False
+    for item in watch_list:
+        if isinstance(item, dict):
+            t = (item.get("ticker") or "").strip()
+            if t and _OPTIONS_TICKER_PATTERN.match(t):
+                return True
+    return False
+
 def _apply_last_open_lists(note: dict, profile: str, tickers: str) -> dict:
     if not isinstance(note, dict):
         return note
@@ -4651,7 +4696,10 @@ def _apply_last_open_lists(note: dict, profile: str, tickers: str) -> dict:
         if last_open:
             note["long_watch"] = last_open.get("long_watch") or []
             note["short_watch"] = last_open.get("short_watch") or []
-    if note.get("long_watch") or note.get("short_watch"):
+    # Only overwrite last-open cache if new lists contain at least one valid ticker
+    new_longs = note.get("long_watch") or []
+    new_shorts = note.get("short_watch") or []
+    if _has_valid_pulse_tickers(new_longs) or _has_valid_pulse_tickers(new_shorts):
         _write_last_open_lists(
             key,
             {"long_watch": note.get("long_watch") or [], "short_watch": note.get("short_watch") or []},

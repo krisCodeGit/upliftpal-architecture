@@ -14,6 +14,7 @@ from app import db
 from app.audit import log_audit_event
 from app.ai import (
     clear_ai_cache,
+    clear_market_pulse_cache,
     daily_health_brief,
     daily_wealth_brief,
     generate_watchlist_suggestion,
@@ -226,6 +227,17 @@ def _preload_wealth_cache() -> dict:
     return results
 
 
+@settings_bp.route("/settings/admin/clear-market-pulse-cache", methods=["POST"])
+@login_required
+def admin_clear_market_pulse_cache():
+    if not _is_admin():
+        flash("Admin access required.", "warning")
+        return redirect(url_for("settings.settings_home"))
+    result = clear_market_pulse_cache()
+    flash(f"Market Pulse cache cleared ({result['cleared']} entries).", "success")
+    return redirect(url_for("settings.settings_home") + "#admin")
+
+
 @settings_bp.route("/settings/admin/clear-ai-cache", methods=["POST"])
 @login_required
 def admin_clear_ai_cache():
@@ -255,6 +267,20 @@ def admin_clear_all_cache():
     if isinstance(response_cache, dict):
         response_cache.clear()
     flash(f"All cache cleared (AI {ai_total}, dashboard {response_cleared}).", "success")
+    return redirect(url_for("settings.settings_home") + "#admin")
+
+
+@settings_bp.route("/settings/admin/preload-market-pulse-cache", methods=["POST"])
+@login_required
+def admin_preload_market_pulse_cache():
+    if not _is_admin():
+        flash("Admin access required.", "warning")
+        return redirect(url_for("settings.settings_home"))
+    count = 0
+    for profile in ("foundation", "operator"):
+        daily_wealth_brief(profile, "", "admin_preload_pulse")
+        count += 1
+    flash(f"Market Pulse cache warmed ({count} profiles).", "success")
     return redirect(url_for("settings.settings_home") + "#admin")
 
 
@@ -295,12 +321,13 @@ def admin_preload_all_cache():
     dash = _preload_dashboard_cache()
     wealth = _preload_wealth_cache()
     flash(
-        "All cache warmed (dashboard wealth {dw}, health {dh}; wealth options {opt}, swings {sw}, investments {inv}).".format(
+        "All AI caches warmed — Dashboard (wealth {dw}, health {dh}), Wealth page (options {opt}, swings {sw}, investments {inv}, watchlists {wl}).".format(
             dw=dash["dashboard_wealth"],
             dh=dash["dashboard_health"],
             opt=wealth["options"],
             sw=wealth["swings"],
             inv=wealth["investments"],
+            wl=wealth["watchlist"],
         ),
         "success",
     )

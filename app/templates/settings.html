@@ -323,11 +323,29 @@
           <div class="mt-3">
             <p class="microcopy text-muted mb-3">Use these tools to flush or warm caches if a provider returns bad output.</p>
             <div class="d-flex gap-2 flex-wrap mb-2">
+              <form method="post" action="{{ url_for('settings.admin_clear_market_pulse_cache') }}">
+                <button class="btn btn-outline-secondary btn-glass text-amber btn-sm" type="submit">Clear Market Pulse cache</button>
+              </form>
               <form method="post" action="{{ url_for('settings.admin_clear_ai_cache') }}">
-                <button class="btn btn-outline-secondary btn-glass text-amber btn-sm" type="submit">Clear AI cache</button>
+                <button class="btn btn-outline-secondary btn-glass text-amber btn-sm" type="submit">Clear all AI caches</button>
               </form>
               <form method="post" action="{{ url_for('settings.admin_clear_all_cache') }}">
-                <button class="btn btn-outline-secondary btn-glass text-amber btn-sm" type="submit">Clear all cache</button>
+                <button class="btn btn-outline-secondary btn-glass text-amber btn-sm" type="submit">Clear all server caches</button>
+              </form>
+            </div>
+            <p class="microcopy text-muted mt-3 mb-2">Force the latest AI content for the respective sections.</p>
+            <div class="d-flex gap-2 flex-wrap">
+              <form method="post" action="{{ url_for('settings.admin_preload_market_pulse_cache') }}">
+                <button class="btn btn-outline-secondary btn-glass text-white btn-sm" type="submit">Pre-load Market Pulse</button>
+              </form>
+              <form method="post" action="{{ url_for('settings.admin_preload_dashboard_cache') }}">
+                <button class="btn btn-outline-secondary btn-glass text-white btn-sm" type="submit">Pre-load all Dashboard AI caches</button>
+              </form>
+              <form method="post" action="{{ url_for('settings.admin_preload_wealth_cache') }}">
+                <button class="btn btn-outline-secondary btn-glass text-white btn-sm" type="submit">Pre-load all Wealth page AI caches</button>
+              </form>
+              <form method="post" action="{{ url_for('settings.admin_preload_all_cache') }}">
+                <button class="btn btn-outline-secondary btn-glass text-white btn-sm" type="submit">Pre-load all AI caches</button>
               </form>
             </div>
             <hr class="my-3 border-secondary border-opacity-25">
@@ -351,19 +369,6 @@
                 <span class="ms-1">Changes are auto-saved.</span>
               </div>
             </form>
-            <hr class="my-3 border-secondary border-opacity-25">
-            <p class="microcopy text-muted mt-3 mb-2">Force the latest AI content for the respective sections.</p>
-            <div class="d-flex gap-2 flex-wrap">
-              <form method="post" action="{{ url_for('settings.admin_preload_dashboard_cache') }}">
-                <button class="btn btn-outline-secondary btn-glass text-white btn-sm" type="submit">Pre-load Dashboard cache</button>
-              </form>
-              <form method="post" action="{{ url_for('settings.admin_preload_wealth_cache') }}">
-                <button class="btn btn-outline-secondary btn-glass text-white btn-sm" type="submit">Pre-load Wealth cache</button>
-              </form>
-              <form method="post" action="{{ url_for('settings.admin_preload_all_cache') }}">
-                <button class="btn btn-outline-secondary btn-glass text-white btn-sm" type="submit">Pre-load All cache</button>
-              </form>
-            </div>
             <hr class="my-3 border-secondary border-opacity-25">
             <p class="microcopy text-muted mt-3 mb-2">Whale activity disclosures (manual refresh).</p>
             <div class="d-flex gap-2 flex-wrap">

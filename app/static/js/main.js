@@ -329,12 +329,6 @@ const extractNonMealMessage = (text = "") => {
   return "";
 };
 
-const stripMealMarkdownTable = (text = "") =>
-  normalizeText(text)
-    .replace(/(?:^|\n)(?:\|.*\|\n?)+/gm, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-
 const getSafeMealPlainFallback = (text = "") => {
   const stripped = normalizeText(text)
     .replace(/^\s*NOT_MEAL:\s*/gim, "")
@@ -2530,13 +2524,6 @@ const initPalChat = () => {
       }
     }, 100);
   };
-  const addUserMessage = (text) => {
-    const msgDiv = document.createElement("div");
-    msgDiv.className = "chat-message user-message mb-2";
-    msgDiv.innerHTML = `<p class="small mb-0"><strong>You:</strong> ${text}</p>`;
-    output.appendChild(msgDiv);
-    scrollToOutput();
-  };
   const renderReply = (html, isStreaming = false) => {
     // First try to find ai-message-current (actively streaming message)
     let existing = output.querySelector(".ai-message-current");
@@ -2570,10 +2557,6 @@ const initPalChat = () => {
       debugLog('[Render Debug] Total ai-message elements:', output.querySelectorAll('.ai-message').length);
     }
     scrollToOutput();
-  };
-  const renderReplyText = (text) => {
-    const safe = (text || "").replace(/\n/g, "<br>");
-    renderReply(`<p class="small mb-0"><strong>Pal:</strong> ${safe}</p>`, true);
   };
   const renderStatus = (text) => {
     const existing = output.querySelector(".ai-message-current");

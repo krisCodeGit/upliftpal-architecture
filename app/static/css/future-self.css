@@ -244,17 +244,6 @@
   line-height:1.55;
   margin:0;
 }
-.fs-edge-cta{
-  text-align:center;
-  margin-top:2rem;
-}
-.fs-edge-cta__text{
-  font-size:1rem;
-  font-weight:600;
-  color:var(--accent);
-  font-style:italic;
-  margin-bottom:1.25rem;
-}
 
 /* Social proof */
 .fs-proof__stats{
@@ -779,27 +768,6 @@
 }
 
 /* Edge preview */
-.fs-edge-preview{
-  background:linear-gradient(135deg, var(--surface) 0%, rgba(23,193,189,.08) 100%);
-  border:1px solid rgba(23,193,189,.2);
-  border-radius:14px;
-  padding:1.25rem 1.5rem;
-  margin:1.5rem 0;
-  text-align:center;
-}
-.fs-edge-preview__title{
-  font-size:0.8rem;
-  font-weight:700;
-  text-transform:uppercase;
-  letter-spacing:.08em;
-  color:var(--accent-2);
-  margin-bottom:0.5rem;
-}
-.fs-edge-preview__text{
-  font-size:0.9rem;
-  color:var(--text);
-  line-height:1.5;
-}
 
 /* Share & CTA buttons on reveal */
 .fs-reveal__actions{
@@ -850,72 +818,7 @@
    FUTURE SELF DASHBOARD REDESIGN
    ═══════════════════════════════════════════════════════ */
 
-.fs-dash-ring{
-  width:180px;
-  height:180px;
-  margin:0 auto 1rem;
-  position:relative;
-}
-.fs-dash-ring__image{
-  width:140px;
-  height:140px;
-  border-radius:50%;
-  object-fit:cover;
-  position:absolute;
-  top:50%;
-  left:50%;
-  transform:translate(-50%, -50%);
-  border:3px solid var(--surface);
-}
-.fs-dash-ring svg{
-  width:100%;
-  height:100%;
-}
-.fs-dash-ring__track{
-  fill:none;
-  stroke:rgba(255,255,255,.08);
-  stroke-width:6;
-}
-.fs-dash-ring__progress{
-  fill:none;
-  stroke:var(--accent-2);
-  stroke-width:6;
-  stroke-linecap:round;
-  transform:rotate(-90deg);
-  transform-origin:center;
-  transition:stroke-dashoffset .6s ease;
-}
 
-.fs-daily-path{
-  list-style:none;
-  padding:0;
-  margin:1rem 0;
-}
-.fs-daily-path__item{
-  display:flex;
-  align-items:center;
-  gap:0.75rem;
-  padding:0.6rem 0;
-  border-bottom:1px solid rgba(255,255,255,.05);
-  font-size:0.9rem;
-}
-.fs-daily-path__item:last-child{ border-bottom:none; }
-.fs-daily-path__check{
-  width:22px;
-  height:22px;
-  border-radius:50%;
-  border:2px solid rgba(255,255,255,.15);
-  flex-shrink:0;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  font-size:0.7rem;
-}
-.fs-daily-path__check.done{
-  background:var(--accent-2);
-  border-color:var(--accent-2);
-  color:#fff;
-}
 .fs-streak{
   display:flex;
   align-items:center;

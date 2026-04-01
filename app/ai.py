@@ -8,7 +8,6 @@ import re
 import ast
 import base64
 import uuid
-from typing import Optional
 import logging
 import time
 from datetime import date, datetime, timedelta
@@ -2196,13 +2195,19 @@ def _shared_desk_market_context(
     wealth_profile: str | None,
     tickers: str,
     source: str,
-    cache_only: bool = False,
 ) -> dict:
     profile_value = (wealth_profile or "foundation").strip().lower() or "foundation"
     tickers_value = (tickers or "").strip()
+    # Read-only: desks consume whatever Market Pulse data is already cached.
+    # They never trigger a fresh Perplexity call — only the Dashboard page
+    # load (or admin preload) refreshes Market Pulse.  This avoids surprise
+    # API costs and keeps desk loads fast.
     brief = cached_daily_wealth_brief(profile_value, tickers_value)
-    if not isinstance(brief, dict) and not cache_only:
-        brief = daily_wealth_brief(profile_value, tickers_value, source=source)
+    if not isinstance(brief, dict):
+        # Try stale cache — better to show slightly old context than trigger
+        # a fresh AI call or show the generic placeholder.
+        key = wealth_brief_cache_key(profile_value, tickers_value)
+        brief = cached_brief_snapshot_allow_stale(key)
     if not isinstance(brief, dict):
         brief = {
             "summary": "Mixed signals; stay diversified while fresh market context loads.",
@@ -2450,7 +2455,6 @@ def swings_desk_snapshot(force: bool = False, watchlist: list[str] | None = None
         "operator",
         watchlist_key,
         source="swings_desk_market_context",
-        cache_only=cache_only,
     )
     now = time.time()
     ttl = _desk_cache_ttl("SWING_DESK_CACHE", DESK_CONFIGS["swing"]["cache_ttl"])
@@ -2564,7 +2568,6 @@ def investments_desk_snapshot(
         profile_key,
         holdings_str if holdings_clean else "",
         source="investments_desk_market_context",
-        cache_only=cache_only,
     )
     now = time.time()
     ttl = _desk_cache_ttl("INVESTMENT_DESK_CACHE", DESK_CONFIGS["long"]["cache_ttl"])

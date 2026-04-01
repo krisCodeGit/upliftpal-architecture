@@ -234,28 +234,9 @@
   font-size:clamp(.94rem, 3.1vw, 1rem);
   line-height:1.55;
 }
-.feature-list{
-  list-style:none;
-  padding-left:0;
-  margin:.5rem 0 .5rem;
-  color:rgba(255,255,255,.8);
-  font-size:clamp(.9rem, 3vw, .98rem);
-  line-height:1.5;
-}
-.feature-list li{
-  margin-bottom:.25rem;
-}
-.feature-list strong{
-  color:#fff;
-}
 .pillar-icon{
   font-size:2rem;
   margin-bottom:.5rem;
-}
-.card-subheading{
-  font-weight:600;
-  margin-bottom:.6rem;
-  color:rgba(255,255,255,.9);
 }
 .pillar-card .card-body{
   display:flex;
@@ -266,28 +247,9 @@
   font-weight:600;
   color:rgba(255,255,255,.92);
 }
-.card-update{
-  font-size:.88rem;
-  color:var(--muted);
-  font-weight:600;
-}
 .micro-stat-leading{
   font-size:.85rem;
   color:var(--muted);
-}
-.card-footer{
-  margin-top:1rem;
-  padding-top:.9rem;
-  border-top:1px solid rgba(255,255,255,.08);
-  display:flex;
-  flex-direction:column;
-  gap:.35rem;
-  font-size:.85rem;
-  color:var(--muted);
-}
-.card-trust{
-  font-size:.9rem;
-  color:rgba(255,255,255,.85);
 }
 .micro-stats{
   display:flex;
@@ -432,21 +394,7 @@
   from{ transform:translateX(0); }
   to{ transform:translateX(-50%); }
 }
-.footer-note{ color:#948a80; font-size:.85rem; }
 .microcopy{ color:var(--muted); font-size:.85rem; }
-.about-copy{
-  font-size:.98rem;
-  line-height:1.6;
-  color:var(--muted);
-}
-.about-teaser{
-  background:linear-gradient(145deg, rgba(23,21,22,.9), rgba(8,8,8,.95));
-  border:1px solid rgba(255,255,255,.08);
-  border-radius:24px;
-  padding:2rem;
-  text-align:left;
-  box-shadow:0 26px 60px -40px rgba(0,0,0,.9);
-}
 .contact-card p{
   color:var(--muted);
 }
@@ -535,10 +483,6 @@
   box-shadow:none;
   padding:20px 0 0;
 }
-.howitworks-subtitle{
-  color:var(--muted);
-  font-size:1rem;
-}
 .howitworks-toggle{
   display:flex;
   justify-content:center;
@@ -622,11 +566,6 @@
   0%{ box-shadow:0 0 0 0 rgba(255,165,0,.5); }
   70%{ box-shadow:0 0 0 15px rgba(255,165,0,0); }
   100%{ box-shadow:0 0 0 0 rgba(255,165,0,0); }
-}
-.delayed-fade{
-  animation:fadeIn 1s ease forwards;
-  animation-delay:.8s;
-  opacity:0;
 }
 @keyframes fadeIn{
   to{ opacity:1; }

@@ -411,8 +411,14 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }
     }
+  }, 50);
 
-    // ── Receive meal photo from dashboard snap flow ──
+  // ── Receive meal photo from dashboard snap flow ──
+  // The analysis listener (runMealAnalysis in attachForms) is bound in the
+  // deferred phase of main.js, so we must wait for that event before
+  // dispatching change.  The preview + panel-expand listener
+  // (hydrateMealPreview) is already bound in the critical path.
+  const injectDashMeal = () => {
     const dataUrl = sessionStorage.getItem('dashMealPhoto');
     if (!dataUrl) return;
     const mime = sessionStorage.getItem('dashMealMime') || 'image/jpeg';
@@ -434,10 +440,21 @@ document.addEventListener('DOMContentLoaded', () => {
     const dt = new DataTransfer();
     dt.items.add(file);
     input.files = dt.files;
-    // Dispatch change — main.js listeners are now bound and will
-    // auto-expand the panel, show preview, and run analysis
+    // Dispatch change — all main.js listeners (including runMealAnalysis)
+    // are now bound and will auto-expand the panel, show preview, and
+    // run analysis.
     input.dispatchEvent(new Event('change', { bubbles: true }));
-  }, 50);
+  };
+
+  // Wait for deferred modules (attachForms binds the analysis listener).
+  // If the event already fired, fall back to a safe timeout.
+  if (sessionStorage.getItem('dashMealPhoto')) {
+    document.addEventListener('upliftpal:deferred-ready', injectDashMeal, { once: true });
+    // Safety net — if deferred-ready somehow doesn't fire, still inject
+    setTimeout(() => {
+      if (sessionStorage.getItem('dashMealPhoto')) injectDashMeal();
+    }, 4000);
+  }
 });
 </script>
 {% endblock %}

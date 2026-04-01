@@ -2193,20 +2193,21 @@ def _desk_market_notes(summary: str, long_watch: list[dict], short_watch: list[d
 
 def _shared_desk_market_context(
     wealth_profile: str | None,
-    tickers: str,
-    source: str,
 ) -> dict:
     profile_value = (wealth_profile or "foundation").strip().lower() or "foundation"
-    tickers_value = (tickers or "").strip()
-    # Read-only: desks consume whatever Market Pulse data is already cached.
-    # They never trigger a fresh Perplexity call — only the Dashboard page
-    # load (or admin preload) refreshes Market Pulse.  This avoids surprise
-    # API costs and keeps desk loads fast.
-    brief = cached_daily_wealth_brief(profile_value, tickers_value)
+    # Read-only: desks consume whatever Market Pulse data the Dashboard has
+    # already cached.  They never trigger a fresh Perplexity call — only the
+    # Dashboard page load (or admin preload) refreshes Market Pulse.  This
+    # avoids surprise API costs and keeps desk loads fast.
+    #
+    # Market Pulse is stored with empty tickers (the Dashboard doesn't pass
+    # holdings), so we always look up with "" regardless of which desk
+    # tickers the caller has.
+    brief = cached_daily_wealth_brief(profile_value, "")
     if not isinstance(brief, dict):
         # Try stale cache — better to show slightly old context than trigger
         # a fresh AI call or show the generic placeholder.
-        key = wealth_brief_cache_key(profile_value, tickers_value)
+        key = wealth_brief_cache_key(profile_value, "")
         brief = cached_brief_snapshot_allow_stale(key)
     if not isinstance(brief, dict):
         brief = {
@@ -2451,11 +2452,7 @@ def swings_ai_suggestions(exclude: list[str] | None = None, market_context_summa
 def swings_desk_snapshot(force: bool = False, watchlist: list[str] | None = None, cache_only: bool = False) -> dict:
     watchlist_key = ",".join(_sanitize_options_ticker(t) for t in (watchlist or []) if _sanitize_options_ticker(t))
     cache_key = f"swings_overview_v1:{watchlist_key or 'none'}"
-    market_context = _shared_desk_market_context(
-        "operator",
-        watchlist_key,
-        source="swings_desk_market_context",
-    )
+    market_context = _shared_desk_market_context("operator")
     now = time.time()
     ttl = _desk_cache_ttl("SWING_DESK_CACHE", DESK_CONFIGS["swing"]["cache_ttl"])
     cached = _SWINGS_DESK_V1_CACHE.get(cache_key)
@@ -2564,11 +2561,7 @@ def investments_desk_snapshot(
             risk_key,
             cache_key,
         )
-    market_context = _shared_desk_market_context(
-        profile_key,
-        holdings_str if holdings_clean else "",
-        source="investments_desk_market_context",
-    )
+    market_context = _shared_desk_market_context(profile_key)
     now = time.time()
     ttl = _desk_cache_ttl("INVESTMENT_DESK_CACHE", DESK_CONFIGS["long"]["cache_ttl"])
     cached = _INVESTMENTS_DESK_V1_CACHE.get(cache_key)

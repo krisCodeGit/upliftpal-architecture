@@ -269,14 +269,17 @@ def _schedule_background_sync(user_id: int, connection_id: int, target_date: dat
         logger.debug("Background sync already running for user %s, skipping", user_id)
         return
 
+    # Capture the app reference while we still have a request context.
+    # current_app is a thread-local proxy that won't be available inside
+    # the background thread.
+    from flask import current_app
+    app = current_app._get_current_object()
+
     def _do_sync():
         try:
-            from flask import current_app
             from app import db
             from app.models import WearableConnection
 
-            # We need our own app context since this runs in a background thread
-            app = current_app._get_current_object()
             with app.app_context():
                 conn = db.session.get(WearableConnection, connection_id)
                 if conn is None or not conn.is_active:

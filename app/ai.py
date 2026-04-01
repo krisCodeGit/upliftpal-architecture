@@ -599,9 +599,9 @@ def _perplexity_market_context(
         "pulse = two one-line sentences: a lead sentence describing overall market posture, then a closing sentence "
         "explaining how to interpret the lists. "
         "Market Pulse formatting rules (CRITICAL): "
-        "Produce a ONE-LINE lead sentence (80–160 characters) describing overall market posture. "
+        "Produce a ONE-LINE lead sentence (80–140 characters) describing overall market posture. "
         "Then list Top Longs and Top Shorts as usual (unchanged structure). "
-        "Then produce a ONE-LINE closing sentence (80–160 characters) explaining how to interpret the lists. "
+        "Then produce a ONE-LINE closing sentence (80–140 characters) explaining how to interpret the lists. "
         "Do NOT merge these into a paragraph. "
         "Do NOT exceed 1 sentence for lead or closing lines. "
         "Plain English only. No percentages. No index math. "
@@ -715,9 +715,9 @@ def _fallback_market_brief(profile: str | None = None) -> dict:
     user = (
         'Return JSON exactly matching {"pulse":"Two one-line sentences: lead + closing.","topLong":["Ticker 1","Ticker 2","Ticker 3"],"topShort":["Ticker 1","Ticker 2","Ticker 3"]}. '
         "Market Pulse formatting rules (CRITICAL): "
-        "Produce a ONE-LINE lead sentence (80–160 characters) describing overall market posture. "
+        "Produce a ONE-LINE lead sentence (80–140 characters) describing overall market posture. "
         "Then list Top Longs and Top Shorts as usual (unchanged structure). "
-        "Then produce a ONE-LINE closing sentence (80–160 characters) explaining how to interpret the lists. "
+        "Then produce a ONE-LINE closing sentence (80–140 characters) explaining how to interpret the lists. "
         "Do NOT merge these into a paragraph. "
         "Do NOT exceed 1 sentence for lead or closing lines. "
         "Plain English only. No percentages. No index math. "

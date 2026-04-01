@@ -3130,20 +3130,20 @@ const hydrateDashboardCards = () => {
       replacements
         .reduce((acc, { token, value }) => acc.replace(new RegExp(token, "g"), value), value)
         .replace(/__DECIMAL__/g, ".");
-    if (parts.length === 1) {
-      return { lead: restore(parts[0].trim()), closing: "" };
-    }
-    let leadRaw = parts[0].trim();
-    if (leadRaw.length < 8 && parts.length > 1) {
-      leadRaw = `${leadRaw} ${parts[1].trim()}`;
-    }
     const clampLine = (value) => {
-      const max = 180;
+      const max = 155;
       if (value.length <= max) return value;
       const trimmed = value.slice(0, max);
       const lastSpace = trimmed.lastIndexOf(" ");
       return `${trimmed.slice(0, Math.max(lastSpace, max - 1)).trim()}…`;
     };
+    if (parts.length === 1) {
+      return { lead: clampLine(restore(parts[0].trim())), closing: "" };
+    }
+    let leadRaw = parts[0].trim();
+    if (leadRaw.length < 8 && parts.length > 1) {
+      leadRaw = `${leadRaw} ${parts[1].trim()}`;
+    }
     return {
       lead: clampLine(restore(leadRaw)),
       closing: clampLine(restore(parts[parts.length - 1].trim())),

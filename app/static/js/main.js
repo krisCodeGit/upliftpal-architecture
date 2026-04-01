@@ -3155,7 +3155,7 @@ const hydrateDashboardCards = () => {
       leadRaw = `${leadRaw} ${parts[1].trim()}`;
     }
     const clampLine = (value) => {
-      const max = 140;
+      const max = 180;
       if (value.length <= max) return value;
       const trimmed = value.slice(0, max);
       const lastSpace = trimmed.lastIndexOf(" ");
@@ -3175,12 +3175,19 @@ const hydrateDashboardCards = () => {
     const notice = (payload && (payload.notice || payload.wealth_notice)) || "";
     const summary = (payload && payload.summary) || "";
     const trimmedSummary = summary.trim();
-    const minReadyLength = 12;
+    const minReadyLength = 80;
     const isJsonish =
       trimmedSummary.startsWith("{") ||
       trimmedSummary.startsWith("[") ||
       /^"?pulse"?\s*:/i.test(trimmedSummary);
-    const isProcessing = isJsonish || trimmedSummary.length < minReadyLength;
+    const lowered = trimmedSummary.toLowerCase();
+    const isOperationalMessage =
+      lowered.includes("closed") ||
+      lowered.includes("extended hours") ||
+      lowered.includes("updating now") ||
+      lowered.includes("most recent session");
+    const isTooShort = !isOperationalMessage && trimmedSummary.length < minReadyLength;
+    const isProcessing = isJsonish || isTooShort;
     const processingText = processingOverride || "Processing latest financials…";
     const showProcessing = Boolean(processingOverride) || isProcessing;
     const { lead, closing } = splitSummary(summary);

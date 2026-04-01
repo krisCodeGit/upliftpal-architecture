@@ -2986,6 +2986,7 @@ const hydrateDashboardCards = () => {
   const wealthStepEl = document.querySelector("[data-role='wealth-step']");
   const wealthLearnEl = document.querySelector("[data-role='wealth-learn']");
   const wealthCloseEl = document.querySelector("[data-role='wealth-brief-close']");
+  const pulseFullSummaryEl = document.querySelector("[data-role='pulse-full-summary']");
   const pulseProcessingEl = document.querySelector("[data-role='pulse-processing']");
   const wealthNoticeEl = document.querySelector("[data-role='dashboard-wealth-notice']");
   const pulseProcessingTextEl = document.querySelector("[data-role='pulse-processing-text']");
@@ -3096,7 +3097,7 @@ const hydrateDashboardCards = () => {
     }
     raw = raw.replace(/\[\d+\]/g, "");
     raw = sanitizeAiText(raw);
-    if (!raw) return { lead: "", closing: "" };
+    if (!raw) return { lead: "", closing: "", full: "" };
     const replacements = [
       { token: "__US__", value: "U.S." },
       { token: "__UK__", value: "U.K." },
@@ -3137,8 +3138,9 @@ const hydrateDashboardCards = () => {
       const lastSpace = trimmed.lastIndexOf(" ");
       return `${trimmed.slice(0, Math.max(lastSpace, max - 1)).trim()}…`;
     };
+    const full = restore(parts.map((p) => p.trim()).join(" "));
     if (parts.length === 1) {
-      return { lead: clampLine(restore(parts[0].trim())), closing: "" };
+      return { lead: clampLine(full), closing: "", full };
     }
     let leadRaw = parts[0].trim();
     if (leadRaw.length < 8 && parts.length > 1) {
@@ -3147,6 +3149,7 @@ const hydrateDashboardCards = () => {
     return {
       lead: clampLine(restore(leadRaw)),
       closing: clampLine(restore(parts[parts.length - 1].trim())),
+      full,
     };
   };
 
@@ -3173,7 +3176,7 @@ const hydrateDashboardCards = () => {
     const isProcessing = isJsonish || isTooShort;
     const processingText = processingOverride || "Processing latest financials…";
     const showProcessing = Boolean(processingOverride) || isProcessing;
-    const { lead, closing } = splitSummary(summary);
+    const { lead, closing, full } = splitSummary(summary);
     if (pulseProcessingEl) {
       pulseProcessingEl.hidden = !showProcessing;
     }
@@ -3230,6 +3233,17 @@ const hydrateDashboardCards = () => {
     }
     if (pulseScrollEl) {
       pulseScrollEl.classList.toggle("pulse-compact", !(hasLong || hasShort));
+    }
+    // Full untruncated summary below the watchlists for users who scroll.
+    if (pulseFullSummaryEl) {
+      const showFull = full && full !== lead && (hasLong || hasShort);
+      if (showFull) {
+        pulseFullSummaryEl.textContent = full;
+        pulseFullSummaryEl.hidden = false;
+      } else {
+        pulseFullSummaryEl.textContent = "";
+        pulseFullSummaryEl.hidden = true;
+      }
     }
     if (wealthCloseEl) {
       if (closing && closing !== lead && (hasLong || hasShort)) {

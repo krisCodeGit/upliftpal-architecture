@@ -523,12 +523,12 @@ def _normalize_ticker_key(tickers: str) -> str:
     return cleaned or "default"
 
 def _last_open_cache_key(wealth_profile: str, tickers: str) -> str:
-    profile_key = (wealth_profile or "foundation").strip().lower() or "foundation"
-    return f"wealth_brief_last_open:{profile_key}:{_normalize_ticker_key(tickers)}"
+    # Profile ignored — Market Pulse content is shared across all profiles.
+    return f"wealth_brief_last_open:{_normalize_ticker_key(tickers)}"
 
 def wealth_brief_cache_key(wealth_profile: str, tickers: str) -> str:
-    profile_key = (wealth_profile or "foundation").strip().lower() or "foundation"
-    return f"wealth_brief:{profile_key}:{_normalize_ticker_key(tickers)}"
+    # Profile ignored — Market Pulse content is shared across all profiles.
+    return f"wealth_brief:{_normalize_ticker_key(tickers)}"
 
 def wealth_off_hours_note_cache_key(wealth_profile: str, tickers: str, mode: str) -> str:
     profile_key = (wealth_profile or "foundation").strip().lower() or "foundation"
@@ -594,17 +594,6 @@ def _perplexity_market_context(
         "Tone = professional desk commentary, no filler, no clichés, no bracketed citations; use natural attributions only. "
         "Do not include citations, bracketed references, or source markers like [1]."
     )
-    profile_value = (profile or "operator").strip().lower()
-    if profile_value not in {"foundation", "operator"}:
-        profile_value = "operator"
-    tone_rules = (
-        "Audience tone rules by profile: "
-        "If profile = Foundation Builder: use beginner-friendly, calm language. "
-        "Avoid trading jargon (e.g., breakout, momentum, short squeeze). "
-        "Frame longs/shorts as areas of strength and weakness, not trades. "
-        "Emphasize learning and awareness, not action. "
-        "If profile = Market Operator: keep current professional market tone. "
-    )
     user_prompt = (
         f"Today is {as_of.strftime('%A, %B %d, %Y at %I:%M %p ET').lstrip('0')}. "
         f"Return JSON exactly matching {schema}. "
@@ -630,7 +619,9 @@ def _perplexity_market_context(
         "If markets are closed, the closing line should note the lists reflect the most recent active session. "
         "If your current output already includes a single summary string: map lead line → first sentence, "
         "map closing line → last sentence, everything else unchanged. "
-        f"{tone_rules}"
+        "Use beginner-friendly, calm language. "
+        "Avoid trading jargon (e.g., breakout, momentum, short squeeze). "
+        "Frame longs/shorts as areas of strength and weakness, not trades. "
         "Avoid predictions; focus on what's moving and why. "
         "topLong/topShort = top 3 tickers formatted as 'TICKER: ≤18-word catalyst'. "
         "Include as_of_et in the JSON using US/Eastern (ET)."
@@ -722,17 +713,6 @@ def _fallback_market_brief(profile: str | None = None) -> dict:
         "Avoid speculative commentary. "
         "Do not include citations, bracketed references, or source markers like [1]."
     )
-    profile_value = (profile or "operator").strip().lower()
-    if profile_value not in {"foundation", "operator"}:
-        profile_value = "operator"
-    tone_rules = (
-        "Audience tone rules by profile: "
-        "If profile = Foundation Builder: use beginner-friendly, calm language. "
-        "Avoid trading jargon (e.g., breakout, momentum, short squeeze). "
-        "Frame longs/shorts as areas of strength and weakness, not trades. "
-        "Emphasize learning and awareness, not action. "
-        "If profile = Market Operator: keep current professional market tone. "
-    )
     user = (
         'Return JSON exactly matching {"pulse":"Two one-line sentences: lead + closing.","topLong":["Ticker 1","Ticker 2","Ticker 3"],"topShort":["Ticker 1","Ticker 2","Ticker 3"]}. '
         "Market Pulse formatting rules (CRITICAL): "
@@ -755,7 +735,9 @@ def _fallback_market_brief(profile: str | None = None) -> dict:
         "If markets are closed, the closing line should note the lists reflect the most recent active session. "
         "If your current output already includes a single summary string: map lead line → first sentence, "
         "map closing line → last sentence, everything else unchanged. "
-        f"{tone_rules}"
+        "Use beginner-friendly, calm language. "
+        "Avoid trading jargon (e.g., breakout, momentum, short squeeze). "
+        "Frame longs/shorts as areas of strength and weakness, not trades. "
         "Pulse = two sentences max, no predictions or clichés. "
         "Highlight SPX/NDX tone, sector leadership, ETF flows, mega-cap behavior, and macro prints only if relevant today. "
         "topLong/topShort = tickers best positioned for longs/shorts now with <=18-word catalysts."
@@ -2565,7 +2547,10 @@ def investments_desk_snapshot(
     cap_key = f"{round(portfolio_capital, 2)}" if isinstance(portfolio_capital, (int, float)) else "none"
     risk_key = (risk_appetite or "none").strip().lower() or "none"
     profile_key = (wealth_profile or "foundation").strip().lower() or "foundation"
-    cache_key = f"investments_overview_v2:{profile_key}:{holdings_str or 'none'}:{cap_key}:{risk_key}"
+    # Profile excluded from cache key — AI prompt is identical for all profiles.
+    # The market_snapshot (which has profile-specific labels) is injected fresh on
+    # every access, so a single cached AI response serves both profiles.
+    cache_key = f"investments_overview_v2:{holdings_str or 'none'}:{cap_key}:{risk_key}"
     if _ai_logging_enabled():
         _ai_log_info(
             "investments desk request profile=%s holdings=%s capital=%s risk=%s cache_key=%s",

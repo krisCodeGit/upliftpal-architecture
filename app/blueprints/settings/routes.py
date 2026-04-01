@@ -192,9 +192,9 @@ def _default_long_list() -> list[str]:
 
 def _preload_dashboard_cache() -> dict:
     results = {"dashboard_wealth": 0, "dashboard_health": 0}
-    for profile in ("foundation", "operator"):
-        daily_wealth_brief(profile, "", "admin_preload")
-        results["dashboard_wealth"] += 1
+    # Market Pulse cache is shared across profiles — single call suffices.
+    daily_wealth_brief("foundation", "", "admin_preload")
+    results["dashboard_wealth"] += 1
     daily_health_brief("recomp", "intermediate", "admin_preload")
     results["dashboard_health"] += 1
     return results
@@ -212,15 +212,15 @@ def _preload_wealth_cache() -> dict:
     swings_desk_snapshot(force=True)
     results["swings"] += 1
     default_long = _default_long_list()
-    for profile in ("foundation", "operator"):
-        investments_desk_snapshot(
-            force=True,
-            watchlist=default_long,
-            portfolio_capital=None,
-            risk_appetite=None,
-            wealth_profile=profile,
-        )
-        results["investments"] += 1
+    # Investments desk cache is profile-independent — single call suffices.
+    investments_desk_snapshot(
+        force=True,
+        watchlist=default_long,
+        portfolio_capital=None,
+        risk_appetite=None,
+        wealth_profile="foundation",
+    )
+    results["investments"] += 1
     generate_watchlist_suggestion("swing", _default_swing_list(), with_rationale=True, force=True)
     generate_watchlist_suggestion("long", default_long, with_rationale=True, force=True)
     results["watchlist"] += 2
@@ -276,11 +276,9 @@ def admin_preload_market_pulse_cache():
     if not _is_admin():
         flash("Admin access required.", "warning")
         return redirect(url_for("settings.settings_home"))
-    count = 0
-    for profile in ("foundation", "operator"):
-        daily_wealth_brief(profile, "", "admin_preload_pulse")
-        count += 1
-    flash(f"Market Pulse cache warmed ({count} profiles).", "success")
+    # Market Pulse cache is shared across profiles — single call suffices.
+    daily_wealth_brief("foundation", "", "admin_preload_pulse")
+    flash("Market Pulse cache warmed.", "success")
     return redirect(url_for("settings.settings_home") + "#admin")
 
 

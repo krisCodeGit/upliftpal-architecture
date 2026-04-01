@@ -2,7 +2,7 @@
 
 Technical reference for the Market Pulse section of the UpliftPal dashboard, covering AI prompt design, content quality controls, validation filters, caching strategy, and admin operations.
 
-Last updated: 2026-04-01
+Last updated: 2026-04-01 (rev 2)
 
 ---
 
@@ -33,17 +33,14 @@ The pipeline has three AI source tiers, a multi-layer normalization and validati
 
 Content rules enforced in the prompt:
 
-- `pulse`: ONE-LINE lead sentence (max 120 chars) on market posture, then ONE-LINE closing sentence (max 120 chars) explaining how to interpret the lists. Not merged into a paragraph.
+- `pulse`: ONE-LINE lead sentence (80–160 chars) on market posture, then ONE-LINE closing sentence (80–160 chars) explaining how to interpret the lists. Not merged into a paragraph.
 - `topLong` / `topShort`: top 3 tickers formatted as `TICKER: <=18-word catalyst`.
 - Plain English only. No percentages, no index math.
 - No refusal or limitation language.
 - Calendar awareness: if today has a major market-defining event (FOMC, CPI, NFP, holiday), acknowledge briefly in first sentence only. Calm, factual, no speculation. Don't invent events.
 - If markets are closed: say so, avoid forward-looking catalysts, closing line notes lists reflect the most recent active session.
 
-**Profile-aware tone rules** (passed dynamically based on user's wealth profile):
-
-- Foundation Builder: beginner-friendly, calm language; avoid jargon (breakout, momentum, short squeeze); frame longs/shorts as areas of strength/weakness not trades; emphasize learning and awareness.
-- Market Operator: professional market tone (default).
+**Tone:** Beginner-friendly, calm language across all user profiles. Avoids trading jargon (breakout, momentum, short squeeze); frames longs/shorts as areas of strength and weakness, not trades. Market Pulse content is shared across Foundation Builder and Market Operator profiles — a single AI call and cache entry serves all users, reducing API cost and cache footprint.
 
 ### 2.2 Safe-Lite Fallback — Perplexity Sonar (`_perplexity_market_context_safe_lite`)
 
@@ -98,6 +95,33 @@ Each ticker extracted from AI output is validated against the pattern `^[A-Z]{1,
 - Capped at 3 entries per list.
 - Missing reasons default to "Monitoring price action."
 
+### 3.6 Headline Display Rules (Frontend)
+
+The headline (lead sentence from `pulse`) is the first thing users see on the Market Pulse card. The frontend enforces length constraints to ensure it renders well on mobile (targeting iPhone Pro, Pro Max, Samsung Galaxy S-series — all within ~393–430px viewport width, which produces ~45–50 characters per line in the card).
+
+**Minimum length gate — 80 characters** (`minReadyLength = 80` in `renderMarketPulse`):
+If the headline is shorter than 80 characters, the UI treats it as "still processing" and displays a spinner with "Processing latest financials…" instead. This ensures headlines always fill at least ~2 lines on mobile, preventing stubby or fragment content from appearing. Summaries under 80 characters that pass the operational-message check (see below) are shown as-is.
+
+**Maximum length clamp — 180 characters** (`clampLine` in `splitSummary`):
+Both the lead and closing sentences are hard-clamped at 180 characters. If a sentence exceeds this, it is trimmed at the last word boundary and an ellipsis (`…`) is appended. This caps headlines at ~4 lines on mobile. The AI prompts target 80–160 characters, so the 180 hard cap provides a small buffer.
+
+**Operational message bypass:**
+Four categories of short backend-generated messages are allowed through regardless of length:
+
+| Message | Length | When it triggers |
+|---|---|---|
+| "Markets are closed. Snapshot reflects the most recent session." | 62 chars | `_normalize_market_pulse()`: summary is empty AND market is closed. Last resort — only fires when AI returned nothing and no cache exists. |
+| "Extended hours — showing the most recent session." | 50 chars | `daily_wealth_brief()`: market is in pre-market or after-hours, AND summary is empty after all three AI tiers failed or were rejected. Most likely to appear during pre-market (4–9:30am ET) if Perplexity is down. |
+| "Snapshot updating now." | 22 chars | `daily_wealth_brief()`: market IS open, but even the OpenAI fallback returned stale or hallucinated content (e.g. wrong day). NOT cached — next load retries. |
+| "Market data is temporarily delayed. Pal will update shortly." | JS only | Set as `processingOverride` when the `/dashboard/cards/wealth` API fetch fails (network error). Displayed over last-known content as a transient overlay. |
+
+The frontend detects these by checking if the lowercased summary contains: "closed", "extended hours", "updating now", or "most recent session". Matches bypass the min-length gate.
+
+**Why these are rare in practice:** The multi-layer caching architecture (30-min in-memory, file-backed, 7-day last-open lists) means there is almost always valid cached content available. These messages only surface when caches are empty AND all AI calls fail — typically only on first deploy, after a full cache clear during API outages, or during pre-market hours after overnight cache expiry with a Perplexity outage.
+
+**`splitSummary` sentence splitting:**
+The `pulse` field contains two sentences (lead + closing). `splitSummary` splits them using sentence-ending punctuation (`.!?`), with special handling for abbreviations (U.S., S&P., Dr., month abbreviations, etc.) to avoid false splits. If the lead fragment is under 8 characters (e.g. just "U.S."), it merges with the next segment. The lead is rendered in the main headline area; the closing is rendered below the watchlists (only shown if watchlists are visible and closing differs from lead).
+
 ---
 
 ## 4. Caching Strategy
@@ -106,7 +130,7 @@ Market Pulse uses a three-tier caching architecture to balance freshness with pe
 
 ### 4.1 In-Memory Brief Cache (`_BRIEF_CACHE`)
 
-- Python dict keyed by `wealth_brief:<profile>:<tickers_hash>`.
+- Python dict keyed by `wealth_brief:<tickers_hash>` (profile-independent — shared across all users).
 - Default TTL: 30 minutes (`_BRIEF_TTL_DEFAULT = 1800`).
 - Configurable via env var `DASHBOARD_WEALTH_CARD_CACHE`.
 - After hours: TTL extends to 8 hours (`_AFTER_HOURS_TTL_DEFAULT = 8 * 3600`) if after-hours caching is enabled.
@@ -187,18 +211,31 @@ Frontend:
 
 All admin endpoints require `_is_admin()` (email-based check).
 
-| Endpoint | Method | What It Does |
-|---|---|---|
-| `/settings/admin/clear-ai-cache` | POST | Clears all 6 in-memory AI caches + file-based brief and desk caches |
-| `/settings/admin/clear-all-cache` | POST | AI caches + dashboard response cache |
-| `/settings/admin/preload-dashboard-cache` | POST | Warms dashboard brief for all profile variants |
-| `/settings/admin/preload-wealth-cache` | POST | Warms Options / Swings / Investments desk snapshots |
-| `/settings/admin/preload-all-cache` | POST | Both dashboard + wealth desk warming |
-| `/settings/admin/watchlist-defaults/save` | POST | Save default ticker lists for swing/long profiles |
-| `/settings/admin/watchlist-defaults/generate` | POST | AI-generate default watchlist suggestions (force=True) |
-| `/settings/admin/refresh-disclosures` | POST | Refresh notable institutional disclosures |
+**Cache clearing** (amber buttons):
 
-**Recovery procedure for invalid content**: Clear AI Cache → (optional) Preload Dashboard Cache to warm with fresh data.
+| Button Label | Endpoint | What It Clears |
+|---|---|---|
+| Clear Market Pulse cache | `/settings/admin/clear-market-pulse-cache` | Only `wealth_brief:*` and `wealth_brief_last_open:*` entries from in-memory + file caches, plus related dashboard response cache entries |
+| Clear all AI caches | `/settings/admin/clear-ai-cache` | All 6 in-memory AI caches (briefs, watchlists, options/swings/investments desks) + file-based brief and desk caches |
+| Clear all server caches | `/settings/admin/clear-all-cache` | Everything in "Clear all AI caches" + dashboard response cache |
+
+**Cache warming** (white buttons):
+
+| Button Label | Endpoint | What It Warms |
+|---|---|---|
+| Pre-load Market Pulse | `/settings/admin/preload-market-pulse-cache` | Single shared Market Pulse cache entry |
+| Pre-load all Dashboard AI caches | `/settings/admin/preload-dashboard-cache` | Market Pulse (single call) + health brief |
+| Pre-load all Wealth page AI caches | `/settings/admin/preload-wealth-cache` | Options desk, Swings desk, Investments desk (single call, profile-independent), swing + long watchlist suggestions |
+| Pre-load all AI caches | `/settings/admin/preload-all-cache` | Everything in Dashboard + Wealth page warming |
+
+**Other admin tools:**
+
+| Button Label | Endpoint | What It Does |
+|---|---|---|
+| Let Pal update defaults | `/settings/admin/watchlist-defaults/generate` | AI-generate default watchlist suggestions (force=True) |
+| Refresh Whale activity / disclosures | `/settings/admin/refresh-disclosures` | Refresh notable institutional disclosures |
+
+**Recovery procedure for invalid Market Pulse content**: Clear Market Pulse cache → Pre-load Market Pulse. For broader issues: Clear all AI caches → Pre-load all AI caches.
 
 ---
 

@@ -1180,6 +1180,7 @@ def create_app(test_config=None):
         except (ValueError, TypeError):
             weeks = 26
 
+        _fs_start = time.monotonic()
         result = render_body_safe(
             goal=goal,
             level="intermediate",
@@ -1189,11 +1190,18 @@ def create_app(test_config=None):
             gender=gender,
             only_provider=only_provider,
         )
+        _fs_elapsed = round(time.monotonic() - _fs_start, 1)
 
         if result["raw_error"]:
             app.logger.info("Future Self render note: %s", result["raw_error"])
 
         if result["image"]:
+            app.logger.info(
+                "Future Self generated | user=%s provider=%s elapsed=%.1fs",
+                current_user.username if current_user.is_authenticated else "anon",
+                only_provider or "auto",
+                _fs_elapsed,
+            )
             # Track first successful Future Self generation for nudge system
             # and save gender to preferences so it's pre-filled everywhere else
             if current_user.is_authenticated:

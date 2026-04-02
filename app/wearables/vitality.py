@@ -203,9 +203,18 @@ def get_today_edge(user, bypass_cache: bool = False) -> dict | None:
             return cached if cached else None
 
     # ── Layer 2: session-level cache (survives across requests) ──
+    # Required keys guard: if a deploy adds new fields (e.g. context,
+    # tagline), stale session data missing those keys is discarded
+    # automatically so the template never renders blank values.
+    _REQUIRED_EDGE_KEYS = {"state", "color", "context", "tagline"}
+
     if not bypass_cache:
         sess_edge = session.get("_edge_cached")
-        if sess_edge and sess_edge.get("_date") == today_str:
+        if (
+            sess_edge
+            and sess_edge.get("_date") == today_str
+            and _REQUIRED_EDGE_KEYS.issubset(sess_edge)
+        ):
             g._edge_cache = sess_edge
             return sess_edge
 

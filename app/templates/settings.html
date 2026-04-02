@@ -138,7 +138,7 @@
               {% if user_edge %}
                 <div class="mb-3 p-3 rounded" style="background: {{ user_edge.color }}15; border-left: 3px solid {{ user_edge.color }};">
                   <div class="small fw-bold" style="color: {{ user_edge.color }};">{{ user_edge.state }}</div>
-                  <div class="text-muted small">Vitality Score: {{ user_edge.vitality_score }}/100</div>
+                  <div class="text-muted small">Vitality {{ (user_edge.vitality_score / 10) | round(1) }}/10</div>
                 </div>
               {% endif %}
 

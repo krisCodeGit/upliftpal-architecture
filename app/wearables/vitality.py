@@ -130,13 +130,35 @@ EDGE_COLORS = {
     "Guard Mode": "#C62828",       # red
 }
 
+# Edge context — the 2-line block below the top bar badge.
+# Line 1: situational awareness.  Line 2: the memorable "edge tagline".
+EDGE_CONTEXT = {
+    "Peak Execution": {
+        "context": "You\u2019re sharp and ready. Lean into it.",
+        "tagline": "Press your advantage",
+    },
+    "Steady State": {
+        "context": "Not a peak day. Stay controlled.",
+        "tagline": "Discipline > Aggression",
+    },
+    "Controlled Mode": {
+        "context": "You\u2019re a bit off today. Tighten up.",
+        "tagline": "Precision > Volume",
+    },
+    "Guard Mode": {
+        "context": "This is where mistakes happen. Step back.",
+        "tagline": "Preservation > Participation",
+    },
+}
+
 
 def get_edge_declaration(edge_state: str) -> dict:
     """Get a rotating declaration for the given edge state.
 
-    Returns: {state, headline, supporting_line, color}
+    Returns: {state, headline, supporting_line, color, context, tagline}
     """
     bank = DECLARATIONS.get(edge_state, DECLARATIONS["Steady State"])
+    ctx = EDGE_CONTEXT.get(edge_state, EDGE_CONTEXT["Steady State"])
 
     # Use day-of-year as seed for daily rotation (same declaration all day)
     today_seed = date.today().timetuple().tm_yday
@@ -148,6 +170,8 @@ def get_edge_declaration(edge_state: str) -> dict:
         "headline": bank["headlines"][headline_idx],
         "supporting_line": bank["supporting"][support_idx],
         "color": EDGE_COLORS.get(edge_state, "#1565C0"),
+        "context": ctx["context"],
+        "tagline": ctx["tagline"],
     }
 
 

@@ -118,19 +118,12 @@
 </script>
 {% endif %}
 
-{# ═══ EDGE CONTEXT LINE (replaces old badge — Edge itself is now in top bar) ═══ #}
+{# ═══ EDGE CONTEXT (2-line block — state context + edge tagline) ═══ #}
 {% if user_edge %}
-<p class="mb-2" style="font-size:0.82rem;color:rgba(255,255,255,0.55);padding:0 2px;">
-  {% if user_edge.state == 'Peak Execution' %}
-  High-performance day — good time for decisions.
-  {% elif user_edge.state == 'Steady State' %}
-  Solid baseline — stay the course.
-  {% elif user_edge.state == 'Controlled Mode' %}
-  Recovery day — observe, don't act.
-  {% else %}
-  Low energy — protect your reserves today.
-  {% endif %}
-</p>
+<div class="mb-2" style="padding:0 2px;">
+  <p class="mb-0" style="font-size:0.82rem;color:rgba(255,255,255,0.55);">{{ user_edge.context }}</p>
+  <p class="mb-0" style="font-size:0.78rem;font-weight:600;color:{{ user_edge.color }};letter-spacing:0.02em;">Your edge today: {{ user_edge.tagline }}</p>
+</div>
 {% elif oura_no_ring_data %}
 {# ═══ NO RING DATA YET (connected but Oura has nothing to return) ═══ #}
 <div class="d-flex align-items-center gap-2 mb-2" style="padding:8px 12px;border-radius:8px;background:rgba(21,101,192,0.06);border:1px solid rgba(21,101,192,0.15);">

@@ -122,32 +122,37 @@ DECLARATIONS = {
     },
 }
 
-# Tier-specific color accents (for frontend)
+# Tier-specific color accents (for frontend — tuned for dark backgrounds)
 EDGE_COLORS = {
-    "Peak Execution": "#2E7D32",   # green
-    "Steady State": "#1565C0",     # blue
-    "Controlled Mode": "#F57F17",  # amber
-    "Guard Mode": "#C62828",       # red
+    "Peak Execution": "#43A047",   # brighter green
+    "Steady State": "#42A5F5",     # brighter blue
+    "Controlled Mode": "#FFA726",  # brighter amber
+    "Guard Mode": "#EF5350",       # brighter red
 }
 
 # Edge context — the 2-line block below the top bar badge.
 # Line 1: situational awareness.  Line 2: the memorable "edge tagline".
+# Bridge: micro-label that ties state → market card below.
 EDGE_CONTEXT = {
     "Peak Execution": {
-        "context": "You\u2019re sharp and ready. Lean into it.",
+        "context": "High clarity. High energy. Size your best ideas.",
         "tagline": "Press your advantage",
+        "bridge": "Market context for a peak day",
     },
     "Steady State": {
-        "context": "Not a peak day. Stay controlled.",
+        "context": "Not a peak day. Trade clean. Stay controlled.",
         "tagline": "Discipline > Aggression",
+        "bridge": "Market context for a steady day",
     },
     "Controlled Mode": {
-        "context": "You\u2019re a bit off today. Tighten up.",
+        "context": "Not fully sharp. Reduce exposure. Tighten up.",
         "tagline": "Precision > Volume",
+        "bridge": "Market context for a recovery day",
     },
     "Guard Mode": {
         "context": "This is where mistakes happen. Step back.",
         "tagline": "Preservation > Participation",
+        "bridge": "Market context for a rest day",
     },
 }
 
@@ -172,6 +177,7 @@ def get_edge_declaration(edge_state: str) -> dict:
         "color": EDGE_COLORS.get(edge_state, "#1565C0"),
         "context": ctx["context"],
         "tagline": ctx["tagline"],
+        "bridge": ctx["bridge"],
     }
 
 
@@ -206,7 +212,7 @@ def get_today_edge(user, bypass_cache: bool = False) -> dict | None:
     # Required keys guard: if a deploy adds new fields (e.g. context,
     # tagline), stale session data missing those keys is discarded
     # automatically so the template never renders blank values.
-    _REQUIRED_EDGE_KEYS = {"state", "color", "context", "tagline"}
+    _REQUIRED_EDGE_KEYS = {"state", "color", "context", "tagline", "bridge"}
 
     if not bypass_cache:
         sess_edge = session.get("_edge_cached")

@@ -120,10 +120,12 @@
 
 {# ═══ EDGE CONTEXT (2-line block — state context + edge tagline) ═══ #}
 {% if user_edge %}
-<div class="mb-2" style="padding:0 2px;">
-  <p class="mb-0" style="font-size:0.82rem;color:rgba(255,255,255,0.55);">{{ user_edge.context }}</p>
-  <p class="mb-0" style="font-size:0.78rem;font-weight:600;color:{{ user_edge.color }};letter-spacing:0.02em;">Your edge today: {{ user_edge.tagline }}</p>
+<div class="edge-context">
+  <p class="edge-context__line">{{ user_edge.context }}</p>
+  <p class="edge-context__tagline" style="color:{{ user_edge.color }};">Your edge today: {{ user_edge.tagline }}</p>
 </div>
+{# ═══ BRIDGE LINE (ties state → market card) ═══ #}
+<p class="edge-bridge">{{ user_edge.bridge }}</p>
 {% elif oura_no_ring_data %}
 {# ═══ NO RING DATA YET (connected but Oura has nothing to return) ═══ #}
 <div class="d-flex align-items-center gap-2 mb-2" style="padding:8px 12px;border-radius:8px;background:rgba(21,101,192,0.06);border:1px solid rgba(21,101,192,0.15);">

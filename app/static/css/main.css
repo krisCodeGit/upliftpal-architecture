@@ -2671,13 +2671,13 @@ html{
   100% { opacity: 1; transform: translateX(0); }
 }
 
-/* ── Bridge line (ties state to market card) ── */
+/* ── Bridge line (ties state to market card — inside card) ── */
 .edge-bridge {
-  font-size: 0.68rem;
-  color: rgba(255, 255, 255, 0.28);
+  font-size: 0.65rem;
+  color: rgba(255, 255, 255, 0.3);
   letter-spacing: 0.02em;
-  margin-bottom: 2px;
-  padding: 0 2px;
+  margin: -4px 0 -4px 0;
+  display: block;
 }
 
 /* ── Nav page subtitle — inline with brand ── */

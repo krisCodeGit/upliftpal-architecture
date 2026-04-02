@@ -124,8 +124,6 @@
   <p class="edge-context__line">{{ user_edge.context | safe }}</p>
   <p class="edge-context__tagline" style="color:{{ user_edge.color }};">Your edge today: {{ user_edge.tagline }}</p>
 </div>
-{# ═══ BRIDGE LINE (ties state → market card) ═══ #}
-<p class="edge-bridge">{{ user_edge.bridge }}</p>
 {% elif oura_no_ring_data %}
 {# ═══ NO RING DATA YET (connected but Oura has nothing to return) ═══ #}
 <div class="d-flex align-items-center gap-2 mb-2" style="padding:8px 12px;border-radius:8px;background:rgba(21,101,192,0.06);border:1px solid rgba(21,101,192,0.15);">
@@ -183,6 +181,9 @@
 {# ═══ WEALTH CARD (full width) ═══ #}
 <div class="card card-dashboard">
   <div class="card-body d-flex flex-column gap-2">
+    {% if user_edge %}
+    <span class="edge-bridge">{{ user_edge.bridge }}</span>
+    {% endif %}
     <div class="d-flex justify-content-between align-items-center">
       <span class="microcopy text-muted dashboard-timestamp" data-role="dashboard-clock" data-start-time="{{ current_time.isoformat() if current_time else '' }}">
         {{ current_time.strftime('%a %b %d, %I:%M:%S%p %Z').replace(' 0', ' ').replace('AM', 'am').replace('PM', 'pm') if current_time else '' }}

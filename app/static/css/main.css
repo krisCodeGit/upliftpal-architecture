@@ -1770,6 +1770,20 @@ body[data-path^="/health/"] .health-shell{
 }
 /* ── Narrow-screen polish (≤380px — Samsung S8+ etc, keeps iPhone untouched) ── */
 @media (max-width:380px){
+  .edge-badge-nav{
+    font-size:.68rem;
+    padding:.2rem .55rem;
+    gap:.25rem;
+    margin-left:.15rem;
+  }
+  .edge-badge-nav__dot{
+    width:6px;
+    height:6px;
+  }
+  .edge-badge-nav__score{
+    font-size:.6rem;
+    margin-left:.1rem;
+  }
   .edge-context{
     margin-bottom:6px;
   }

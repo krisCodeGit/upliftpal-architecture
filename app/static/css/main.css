@@ -2652,12 +2652,12 @@ html{
 }
 .edge-context__line {
   font-size: 0.78rem;
-  color: rgba(255, 255, 255, 0.45);
+  color: rgba(255, 255, 255, 0.40);
   margin-bottom: 0;
 }
 .edge-context__line strong {
-  color: rgba(255, 255, 255, 0.8);
-  font-weight: 600;
+  color: rgba(255, 255, 255, 0.92);
+  font-weight: 700;
 }
 .edge-context__tagline {
   font-size: 0.75rem;

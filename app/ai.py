@@ -2148,8 +2148,28 @@ def _desk_market_regime(summary: str, long_watch: list[dict], short_watch: list[
 
 def _desk_market_bullets(summary: str, long_watch: list[dict], short_watch: list[dict]) -> list[str]:
     bullets: list[str] = []
-    parts = re.split(r"(?<=[.!?])\s+|[;\n]+", summary or "")
-    for part in parts:
+    # Protect common abbreviations before splitting on sentence-ending
+    # punctuation so that "U.S." / "S&P." etc. are not treated as
+    # sentence boundaries (mirrors the frontend splitSummary logic).
+    _abbr_tokens = [
+        ("__US__", "U.S."), ("__UK__", "U.K."), ("__EU__", "E.U."),
+        ("__SP__", "S&P."), ("__EG__", "e.g."), ("__IE__", "i.e."),
+        ("__DR__", "Dr."), ("__MR__", "Mr."), ("__MS__", "Ms."),
+        ("__MRS__", "Mrs."),
+        ("__JAN__", "Jan."), ("__FEB__", "Feb."), ("__MAR__", "Mar."),
+        ("__APR__", "Apr."), ("__JUN__", "Jun."), ("__JUL__", "Jul."),
+        ("__AUG__", "Aug."), ("__SEP__", "Sep."), ("__SEPT__", "Sept."),
+        ("__OCT__", "Oct."), ("__NOV__", "Nov."), ("__DEC__", "Dec."),
+    ]
+    safe_text = re.sub(r"(\d)\.(\d)", r"\1__DECIMAL__\2", summary or "")
+    for token, abbr in _abbr_tokens:
+        safe_text = safe_text.replace(abbr, token)
+    def _restore_abbr(s: str) -> str:
+        for token, abbr in _abbr_tokens:
+            s = s.replace(token, abbr)
+        return s.replace("__DECIMAL__", ".")
+    parts = re.split(r"(?<=[.!?])\s+|[;\n]+", safe_text)
+    for part in [_restore_abbr(p) for p in parts]:
         cleaned = _strip_citations(part or "").strip(" -•")
         cleaned = re.sub(r"\s{2,}", " ", cleaned).strip()
         if not cleaned:
@@ -4075,8 +4095,28 @@ def _normalize_market_pulse(payload) -> dict:
         summary = re.sub(r"\b(sonar|perplexity|openai)\b", "", summary, flags=re.IGNORECASE).strip()
         summary = re.sub(r"\s{2,}", " ", summary).strip()
         if _summary_mentions_closed(summary):
-            sentences = re.split(r"(?<=[.!?])\s+", summary)
-            cleaned = " ".join([s for s in sentences if not _summary_mentions_closed(s)]).strip()
+            # Protect common abbreviations before splitting on sentence-ending
+            # punctuation so that "U.S." / "S&P." etc. are not treated as
+            # sentence boundaries (mirrors the frontend splitSummary logic).
+            _abbr_tokens = [
+                ("__US__", "U.S."), ("__UK__", "U.K."), ("__EU__", "E.U."),
+                ("__SP__", "S&P."), ("__EG__", "e.g."), ("__IE__", "i.e."),
+                ("__DR__", "Dr."), ("__MR__", "Mr."), ("__MS__", "Ms."),
+                ("__MRS__", "Mrs."),
+                ("__JAN__", "Jan."), ("__FEB__", "Feb."), ("__MAR__", "Mar."),
+                ("__APR__", "Apr."), ("__JUN__", "Jun."), ("__JUL__", "Jul."),
+                ("__AUG__", "Aug."), ("__SEP__", "Sep."), ("__SEPT__", "Sept."),
+                ("__OCT__", "Oct."), ("__NOV__", "Nov."), ("__DEC__", "Dec."),
+            ]
+            safe_summary = re.sub(r"(\d)\.(\d)", r"\1__DECIMAL__\2", summary)
+            for token, abbr in _abbr_tokens:
+                safe_summary = safe_summary.replace(abbr, token)
+            sentences = re.split(r"(?<=[.!?])\s+", safe_summary)
+            def _restore(s: str) -> str:
+                for token, abbr in _abbr_tokens:
+                    s = s.replace(token, abbr)
+                return s.replace("__DECIMAL__", ".")
+            cleaned = " ".join([_restore(s) for s in sentences if not _summary_mentions_closed(_restore(s))]).strip()
             summary = cleaned
     if not summary and is_market_closed:
         summary = "Markets are closed. Snapshot reflects the most recent session."

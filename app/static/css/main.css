@@ -2716,6 +2716,7 @@ html{
     font-size:.5rem;
     letter-spacing:.08em;
     margin-left:.15rem;
+    color:rgba(255,255,255,.6);
   }
   .nav-page-subtitle__full{
     display:none;

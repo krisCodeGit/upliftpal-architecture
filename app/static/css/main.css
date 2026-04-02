@@ -2712,18 +2712,6 @@ html{
   .btn-destination{
     opacity:.9;
   }
-  .nav-page-subtitle{
-    font-size:.5rem;
-    letter-spacing:.08em;
-    margin-left:.15rem;
-    color:rgba(255,255,255,.6);
-  }
-  .nav-page-subtitle__full{
-    display:none;
-  }
-  .nav-page-subtitle__short{
-    display:inline;
-  }
 }
 
 /* ── Wider-screen polish (381px+ — iPhones & wider mobile) ── */
@@ -2754,6 +2742,20 @@ html{
 }
 .nav-page-subtitle__short{
   display: none;
+}
+@media (max-width:380px){
+  .nav-page-subtitle{
+    font-size:.5rem;
+    letter-spacing:.08em;
+    margin-left:.15rem;
+    color:rgba(255,255,255,.65);
+  }
+  .nav-page-subtitle__full{
+    display:none;
+  }
+  .nav-page-subtitle__short{
+    display:inline;
+  }
 }
 
 

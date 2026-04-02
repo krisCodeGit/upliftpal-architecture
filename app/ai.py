@@ -4573,6 +4573,37 @@ def clear_market_pulse_cache() -> dict:
     return {"cleared": cleared}
 
 
+def clear_market_pulse_headlines() -> dict:
+    """Clear Market Pulse headlines/summary cache but preserve last-open watchlists."""
+    cleared = 0
+    # Clear in-memory brief cache (headlines only, not last-open lists)
+    keys_to_remove = [k for k in _BRIEF_CACHE if k.startswith("wealth_brief:") and not k.startswith("wealth_brief_last_open:")]
+    for k in keys_to_remove:
+        _BRIEF_CACHE.pop(k, None)
+        cleared += 1
+    # Clear file-backed brief cache (headlines only, preserve last-open lists)
+    file_cache = _read_brief_file_cache()
+    file_keys = [k for k in file_cache if k.startswith("wealth_brief:") and not k.startswith("wealth_brief_last_open:")]
+    for k in file_keys:
+        file_cache.pop(k, None)
+        cleared += 1
+    if file_keys:
+        _write_brief_file_cache(file_cache)
+    # Clear dashboard response cache so stale headlines aren't served
+    response_cache = None
+    try:
+        from flask import current_app
+        response_cache = current_app.extensions.get("dashboard_response_cache")
+    except Exception:
+        pass
+    if isinstance(response_cache, dict):
+        resp_keys = [k for k in response_cache if "wealth" in k.lower() or "dashboard" in k.lower()]
+        for k in resp_keys:
+            response_cache.pop(k, None)
+            cleared += 1
+    return {"cleared": cleared}
+
+
 def clear_ai_cache() -> dict:
     """Clear in-memory and file-backed AI caches used across desks."""
     counts = {
@@ -4706,7 +4737,12 @@ def _apply_last_open_lists(note: dict, profile: str, tickers: str) -> dict:
         return note
     summary = (note.get("summary") or "").strip()
     key = _last_open_cache_key(profile, tickers)
-    if _markets_closed(summary):
+    # Use actual market status instead of relying solely on the summary text,
+    # because _normalize_market_pulse may have already stripped "closed"
+    # language from the summary before this function is called.
+    now_et = datetime.now(ET_ZONE)
+    market_currently_closed = not _is_market_open(now_et)
+    if market_currently_closed or _markets_closed(summary):
         last_open = _read_last_open_lists(key)
         if last_open:
             note["long_watch"] = last_open.get("long_watch") or []

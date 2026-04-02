@@ -323,6 +323,9 @@
           <div class="mt-3">
             <p class="microcopy text-muted mb-3">Use these tools to flush or warm caches if a provider returns bad output.</p>
             <div class="d-flex gap-2 flex-wrap mb-2">
+              <form method="post" action="{{ url_for('settings.admin_clear_market_pulse_headlines') }}">
+                <button class="btn btn-outline-secondary btn-glass text-amber btn-sm" type="submit">Clear Market Pulse headlines</button>
+              </form>
               <form method="post" action="{{ url_for('settings.admin_clear_market_pulse_cache') }}">
                 <button class="btn btn-outline-secondary btn-glass text-amber btn-sm" type="submit">Clear Market Pulse cache</button>
               </form>

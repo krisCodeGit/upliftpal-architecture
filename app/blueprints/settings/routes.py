@@ -15,6 +15,7 @@ from app.audit import log_audit_event
 from app.ai import (
     clear_ai_cache,
     clear_market_pulse_cache,
+    clear_market_pulse_headlines,
     daily_health_brief,
     daily_wealth_brief,
     generate_watchlist_suggestion,
@@ -225,6 +226,17 @@ def _preload_wealth_cache() -> dict:
     generate_watchlist_suggestion("long", default_long, with_rationale=True, force=True)
     results["watchlist"] += 2
     return results
+
+
+@settings_bp.route("/settings/admin/clear-market-pulse-headlines", methods=["POST"])
+@login_required
+def admin_clear_market_pulse_headlines():
+    if not _is_admin():
+        flash("Admin access required.", "warning")
+        return redirect(url_for("settings.settings_home"))
+    result = clear_market_pulse_headlines()
+    flash(f"Market Pulse headlines cleared ({result['cleared']} entries). Watchlists preserved.", "success")
+    return redirect(url_for("settings.settings_home") + "#admin")
 
 
 @settings_bp.route("/settings/admin/clear-market-pulse-cache", methods=["POST"])

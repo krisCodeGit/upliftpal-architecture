@@ -2610,16 +2610,16 @@ html{
   align-items: center;
   gap: 0.35rem;
   margin-left: 0.5rem;
-  padding: 0.2rem 0.7rem;
+  padding: 0.25rem 0.75rem;
   border-radius: 20px;
-  font-size: 0.72rem;
+  font-size: 0.76rem;
   vertical-align: middle;
   white-space: nowrap;
   animation: edgePillFadeIn 0.6s ease-out;
 }
 .edge-badge-nav__dot {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   display: inline-block;
   flex-shrink: 0;
@@ -2631,7 +2631,7 @@ html{
 }
 .edge-badge-nav__score {
   color: rgba(255, 255, 255, 0.5);
-  font-size: 0.65rem;
+  font-size: 0.68rem;
   margin-left: 0.15rem;
   font-weight: 500;
 }
@@ -2652,8 +2652,12 @@ html{
 }
 .edge-context__line {
   font-size: 0.78rem;
-  color: rgba(255, 255, 255, 0.55);
+  color: rgba(255, 255, 255, 0.45);
   margin-bottom: 0;
+}
+.edge-context__line strong {
+  color: rgba(255, 255, 255, 0.8);
+  font-weight: 600;
 }
 .edge-context__tagline {
   font-size: 0.75rem;
@@ -2669,10 +2673,9 @@ html{
 
 /* ── Bridge line (ties state to market card) ── */
 .edge-bridge {
-  font-size: 0.65rem;
-  color: rgba(255, 255, 255, 0.25);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 0.68rem;
+  color: rgba(255, 255, 255, 0.28);
+  letter-spacing: 0.02em;
   margin-bottom: 2px;
   padding: 0 2px;
 }

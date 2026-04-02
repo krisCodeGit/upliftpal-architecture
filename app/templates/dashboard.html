@@ -121,7 +121,7 @@
 {# ═══ EDGE CONTEXT (2-line block — state context + edge tagline) ═══ #}
 {% if user_edge %}
 <div class="edge-context">
-  <p class="edge-context__line">{{ user_edge.context }}</p>
+  <p class="edge-context__line">{{ user_edge.context | safe }}</p>
   <p class="edge-context__tagline" style="color:{{ user_edge.color }};">Your edge today: {{ user_edge.tagline }}</p>
 </div>
 {# ═══ BRIDGE LINE (ties state → market card) ═══ #}

@@ -135,24 +135,24 @@ EDGE_COLORS = {
 # Bridge: micro-label that ties state → market card below.
 EDGE_CONTEXT = {
     "Peak Execution": {
-        "context": "High clarity. High energy. Size your best ideas.",
+        "context": "High clarity. <strong>Size your best ideas.</strong> High energy.",
         "tagline": "Press your advantage",
-        "bridge": "Market context for a peak day",
+        "bridge": "For a peak day",
     },
     "Steady State": {
-        "context": "Not a peak day. Trade clean. Stay controlled.",
+        "context": "Not a peak day. <strong>Trade clean.</strong> Stay controlled.",
         "tagline": "Discipline > Aggression",
-        "bridge": "Market context for a steady day",
+        "bridge": "For a steady day",
     },
     "Controlled Mode": {
-        "context": "Not fully sharp. Reduce exposure. Tighten up.",
+        "context": "Not fully sharp. <strong>Reduce exposure.</strong> Tighten up.",
         "tagline": "Precision > Volume",
-        "bridge": "Market context for a recovery day",
+        "bridge": "For a recovery day",
     },
     "Guard Mode": {
-        "context": "This is where mistakes happen. Step back.",
+        "context": "This is where mistakes happen. <strong>Step back.</strong>",
         "tagline": "Preservation > Participation",
-        "bridge": "Market context for a rest day",
+        "bridge": "For a rest day",
     },
 }
 

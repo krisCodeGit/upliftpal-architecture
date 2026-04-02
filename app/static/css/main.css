@@ -1768,37 +1768,6 @@ body[data-path^="/health/"] .health-shell{
     font-size:1em;
   }
 }
-/* ── Narrow-screen polish (≤380px — Samsung S8+ etc, keeps iPhone untouched) ── */
-@media (max-width:380px){
-  .edge-badge-nav{
-    font-size:.68rem;
-    padding:.2rem .55rem;
-    gap:.25rem;
-    margin-left:.15rem;
-  }
-  .edge-badge-nav__dot{
-    width:6px;
-    height:6px;
-  }
-  .edge-badge-nav__score{
-    font-size:.6rem;
-    margin-left:.1rem;
-  }
-  .edge-context{
-    margin-bottom:6px;
-  }
-  .edge-bridge{
-    font-size:.7rem;
-    color:rgba(255,255,255,.4);
-    margin:-2px 0 -2px 0;
-  }
-  .card-dashboard + .card-dashboard--borderless{
-    margin-top:.65rem;
-  }
-  .btn-destination{
-    opacity:.9;
-  }
-}
 .btn-ghost{
   --bs-btn-color:rgba(255,255,255,.85);
   --bs-btn-border-color:rgba(255,255,255,.25);
@@ -2711,6 +2680,38 @@ html{
   letter-spacing: 0.02em;
   margin: -4px 0 -4px 0;
   display: block;
+}
+
+/* ── Narrow-screen polish (≤380px — Samsung S8+ etc, keeps iPhone untouched) ── */
+@media (max-width:380px){
+  .edge-badge-nav{
+    font-size:.68rem;
+    padding:.2rem .55rem;
+    gap:.25rem;
+    margin-left:.15rem;
+  }
+  .edge-badge-nav__dot{
+    width:6px;
+    height:6px;
+  }
+  .edge-badge-nav__score{
+    font-size:.6rem;
+    margin-left:.1rem;
+  }
+  .edge-context{
+    margin-bottom:6px;
+  }
+  .edge-bridge{
+    font-size:.7rem;
+    color:rgba(255,255,255,.4);
+    margin:-2px 0 -2px 0;
+  }
+  .card-dashboard + .card-dashboard--borderless{
+    margin-top:.65rem;
+  }
+  .btn-destination{
+    opacity:.9;
+  }
 }
 
 /* ── Nav page subtitle — inline with brand ── */

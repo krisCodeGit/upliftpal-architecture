@@ -2714,6 +2714,23 @@ html{
   }
 }
 
+/* ── Wider-screen polish (381px+ — iPhones & wider mobile) ── */
+@media (min-width:381px) and (max-width:767px){
+  main.container{
+    padding-left:.65rem;
+    padding-right:.65rem;
+  }
+  body[data-path="/dashboard"] .row.g-3{
+    --bs-gutter-x:.45rem;
+  }
+  .card-dashboard .card-body{
+    padding:1rem .75rem .95rem;
+  }
+  .card-dashboard--borderless{
+    padding:.5rem .5rem .6rem;
+  }
+}
+
 /* ── Nav page subtitle — inline with brand ── */
 .nav-page-subtitle{
   font-size: 0.6rem;

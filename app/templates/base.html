@@ -39,10 +39,28 @@
       <div class="container">
         <a class="navbar-brand fw-semibold" href="/">UpliftPal</a>
         {% if request.path == '/dashboard' and current_user.is_authenticated %}
-        <span class="flywheel-badge flywheel-badge--nav" title="Pal adapts to your usage over time">
-          <span class="flywheel-badge__dot"></span>
-          Pal learns as you go
-        </span>
+          {% if user_edge %}
+          <span class="edge-badge-nav" style="background:{{ user_edge.color }}15;border:1px solid {{ user_edge.color }}33;" title="Your Edge — {{ user_edge.state }}">
+            <span class="edge-badge-nav__dot" style="background:{{ user_edge.color }};"></span>
+            <span class="edge-badge-nav__state" style="color:{{ user_edge.color }};">{{ user_edge.state }}</span>
+            <span class="edge-badge-nav__score">{{ (user_edge.vitality_score / 10) | round(1) }}</span>
+          </span>
+          {% elif oura_syncing %}
+          <span class="flywheel-badge flywheel-badge--nav" title="Syncing your Oura data">
+            <span class="flywheel-badge__dot"></span>
+            Syncing Oura…
+          </span>
+          {% elif oura_no_ring_data %}
+          <span class="flywheel-badge flywheel-badge--nav" title="Wear your ring tonight">
+            <span class="flywheel-badge__dot" style="animation:none;opacity:0.6;"></span>
+            Oura connected
+          </span>
+          {% else %}
+          <span class="flywheel-badge flywheel-badge--nav" title="Pal adapts to your usage over time">
+            <span class="flywheel-badge__dot"></span>
+            Pal learns as you go
+          </span>
+          {% endif %}
         {% elif request.path.startswith('/health') and current_user.is_authenticated %}
         <span class="nav-page-subtitle">Mind & Body · Daily Playbook</span>
         {% endif %}

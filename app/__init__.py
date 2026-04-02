@@ -563,23 +563,37 @@ def create_app(test_config=None):
             "wealth_profile_enabled": True,
             "user_edge": None,
             "oura_syncing": False,
+            "oura_no_ring_data": False,
         }
         # Inject Your Edge state for wearable-connected users
         if current_user.is_authenticated:
             try:
                 from app.wearables.vitality import get_today_edge
                 ctx["user_edge"] = get_today_edge(current_user)
-                # If connected to Oura but no edge data yet, show syncing banner
+                # If connected to Oura but no edge data yet, distinguish
+                # between "data is syncing" and "ring hasn't been worn yet".
                 if ctx["user_edge"] is None:
                     from app.models import WearableConnection, VitalitySignal
-                    has_connection = WearableConnection.query.filter_by(
+                    from datetime import datetime
+                    connection = WearableConnection.query.filter_by(
                         user_id=current_user.id, is_active=True
-                    ).first() is not None
-                    if has_connection:
+                    ).first()
+                    if connection is not None:
                         has_any_signal = VitalitySignal.query.filter_by(
                             user_id=current_user.id
                         ).first() is not None
-                        ctx["oura_syncing"] = not has_any_signal
+                        if not has_any_signal:
+                            # Recently connected but still zero data after
+                            # initial sync had a chance to run — likely the
+                            # ring hasn't been worn yet.
+                            mins_since_connect = (
+                                (datetime.utcnow() - connection.connected_at).total_seconds() / 60
+                                if connection.connected_at else 0
+                            )
+                            if mins_since_connect > 5:
+                                ctx["oura_no_ring_data"] = True
+                            else:
+                                ctx["oura_syncing"] = True
             except Exception:
                 pass  # graceful degradation — no edge data
         return ctx

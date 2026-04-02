@@ -79,6 +79,7 @@ body[data-path^="/settings/"] main.container{
   }
   body[data-path="/future-self"].fs-reveal-mode .navbar .navbar-brand,
   body[data-path="/future-self"].fs-reveal-mode .navbar .flywheel-badge,
+  body[data-path="/future-self"].fs-reveal-mode .navbar .edge-badge-nav,
   body[data-path="/future-self"].fs-reveal-mode .navbar .nav-page-subtitle{
     display:none !important;
   }
@@ -2601,6 +2602,35 @@ html{
 .flywheel-badge.flywheel-badge--nav .flywheel-badge__dot {
   width: 5px;
   height: 5px;
+}
+
+/* ── Edge badge in top nav bar ── */
+.edge-badge-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-left: 0.5rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 20px;
+  font-size: 0.65rem;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.edge-badge-nav__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.edge-badge-nav__state {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.edge-badge-nav__score {
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 0.6rem;
+  margin-left: 0.1rem;
 }
 
 /* ── Nav page subtitle — inline with brand ── */

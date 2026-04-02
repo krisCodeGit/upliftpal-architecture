@@ -237,6 +237,12 @@ def get_or_sync_vitality(user):
 
     if signal is not None:
         stale_hours = int(os.getenv("WEARABLE_SYNC_STALE_HOURS", "4"))
+        # Fast-lane: aggressively refresh during the first 24 hours after
+        # a new Oura connection so the user sees data on their next visit.
+        if conn.connected_at and (
+            datetime.utcnow() - conn.connected_at
+        ).total_seconds() < 86400:
+            stale_hours = 0.5  # 30 minutes
         is_fresh = (
             signal.created_at
             and (datetime.utcnow() - signal.created_at).total_seconds()

@@ -100,7 +100,7 @@
     <p style="font-size:0.95rem;color:rgba(255,255,255,0.6);margin-bottom:24px;">{{ user_edge.supporting_line }}</p>
     <div style="display:inline-block;padding:6px 16px;border-radius:20px;background:{{ user_edge.color }}22;border:1px solid {{ user_edge.color }}44;">
       <span style="font-size:0.8rem;font-weight:600;color:{{ user_edge.color }};">{{ user_edge.state }}</span>
-      <span style="font-size:0.75rem;color:rgba(255,255,255,0.4);margin-left:8px;">{{ user_edge.vitality_score }}/100</span>
+      <span style="font-size:0.75rem;color:rgba(255,255,255,0.4);margin-left:8px;">{{ (user_edge.vitality_score / 10) | round(1) }}/10</span>
     </div>
     <p style="font-size:0.7rem;color:rgba(255,255,255,0.25);margin-top:24px;">Tap anywhere to continue</p>
   </div>
@@ -118,15 +118,27 @@
 </script>
 {% endif %}
 
-{# ═══ YOUR EDGE BADGE (compact, always visible when connected) ═══ #}
+{# ═══ EDGE CONTEXT LINE (replaces old badge — Edge itself is now in top bar) ═══ #}
 {% if user_edge %}
-<div class="d-flex align-items-center gap-2 mb-2" style="padding:6px 12px;border-radius:8px;background:{{ user_edge.color }}0D;border:1px solid {{ user_edge.color }}22;">
-  <span style="width:8px;height:8px;border-radius:50%;background:{{ user_edge.color }};display:inline-block;"></span>
-  <span style="font-size:0.8rem;font-weight:600;color:{{ user_edge.color }};">{{ user_edge.state }}</span>
-  <span style="font-size:0.75rem;color:rgba(255,255,255,0.5);">Vitality {{ user_edge.vitality_score }}/100</span>
+<p class="mb-2" style="font-size:0.82rem;color:rgba(255,255,255,0.55);padding:0 2px;">
+  {% if user_edge.state == 'Peak Execution' %}
+  High-performance day — good time for decisions.
+  {% elif user_edge.state == 'Steady State' %}
+  Solid baseline — stay the course.
+  {% elif user_edge.state == 'Controlled Mode' %}
+  Recovery day — observe, don't act.
+  {% else %}
+  Low energy — protect your reserves today.
+  {% endif %}
+</p>
+{% elif oura_no_ring_data %}
+{# ═══ NO RING DATA YET (connected but Oura has nothing to return) ═══ #}
+<div class="d-flex align-items-center gap-2 mb-2" style="padding:8px 12px;border-radius:8px;background:rgba(21,101,192,0.06);border:1px solid rgba(21,101,192,0.15);">
+  <span style="width:8px;height:8px;border-radius:50%;background:#1565C0;display:inline-block;"></span>
+  <span style="font-size:0.82rem;color:rgba(255,255,255,0.7);">Your Oura ring is connected. Wear it tonight and your Edge state will be ready tomorrow morning.</span>
 </div>
 {% elif oura_syncing %}
-{# ═══ OURA SYNCING NOTICE (only when connected but zero data yet) ═══ #}
+{# ═══ OURA SYNCING NOTICE (data on the way, just connected) ═══ #}
 <div class="d-flex align-items-center gap-2 mb-2" style="padding:8px 12px;border-radius:8px;background:rgba(21,101,192,0.06);border:1px solid rgba(21,101,192,0.15);">
   <span style="width:8px;height:8px;border-radius:50%;background:#1565C0;display:inline-block;animation:pulse-dot 1.5s ease-in-out infinite;"></span>
   <span style="font-size:0.82rem;color:rgba(255,255,255,0.7);">Your Oura data is syncing with Pal — your personal insights will be ready shortly.</span>

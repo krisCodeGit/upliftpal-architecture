@@ -540,7 +540,6 @@ a:hover{
   text-transform:none;
   font-weight:600;
   font-size:.98em;
-  opacity:.9;
 }
 
 pre{
@@ -1768,8 +1767,22 @@ body[data-path^="/health/"] .health-shell{
   .card-dashboard .btn-pill-mini .btn-destination{
     font-size:1em;
   }
+}
+/* ── Narrow-screen polish (≤380px — Samsung S8+ etc, keeps iPhone untouched) ── */
+@media (max-width:380px){
+  .edge-context{
+    margin-bottom:6px;
+  }
+  .edge-bridge{
+    font-size:.7rem;
+    color:rgba(255,255,255,.4);
+    margin:-2px 0 -2px 0;
+  }
   .card-dashboard + .card-dashboard--borderless{
     margin-top:.65rem;
+  }
+  .btn-destination{
+    opacity:.9;
   }
 }
 .btn-ghost{
@@ -2653,7 +2666,7 @@ html{
 /* ── Edge context block (below nav) ── */
 .edge-context {
   padding: 0 2px;
-  margin-bottom: 6px;
+  margin-bottom: -2px;
   line-height: 1.3;
 }
 .edge-context__line {
@@ -2679,10 +2692,10 @@ html{
 
 /* ── Bridge line (ties state to market card — inside card) ── */
 .edge-bridge {
-  font-size: 0.7rem;
-  color: rgba(255, 255, 255, 0.4);
+  font-size: 0.65rem;
+  color: rgba(255, 255, 255, 0.3);
   letter-spacing: 0.02em;
-  margin: -2px 0 -2px 0;
+  margin: -4px 0 -4px 0;
   display: block;
 }
 

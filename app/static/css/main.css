@@ -2717,17 +2717,17 @@ html{
 /* ── Wider-screen polish (381px+ — iPhones & wider mobile) ── */
 @media (min-width:381px) and (max-width:767px){
   main.container{
-    padding-left:.65rem;
-    padding-right:.65rem;
+    padding-left:.45rem;
+    padding-right:.45rem;
   }
   body[data-path="/dashboard"] .row.g-3{
-    --bs-gutter-x:.45rem;
+    --bs-gutter-x:.4rem;
   }
   .card-dashboard .card-body{
-    padding:1rem .75rem .95rem;
+    padding:1rem .65rem .95rem;
   }
   .card-dashboard--borderless{
-    padding:.5rem .5rem .6rem;
+    padding:.5rem .4rem .6rem;
   }
 }
 

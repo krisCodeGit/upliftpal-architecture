@@ -40,7 +40,7 @@
         <a class="navbar-brand fw-semibold" href="/">UpliftPal</a>
         {% if request.path == '/dashboard' and current_user.is_authenticated %}
           {% if user_edge %}
-          <span class="edge-badge-nav" style="background:{{ user_edge.color }}12;border:1px solid {{ user_edge.color }}18;box-shadow:none;" title="Your Edge — {{ user_edge.state }}">
+          <span class="edge-badge-nav" style="background:transparent;border:none;box-shadow:none;" title="Your Edge — {{ user_edge.state }}">
             <span class="edge-badge-nav__dot" style="background:{{ user_edge.color }};color:{{ user_edge.color }};"></span>
             <span class="edge-badge-nav__state" style="color:{{ user_edge.color }};">{{ user_edge.state }}</span>
             <span class="edge-badge-nav__score">{{ (user_edge.vitality_score / 10) | round(1) }}/10</span>

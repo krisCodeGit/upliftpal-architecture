@@ -1262,7 +1262,9 @@ def _sanitize_desk_catalyst(value: str, closed_content_ok: bool = False) -> str:
     # Closed/holiday hallucination
     if (_summary_mentions_closed(text) or _summary_mentions_holiday(text)) and not closed_content_ok:
         return _fallback
-    # Vague filler (only when entire text is filler)
+    # Only reject catalysts that are *entirely* vague filler.  A good ticker
+    # with a mediocre explanation is more valuable than a generic fallback —
+    # the user can always refresh for a better write-up.
     if _CATALYST_VAGUE_RE.match(text):
         return _fallback
     # Length cap: 25 words for desk catalysts (more room than pulse's 18)
@@ -4303,7 +4305,11 @@ def _normalize_market_pulse(payload) -> dict:
             if reason and (_summary_mentions_closed(reason) or _summary_mentions_holiday(reason)):
                 if not closed_content_ok:
                     reason = _default_reason
-            # Replace vague filler catalysts that add no real information
+            # Replace catalysts that are *entirely* vague filler.
+            # Only the anchored regex here — the broader contains-check is
+            # intentionally kept out of the pulse path so we don't over-reject
+            # and flood the dashboard with generic fallback lines.  The prompt
+            # rules are the primary quality lever for pulse catalysts.
             if reason and _CATALYST_VAGUE_RE.match(reason):
                 reason = _default_reason
             # Enforce ≤18-word cap — truncate cleanly
@@ -5076,6 +5082,27 @@ _CATALYST_VAGUE_RE = re.compile(
     r"|monitoring\s+(price\s+)?action"
     r"|price\s+action"
     r")\.?$",
+    re.IGNORECASE,
+)
+
+# Broader search (not anchored) — catches vague filler buried inside longer
+# sentences like "Strong performance in clean energy sector amid industry
+# tailwinds."  If a catalyst's only substance is one of these phrases padded
+# with generic qualifiers, it should be replaced.
+_CATALYST_VAGUE_CONTAINS_RE = re.compile(
+    r"\b("
+    r"industry tailwinds"
+    r"|market dynamics"
+    r"|current market (conditions|dynamics|environment)"
+    r"|current (conditions|dynamics)"
+    r"|favorable (conditions|dynamics|environment)"
+    r"|positive (momentum|sentiment)"
+    r"|strong (performance|momentum|gains)"
+    r"|solid (performance|momentum|gains)"
+    r"|continued (strength|momentum|gains)"
+    r"|benefiting\s+(from\s+)?(current|recent)\s+(market\s+)?(dynamics|conditions|trends)"
+    r"|standing out as\s+(an?\s+)?affordable"
+    r")\b",
     re.IGNORECASE,
 )
 

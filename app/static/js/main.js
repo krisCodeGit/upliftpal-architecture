@@ -3140,15 +3140,19 @@ const hydrateDashboardCards = () => {
     };
     const full = restore(parts.map((p) => p.trim()).join(" "));
     if (parts.length === 1) {
-      return { lead: clampLine(full), closing: "", full };
+      return { lead: clampLine(full), leadFull: full, closing: "", closingFull: "", full };
     }
     let leadRaw = parts[0].trim();
     if (leadRaw.length < 8 && parts.length > 1) {
       leadRaw = `${leadRaw} ${parts[1].trim()}`;
     }
+    const leadRestored = restore(leadRaw);
+    const closingRestored = restore(parts[parts.length - 1].trim());
     return {
-      lead: clampLine(restore(leadRaw)),
-      closing: clampLine(restore(parts[parts.length - 1].trim())),
+      lead: clampLine(leadRestored),
+      leadFull: leadRestored,
+      closing: clampLine(closingRestored),
+      closingFull: closingRestored,
       full,
     };
   };
@@ -3176,7 +3180,7 @@ const hydrateDashboardCards = () => {
     const isProcessing = isJsonish || isTooShort;
     const processingText = processingOverride || "Processing latest financials…";
     const showProcessing = Boolean(processingOverride) || isProcessing;
-    const { lead, closing, full } = splitSummary(summary);
+    const { lead, leadFull, closing, closingFull, full } = splitSummary(summary);
     if (pulseProcessingEl) {
       pulseProcessingEl.hidden = !showProcessing;
     }
@@ -3234,20 +3238,22 @@ const hydrateDashboardCards = () => {
     if (pulseScrollEl) {
       pulseScrollEl.classList.toggle("pulse-compact", !(hasLong || hasShort));
     }
-    // Full untruncated summary below the watchlists for users who scroll.
+    // Full untruncated lead sentence below the watchlists for users who scroll.
     if (pulseFullSummaryEl) {
-      const showFull = full && full !== lead && (hasLong || hasShort);
+      const leadWasClamped = leadFull && leadFull !== lead;
+      const showFull = leadWasClamped && (hasLong || hasShort);
       if (showFull) {
-        pulseFullSummaryEl.textContent = full;
+        pulseFullSummaryEl.textContent = leadFull;
         pulseFullSummaryEl.hidden = false;
       } else {
         pulseFullSummaryEl.textContent = "";
         pulseFullSummaryEl.hidden = true;
       }
     }
+    // Full untruncated closing sentence below the lead.
     if (wealthCloseEl) {
-      if (closing && closing !== lead && (hasLong || hasShort)) {
-        wealthCloseEl.textContent = closing;
+      if (closingFull && closingFull !== lead && (hasLong || hasShort)) {
+        wealthCloseEl.textContent = closingFull;
         wealthCloseEl.hidden = false;
       } else {
         wealthCloseEl.textContent = "";

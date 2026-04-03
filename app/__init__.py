@@ -1211,11 +1211,16 @@ def create_app(test_config=None):
             logger.info("Future Self render note: %s", result["raw_error"])
 
         if result["image"]:
+            _fs_now = datetime.now(ET_ZONE)
             logger.warning(
-                "Future Self generated | user=%s provider=%s elapsed=%.1fs",
-                current_user.username if current_user.is_authenticated else "anon",
-                only_provider or "auto",
+                "[pal] %s — %s generated future self in %.1fs (provider=%s)",
+                _fs_now.strftime("%b %d %I:%M%p %Z").replace(" 0", " ").lower(),
+                "%s (%s)" % (
+                    (current_user.first_name or current_user.username) if current_user.is_authenticated else "anon",
+                    current_user.id if current_user.is_authenticated else "?",
+                ),
                 _fs_elapsed,
+                only_provider or "auto",
             )
             # Track first successful Future Self generation for nudge system
             # and save gender to preferences so it's pre-filled everywhere else
@@ -1435,8 +1440,15 @@ def create_app(test_config=None):
                 active_nudge = "meal_snap"
             elif not current_user.first_mind_reset_at and not current_user.nudge_dismissed_mind_reset:
                 active_nudge = "mind_reset"
+        total_ms = int((time.monotonic() - started) * 1000)
+        total_s = total_ms / 1000.0
+        app.logger.warning(
+            "[pal] %s — %s launched dashboard in %.1fs",
+            now.strftime("%b %d %I:%M%p %Z").replace(" 0", " ").lower().replace("am", "am").replace("pm", "pm"),
+            "%s (%s)" % (current_user.first_name or current_user.username, current_user.id),
+            total_s,
+        )
         if _ai_logging_enabled():
-            total_ms = int((time.monotonic() - started) * 1000)
             _ai_log_info(
                 "dashboard render duration_ms=%s wealth_ms=%s wealth_source=%s cache_only=%s",
                 total_ms,

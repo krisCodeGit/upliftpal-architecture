@@ -1214,7 +1214,7 @@ def create_app(test_config=None):
         if result["image"]:
             _fs_now = datetime.now(ET_ZONE)
             logger.warning(
-                "— [pal] %s generated future self in %.1fs (provider=%s) — %s",
+                "— [latency] %s generated future self in %.1fs (provider=%s) — %s",
                 "%s (%s)" % (
                     (current_user.first_name or current_user.username) if current_user.is_authenticated else "anon",
                     current_user.id if current_user.is_authenticated else "?",
@@ -1444,7 +1444,7 @@ def create_app(test_config=None):
         total_ms = int((time.monotonic() - started) * 1000)
         total_s = total_ms / 1000.0
         logger.warning(
-            "— [pal] %s launched dashboard in %.1fs — %s",
+            "— [latency] %s launched dashboard in %.1fs — %s",
             "%s (%s)" % (current_user.first_name or current_user.username, current_user.id),
             total_s,
             now.strftime("%b %d, %I:%M%p %Z").replace(" 0", " ").lower().capitalize(),

@@ -1455,10 +1455,26 @@ body[data-path^="/health/"] .health-shell{
   left:0;
   right:0;
   bottom:-2px;
-  height:52px;
+  height:58px;
   pointer-events:none;
-  background:linear-gradient(0deg, rgba(0,0,0,.65), rgba(0,0,0,0));
-  opacity:.85;
+  background:linear-gradient(0deg, rgba(0,0,0,.7), rgba(0,0,0,0));
+  opacity:.9;
+  transition:opacity .2s ease;
+}
+.market-pulse-scroll[data-scrollable="true"]::after{
+  content:"Scroll ▾";
+  position:absolute;
+  right:.75rem;
+  bottom:.35rem;
+  font-size:.62rem;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  padding:.15rem .5rem;
+  border-radius:8px;
+  background:rgba(0,0,0,.55);
+  color:rgba(255,255,255,.9);
+  pointer-events:none;
+  opacity:.95;
   transition:opacity .2s ease;
 }
 @media (max-width: 575.98px){
@@ -1473,10 +1489,16 @@ body[data-path^="/health/"] .health-shell{
     min-height:0;
   }
 }
-.market-pulse-scroll[data-interacting="true"]::before{
+.market-pulse-scroll[data-interacting="true"]::before,
+.market-pulse-scroll[data-interacting="true"]::after{
   opacity:0;
 }
-.market-pulse-scroll[data-scrollable="false"]::before{
+.market-pulse-scroll[data-scrollable="false"]::before,
+.market-pulse-scroll[data-scrollable="false"]::after{
+  opacity:0;
+}
+.market-pulse-scroll[data-scroll-end="true"]::before,
+.market-pulse-scroll[data-scroll-end="true"]::after{
   opacity:0;
 }
 .health-scroll{

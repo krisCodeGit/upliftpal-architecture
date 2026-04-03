@@ -1214,14 +1214,14 @@ def create_app(test_config=None):
         if result["image"]:
             _fs_now = datetime.now(ET_ZONE)
             logger.warning(
-                "[pal] %s — %s generated future self in %.1fs (provider=%s)",
-                _fs_now.strftime("%b %d %I:%M%p %Z").replace(" 0", " ").lower(),
+                "— [pal] %s generated future self in %.1fs (provider=%s) — %s",
                 "%s (%s)" % (
                     (current_user.first_name or current_user.username) if current_user.is_authenticated else "anon",
                     current_user.id if current_user.is_authenticated else "?",
                 ),
                 _fs_elapsed,
                 only_provider or "auto",
+                _fs_now.strftime("%b %d, %I:%M%p %Z").replace(" 0", " ").lower().capitalize(),
             )
             # Track first successful Future Self generation for nudge system
             # and save gender to preferences so it's pre-filled everywhere else
@@ -1444,10 +1444,10 @@ def create_app(test_config=None):
         total_ms = int((time.monotonic() - started) * 1000)
         total_s = total_ms / 1000.0
         logger.warning(
-            "[pal] %s — %s launched dashboard in %.1fs",
-            now.strftime("%b %d %I:%M%p %Z").replace(" 0", " ").lower().replace("am", "am").replace("pm", "pm"),
+            "— [pal] %s launched dashboard in %.1fs — %s",
             "%s (%s)" % (current_user.first_name or current_user.username, current_user.id),
             total_s,
+            now.strftime("%b %d, %I:%M%p %Z").replace(" 0", " ").lower().capitalize(),
         )
         if _ai_logging_enabled():
             _ai_log_info(

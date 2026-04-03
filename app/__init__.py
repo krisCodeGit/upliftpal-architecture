@@ -203,6 +203,7 @@ def _configure_logging(app: Flask):
                 }
             },
             "loggers": {
+                "app": {"handlers": ["file"], "level": log_level, "propagate": False},
                 "upliftpal": {"handlers": ["file"], "level": log_level, "propagate": False},
                 "upliftpal.ai": {"handlers": ["file"], "level": log_level, "propagate": False},
                 "upliftpal.health": {"handlers": ["file"], "level": log_level, "propagate": False},
@@ -1442,7 +1443,7 @@ def create_app(test_config=None):
                 active_nudge = "mind_reset"
         total_ms = int((time.monotonic() - started) * 1000)
         total_s = total_ms / 1000.0
-        app.logger.warning(
+        logger.warning(
             "[pal] %s — %s launched dashboard in %.1fs",
             now.strftime("%b %d %I:%M%p %Z").replace(" 0", " ").lower().replace("am", "am").replace("pm", "pm"),
             "%s (%s)" % (current_user.first_name or current_user.username, current_user.id),

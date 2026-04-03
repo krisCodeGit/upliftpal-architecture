@@ -69,7 +69,7 @@ body[data-path="/dashboard"] .row.g-3{
   --bs-gutter-x:.6rem;
 }
 body[data-path="/dashboard"] .card-dashboard .card-body{
-  padding:.8rem .75rem .75rem;
+  padding:.55rem .6rem .6rem;
 }
 
 h1,h2,h3,h4,h5,h6{
@@ -2610,6 +2610,9 @@ html{
     margin-bottom:6px;
   }
   /* .edge-bridge removed */
+  body[data-path="/dashboard"] .card-dashboard .card-body{
+    padding:.45rem .5rem .5rem;
+  }
   .card-dashboard + .card-dashboard--borderless{
     margin-top:.65rem;
   }
@@ -2626,6 +2629,9 @@ html{
   }
   body[data-path="/dashboard"] .row.g-3{
     --bs-gutter-x:.4rem;
+  }
+  body[data-path="/dashboard"] .card-dashboard .card-body{
+    padding:.55rem .6rem .6rem;
   }
   .card-dashboard .card-body{
     padding:1rem .65rem .95rem;

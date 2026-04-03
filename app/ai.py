@@ -602,10 +602,17 @@ def _perplexity_market_context(
     user_prompt = (
         f"Today is {as_of.strftime('%A, %B %d, %Y at %I:%M %p ET').lstrip('0')}. "
         f"Return JSON exactly matching {schema}. "
-        "pulse = two one-line sentences: a lead sentence describing overall market posture, then a closing sentence "
+        "pulse = two one-line sentences: a lead sentence covering the biggest story of the day, then a closing sentence "
         "explaining how to interpret the lists. "
         "Market Pulse formatting rules (CRITICAL): "
-        "Produce a ONE-LINE lead sentence (80–140 characters) describing overall market posture. "
+        "Lead sentence rule (CRITICAL): "
+        "Produce a ONE-LINE lead sentence (80–140 characters) about the single most significant event of the day "
+        "that a financially aware person should know — geopolitical, economic, regulatory, or major corporate news. "
+        "Name only the ONE most important catalyst; do not stack multiple drivers. "
+        "Begin with what happened (e.g., 'Iran talks collapse…', 'Fed holds rates steady…', 'Jobs report surprises…') "
+        "followed by its market impact. "
+        "Do not begin with hedging phrases like 'amid', 'as investors weigh', or 'in a mixed session' — lead with the event, then the effect. "
+        "If no major event stands out today, default to the dominant market theme with a concrete driver. "
         "Then list Top Longs and Top Shorts as usual (unchanged structure). "
         "Then produce a ONE-LINE closing sentence (80–140 characters) explaining how to interpret the lists. "
         "Do NOT merge these into a paragraph. "
@@ -613,22 +620,29 @@ def _perplexity_market_context(
         "Plain English only. No percentages. No index math. "
         "Never use refusal or limitation language. "
         "Calendar awareness rule (CRITICAL): "
-        "If today coincides with a major U.S. market-defining event (holiday, FOMC decision, CPI, NFP), "
-        "acknowledge it briefly in the FIRST sentence only. "
+        "If today coincides with a major U.S. market-defining event (FOMC decision, CPI, NFP), "
+        "lead with it in the FIRST sentence. "
+        "Only mention a holiday if U.S. stock exchanges are officially closed today. "
         "Use calm, factual language. "
         "Do not speculate on outcomes or reactions. "
         "Do not change the structure or length of the rest of the content. "
-        "If no major event applies, write a normal market posture lead. "
         "Do not invent upcoming events. Only mention a major event if it is today. "
-        "If markets are closed, say so and avoid listing forward-looking catalysts. "
-        "If markets are closed, the closing line should note the lists reflect the most recent active session. "
+        "Do not state whether markets are open or closed; focus only on the event and its market impact. "
+        "The lead sentence must describe the current or most recent session only. "
+        "Never reference prior days by name or date in the lead sentence. "
         "If your current output already includes a single summary string: map lead line → first sentence, "
         "map closing line → last sentence, everything else unchanged. "
         "Use beginner-friendly, calm language. "
         "Avoid trading jargon (e.g., breakout, momentum, short squeeze). "
         "Frame longs/shorts as areas of strength and weakness, not trades. "
-        "Avoid predictions; focus on what's moving and why. "
+        "Do not use promotional or trade-suggestive language in catalysts (no 'buy', 'sell', 'breakout', 'short squeeze', 'add here'). "
+        "Avoid predictions; focus on what's happening and why. "
         "topLong/topShort = top 3 tickers formatted as 'TICKER: ≤18-word catalyst'. "
+        "Catalyst quality rule (CRITICAL): each catalyst MUST name the specific driver — "
+        "an earnings beat, a contract win, an FDA approval, a sector rotation, an analyst upgrade, "
+        "a macro data point, or similar concrete event. "
+        "Never use vague filler like 'market dynamics', 'industry tailwinds', 'positive momentum', "
+        "'current conditions', or 'recent strength' without naming what specifically caused the move. "
         "Include as_of_et in the JSON using US/Eastern (ET)."
     )
     messages = [
@@ -670,9 +684,16 @@ def _perplexity_market_context_safe_lite(
         f"Today is {as_of.strftime('%A, %B %d, %Y at %I:%M %p ET').lstrip('0')}. "
         "Provide a simple U.S. market snapshot for today. "
         "Rules: "
-        "1 sentence describing overall market tone or context. "
-        "If markets are closed or thin, say so calmly. "
+        "Lead with the single most significant event of the day that a financially aware person should know — "
+        "geopolitical, economic, regulatory, or major corporate news — in 1 sentence (80–140 characters). "
+        "Begin with what happened, then its market impact. "
+        "Do not begin with hedging phrases like 'amid', 'as investors weigh', or 'in a mixed session'. "
+        "Name only ONE catalyst; do not stack multiple drivers. "
+        "If no major event stands out, default to the dominant market theme with a concrete driver. "
+        "Do not state whether markets are open or closed. "
+        "Only describe the current or most recent session. Never reference prior days by name or date. "
         "Optionally list up to 3 widely followed ETFs with brief context, formatted as 'TICKER: short context'. "
+        "Do not use promotional or trade-suggestive language (no 'buy', 'sell', 'breakout', 'add here'). "
         "Plain English. No predictions. No complex formatting. "
         'Return valid JSON only with {"lead":"","longs":[],"shorts":[],"as_of_et":"YYYY-MM-DD HH:MM ET"}.'
     )
@@ -721,7 +742,14 @@ def _fallback_market_brief(profile: str | None = None) -> dict:
     user = (
         'Return JSON exactly matching {"pulse":"Two one-line sentences: lead + closing.","topLong":["Ticker 1","Ticker 2","Ticker 3"],"topShort":["Ticker 1","Ticker 2","Ticker 3"]}. '
         "Market Pulse formatting rules (CRITICAL): "
-        "Produce a ONE-LINE lead sentence (80–140 characters) describing overall market posture. "
+        "Lead sentence rule (CRITICAL): "
+        "Produce a ONE-LINE lead sentence (80–140 characters) about the single most significant event of the day "
+        "that a financially aware person should know — geopolitical, economic, regulatory, or major corporate news. "
+        "Name only the ONE most important catalyst; do not stack multiple drivers. "
+        "Begin with what happened (e.g., 'Iran talks collapse…', 'Fed holds rates steady…', 'Jobs report surprises…') "
+        "followed by its market impact. "
+        "Do not begin with hedging phrases like 'amid', 'as investors weigh', or 'in a mixed session' — lead with the event, then the effect. "
+        "If no major event stands out today, default to the dominant market theme with a concrete driver. "
         "Then list Top Longs and Top Shorts as usual (unchanged structure). "
         "Then produce a ONE-LINE closing sentence (80–140 characters) explaining how to interpret the lists. "
         "Do NOT merge these into a paragraph. "
@@ -729,23 +757,30 @@ def _fallback_market_brief(profile: str | None = None) -> dict:
         "Plain English only. No percentages. No index math. "
         "Never use refusal or limitation language. "
         "Calendar awareness rule (CRITICAL): "
-        "If today coincides with a major U.S. market-defining event (holiday, FOMC decision, CPI, NFP), "
-        "acknowledge it briefly in the FIRST sentence only. "
+        "If today coincides with a major U.S. market-defining event (FOMC decision, CPI, NFP), "
+        "lead with it in the FIRST sentence. "
+        "Only mention a holiday if U.S. stock exchanges are officially closed today. "
         "Use calm, factual language. "
         "Do not speculate on outcomes or reactions. "
         "Do not change the structure or length of the rest of the content. "
-        "If no major event applies, write a normal market posture lead. "
         "Do not invent upcoming events. Only mention a major event if it is today. "
-        "If markets are closed, say so and avoid listing forward-looking catalysts. "
-        "If markets are closed, the closing line should note the lists reflect the most recent active session. "
+        "Do not state whether markets are open or closed; focus only on the event and its market impact. "
+        "The lead sentence must describe the current or most recent session only. "
+        "Never reference prior days by name or date in the lead sentence. "
         "If your current output already includes a single summary string: map lead line → first sentence, "
         "map closing line → last sentence, everything else unchanged. "
         "Use beginner-friendly, calm language. "
         "Avoid trading jargon (e.g., breakout, momentum, short squeeze). "
         "Frame longs/shorts as areas of strength and weakness, not trades. "
+        "Do not use promotional or trade-suggestive language in catalysts (no 'buy', 'sell', 'breakout', 'short squeeze', 'add here'). "
         "Pulse = two sentences max, no predictions or clichés. "
         "Highlight SPX/NDX tone, sector leadership, ETF flows, mega-cap behavior, and macro prints only if relevant today. "
-        "topLong/topShort = tickers best positioned for longs/shorts now with <=18-word catalysts."
+        "topLong/topShort = tickers best positioned for longs/shorts now with <=18-word catalysts. "
+        "Catalyst quality rule (CRITICAL): each catalyst MUST name the specific driver — "
+        "an earnings beat, a contract win, an FDA approval, a sector rotation, an analyst upgrade, "
+        "a macro data point, or similar concrete event. "
+        "Never use vague filler like 'market dynamics', 'industry tailwinds', 'positive momentum', "
+        "'current conditions', or 'recent strength' without naming what specifically caused the move."
     )
     try:
         raw = complete(system, user, temperature=0.35)
@@ -973,7 +1008,8 @@ _OPTIONS_DESK_SYSTEM_PROMPT = (
     "- Do not claim you can see Level 2, order flow, or the user's chart unless those inputs are explicitly provided.\n"
     "- If a rule depends on chart/DOM confirmation (e.g., wick structure, L2 blocks, 1-min MACD cross, 9 EMA), "
     "convert it into a checklist item for the user to confirm.\n"
-    "- Keep tickers liquid (large-cap or SPY/QQQ) with tight options spreads."
+    "- Keep tickers liquid (large-cap or SPY/QQQ) with tight options spreads.\n"
+    "- Do not state whether markets are open or closed; focus only on the trade setup and catalysts."
 )
 
 
@@ -1188,6 +1224,57 @@ def _coerce_float(value) -> float | None:
         return None
 
 
+def _sanitize_desk_text(value: str) -> str:
+    """Shared sanitizer for all desk text fields (catalysts, reasons, notes, theses).
+
+    Strips citations, provider names, and collapses whitespace.
+    """
+    text = _strip_citations(value or "")
+    text = re.sub(r"\b(sonar|perplexity|openai)\b", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"\s{2,}", " ", text).strip()
+    return text
+
+
+def _closed_content_ok_now() -> bool:
+    """Return True if 'closed'/'holiday' language is currently appropriate."""
+    now_et = datetime.now(ET_ZONE)
+    return (
+        _is_full_closed_window(now_et)
+        or now_et.weekday() >= 5
+        or _is_market_holiday(now_et.date())
+    )
+
+
+def _sanitize_desk_catalyst(value: str, closed_content_ok: bool = False) -> str:
+    """Sanitize a desk catalyst/reason/thesis field.
+
+    Applies provider-name stripping, trade-language guard, vague-filler
+    detection, and closed/holiday hallucination check.  Returns a neutral
+    fallback when the content is unsuitable for display.
+    """
+    _fallback = "Monitoring recent price action."
+    text = _sanitize_desk_text(value)
+    if not text:
+        return _fallback
+    # Trade-suggestive language
+    if _CATALYST_TRADE_RE.search(text):
+        return _fallback
+    # Closed/holiday hallucination
+    if (_summary_mentions_closed(text) or _summary_mentions_holiday(text)) and not closed_content_ok:
+        return _fallback
+    # Vague filler (only when entire text is filler)
+    if _CATALYST_VAGUE_RE.match(text):
+        return _fallback
+    # Length cap: 25 words for desk catalysts (more room than pulse's 18)
+    words = text.split()
+    if len(words) > 25:
+        text = " ".join(words[:25]).rstrip(".,;:") + "."
+    # Minimum quality floor
+    if len(words) < 4:
+        return _fallback
+    return text
+
+
 def options_scout(count: int = 3, force: bool = False) -> dict:
     used_fallback = False
     force_fallback = False
@@ -1257,8 +1344,10 @@ def options_scout(count: int = 3, force: bool = False) -> dict:
             _ai_log_info("options scout candidates not list type=%s", type(raw_candidates).__name__)
         raw_candidates = []
     candidates = []
+    seen_tickers: set[str] = set()
     rejected = 0
-    reject_reasons = {"not_dict": 0, "bad_ticker": 0, "bad_bias": 0}
+    reject_reasons = {"not_dict": 0, "bad_ticker": 0, "bad_bias": 0, "duplicate": 0}
+    _cco = _closed_content_ok_now()
     for item in raw_candidates:
         if not isinstance(item, dict):
             reject_reasons["not_dict"] += 1
@@ -1274,6 +1363,11 @@ def options_scout(count: int = 3, force: bool = False) -> dict:
             reject_reasons["bad_bias"] += 1
             rejected += 1
             continue
+        if ticker in seen_tickers:
+            reject_reasons["duplicate"] += 1
+            rejected += 1
+            continue
+        seen_tickers.add(ticker)
         confidence = _coerce_float(item.get("confidence"))
         if confidence is not None and not (0.55 <= confidence <= 0.85):
             confidence = None
@@ -1281,9 +1375,9 @@ def options_scout(count: int = 3, force: bool = False) -> dict:
             {
                 "ticker": ticker,
                 "bias": bias,
-                "why_now": _strip_citations(item.get("why_now") or ""),
-                "liquidity_note": _strip_citations(item.get("liquidity_note") or ""),
-                "invalidation": _strip_citations(item.get("invalidation") or ""),
+                "why_now": _sanitize_desk_catalyst(item.get("why_now") or "", _cco),
+                "liquidity_note": _sanitize_desk_text(item.get("liquidity_note") or ""),
+                "invalidation": _sanitize_desk_text(item.get("invalidation") or ""),
                 "confidence": confidence,
             }
         )
@@ -1362,7 +1456,9 @@ def options_scout(count: int = 3, force: bool = False) -> dict:
         if not isinstance(raw_candidates, list):
             raw_candidates = []
         candidates = []
-        fallback_rejects = {"not_dict": 0, "bad_ticker": 0, "bad_bias": 0}
+        fb_seen: set[str] = set()
+        fallback_rejects = {"not_dict": 0, "bad_ticker": 0, "bad_bias": 0, "duplicate": 0}
+        _fb_cco = _closed_content_ok_now()
         for item in raw_candidates:
             if not isinstance(item, dict):
                 fallback_rejects["not_dict"] += 1
@@ -1375,6 +1471,10 @@ def options_scout(count: int = 3, force: bool = False) -> dict:
                 else:
                     fallback_rejects["bad_bias"] += 1
                 continue
+            if ticker in fb_seen:
+                fallback_rejects["duplicate"] += 1
+                continue
+            fb_seen.add(ticker)
             confidence = _coerce_float(item.get("confidence"))
             if confidence is not None and not (0.55 <= confidence <= 0.8):
                 confidence = None
@@ -1382,9 +1482,9 @@ def options_scout(count: int = 3, force: bool = False) -> dict:
                 {
                     "ticker": ticker,
                     "bias": bias,
-                    "why_now": _strip_citations(item.get("why_now") or ""),
-                    "liquidity_note": _strip_citations(item.get("liquidity_note") or ""),
-                    "invalidation": _strip_citations(item.get("invalidation") or ""),
+                    "why_now": _sanitize_desk_catalyst(item.get("why_now") or "", _fb_cco),
+                    "liquidity_note": _sanitize_desk_text(item.get("liquidity_note") or ""),
+                    "invalidation": _sanitize_desk_text(item.get("invalidation") or ""),
                     "confidence": confidence,
                 }
             )
@@ -1775,7 +1875,8 @@ _SWINGS_DESK_SYSTEM_PROMPT = (
     "- Always include as-of timestamps (US/Eastern).\n"
     "- Do not claim chart or indicator visibility.\n"
     "- Prefer liquid U.S. equities and ETFs.\n"
-    "- Provide conservative, realistic reasoning."
+    "- Provide conservative, realistic reasoning.\n"
+    "- Do not state whether markets are open or closed; focus only on trade setups and catalysts."
 )
 
 _INVESTMENTS_DESK_SYSTEM_PROMPT = (
@@ -1792,7 +1893,8 @@ _INVESTMENTS_DESK_SYSTEM_PROMPT = (
     "- No trading language.\n"
     "- No price targets or timing.\n"
     "- Focus on diversification and risk control.\n"
-    "- Always include as-of date."
+    "- Always include as-of date.\n"
+    "- Do not state whether markets are open or closed; focus only on holdings analysis and allocation guidance."
 )
 
 
@@ -1848,7 +1950,9 @@ def swings_scout(count: int = 5, force: bool = False) -> dict:
     if not isinstance(raw_candidates, list):
         raw_candidates = []
     candidates = []
-    reject_reasons = {"not_dict": 0, "bad_ticker": 0, "bad_direction": 0}
+    sw_seen: set[str] = set()
+    reject_reasons = {"not_dict": 0, "bad_ticker": 0, "bad_direction": 0, "duplicate": 0}
+    _sw_cco = _closed_content_ok_now()
     for item in raw_candidates:
         if not isinstance(item, dict):
             reject_reasons["not_dict"] += 1
@@ -1861,15 +1965,19 @@ def swings_scout(count: int = 5, force: bool = False) -> dict:
             else:
                 reject_reasons["bad_direction"] += 1
             continue
+        if ticker in sw_seen:
+            reject_reasons["duplicate"] += 1
+            continue
+        sw_seen.add(ticker)
         confidence = _coerce_confidence(item.get("confidence"))
         candidates.append(
             {
                 "ticker": ticker,
                 "direction": direction,
-                "trend_context": (item.get("trend_context") or "").strip(),
-                "catalyst": (item.get("catalyst") or "").strip(),
-                "why_now": (item.get("why_now") or "").strip(),
-                "time_horizon": (item.get("time_horizon") or "").strip(),
+                "trend_context": _sanitize_desk_text(item.get("trend_context") or ""),
+                "catalyst": _sanitize_desk_catalyst(item.get("catalyst") or "", _sw_cco),
+                "why_now": _sanitize_desk_catalyst(item.get("why_now") or "", _sw_cco),
+                "time_horizon": _sanitize_desk_text(item.get("time_horizon") or ""),
                 "confidence": confidence,
             }
         )
@@ -2308,8 +2416,10 @@ def swings_watchlist_updates(watchlist: list[str], market_context_summary: str |
                 sorted(raw_payload.keys()),
             )
         used_watchlist = {t for t in clean}
+        wu_seen: set[str] = set()
         filtered = []
-        rejects = {"not_dict": 0, "bad_ticker": 0, "bad_bias": 0, "not_in_watchlist": 0}
+        _wu_cco = _closed_content_ok_now()
+        rejects = {"not_dict": 0, "bad_ticker": 0, "bad_bias": 0, "not_in_watchlist": 0, "duplicate": 0}
         for item in updates:
             if not isinstance(item, dict):
                 rejects["not_dict"] += 1
@@ -2325,12 +2435,16 @@ def swings_watchlist_updates(watchlist: list[str], market_context_summary: str |
             if ticker not in used_watchlist:
                 rejects["not_in_watchlist"] += 1
                 continue
+            if ticker in wu_seen:
+                rejects["duplicate"] += 1
+                continue
+            wu_seen.add(ticker)
             filtered.append(
                 {
                     "ticker": ticker,
                     "bias": bias,
-                    "key_level": _strip_citations(item.get("key_level") or ""),
-                    "note": _strip_citations(item.get("note") or ""),
+                    "key_level": _sanitize_desk_text(item.get("key_level") or ""),
+                    "note": _sanitize_desk_catalyst(item.get("note") or "", _wu_cco),
                     "confidence": _coerce_confidence(item.get("confidence")),
                 }
             )
@@ -2433,7 +2547,9 @@ def swings_ai_suggestions(exclude: list[str] | None = None, market_context_summa
             sorted(payload.keys()),
         )
     filtered = []
-    reject_reasons = {"not_dict": 0, "bad_ticker": 0, "bad_direction": 0, "excluded": 0}
+    sug_seen: set[str] = set()
+    _sug_cco = _closed_content_ok_now()
+    reject_reasons = {"not_dict": 0, "bad_ticker": 0, "bad_direction": 0, "excluded": 0, "duplicate": 0}
     for item in items:
         if not isinstance(item, dict):
             reject_reasons["not_dict"] += 1
@@ -2449,15 +2565,19 @@ def swings_ai_suggestions(exclude: list[str] | None = None, market_context_summa
         if ticker in clean_exclude:
             reject_reasons["excluded"] += 1
             continue
+        if ticker in sug_seen:
+            reject_reasons["duplicate"] += 1
+            continue
+        sug_seen.add(ticker)
         filtered.append(
             {
                 "ticker": ticker,
                 "direction": direction,
-                "entry_zone": _strip_citations(item.get("entry_zone") or ""),
-                "stop": _strip_citations(item.get("stop") or ""),
-                "targets": [_strip_citations(t) for t in item.get("targets")] if isinstance(item.get("targets"), list) else [],
-                "thesis": _strip_citations(item.get("thesis") or ""),
-                "time_horizon": _strip_citations(item.get("time_horizon") or ""),
+                "entry_zone": _sanitize_desk_text(item.get("entry_zone") or ""),
+                "stop": _sanitize_desk_text(item.get("stop") or ""),
+                "targets": [_sanitize_desk_text(t) for t in item.get("targets")] if isinstance(item.get("targets"), list) else [],
+                "thesis": _sanitize_desk_catalyst(item.get("thesis") or "", _sug_cco),
+                "time_horizon": _sanitize_desk_text(item.get("time_horizon") or ""),
                 "confidence": _coerce_confidence(item.get("confidence")),
             }
         )
@@ -2948,7 +3068,9 @@ def investments_desk_snapshot(
         )
     items = holdings_section.get("items") if isinstance(holdings_section.get("items"), list) else []
     filtered_items = []
-    item_rejects = {"not_dict": 0, "bad_ticker": 0, "bad_action": 0, "not_in_holdings": 0}
+    inv_seen: set[str] = set()
+    _inv_cco = _closed_content_ok_now()
+    item_rejects = {"not_dict": 0, "bad_ticker": 0, "bad_action": 0, "not_in_holdings": 0, "duplicate": 0}
     holdings_set = set(holdings_clean)
     for item in items:
         if not isinstance(item, dict):
@@ -2965,12 +3087,16 @@ def investments_desk_snapshot(
         if holdings_set and ticker not in holdings_set:
             item_rejects["not_in_holdings"] += 1
             continue
+        if ticker in inv_seen:
+            item_rejects["duplicate"] += 1
+            continue
+        inv_seen.add(ticker)
         filtered_items.append(
             {
                 "ticker": ticker,
                 "action": action,
-                "reason": _strip_citations(item.get("reason") or ""),
-                "risk_note": _strip_citations(item.get("risk_note") or ""),
+                "reason": _sanitize_desk_catalyst(item.get("reason") or "", _inv_cco),
+                "risk_note": _sanitize_desk_catalyst(item.get("risk_note") or "", _inv_cco),
                 "confidence": _coerce_confidence(item.get("confidence")),
             }
         )
@@ -3006,7 +3132,7 @@ def investments_desk_snapshot(
         "holdings": filtered_items,
         "allocation": {
             "biases": filtered_biases[:4],
-            "rationale": _strip_citations(allocation_section.get("rationale") or ""),
+            "rationale": _sanitize_desk_text(allocation_section.get("rationale") or ""),
         },
     }
     profile = (wealth_profile or "foundation").strip().lower()
@@ -4018,11 +4144,17 @@ def _extract_json_around_key(text: str, key: str):
     return None
 
 
-def _pulse_watch_list(blocks) -> list[dict[str, str]]:
-    """Normalize AI payload for long/short watchlists."""
+def _pulse_watch_list(blocks, exclude_tickers: set[str] | None = None) -> list[dict[str, str]]:
+    """Normalize AI payload for long/short watchlists.
+
+    *exclude_tickers* is an optional set of tickers already used in the
+    other list, preventing the same ticker from appearing in both longs
+    and shorts.
+    """
     if not blocks:
         return []
     normalized: list[dict[str, str]] = []
+    seen: set[str] = set(exclude_tickers or ())
     if isinstance(blocks, dict):
         blocks = [blocks]
     if not isinstance(blocks, Iterable):
@@ -4050,6 +4182,10 @@ def _pulse_watch_list(blocks) -> list[dict[str, str]]:
             logger.warning("pulse_watch_list rejected invalid ticker: %r", ticker)
             continue
         ticker = sanitized
+        # Deduplicate within this list and across the other list
+        if ticker in seen:
+            continue
+        seen.add(ticker)
         if not reason:
             reason = "Monitoring price action."
         normalized.append({"ticker": ticker, "reason": reason})
@@ -4081,11 +4217,23 @@ def _normalize_market_pulse(payload) -> dict:
         as_of_et = str(payload.get("as_of_et") or "").strip()
         summary = str(payload.get("summary") or payload.get("pulse") or "").strip()
         long_watch = _pulse_watch_list(payload.get("long_watch") or payload.get("topLong"))
-        short_watch = _pulse_watch_list(payload.get("short_watch") or payload.get("topShort"))
+        # Pass long tickers as exclusions so no ticker appears in both lists
+        long_tickers = {item["ticker"] for item in long_watch}
+        short_watch = _pulse_watch_list(
+            payload.get("short_watch") or payload.get("topShort"),
+            exclude_tickers=long_tickers,
+        )
     else:
         summary = str(payload or "").strip()
         long_watch = []
         short_watch = []
+    # Determine whether "closed" / "holiday" language is accurate or a
+    # Perplexity hallucination.  These flags are used both for the summary
+    # and for individual catalyst reasons below.
+    is_holiday_today = _is_market_holiday(now_et.date())
+    full_closed = _is_full_closed_window(now_et)
+    is_weekend = now_et.weekday() >= 5
+    closed_content_ok = full_closed or is_weekend or is_holiday_today
     if summary:
         if summary.startswith("{") or summary.startswith("["):
             parsed_summary = None
@@ -4100,19 +4248,11 @@ def _normalize_market_pulse(payload) -> dict:
         summary = re.sub(r"\[\d+\]", "", summary).strip()
         summary = re.sub(r"\b(sonar|perplexity|openai)\b", "", summary, flags=re.IGNORECASE).strip()
         summary = re.sub(r"\s{2,}", " ", summary).strip()
-        # Determine whether "closed" / "holiday" language in the summary
-        # is accurate or a Perplexity hallucination.  We only strip
-        # sentences when our own checks disagree with the AI content:
-        #  - "closed" is only OK during the full-closed window (8pm-4am ET),
-        #    on weekends, or on holidays.  During extended hours (4pm-8pm,
-        #    4am-9:30am) users are still watching trades, so a "closed"
-        #    headline would be misleading even though regular hours ended.
+        # Strip "closed"/"holiday" sentences when our checks disagree:
+        #  - "closed" is only OK during full-closed (8pm-4am ET), weekends,
+        #    or holidays.  During extended hours a "closed" headline is
+        #    misleading even though regular hours ended.
         #  - "holiday" is only OK when today IS actually a market holiday.
-        # When our checks confirm the condition, let the AI content through.
-        is_holiday_today = _is_market_holiday(now_et.date())
-        full_closed = _is_full_closed_window(now_et)
-        is_weekend = now_et.weekday() >= 5
-        closed_content_ok = full_closed or is_weekend or is_holiday_today
         strip_closed = _summary_mentions_closed(summary) and not closed_content_ok
         strip_holiday = _summary_mentions_holiday(summary) and not is_holiday_today
 
@@ -4147,6 +4287,7 @@ def _normalize_market_pulse(payload) -> dict:
             summary = cleaned
     if not summary and is_market_closed:
         summary = "Markets are closed. Snapshot reflects the most recent session."
+    _default_reason = "Monitoring recent price action."
     for watch_list in (long_watch, short_watch):
         for item in watch_list:
             if not isinstance(item, dict):
@@ -4155,6 +4296,24 @@ def _normalize_market_pulse(payload) -> dict:
             reason = re.sub(r"\[\d+\]", "", reason).strip()
             reason = re.sub(r"\b(sonar|perplexity|openai)\b", "", reason, flags=re.IGNORECASE).strip()
             reason = re.sub(r"\s{2,}", " ", reason).strip()
+            # Replace trade-suggestive catalysts with a neutral fallback
+            if reason and _CATALYST_TRADE_RE.search(reason):
+                reason = _default_reason
+            # Strip closed/holiday hallucinations from individual catalysts
+            if reason and (_summary_mentions_closed(reason) or _summary_mentions_holiday(reason)):
+                if not closed_content_ok:
+                    reason = _default_reason
+            # Replace vague filler catalysts that add no real information
+            if reason and _CATALYST_VAGUE_RE.match(reason):
+                reason = _default_reason
+            # Enforce ≤18-word cap — truncate cleanly
+            words = reason.split()
+            if len(words) > 18:
+                reason = " ".join(words[:18]).rstrip(".,;:") + "."
+            # Minimum quality floor: at least 5 words for a useful catalyst.
+            # Shorter reasons like "Strong." or "Gains." aren't informative.
+            if len(words) < 5:
+                reason = _default_reason
             item["reason"] = reason
     return {
         "summary": summary,
@@ -4891,6 +5050,35 @@ _OFF_HOURS_NOTICE_TRADE_RE = re.compile(
     re.IGNORECASE,
 )
 
+# Promotional / trade-suggestive language filter for watchlist catalysts.
+# Lighter than the off-hours filter — allows "trading" (as in "trading higher")
+# but catches actionable directives that shouldn't appear in catalysts.
+_CATALYST_TRADE_RE = re.compile(
+    r"\b("
+    r"buy now|sell now|go long|go short|add here|trim here|"
+    r"setup|entry|target|stop(?:\s+loss)?|"
+    r"short squeeze|breakout|don't miss|act fast|"
+    r"position|signal"
+    r")\b",
+    re.IGNORECASE,
+)
+
+# Vague filler phrases that add no informational value for users.
+# If the ENTIRE catalyst is essentially one of these, replace it.
+_CATALYST_VAGUE_RE = re.compile(
+    r"^("
+    r"(strong|positive|solid|recent|continued)\s+(performance|momentum|strength|gains|moves?)"
+    r"|market dynamics"
+    r"|industry tailwinds"
+    r"|current (market\s+)?conditions"
+    r"|favorable (market\s+)?(conditions|dynamics|environment)"
+    r"|benefiting\s+(from\s+)?(current|recent)\s+(market\s+)?(dynamics|conditions|trends)"
+    r"|monitoring\s+(price\s+)?action"
+    r"|price\s+action"
+    r")\.?$",
+    re.IGNORECASE,
+)
+
 def _clean_off_hours_notice_headline(value: str) -> str:
     text = str(value or "").strip()
     if not text:
@@ -5096,6 +5284,25 @@ def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = N
             "cannot access real-time",
             "don't have real-time",
             "do not contain real-time equity market data",
+            # Additional Sonar/LLM refusal patterns
+            "i'm unable to",
+            "i am unable to",
+            "as an ai",
+            "as a language model",
+            "my training data",
+            "i don't have the ability",
+            "i do not have the ability",
+            "i cannot provide real-time",
+            "i can't provide real-time",
+            "unable to retrieve",
+            "unable to access",
+            "i apologize, but i",
+            "i'm sorry, but i",
+            "unfortunately, i cannot",
+            "unfortunately, i can't",
+            "beyond my capabilities",
+            "outside my capabilities",
+            "knowledge cutoff",
         ]
         return any(marker in lowered for marker in refusal_markers)
 

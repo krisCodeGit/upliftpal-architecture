@@ -1423,6 +1423,7 @@ body[data-path^="/health/"] .health-shell{
   -webkit-line-clamp:3;
   -webkit-box-orient:vertical;
   overflow:hidden;
+  flex-shrink:0;
 }
 .market-pulse-scroll{
   display:flex;

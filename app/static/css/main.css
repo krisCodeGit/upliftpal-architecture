@@ -54,68 +54,7 @@ body[data-path^="/settings/"] main.container{
   padding-left:.5rem;
   padding-right:.5rem;
 }
-@media (max-width: 767.98px){
-  body[data-path="/future-self"] main.container{
-    padding-top:0 !important;
-    padding-bottom:.75rem !important;
-    padding-left:.5rem;
-    padding-right:.5rem;
-  }
-  body[data-path="/future-self"].fs-reveal-mode .navbar{
-    position:fixed;
-    top:calc(env(safe-area-inset-top, 0px) + 2px);
-    left:0;
-    right:0;
-    z-index:1045;
-    background:transparent !important;
-    border-bottom:none;
-    padding:0;
-    pointer-events:none;
-  }
-  body[data-path="/future-self"].fs-reveal-mode .navbar .container{
-    max-width:none;
-    padding:0;
-    justify-content:flex-end;
-  }
-  body[data-path="/future-self"].fs-reveal-mode .navbar .navbar-brand,
-  body[data-path="/future-self"].fs-reveal-mode .navbar .flywheel-badge,
-  body[data-path="/future-self"].fs-reveal-mode .navbar .edge-badge-nav,
-  body[data-path="/future-self"].fs-reveal-mode .navbar .nav-page-subtitle{
-    display:none !important;
-  }
-  body[data-path="/future-self"].fs-reveal-mode .navbar .navbar-toggler{
-    pointer-events:auto;
-    width:42px;
-    height:48px;
-    display:inline-flex;
-    align-items:center;
-    justify-content:center;
-    border-radius:14px 0 0 14px;
-    border:1px solid rgba(255,255,255,.12);
-    border-right:none;
-    background:rgba(15,13,13,.78);
-    backdrop-filter:blur(14px);
-    box-shadow:0 16px 34px -24px rgba(0,0,0,.9);
-    transform:translateX(4px);
-  }
-  body[data-path="/future-self"].fs-reveal-mode .navbar .navbar-collapse{
-    pointer-events:auto;
-  }
-  body[data-path="/future-self"].fs-reveal-mode .navbar .navbar-collapse.show{
-    position:fixed;
-    top:calc(env(safe-area-inset-top, 0px) + 58px);
-    left:12px;
-    right:12px;
-    padding:14px 16px;
-    border:1px solid rgba(255,255,255,.08);
-    border-radius:18px;
-    background:rgba(15,13,13,.96);
-    box-shadow:0 28px 48px -32px rgba(0,0,0,.92);
-  }
-  body[data-path="/future-self"].fs-reveal-mode .navbar .navbar-nav{
-    gap:.2rem;
-  }
-}
+/* future-self reveal-mode block moved to future-self.css */
 body[data-path="/wealth"] .navbar,
 body[data-path^="/wealth/"] .navbar,
 body[data-path="/health"] .navbar,
@@ -1080,15 +1019,7 @@ body[data-path^="/health/"] .health-shell{
   width:1rem;
   height:1rem;
 }
-.btn-icon{
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  width:44px;
-  height:44px;
-  padding:0;
-  border-radius:50%;
-}
+/* .btn-icon duplicate removed — see line 1014 */
 .btn-icon.is-listening{
   background:rgba(247,165,63,.15);
   border-color:rgba(247,165,63,.4);
@@ -1173,14 +1104,7 @@ body[data-path^="/health/"] .health-shell{
 .metric-chip.mini strong{
   font-size:1rem;
 }
-.sentiment-stream{
-  max-height:none;
-}
-.sentiment-stream.collapsed{
-  max-height:210px;
-  overflow:hidden;
-  transition:max-height .3s ease;
-}
+/* .sentiment-stream removed — unused */
 .list-tidy{
   list-style:none;
   padding-left:0;
@@ -1203,18 +1127,7 @@ body[data-path^="/health/"] .health-shell{
 .list-tidy li small{
   color:var(--muted);
 }
-.sizing-grid .sizing-card{
-  min-height:150px;
-}
-.sizing-grid{
-  max-height:900px;
-  overflow:hidden;
-  transition:max-height .3s ease;
-}
-.sizing-grid.collapsed{
-  max-height:0;
-  padding-bottom:0;
-}
+/* .sizing-grid removed — unused */
 
 
 /* Responsive tweaks */

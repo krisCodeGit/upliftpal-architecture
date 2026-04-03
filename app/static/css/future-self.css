@@ -847,3 +847,67 @@
   border-radius:10px;
   border:1px solid rgba(23,193,189,.08);
 }
+
+/* ── Reveal-mode navbar overrides (moved from main.css for perf) ── */
+@media (max-width: 767.98px){
+  body[data-path="/future-self"] main.container{
+    padding-top:0 !important;
+    padding-bottom:.75rem !important;
+    padding-left:.5rem;
+    padding-right:.5rem;
+  }
+  body[data-path="/future-self"].fs-reveal-mode .navbar{
+    position:fixed;
+    top:calc(env(safe-area-inset-top, 0px) + 2px);
+    left:0;
+    right:0;
+    z-index:1045;
+    background:transparent !important;
+    border-bottom:none;
+    padding:0;
+    pointer-events:none;
+  }
+  body[data-path="/future-self"].fs-reveal-mode .navbar .container{
+    max-width:none;
+    padding:0;
+    justify-content:flex-end;
+  }
+  body[data-path="/future-self"].fs-reveal-mode .navbar .navbar-brand,
+  body[data-path="/future-self"].fs-reveal-mode .navbar .flywheel-badge,
+  body[data-path="/future-self"].fs-reveal-mode .navbar .edge-badge-nav,
+  body[data-path="/future-self"].fs-reveal-mode .navbar .nav-page-subtitle{
+    display:none !important;
+  }
+  body[data-path="/future-self"].fs-reveal-mode .navbar .navbar-toggler{
+    pointer-events:auto;
+    width:42px;
+    height:48px;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    border-radius:14px 0 0 14px;
+    border:1px solid rgba(255,255,255,.12);
+    border-right:none;
+    background:rgba(15,13,13,.78);
+    backdrop-filter:blur(14px);
+    box-shadow:0 16px 34px -24px rgba(0,0,0,.9);
+    transform:translateX(4px);
+  }
+  body[data-path="/future-self"].fs-reveal-mode .navbar .navbar-collapse{
+    pointer-events:auto;
+  }
+  body[data-path="/future-self"].fs-reveal-mode .navbar .navbar-collapse.show{
+    position:fixed;
+    top:calc(env(safe-area-inset-top, 0px) + 58px);
+    left:12px;
+    right:12px;
+    padding:14px 16px;
+    border:1px solid rgba(255,255,255,.08);
+    border-radius:18px;
+    background:rgba(15,13,13,.96);
+    box-shadow:0 28px 48px -32px rgba(0,0,0,.92);
+  }
+  body[data-path="/future-self"].fs-reveal-mode .navbar .navbar-nav{
+    gap:.2rem;
+  }
+}

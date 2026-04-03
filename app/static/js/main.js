@@ -3219,8 +3219,9 @@ const hydrateDashboardCards = () => {
         wealthCloseEl.hidden = true;
       }
     } else if (wealthSummaryEl) {
+      const staticClose = "Top Longs show where strength is building; Top Shorts flag where pressure is growing.";
       const fallback = wealthSummaryEl.dataset.fallback || "Priming Pal’s market pulse…";
-      wealthSummaryEl.textContent = lead || fallback;
+      wealthSummaryEl.textContent = lead || staticClose || fallback;
     }
     if (wealthUpdatedEl && updatedAt) {
       wealthUpdatedEl.textContent = `Updated ${updatedAt}`;
@@ -3250,10 +3251,10 @@ const hydrateDashboardCards = () => {
         pulseFullSummaryEl.hidden = true;
       }
     }
-    // Full untruncated closing sentence below the lead.
+    // Static closing sentence — explains the format for new/non-finance users.
     if (wealthCloseEl) {
-      if (closingFull && closingFull !== lead && (hasLong || hasShort)) {
-        wealthCloseEl.textContent = closingFull;
+      if (hasLong || hasShort) {
+        wealthCloseEl.textContent = "Top Longs show where strength is building; Top Shorts flag where pressure is growing.";
         wealthCloseEl.hidden = false;
       } else {
         wealthCloseEl.textContent = "";

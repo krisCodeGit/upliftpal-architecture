@@ -1704,7 +1704,7 @@ body[data-path^="/health/"] .health-shell{
 }
 .market-pulse-watchlists{
   display:grid;
-  gap:.75rem;
+  gap:.45rem;
 }
 @media (min-width: 768px){
   .market-pulse-watchlists{
@@ -1742,11 +1742,13 @@ body[data-path^="/health/"] .health-shell{
 .pulse-label{
   display:flex;
   align-items:center;
-  gap:.35rem;
-  letter-spacing:.18em;
+  gap:.25rem;
+  letter-spacing:.10em;
+  font-size:.6rem;
+  margin-bottom:2px !important;
 }
 .pulse-icon{
-  font-size:.9rem;
+  font-size:.6rem;
   font-weight:700;
   display:inline-flex;
   align-items:center;
@@ -2673,14 +2675,7 @@ html{
   100% { opacity: 1; transform: translateX(0); }
 }
 
-/* ── Bridge line (ties state to market card — inside card) ── */
-.edge-bridge {
-  font-size: 0.65rem;
-  color: rgba(255, 255, 255, 0.3);
-  letter-spacing: 0.02em;
-  margin: -4px 0 -4px 0;
-  display: block;
-}
+/* ── Bridge line — REMOVED (redundant with edge badge + context) ── */
 
 /* ── Narrow-screen polish (≤380px — Samsung S8+ etc, keeps iPhone untouched) ── */
 @media (max-width:380px){
@@ -2701,11 +2696,7 @@ html{
   .edge-context{
     margin-bottom:6px;
   }
-  .edge-bridge{
-    font-size:.7rem;
-    color:rgba(255,255,255,.4);
-    margin:-2px 0 -2px 0;
-  }
+  /* .edge-bridge removed */
   .card-dashboard + .card-dashboard--borderless{
     margin-top:.65rem;
   }

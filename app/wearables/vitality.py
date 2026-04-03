@@ -125,7 +125,7 @@ DECLARATIONS = {
 # Tier-specific color accents (for frontend — tuned for dark backgrounds)
 EDGE_COLORS = {
     "Peak Execution": "#43A047",   # brighter green
-    "Steady State": "#42A5F5",     # brighter blue
+    "Steady State": "#66BB6A",     # muted green (simplified traffic-light palette)
     "Controlled Mode": "#FFA726",  # brighter amber
     "Guard Mode": "#EF5350",       # brighter red
 }

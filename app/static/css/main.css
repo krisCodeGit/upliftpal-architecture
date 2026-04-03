@@ -2631,7 +2631,7 @@ html{
     margin-left:.1rem;
   }
   .edge-context{
-    margin-bottom:6px;
+    margin-bottom:-2px;
   }
   /* .edge-bridge removed */
   body[data-path="/dashboard"] .card-dashboard .card-body{

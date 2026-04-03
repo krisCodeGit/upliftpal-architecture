@@ -440,6 +440,12 @@ def _summary_mentions_closed(summary: str) -> bool:
     return "market" in lowered or "markets" in lowered
 
 
+def _summary_mentions_holiday(summary: str) -> bool:
+    """Return True if the summary text references a market holiday."""
+    lowered = (summary or "").lower()
+    return "holiday" in lowered
+
+
 def _summary_as_of_date(summary: str) -> Optional[date]:
     if not summary:
         return None
@@ -4094,7 +4100,23 @@ def _normalize_market_pulse(payload) -> dict:
         summary = re.sub(r"\[\d+\]", "", summary).strip()
         summary = re.sub(r"\b(sonar|perplexity|openai)\b", "", summary, flags=re.IGNORECASE).strip()
         summary = re.sub(r"\s{2,}", " ", summary).strip()
-        if _summary_mentions_closed(summary):
+        # Determine whether "closed" / "holiday" language in the summary
+        # is accurate or a Perplexity hallucination.  We only strip
+        # sentences when our own checks disagree with the AI content:
+        #  - "closed" is only OK during the full-closed window (8pm-4am ET),
+        #    on weekends, or on holidays.  During extended hours (4pm-8pm,
+        #    4am-9:30am) users are still watching trades, so a "closed"
+        #    headline would be misleading even though regular hours ended.
+        #  - "holiday" is only OK when today IS actually a market holiday.
+        # When our checks confirm the condition, let the AI content through.
+        is_holiday_today = _is_market_holiday(now_et.date())
+        full_closed = _is_full_closed_window(now_et)
+        is_weekend = now_et.weekday() >= 5
+        closed_content_ok = full_closed or is_weekend or is_holiday_today
+        strip_closed = _summary_mentions_closed(summary) and not closed_content_ok
+        strip_holiday = _summary_mentions_holiday(summary) and not is_holiday_today
+
+        if strip_closed or strip_holiday:
             # Protect common abbreviations before splitting on sentence-ending
             # punctuation so that "U.S." / "S&P." etc. are not treated as
             # sentence boundaries (mirrors the frontend splitSummary logic).
@@ -4116,7 +4138,12 @@ def _normalize_market_pulse(payload) -> dict:
                 for token, abbr in _abbr_tokens:
                     s = s.replace(token, abbr)
                 return s.replace("__DECIMAL__", ".")
-            cleaned = " ".join([_restore(s) for s in sentences if not _summary_mentions_closed(_restore(s))]).strip()
+            def _should_drop(sentence: str) -> bool:
+                return (
+                    (strip_closed and _summary_mentions_closed(sentence))
+                    or (strip_holiday and _summary_mentions_holiday(sentence))
+                )
+            cleaned = " ".join([_restore(s) for s in sentences if not _should_drop(_restore(s))]).strip()
             summary = cleaned
     if not summary and is_market_closed:
         summary = "Markets are closed. Snapshot reflects the most recent session."
@@ -5100,10 +5127,29 @@ def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = N
         normalized_note = _apply_last_open_lists(normalized_note, profile, tickers_value)
         summary = normalized_note.get("summary") or ""
         as_of_et = normalized_note.get("as_of_et") or ""
-        if market_open and _summary_mentions_closed(summary):
+        # Secondary safety net: if after normalization the summary still
+        # contains hallucinated "closed" or "holiday" language that
+        # contradicts our own market-status checks, blank the summary
+        # entirely rather than showing misleading content.
+        # "closed" is only acceptable during full-closed (8pm-4am ET),
+        # weekends, or holidays — NOT during extended hours.
+        _now_safety = datetime.now(ET_ZONE)
+        _closed_ok = (
+            _is_full_closed_window(_now_safety)
+            or _now_safety.weekday() >= 5
+            or _is_market_holiday(_now_safety.date())
+        )
+        _hallucinated_closed = _summary_mentions_closed(summary) and not _closed_ok
+        _hallucinated_holiday = (
+            _summary_mentions_holiday(summary)
+            and not _is_market_holiday(_now_safety.date())
+        )
+        if _hallucinated_closed or _hallucinated_holiday:
             if _ai_logging_enabled():
                 _ai_log_info(
-                    "dashboard wealth market_closed_during_open source=sonar summary=%r",
+                    "dashboard wealth hallucinated_status source=sonar closed=%s holiday=%s summary=%r",
+                    _hallucinated_closed,
+                    _hallucinated_holiday,
                     summary[:180],
                 )
             normalized_note["summary"] = ""

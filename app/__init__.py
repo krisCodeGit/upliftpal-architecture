@@ -1022,12 +1022,6 @@ def create_app(test_config=None):
         data["updated_at"] = now
         _write_dashboard_activity(data)
 
-    def _summary_mentions_closed(summary: str) -> bool:
-        lowered = (summary or "").lower()
-        if "closed" not in lowered:
-            return False
-        return "market" in lowered or "markets" in lowered
-
     @app.route("/")
     def index():
         from flask import render_template, request

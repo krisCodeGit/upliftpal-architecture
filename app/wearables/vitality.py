@@ -293,8 +293,25 @@ def get_or_sync_vitality(user):
         _schedule_background_sync(user.id, conn.id, today)
         return signal
 
-    # No signal at all — return None now, refresh in background
+    # No signal for today — try yesterday as fallback (Oura's daily scores
+    # are often not available until mid-morning; yesterday's data from the
+    # previous night's sleep is still highly relevant).
+    from datetime import timedelta
+    yesterday = today - timedelta(days=1)
+    fallback = VitalitySignal.query.filter_by(
+        user_id=user.id, date=yesterday
+    ).first()
+
+    # Kick off background sync for today regardless
     _schedule_background_sync(user.id, conn.id, today)
+
+    if fallback is not None:
+        logger.info(
+            "No Oura signal for today (%s), using yesterday's (%s) for user %s",
+            today, yesterday, user.id,
+        )
+        return fallback
+
     return None
 
 
@@ -358,8 +375,12 @@ def _sync_from_oura(user, connection, target_date: date):
     from app import db
     from app.models import VitalitySignal
     from app.wearables.oura import fetch_daily_data
+    from datetime import timedelta
 
-    start = target_date.isoformat()
+    # Fetch a 2-day window: Oura may not have today's scores ready yet
+    # (daily readiness/sleep are calculated after the night ends and
+    # sometimes appear under yesterday's date).
+    start = (target_date - timedelta(days=1)).isoformat()
     end = target_date.isoformat()
 
     daily_data = fetch_daily_data(connection, start, end)
@@ -367,7 +388,14 @@ def _sync_from_oura(user, connection, target_date: date):
         logger.info("No Oura data returned for user %s on %s", user.id, target_date)
         return None
 
-    day = daily_data[0]  # Most recent day's data
+    # Prefer today's data, fall back to yesterday's
+    day = None
+    for d in reversed(daily_data):  # newest first
+        if d.get("date") == target_date.isoformat():
+            day = d
+            break
+    if day is None:
+        day = daily_data[-1]  # most recent available
 
     score, tier, edge_state = compute_vitality_signal(
         readiness=day.get("readiness_score") or 0,

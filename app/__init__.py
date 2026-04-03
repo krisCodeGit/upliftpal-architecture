@@ -1319,6 +1319,7 @@ def create_app(test_config=None):
             wealth_off_hours_mode,
             wealth_brief_cache_key,
             health_brief_cache_key,
+            market_holiday_name,
         )
         from app.models import Event
         if not current_user.is_authenticated:
@@ -1349,13 +1350,14 @@ def create_app(test_config=None):
         if use_stale_wealth:
             wealth_snapshot = cached_brief_snapshot_allow_stale(wealth_cache_key)
             wealth_cached_at = cached_brief_timestamp_allow_stale(wealth_cache_key)
+            _hol_name = market_holiday_name(now.date()) if off_hours_mode == "holiday" else None
             closed_notice = (
-                "U.S. markets are closed for the holiday. Any data shown reflects the most recent activity and may not be live."
+                f"U.S. markets are closed for {_hol_name}. Any data shown reflects the most recent activity and may not be live."
                 if off_hours_mode == "holiday"
                 else "U.S. markets are currently closed. Any data shown reflects the most recent activity and may not be live."
             )
             empty_summary = (
-                "U.S. markets are closed for the holiday. Content will update automatically when markets reopen."
+                f"U.S. markets are closed for {_hol_name}. Content will update automatically when markets reopen."
                 if off_hours_mode == "holiday"
                 else "U.S. markets are currently closed. Content will update automatically when markets reopen."
             )
@@ -1639,6 +1641,7 @@ def create_app(test_config=None):
             wealth_off_hours_mode,
             wealth_brief_cache_key,
             health_brief_cache_key,
+            market_holiday_name,
         )
         prefs = current_user.preferences
         wealth_profile = "foundation"
@@ -1665,13 +1668,14 @@ def create_app(test_config=None):
         if use_stale_wealth:
             wealth_brief = cached_brief_snapshot_allow_stale(wealth_cache_key)
             wealth_before = cached_brief_timestamp_allow_stale(wealth_cache_key)
+            _hol_name = market_holiday_name(now.date()) if off_hours_mode == "holiday" else None
             closed_notice = (
-                "U.S. markets are closed for the holiday. Any data shown reflects the most recent activity and may not be live."
+                f"U.S. markets are closed for {_hol_name}. Any data shown reflects the most recent activity and may not be live."
                 if off_hours_mode == "holiday"
                 else "U.S. markets are currently closed. Any data shown reflects the most recent activity and may not be live."
             )
             empty_summary = (
-                "U.S. markets are closed for the holiday. Content will update automatically when markets reopen."
+                f"U.S. markets are closed for {_hol_name}. Content will update automatically when markets reopen."
                 if off_hours_mode == "holiday"
                 else "U.S. markets are currently closed. Content will update automatically when markets reopen."
             )
@@ -1811,13 +1815,14 @@ def create_app(test_config=None):
         if use_stale_wealth:
             wealth_brief = cached_brief_snapshot_allow_stale(wealth_cache_key)
             before = cached_brief_timestamp_allow_stale(wealth_cache_key)
+            _hol_name = market_holiday_name(now.date()) if off_hours_mode == "holiday" else None
             closed_notice = (
-                "U.S. markets are closed for the holiday. Any data shown reflects the most recent activity and may not be live."
+                f"U.S. markets are closed for {_hol_name}. Any data shown reflects the most recent activity and may not be live."
                 if off_hours_mode == "holiday"
                 else "U.S. markets are currently closed. Any data shown reflects the most recent activity and may not be live."
             )
             empty_summary = (
-                "U.S. markets are closed for the holiday. Content will update automatically when markets reopen."
+                f"U.S. markets are closed for {_hol_name}. Content will update automatically when markets reopen."
                 if off_hours_mode == "holiday"
                 else "U.S. markets are currently closed. Content will update automatically when markets reopen."
             )

@@ -404,6 +404,35 @@ def _is_market_holiday(day: date) -> bool:
     return day in _market_holidays_for_year(day.year)
 
 
+def market_holiday_name(day: date) -> str:
+    """Return a human-friendly holiday name for *day*, or 'the holiday'."""
+    if not _is_market_holiday(day):
+        return "the holiday"
+    y = day.year
+    _names: list[tuple[date, str]] = [
+        (date(y, 1, 1), "New Year's Day"),
+        (_nth_weekday_of_month(y, 1, 0, 3), "Martin Luther King Jr. Day"),
+        (_nth_weekday_of_month(y, 2, 0, 3), "Presidents' Day"),
+        (_easter_sunday(y) - timedelta(days=2), "Good Friday"),
+        (_last_weekday_of_month(y, 5, 0), "Memorial Day"),
+        (date(y, 6, 19), "Juneteenth"),
+        (date(y, 7, 4), "Independence Day"),
+        (_nth_weekday_of_month(y, 9, 0, 1), "Labor Day"),
+        (date(y, 11, 11), "Veterans Day"),
+        (_nth_weekday_of_month(y, 11, 3, 4), "Thanksgiving"),
+        (date(y, 12, 25), "Christmas"),
+    ]
+    # Check exact match first, then observed-date shifts (Sat→Fri, Sun→Mon)
+    for hd, name in _names:
+        if day == hd:
+            return name
+        if hd.weekday() == 5 and day == hd - timedelta(days=1):
+            return name
+        if hd.weekday() == 6 and day == hd + timedelta(days=1):
+            return name
+    return "the holiday"
+
+
 def _is_after_hours_window(now: Optional[datetime] = None) -> bool:
     current = now or datetime.now(ET_ZONE)
     hour = current.hour
@@ -4277,7 +4306,7 @@ def _normalize_market_pulse(payload) -> dict:
             cleaned = " ".join([_restore(s) for s in sentences if not _should_drop(_restore(s))]).strip()
             summary = cleaned
     if not summary and is_market_closed:
-        summary = "Markets are closed. Snapshot reflects the most recent session."
+        summary = "U.S. markets are currently closed."
     _default_reason = "Monitoring recent price action."
     for watch_list in (long_watch, short_watch):
         for item in watch_list:

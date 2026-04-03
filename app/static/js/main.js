@@ -3233,6 +3233,17 @@ const hydrateDashboardCards = () => {
     }
     const hasLong = renderWatchList(longListEl, payload?.long_watch || []);
     const hasShort = renderWatchList(shortListEl, payload?.short_watch || []);
+    // If headline is a "markets are closed" fallback and we have longs/shorts,
+    // append the static closing so the user sees context alongside the data.
+    let closingInHeadline = false;
+    if (wealthSummaryEl && (hasLong || hasShort)) {
+      const cur = wealthSummaryEl.textContent || "";
+      if (/markets are closed/i.test(cur) && !cur.includes("Top Longs")) {
+        const staticClose = "Top Longs show where strength is building; Top Shorts flag where pressure is growing.";
+        wealthSummaryEl.textContent = cur.replace(/\s*Content will update automatically when markets reopen\.\s*$/, "") + " " + staticClose;
+        closingInHeadline = true;
+      }
+    }
     if (pulseListsWrap) {
       pulseListsWrap.hidden = !(hasLong || hasShort);
     }
@@ -3252,8 +3263,9 @@ const hydrateDashboardCards = () => {
       }
     }
     // Static closing sentence — explains the format for new/non-finance users.
+    // Skip if already appended to the headline (closed-market fallback).
     if (wealthCloseEl) {
-      if (hasLong || hasShort) {
+      if ((hasLong || hasShort) && !closingInHeadline) {
         wealthCloseEl.textContent = "Top Longs show where strength is building; Top Shorts flag where pressure is growing.";
         wealthCloseEl.hidden = false;
       } else {

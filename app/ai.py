@@ -470,9 +470,9 @@ def _summary_mentions_closed(summary: str) -> bool:
 
 
 def _summary_mentions_holiday(summary: str) -> bool:
-    """Return True if the summary text references a market holiday."""
+    """Return True if the summary mentions both 'closed' and 'holiday'."""
     lowered = (summary or "").lower()
-    return "holiday" in lowered
+    return "closed" in lowered and "holiday" in lowered
 
 
 def _summary_as_of_date(summary: str) -> Optional[date]:
@@ -673,6 +673,7 @@ def _perplexity_market_context(
         {"role": "user", "content": user_prompt},
     ]
     raw = _perplexity_chat(messages, model=configured_model, source=source, request_id=request_id)
+    _ai_log_snippet(f"perplexity raw response source={source} req_id={request_id}", raw)
     text = _clean_json_text(raw)
     try:
         data = json.loads(text)
@@ -725,6 +726,7 @@ def _perplexity_market_context_safe_lite(
         {"role": "user", "content": user_prompt},
     ]
     raw = _perplexity_chat(messages, model=configured_model, source=source, request_id=request_id)
+    _ai_log_snippet(f"perplexity raw response source={source} req_id={request_id}", raw)
     text = _clean_json_text(raw)
     try:
         data = json.loads(text)
@@ -3049,6 +3051,7 @@ def _perplexity_watchlist(mode: str, base_tickers: List[str], request_id: str | 
         {"role": "user", "content": f"Base list: {focus}. {ask} Only output tickers separated by commas."},
     ]
     raw = _perplexity_chat(messages, model=model, temperature=0.2, source=f"wealth_watchlist_{mode}", request_id=request_id)
+    _ai_log_snippet(f"perplexity raw response source=wealth_watchlist_{mode} req_id={request_id}", raw)
     if "," not in raw and " " in raw:
         raw = raw.replace(" ", ",")
     return ",".join([token.strip().upper() for token in raw.split(",") if token.strip()])
@@ -3098,13 +3101,15 @@ def _perplexity_watchlist_with_rationale(mode: str, base_tickers: List[str], req
             ),
         },
     ]
-    return _perplexity_chat(
+    _raw_rationale = _perplexity_chat(
         messages,
         model=model,
         temperature=0.2,
         source=f"wealth_watchlist_{mode}_rationale",
         request_id=request_id,
     )
+    _ai_log_snippet(f"perplexity raw response source=wealth_watchlist_{mode}_rationale req_id={request_id}", _raw_rationale)
+    return _raw_rationale
 
 
 _TICKER_STOPWORDS = {
@@ -3129,6 +3134,10 @@ _TICKER_STOPWORDS = {
     # other Perplexity noise (OPEN=Opendoor, LOW=Lowes are real tickers — excluded)
     "LIVE", "DATA", "NOTE", "ALERT", "NEWS", "TOP",
     "HIGH", "CLOSE",
+    # placeholders Perplexity sometimes emits
+    "TBD", "TBA",
+    # company names Perplexity uses instead of real ticker symbols
+    "ALCOA", "CIENA",
 }
 
 
@@ -4080,10 +4089,13 @@ def _normalize_market_pulse(payload) -> dict:
         summary = str(payload or "").strip()
         long_watch = []
         short_watch = []
-    # Determine whether "closed" / "holiday" language is accurate or a
-    # Perplexity hallucination.  These flags are used both for the summary
-    # and for individual catalyst reasons below.
+    # Determine whether "closed" / "holiday" language is accurate.
+    # For the headline, "closed" is valid from 4pm ET onward (regular
+    # hours end), on weekends, and on holidays.
     is_holiday_today = _is_market_holiday(now_et.date())
+    _headline_hour = now_et.hour
+    headline_closed_ok = _headline_hour >= 16 or _headline_hour < 4 or now_et.weekday() >= 5 or is_holiday_today
+    # Catalyst reasons still use the stricter 8pm-4am window.
     full_closed = _is_full_closed_window(now_et)
     is_weekend = now_et.weekday() >= 5
     closed_content_ok = full_closed or is_weekend or is_holiday_today
@@ -4101,43 +4113,13 @@ def _normalize_market_pulse(payload) -> dict:
         summary = re.sub(r"\[\d+\]", "", summary).strip()
         summary = re.sub(r"\b(sonar|perplexity|openai)\b", "", summary, flags=re.IGNORECASE).strip()
         summary = re.sub(r"\s{2,}", " ", summary).strip()
-        # Strip "closed"/"holiday" sentences when our checks disagree:
-        #  - "closed" is only OK during full-closed (8pm-4am ET), weekends,
-        #    or holidays.  During extended hours a "closed" headline is
-        #    misleading even though regular hours ended.
-        #  - "holiday" is only OK when today IS actually a market holiday.
-        strip_closed = _summary_mentions_closed(summary) and not closed_content_ok
-        strip_holiday = _summary_mentions_holiday(summary) and not is_holiday_today
-
-        if strip_closed or strip_holiday:
-            # Protect common abbreviations before splitting on sentence-ending
-            # punctuation so that "U.S." / "S&P." etc. are not treated as
-            # sentence boundaries (mirrors the frontend splitSummary logic).
-            _abbr_tokens = [
-                ("__US__", "U.S."), ("__UK__", "U.K."), ("__EU__", "E.U."),
-                ("__SP__", "S&P."), ("__EG__", "e.g."), ("__IE__", "i.e."),
-                ("__DR__", "Dr."), ("__MR__", "Mr."), ("__MS__", "Ms."),
-                ("__MRS__", "Mrs."),
-                ("__JAN__", "Jan."), ("__FEB__", "Feb."), ("__MAR__", "Mar."),
-                ("__APR__", "Apr."), ("__JUN__", "Jun."), ("__JUL__", "Jul."),
-                ("__AUG__", "Aug."), ("__SEP__", "Sep."), ("__SEPT__", "Sept."),
-                ("__OCT__", "Oct."), ("__NOV__", "Nov."), ("__DEC__", "Dec."),
-            ]
-            safe_summary = re.sub(r"(\d)\.(\d)", r"\1__DECIMAL__\2", summary)
-            for token, abbr in _abbr_tokens:
-                safe_summary = safe_summary.replace(abbr, token)
-            sentences = re.split(r"(?<=[.!?])\s+", safe_summary)
-            def _restore(s: str) -> str:
-                for token, abbr in _abbr_tokens:
-                    s = s.replace(token, abbr)
-                return s.replace("__DECIMAL__", ".")
-            def _should_drop(sentence: str) -> bool:
-                return (
-                    (strip_closed and _summary_mentions_closed(sentence))
-                    or (strip_holiday and _summary_mentions_holiday(sentence))
-                )
-            cleaned = " ".join([_restore(s) for s in sentences if not _should_drop(_restore(s))]).strip()
-            summary = cleaned
+        # Reject headline if "market(s)...closed" during market hours,
+        # or "closed...holiday" on a non-holiday.  Single sentence —
+        # no need to split; just blank the whole headline.
+        reject_closed = _summary_mentions_closed(summary) and not headline_closed_ok
+        reject_holiday = _summary_mentions_holiday(summary) and not is_holiday_today
+        if reject_closed or reject_holiday:
+            summary = ""
     if not summary and is_market_closed:
         summary = "U.S. markets are currently closed."
     _default_reason = "Monitoring recent price action."
@@ -5065,6 +5047,7 @@ def off_hours_wealth_notice(wealth_profile: str, tickers: str, now_et: Optional[
         except Exception as exc:
             logger.warning("off-hours wealth notice generation failed: %s", exc)
             return None, False
+        _ai_log_snippet(f"perplexity raw response source=dashboard_off_hours_notice req_id={req_id}", raw)
         text = _clean_json_text(raw)
         try:
             payload = json.loads(text)
@@ -5191,29 +5174,25 @@ def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = N
         normalized_note = _apply_last_open_lists(normalized_note, profile, tickers_value)
         summary = normalized_note.get("summary") or ""
         as_of_et = normalized_note.get("as_of_et") or ""
-        # Secondary safety net: if after normalization the summary still
-        # contains hallucinated "closed" or "holiday" language that
-        # contradicts our own market-status checks, blank the summary
-        # entirely rather than showing misleading content.
-        # "closed" is only acceptable during full-closed (8pm-4am ET),
-        # weekends, or holidays — NOT during extended hours.
+        _longs_raw = [t.get("ticker", "?") for t in (normalized_note.get("long_watch") or []) if isinstance(t, dict)]
+        _shorts_raw = [t.get("ticker", "?") for t in (normalized_note.get("short_watch") or []) if isinstance(t, dict)]
+        _ai_log_snippet(
+            f"dashboard wealth normalized source=Sonar req_id={req_id} longs={_longs_raw} shorts={_shorts_raw}",
+            summary,
+        )
+        # Safety net: reject "market(s)...closed" before 4pm ET on weekdays,
+        # or "closed...holiday" on a non-holiday.
         _now_safety = datetime.now(ET_ZONE)
-        _closed_ok = (
-            _is_full_closed_window(_now_safety)
-            or _now_safety.weekday() >= 5
-            or _is_market_holiday(_now_safety.date())
-        )
-        _hallucinated_closed = _summary_mentions_closed(summary) and not _closed_ok
-        _hallucinated_holiday = (
-            _summary_mentions_holiday(summary)
-            and not _is_market_holiday(_now_safety.date())
-        )
-        if _hallucinated_closed or _hallucinated_holiday:
+        _h = _now_safety.hour
+        _closed_ok = _h >= 16 or _h < 4 or _now_safety.weekday() >= 5 or _is_market_holiday(_now_safety.date())
+        _reject_closed = _summary_mentions_closed(summary) and not _closed_ok
+        _reject_holiday = _summary_mentions_holiday(summary) and not _is_market_holiday(_now_safety.date())
+        if _reject_closed or _reject_holiday:
             if _ai_logging_enabled():
                 _ai_log_info(
-                    "dashboard wealth hallucinated_status source=sonar closed=%s holiday=%s summary=%r",
-                    _hallucinated_closed,
-                    _hallucinated_holiday,
+                    "dashboard wealth headline_rejected source=sonar closed=%s holiday=%s summary=%r",
+                    _reject_closed,
+                    _reject_holiday,
                     summary[:180],
                 )
             normalized_note["summary"] = ""
@@ -5236,14 +5215,25 @@ def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = N
         if summary and not _looks_like_refusal(summary):
             if _ai_logging_enabled():
                 duration_ms = int((time.monotonic() - started) * 1000)
+                _final_longs = [t.get("ticker", "?") for t in (normalized_note.get("long_watch") or []) if isinstance(t, dict)]
+                _final_shorts = [t.get("ticker", "?") for t in (normalized_note.get("short_watch") or []) if isinstance(t, dict)]
                 _ai_log_info(
-                    "dashboard wealth source=Sonar profile=%s source_tag=%s duration_ms=%s req_id=%s",
-                    profile,
-                    source or "dashboard_wealth",
-                    duration_ms,
+                    "dashboard wealth ACCEPTED source=Sonar req_id=%s longs=%s shorts=%s summary=%r",
                     req_id,
+                    _final_longs,
+                    _final_shorts,
+                    summary[:180],
                 )
             return normalized_note, True
+        if _ai_logging_enabled():
+            _refusal = _looks_like_refusal(summary) if summary else False
+            _ai_log_info(
+                "dashboard wealth REJECTED source=Sonar req_id=%s refusal=%s empty=%s summary=%r",
+                req_id,
+                _refusal,
+                not summary,
+                (summary or "")[:180],
+            )
         safe_note: dict | str = {}
         if _ai_logging_enabled():
             _ai_log_info(
@@ -5269,10 +5259,23 @@ def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = N
         normalized_safe = _apply_last_open_lists(normalized_safe, profile, tickers_value)
         safe_summary = normalized_safe.get("summary") or ""
         safe_as_of_et = normalized_safe.get("as_of_et") or ""
-        if market_open and _summary_mentions_closed(safe_summary):
+        _longs_safe = [t.get("ticker", "?") for t in (normalized_safe.get("long_watch") or []) if isinstance(t, dict)]
+        _shorts_safe = [t.get("ticker", "?") for t in (normalized_safe.get("short_watch") or []) if isinstance(t, dict)]
+        _ai_log_snippet(
+            f"dashboard wealth normalized source=Sonar_safe_lite req_id={req_id} longs={_longs_safe} shorts={_shorts_safe}",
+            safe_summary,
+        )
+        _now_safe = datetime.now(ET_ZONE)
+        _h_safe = _now_safe.hour
+        _closed_ok_safe = _h_safe >= 16 or _h_safe < 4 or _now_safe.weekday() >= 5 or _is_market_holiday(_now_safe.date())
+        _reject_closed_safe = _summary_mentions_closed(safe_summary) and not _closed_ok_safe
+        _reject_holiday_safe = _summary_mentions_holiday(safe_summary) and not _is_market_holiday(_now_safe.date())
+        if _reject_closed_safe or _reject_holiday_safe:
             if _ai_logging_enabled():
                 _ai_log_info(
-                    "dashboard wealth market_closed_during_open source=sonar_safe_lite summary=%r",
+                    "dashboard wealth headline_rejected source=sonar_safe_lite closed=%s holiday=%s summary=%r",
+                    _reject_closed_safe,
+                    _reject_holiday_safe,
                     safe_summary[:180],
                 )
             normalized_safe["summary"] = ""
@@ -5294,15 +5297,22 @@ def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = N
             safe_summary = normalized_safe["summary"]
         if safe_summary and not _looks_like_refusal(safe_summary):
             if _ai_logging_enabled():
-                duration_ms = int((time.monotonic() - started) * 1000)
+                _final_longs_safe = [t.get("ticker", "?") for t in (normalized_safe.get("long_watch") or []) if isinstance(t, dict)]
+                _final_shorts_safe = [t.get("ticker", "?") for t in (normalized_safe.get("short_watch") or []) if isinstance(t, dict)]
                 _ai_log_info(
-                    "dashboard wealth source=Sonar_safe_lite profile=%s source_tag=%s duration_ms=%s req_id=%s",
-                    profile,
-                    source or "dashboard_wealth",
-                    duration_ms,
+                    "dashboard wealth ACCEPTED source=Sonar_safe_lite req_id=%s longs=%s shorts=%s summary=%r",
                     req_id,
+                    _final_longs_safe,
+                    _final_shorts_safe,
+                    safe_summary[:180],
                 )
             return normalized_safe, True
+        if _ai_logging_enabled():
+            _ai_log_info(
+                "dashboard wealth REJECTED source=Sonar_safe_lite req_id=%s summary=%r",
+                req_id,
+                (safe_summary or "")[:180],
+            )
         # Do not cache the fallback so each dashboard load retries Perplexity until it recovers.
         logger.warning("sonar fallback source=%s reason=market_context_refusal", source or "dashboard_wealth")
         fallback_note = _fallback_market_brief(profile=profile)

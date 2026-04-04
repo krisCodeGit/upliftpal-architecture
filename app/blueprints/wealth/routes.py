@@ -93,6 +93,10 @@ _TICKER_STOPWORDS = {
     # common noise (OPEN=Opendoor, LOW=Lowes are real tickers — excluded)
     "LIVE", "DATA", "NOTE", "ALERT", "NEWS", "TOP",
     "HIGH", "CLOSE",
+    # placeholders Perplexity sometimes emits
+    "TBD", "TBA",
+    # company names Perplexity uses instead of real ticker symbols
+    "ALCOA", "CIENA",
 }
 
 

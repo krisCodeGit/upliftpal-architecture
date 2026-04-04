@@ -1738,6 +1738,22 @@ const initWatchlistForms = (root = document) => {
         // Re-show "See latest..." so user can refresh with new tickers
         const wMode = form.dataset.watchlistMode || "";
         if (wMode) showSeeLatestLink(wMode);
+        // Show refresh prompt after manual watchlist save (swing desk)
+        if (mode === "custom" && wMode) {
+          const refreshPrompt = form.querySelector("[data-role='refresh-prompt']");
+          if (refreshPrompt) {
+            refreshPrompt.classList.remove("d-none");
+            const autoDismiss = setTimeout(() => refreshPrompt.classList.add("d-none"), 8000);
+            const yesBtn = refreshPrompt.querySelector("[data-role='refresh-yes']");
+            const noBtn = refreshPrompt.querySelector("[data-role='refresh-no']");
+            const dismiss = () => { clearTimeout(autoDismiss); refreshPrompt.classList.add("d-none"); };
+            if (yesBtn) yesBtn.onclick = () => {
+              dismiss();
+              refreshDeskForMode(wMode, { force: true, showLoadingLine: true, minVisibleMs: 500 });
+            };
+            if (noBtn) noBtn.onclick = dismiss;
+          }
+        }
         return data;
       } catch (error) {
         console.warn("Watchlist save failed", error);
@@ -3364,7 +3380,7 @@ const hydrateDashboardCards = () => {
     let closingInHeadline = false;
     if (wealthSummaryEl && (hasLong || hasShort)) {
       const cur = wealthSummaryEl.textContent || "";
-      if (/markets are closed/i.test(cur) && !cur.includes("Top Longs")) {
+      if (/markets are.*closed/i.test(cur) && !cur.includes("Top Longs")) {
         const staticClose = "Top Longs show where strength is building; Top Shorts flag where pressure is growing.";
         wealthSummaryEl.textContent = cur.replace(/\s*Content will update automatically when markets reopen\.\s*$/, "") + " " + staticClose;
         closingInHeadline = true;
@@ -3586,6 +3602,21 @@ const hydrateDashboardCards = () => {
       .then((data) => {
         renderCombined(data);
         writeDashboardCache(cacheKey, data);
+        if (data.wealth_processing) {
+          setTimeout(() => {
+            fetchJSON("/dashboard/cards/wealth")
+              .then((retryData) => {
+                if (!retryData.wealth_processing) {
+                  renderMarketPulse(retryData.wealth_brief || null, retryData.wealth_updated_at || retryData.updated_at);
+                  writeDashboardCache(cacheKey, Object.assign({}, data, {
+                    wealth_brief: retryData.wealth_brief,
+                    wealth_updated_at: retryData.wealth_updated_at,
+                  }));
+                }
+              })
+              .catch(() => {});
+          }, 4000);
+        }
       })
       .catch((error) => {
         if (!cached) {
@@ -3609,6 +3640,18 @@ const hydrateDashboardCards = () => {
       .then((data) => {
         renderMarketPulse(data.wealth_brief || null, data.wealth_updated_at || data.updated_at);
         writeDashboardCache(cacheKey, data);
+        if (data.wealth_processing) {
+          setTimeout(() => {
+            fetchJSON("/dashboard/cards/wealth")
+              .then((retryData) => {
+                if (!retryData.wealth_processing) {
+                  renderMarketPulse(retryData.wealth_brief || null, retryData.wealth_updated_at || retryData.updated_at);
+                  writeDashboardCache(cacheKey, retryData);
+                }
+              })
+              .catch(() => {});
+          }, 4000);
+        }
       })
       .catch((error) => {
         if (!cached) {

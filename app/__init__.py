@@ -1023,16 +1023,9 @@ def create_app(test_config=None):
         _write_dashboard_activity(data)
 
     def _sanitize_cached_wealth_summary(snapshot):
-        """Strip 'closed'/'holiday' language from cached wealth summaries
-        when it no longer matches the current market state.
-
-        Cached content may have been generated during a full-closed window
-        (8pm-4am ET) or on a holiday when we correctly allowed the AI's
-        "closed"/"holiday" language through.  If the cache is later served
-        during extended hours or regular trading, that language would be
-        misleading and must be removed — mirroring the same logic applied
-        in ``_normalize_market_pulse()`` at generation time.
-        """
+        """Reject cached headline if 'market(s)...closed' during market hours
+        or 'closed...holiday' on a non-holiday.  Single sentence — pass/reject
+        the whole headline rather than splitting."""
         if not isinstance(snapshot, dict):
             return snapshot
         summary = (snapshot.get("summary") or "").strip()
@@ -1046,42 +1039,13 @@ def create_app(test_config=None):
         )
         now_et = datetime.now(ET_ZONE)
         is_holiday_today = _is_market_holiday(now_et.date())
-        closed_content_ok = (
-            _is_full_closed_window(now_et)
-            or now_et.weekday() >= 5
-            or is_holiday_today
-        )
-        needs_strip_closed = _summary_mentions_closed(summary) and not closed_content_ok
-        needs_strip_holiday = _summary_mentions_holiday(summary) and not is_holiday_today
-        if not needs_strip_closed and not needs_strip_holiday:
-            return snapshot
-        # Sentence-level stripping (same abbreviation-protection as ai.py)
-        _abbr_tokens = [
-            ("__US__", "U.S."), ("__UK__", "U.K."), ("__EU__", "E.U."),
-            ("__SP__", "S&P."), ("__EG__", "e.g."), ("__IE__", "i.e."),
-            ("__DR__", "Dr."), ("__MR__", "Mr."), ("__MS__", "Ms."),
-            ("__MRS__", "Mrs."),
-            ("__JAN__", "Jan."), ("__FEB__", "Feb."), ("__MAR__", "Mar."),
-            ("__APR__", "Apr."), ("__JUN__", "Jun."), ("__JUL__", "Jul."),
-            ("__AUG__", "Aug."), ("__SEP__", "Sep."), ("__SEPT__", "Sept."),
-            ("__OCT__", "Oct."), ("__NOV__", "Nov."), ("__DEC__", "Dec."),
-        ]
-        safe = re.sub(r"(\d)\.(\d)", r"\1__DECIMAL__\2", summary)
-        for token, abbr in _abbr_tokens:
-            safe = safe.replace(abbr, token)
-        sentences = re.split(r"(?<=[.!?])\s+", safe)
-        def _restore(s):
-            for token, abbr in _abbr_tokens:
-                s = s.replace(token, abbr)
-            return s.replace("__DECIMAL__", ".")
-        def _should_drop(s):
-            return (
-                (needs_strip_closed and _summary_mentions_closed(s))
-                or (needs_strip_holiday and _summary_mentions_holiday(s))
-            )
-        cleaned = " ".join([_restore(s) for s in sentences if not _should_drop(_restore(s))]).strip()
-        snapshot = dict(snapshot)
-        snapshot["summary"] = cleaned
+        _h = now_et.hour
+        closed_content_ok = _h >= 16 or _h < 4 or now_et.weekday() >= 5 or is_holiday_today
+        reject_closed = _summary_mentions_closed(summary) and not closed_content_ok
+        reject_holiday = _summary_mentions_holiday(summary) and not is_holiday_today
+        if reject_closed or reject_holiday:
+            snapshot = dict(snapshot)
+            snapshot["summary"] = ""
         return snapshot
 
     @app.route("/")
@@ -1763,6 +1727,8 @@ def create_app(test_config=None):
             "health_updated_at": _format_cached_timestamp(health_after),
             "wealth_notice": wealth_notice,
         }
+        if wealth_source == "cache_only_empty":
+            payload["wealth_processing"] = True
         _set_dashboard_response_cache(cache_key, payload)
         if _ai_logging_enabled():
             total_ms = int((time.monotonic() - started) * 1000)
@@ -1877,6 +1843,8 @@ def create_app(test_config=None):
             ),
             "wealth_notice": wealth_notice,
         }
+        if wealth_source == "cache_only_empty":
+            payload["wealth_processing"] = True
         _set_dashboard_response_cache(cache_key, payload)
         if _ai_logging_enabled():
             total_ms = int((time.monotonic() - started) * 1000)

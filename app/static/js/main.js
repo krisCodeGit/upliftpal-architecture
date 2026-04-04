@@ -1738,22 +1738,6 @@ const initWatchlistForms = (root = document) => {
         // Re-show "See latest..." so user can refresh with new tickers
         const wMode = form.dataset.watchlistMode || "";
         if (wMode) showSeeLatestLink(wMode);
-        // Show refresh prompt after manual watchlist save (swing desk)
-        if (mode === "custom" && wMode) {
-          const refreshPrompt = form.querySelector("[data-role='refresh-prompt']");
-          if (refreshPrompt) {
-            refreshPrompt.classList.remove("d-none");
-            const autoDismiss = setTimeout(() => refreshPrompt.classList.add("d-none"), 8000);
-            const yesBtn = refreshPrompt.querySelector("[data-role='refresh-yes']");
-            const noBtn = refreshPrompt.querySelector("[data-role='refresh-no']");
-            const dismiss = () => { clearTimeout(autoDismiss); refreshPrompt.classList.add("d-none"); };
-            if (yesBtn) yesBtn.onclick = () => {
-              dismiss();
-              refreshDeskForMode(wMode, { force: true, showLoadingLine: true, minVisibleMs: 500 });
-            };
-            if (noBtn) noBtn.onclick = dismiss;
-          }
-        }
         return data;
       } catch (error) {
         console.warn("Watchlist save failed", error);

@@ -60,6 +60,12 @@ def swings_overview_api():
             position_size = int(sizing.get("position_size") or 0)
             if position_size <= 0:
                 continue
+            # Cap each position at 15% of total capital
+            max_position_dollars = capital_value * 0.15
+            max_shares_by_cap = int(max_position_dollars / entry_price) if entry_price > 0 else position_size
+            position_size = min(position_size, max_shares_by_cap)
+            if position_size <= 0:
+                continue
             position_dollars = entry_price * position_size
             if remaining_capital <= 0:
                 break
@@ -69,6 +75,7 @@ def swings_overview_api():
             if position_size <= 0:
                 continue
             remaining_capital -= position_dollars
+            max_loss = round(position_size * risk_per_share, 2)
             sizing_rows.append(
                 {
                     "ticker": level.get("ticker"),
@@ -77,7 +84,7 @@ def swings_overview_api():
                     "risk_per_share": risk_per_share,
                     "recommended_shares": position_size,
                     "position_dollars": round(position_dollars, 2),
-                    "max_loss": round(sizing.get("risk_per_trade") or 0, 2),
+                    "max_loss": max_loss,
                 }
             )
     payload = {

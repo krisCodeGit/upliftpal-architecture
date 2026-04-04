@@ -3584,10 +3584,16 @@ const hydrateDashboardCards = () => {
     }
     fetchJSON("/dashboard/cards")
       .then((data) => {
-        renderCombined(data);
+        // If wealth is still processing, don't overwrite the server-rendered
+        // content (which may include a valid off-hours notice headline).
+        if (data.wealth_processing) {
+          if (needsHealth) renderHealthBrief(data.health_brief || null, data.health_updated_at || data.updated_at);
+        } else {
+          renderCombined(data);
+        }
         writeDashboardCache(cacheKey, data);
         if (data.wealth_processing) {
-          setTimeout(() => {
+          const wealthRetry = (attempt) => {
             fetchJSON("/dashboard/cards/wealth")
               .then((retryData) => {
                 if (!retryData.wealth_processing) {
@@ -3596,10 +3602,13 @@ const hydrateDashboardCards = () => {
                     wealth_brief: retryData.wealth_brief,
                     wealth_updated_at: retryData.wealth_updated_at,
                   }));
+                } else if (attempt < 2) {
+                  setTimeout(() => wealthRetry(attempt + 1), 4000);
                 }
               })
               .catch(() => {});
-          }, 4000);
+          };
+          setTimeout(() => wealthRetry(1), 4000);
         }
       })
       .catch((error) => {
@@ -3622,19 +3631,25 @@ const hydrateDashboardCards = () => {
     }
     fetchJSON("/dashboard/cards/wealth")
       .then((data) => {
-        renderMarketPulse(data.wealth_brief || null, data.wealth_updated_at || data.updated_at);
+        // If wealth is still processing, keep the server-rendered content.
+        if (!data.wealth_processing) {
+          renderMarketPulse(data.wealth_brief || null, data.wealth_updated_at || data.updated_at);
+        }
         writeDashboardCache(cacheKey, data);
         if (data.wealth_processing) {
-          setTimeout(() => {
+          const wealthRetry = (attempt) => {
             fetchJSON("/dashboard/cards/wealth")
               .then((retryData) => {
                 if (!retryData.wealth_processing) {
                   renderMarketPulse(retryData.wealth_brief || null, retryData.wealth_updated_at || retryData.updated_at);
                   writeDashboardCache(cacheKey, retryData);
+                } else if (attempt < 2) {
+                  setTimeout(() => wealthRetry(attempt + 1), 4000);
                 }
               })
               .catch(() => {});
-          }, 4000);
+          };
+          setTimeout(() => wealthRetry(1), 4000);
         }
       })
       .catch((error) => {

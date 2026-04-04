@@ -1,11 +1,10 @@
 """API endpoints for wealth desks."""
 
 import os
-import re
-from typing import Optional
 from flask import Blueprint, jsonify, request, current_app
 from flask_login import login_required, current_user
 from app.ai import swings_desk_snapshot, investments_desk_snapshot
+from .services import position_sizing_advice, price_levels_for_watchlist
 
 wealth_api_bp = Blueprint("wealth_api", __name__)
 
@@ -19,74 +18,6 @@ def _ai_logging_enabled() -> bool:
 def _normalize_watchlist(raw: str) -> list[str]:
     return [t.strip().upper() for t in raw.split(",") if t.strip()]
 
-
-def _extract_numbers(text: str) -> list[float]:
-    if not text:
-        return []
-    values = re.findall(r"\d+(?:\.\d+)?", str(text))
-    nums = []
-    for value in values:
-        try:
-            nums.append(float(value))
-        except ValueError:
-            continue
-    return nums
-
-
-def _capital_and_risk_from_request():
-    capital = request.args.get("capital", "").strip()
-    risk_arg = request.args.get("risk_pct", "").strip()
-    try:
-        capital_value = float(capital) if capital else 25000.0
-    except ValueError:
-        capital_value = 25000.0
-    try:
-        risk_pct_value = float(risk_arg) if risk_arg else 2.0
-    except ValueError:
-        risk_pct_value = 2.0
-    risk_fraction = risk_pct_value / 100.0
-    return capital_value, risk_pct_value, risk_fraction
-
-
-def _swing_sizing_rows(items: list[dict], capital_value: Optional[float], risk_fraction: Optional[float]) -> list[dict]:
-    if not capital_value or not risk_fraction:
-        return []
-    risk_dollars = capital_value * risk_fraction
-    max_position_pct = 0.15
-    rows = []
-    for item in items:
-        entry_nums = _extract_numbers(item.get("entry_zone", ""))
-        stop_nums = _extract_numbers(item.get("stop", ""))
-        if not entry_nums or not stop_nums:
-            continue
-        entry_price = entry_nums[0] if len(entry_nums) == 1 else sum(entry_nums[:2]) / 2
-        stop_price = stop_nums[0]
-        direction = (item.get("direction") or "").upper()
-        risk_per_share = entry_price - stop_price if direction == "LONG" else stop_price - entry_price
-        if risk_per_share <= 0:
-            continue
-        shares_by_risk = int(risk_dollars / risk_per_share)
-        if shares_by_risk <= 0:
-            continue
-        max_position_dollars = capital_value * max_position_pct
-        shares_by_max = int(max_position_dollars / entry_price) if entry_price > 0 else shares_by_risk
-        recommended_shares = min(shares_by_risk, shares_by_max)
-        if recommended_shares <= 0:
-            continue
-        position_dollars = recommended_shares * entry_price
-        max_loss = recommended_shares * risk_per_share
-        rows.append(
-            {
-                "ticker": item.get("ticker"),
-                "entry": round(entry_price, 2),
-                "stop": round(stop_price, 2),
-                "risk_per_share": round(risk_per_share, 2),
-                "shares": recommended_shares,
-                "position_dollars": round(position_dollars, 2),
-                "max_loss": round(max_loss, 2),
-            }
-        )
-    return rows
 
 
 @wealth_api_bp.route("/wealth/swings/overview", methods=["GET"])
@@ -108,14 +39,53 @@ def swings_overview_api():
             risk_fraction = 0.02
     snapshot = swings_desk_snapshot(force=force, watchlist=watchlist)
     watchlist_updates = snapshot.get("watchlist_updates") or []
-    suggestions = snapshot.get("ai_suggestions") or []
-    sizing_rows = _swing_sizing_rows(suggestions, capital_value, risk_fraction)
+    # Position sizing is based on the user's watchlist.
+    sizing_tickers = watchlist[:8]
+    sizing_rows: list[dict] = []
+    if capital_value and risk_fraction and sizing_tickers:
+        remaining_capital = capital_value
+        levels = price_levels_for_watchlist(sizing_tickers)
+        for level in levels:
+            sizing = position_sizing_advice(
+                capital=capital_value,
+                support=level.get("support"),
+                resistance=level.get("resistance"),
+                risk_pct=risk_fraction,
+            )
+            entry_price = sizing.get("entry") or 0
+            stop_price = sizing.get("stop") or 0
+            if not entry_price or not stop_price:
+                continue
+            risk_per_share = round(abs(entry_price - stop_price), 2)
+            position_size = int(sizing.get("position_size") or 0)
+            if position_size <= 0:
+                continue
+            position_dollars = entry_price * position_size
+            if remaining_capital <= 0:
+                break
+            if position_dollars > remaining_capital:
+                position_size = int(remaining_capital / entry_price)
+                position_dollars = entry_price * position_size
+            if position_size <= 0:
+                continue
+            remaining_capital -= position_dollars
+            sizing_rows.append(
+                {
+                    "ticker": level.get("ticker"),
+                    "entry_price": round(entry_price, 2),
+                    "stop_price": round(stop_price, 2),
+                    "risk_per_share": risk_per_share,
+                    "recommended_shares": position_size,
+                    "position_dollars": round(position_dollars, 2),
+                    "max_loss": round(sizing.get("risk_per_trade") or 0, 2),
+                }
+            )
     payload = {
         "as_of_et": snapshot.get("as_of_et"),
         "sections": {
             "market_snapshot": {"enabled": True, **(snapshot.get("market_snapshot") or {})},
             "watchlist": {"enabled": bool(watchlist), "updates": watchlist_updates},
-            "ai_suggestions": {"enabled": True, "items": suggestions},
+            "ai_suggestions": {"enabled": True, "items": []},
             "sizing": {"enabled": bool(sizing_rows), "rows": sizing_rows},
         },
     }

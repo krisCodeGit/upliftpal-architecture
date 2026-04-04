@@ -552,67 +552,6 @@ def _swing_risk_fraction(level: str) -> Optional[float]:
     return None
 
 
-def _extract_numbers(text: str) -> list[float]:
-    if not text:
-        return []
-    values = re.findall(r"\d+(?:\.\d+)?", str(text))
-    nums = []
-    for value in values:
-        try:
-            nums.append(float(value))
-        except ValueError:
-            continue
-    return nums
-
-
-def _swing_sizing_rows(items: list[dict], capital_value: Optional[float], risk_fraction: Optional[float]) -> list[dict]:
-    if not capital_value or not risk_fraction:
-        return []
-    risk_dollars = capital_value * risk_fraction
-    max_position_pct = 0.15
-    rows = []
-    remaining_capital = capital_value
-    for item in items:
-        entry_nums = _extract_numbers(item.get("entry_zone", ""))
-        stop_nums = _extract_numbers(item.get("stop", ""))
-        if not entry_nums or not stop_nums:
-            continue
-        entry_price = entry_nums[0] if len(entry_nums) == 1 else sum(entry_nums[:2]) / 2
-        stop_price = stop_nums[0]
-        direction = (item.get("direction") or "").upper()
-        risk_per_share = entry_price - stop_price if direction == "LONG" else stop_price - entry_price
-        if risk_per_share <= 0:
-            continue
-        shares_by_risk = int(risk_dollars / risk_per_share)
-        if shares_by_risk <= 0:
-            continue
-        max_position_dollars = capital_value * max_position_pct
-        shares_by_max = int(max_position_dollars / entry_price) if entry_price > 0 else shares_by_risk
-        recommended_shares = min(shares_by_risk, shares_by_max)
-        if recommended_shares <= 0:
-            continue
-        position_dollars = recommended_shares * entry_price
-        if remaining_capital <= 0:
-            break
-        if position_dollars > remaining_capital:
-            recommended_shares = int(remaining_capital / entry_price)
-            if recommended_shares <= 0:
-                continue
-            position_dollars = recommended_shares * entry_price
-        remaining_capital -= position_dollars
-        max_loss = recommended_shares * risk_per_share
-        rows.append(
-            {
-                "ticker": item.get("ticker"),
-                "entry_price": round(entry_price, 2),
-                "stop_price": round(stop_price, 2),
-                "risk_per_share": round(risk_per_share, 2),
-                "recommended_shares": recommended_shares,
-                "position_dollars": round(position_dollars, 2),
-                "max_loss": round(max_loss, 2),
-            }
-        )
-    return rows
 
 
 def _options_section_context(tickers, swing_list, long_list, capital_value, risk_fraction, manual_refresh: bool = False):
@@ -712,7 +651,6 @@ def _options_section_notice(now: datetime, has_data: bool) -> tuple[Optional[str
 def _swing_section_context(options_list, swing_list, long_list, capital_value, risk_fraction, force: bool = False):
     snapshot = swings_desk_snapshot(force=force, watchlist=swing_list, cache_only=False)
     watchlist_updates = snapshot.get("watchlist_updates") or []
-    ai_items = snapshot.get("ai_suggestions") or []
     prefs = current_user.preferences
     swing_capital = prefs.swing_capital if prefs else None
     swing_risk_level = (prefs.swing_risk_level or "") if prefs else ""
@@ -721,11 +659,15 @@ def _swing_section_context(options_list, swing_list, long_list, capital_value, r
     swing_risk_fraction = _swing_risk_fraction(swing_risk_level)
     if not swing_capital:
         swing_capital = capital_value if isinstance(capital_value, (int, float)) else 10000
-    sizing_rows = _swing_sizing_rows(ai_items, swing_capital, swing_risk_fraction)
-    if not sizing_rows and swing_capital and swing_risk_fraction and swing_list:
+    # Position sizing is based on the user's watchlist.  When the user adopts
+    # Pal suggests via "Replace watchlist", the watchlist updates and sizing
+    # follows automatically.
+    sizing_tickers = swing_list[:8]
+    sizing_rows: list[dict] = []
+    if swing_capital and swing_risk_fraction and sizing_tickers:
         remaining_capital = swing_capital
-        fallback_levels = price_levels_for_watchlist(swing_list[:8])
-        for level in fallback_levels:
+        levels = price_levels_for_watchlist(sizing_tickers)
+        for level in levels:
             sizing = position_sizing_advice(
                 capital=swing_capital,
                 support=level.get("support"),
@@ -767,7 +709,7 @@ def _swing_section_context(options_list, swing_list, long_list, capital_value, r
         "swing_watchlist_enabled": watchlist_enabled,
         "swing_watchlist_updates": watchlist_updates,
         "swing_ai_enabled": True,
-        "swing_ai_items": ai_items,
+        "swing_ai_items": [],
         "swing_sizing_enabled": sizing_enabled,
         "swing_sizing_rows": sizing_rows,
         "swing_has_watchlist": watchlist_enabled,

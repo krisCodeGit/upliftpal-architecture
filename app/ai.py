@@ -1026,8 +1026,7 @@ _OPTIONS_DESK_SYSTEM_PROMPT = (
     "- Do not claim you can see Level 2, order flow, or the user's chart unless those inputs are explicitly provided.\n"
     "- If a rule depends on chart/DOM confirmation (e.g., wick structure, L2 blocks, 1-min MACD cross, 9 EMA), "
     "convert it into a checklist item for the user to confirm.\n"
-    "- Keep tickers liquid (large-cap or SPY/QQQ) with tight options spreads.\n"
-    "- Do not state whether markets are open or closed; focus only on the trade setup and catalysts."
+    "- Keep tickers liquid (large-cap or SPY/QQQ) with tight options spreads."
 )
 
 
@@ -1253,22 +1252,14 @@ def _sanitize_desk_text(value: str) -> str:
     return text
 
 
-def _closed_content_ok_now() -> bool:
-    """Return True if 'closed'/'holiday' language is currently appropriate."""
-    now_et = datetime.now(ET_ZONE)
-    return (
-        _is_full_closed_window(now_et)
-        or now_et.weekday() >= 5
-        or _is_market_holiday(now_et.date())
-    )
-
-
-def _sanitize_desk_catalyst(value: str, closed_content_ok: bool = False) -> str:
+def _sanitize_desk_catalyst(value: str) -> str:
     """Sanitize a desk catalyst/reason/thesis field.
 
-    Applies provider-name stripping, trade-language guard, vague-filler
-    detection, and closed/holiday hallucination check.  Returns a neutral
-    fallback when the content is unsuitable for display.
+    Applies provider-name stripping and trade-language guard.  Returns a
+    neutral fallback when the content is unsuitable for display.  Desks
+    prioritise having the right tickers over perfect commentary, so
+    closed/holiday and vague-filler checks are intentionally omitted here
+    (those live in the Market Pulse path instead).
     """
     _fallback = "Monitoring recent price action."
     text = _sanitize_desk_text(value)
@@ -1276,14 +1267,6 @@ def _sanitize_desk_catalyst(value: str, closed_content_ok: bool = False) -> str:
         return _fallback
     # Trade-suggestive language
     if _CATALYST_TRADE_RE.search(text):
-        return _fallback
-    # Closed/holiday hallucination
-    if (_summary_mentions_closed(text) or _summary_mentions_holiday(text)) and not closed_content_ok:
-        return _fallback
-    # Only reject catalysts that are *entirely* vague filler.  A good ticker
-    # with a mediocre explanation is more valuable than a generic fallback —
-    # the user can always refresh for a better write-up.
-    if _CATALYST_VAGUE_RE.match(text):
         return _fallback
     # Length cap: 25 words for desk catalysts (more room than pulse's 18)
     words = text.split()
@@ -1367,7 +1350,6 @@ def options_scout(count: int = 3, force: bool = False) -> dict:
     seen_tickers: set[str] = set()
     rejected = 0
     reject_reasons = {"not_dict": 0, "bad_ticker": 0, "bad_bias": 0, "duplicate": 0}
-    _cco = _closed_content_ok_now()
     for item in raw_candidates:
         if not isinstance(item, dict):
             reject_reasons["not_dict"] += 1
@@ -1395,7 +1377,7 @@ def options_scout(count: int = 3, force: bool = False) -> dict:
             {
                 "ticker": ticker,
                 "bias": bias,
-                "why_now": _sanitize_desk_catalyst(item.get("why_now") or "", _cco),
+                "why_now": _sanitize_desk_catalyst(item.get("why_now") or ""),
                 "liquidity_note": _sanitize_desk_text(item.get("liquidity_note") or ""),
                 "invalidation": _sanitize_desk_text(item.get("invalidation") or ""),
                 "confidence": confidence,
@@ -1478,7 +1460,6 @@ def options_scout(count: int = 3, force: bool = False) -> dict:
         candidates = []
         fb_seen: set[str] = set()
         fallback_rejects = {"not_dict": 0, "bad_ticker": 0, "bad_bias": 0, "duplicate": 0}
-        _fb_cco = _closed_content_ok_now()
         for item in raw_candidates:
             if not isinstance(item, dict):
                 fallback_rejects["not_dict"] += 1
@@ -1502,7 +1483,7 @@ def options_scout(count: int = 3, force: bool = False) -> dict:
                 {
                     "ticker": ticker,
                     "bias": bias,
-                    "why_now": _sanitize_desk_catalyst(item.get("why_now") or "", _fb_cco),
+                    "why_now": _sanitize_desk_catalyst(item.get("why_now") or ""),
                     "liquidity_note": _sanitize_desk_text(item.get("liquidity_note") or ""),
                     "invalidation": _sanitize_desk_text(item.get("invalidation") or ""),
                     "confidence": confidence,
@@ -1895,8 +1876,7 @@ _SWINGS_DESK_SYSTEM_PROMPT = (
     "- Always include as-of timestamps (US/Eastern).\n"
     "- Do not claim chart or indicator visibility.\n"
     "- Prefer liquid U.S. equities and ETFs.\n"
-    "- Provide conservative, realistic reasoning.\n"
-    "- Do not state whether markets are open or closed; focus only on trade setups and catalysts."
+    "- Provide conservative, realistic reasoning."
 )
 
 _INVESTMENTS_DESK_SYSTEM_PROMPT = (
@@ -1913,8 +1893,7 @@ _INVESTMENTS_DESK_SYSTEM_PROMPT = (
     "- No trading language.\n"
     "- No price targets or timing.\n"
     "- Focus on diversification and risk control.\n"
-    "- Always include as-of date.\n"
-    "- Do not state whether markets are open or closed; focus only on holdings analysis and allocation guidance."
+    "- Always include as-of date."
 )
 
 
@@ -1972,7 +1951,6 @@ def swings_scout(count: int = 5, force: bool = False) -> dict:
     candidates = []
     sw_seen: set[str] = set()
     reject_reasons = {"not_dict": 0, "bad_ticker": 0, "bad_direction": 0, "duplicate": 0}
-    _sw_cco = _closed_content_ok_now()
     for item in raw_candidates:
         if not isinstance(item, dict):
             reject_reasons["not_dict"] += 1
@@ -1995,8 +1973,8 @@ def swings_scout(count: int = 5, force: bool = False) -> dict:
                 "ticker": ticker,
                 "direction": direction,
                 "trend_context": _sanitize_desk_text(item.get("trend_context") or ""),
-                "catalyst": _sanitize_desk_catalyst(item.get("catalyst") or "", _sw_cco),
-                "why_now": _sanitize_desk_catalyst(item.get("why_now") or "", _sw_cco),
+                "catalyst": _sanitize_desk_catalyst(item.get("catalyst") or ""),
+                "why_now": _sanitize_desk_catalyst(item.get("why_now") or ""),
                 "time_horizon": _sanitize_desk_text(item.get("time_horizon") or ""),
                 "confidence": confidence,
             }
@@ -2438,7 +2416,6 @@ def swings_watchlist_updates(watchlist: list[str], market_context_summary: str |
         used_watchlist = {t for t in clean}
         wu_seen: set[str] = set()
         filtered = []
-        _wu_cco = _closed_content_ok_now()
         rejects = {"not_dict": 0, "bad_ticker": 0, "bad_bias": 0, "not_in_watchlist": 0, "duplicate": 0}
         for item in updates:
             if not isinstance(item, dict):
@@ -2464,7 +2441,7 @@ def swings_watchlist_updates(watchlist: list[str], market_context_summary: str |
                     "ticker": ticker,
                     "bias": bias,
                     "key_level": _sanitize_desk_text(item.get("key_level") or ""),
-                    "note": _sanitize_desk_catalyst(item.get("note") or "", _wu_cco),
+                    "note": _sanitize_desk_catalyst(item.get("note") or ""),
                     "confidence": _coerce_confidence(item.get("confidence")),
                 }
             )
@@ -2514,106 +2491,6 @@ def swings_watchlist_updates(watchlist: list[str], market_context_summary: str |
         "as_of_et": as_of_et,
         "updates": filtered_updates,
     }
-
-def swings_ai_suggestions(exclude: list[str] | None = None, market_context_summary: str | None = None) -> dict:
-    exclude = exclude or []
-    clean_exclude = [_sanitize_options_ticker(t) for t in exclude]
-    clean_exclude = [t for t in clean_exclude if t]
-    exclude_line = ", ".join(clean_exclude) if clean_exclude else "none"
-    context_block = f"Shared market context: {market_context_summary.strip()}\n\n" if (market_context_summary or "").strip() else ""
-    user_prompt = (
-        "Task: Suggest up to 3 new swing-trade ideas (2 days–4 weeks) NOT on the user's watchlist.\n\n"
-        f"{context_block}"
-        f"Exclude tickers: {exclude_line}\n\n"
-        "Criteria:\n"
-        "- Liquid U.S. equities or ETFs\n"
-        "- Clear risk definition\n"
-        "- Avoid hype or intraday language\n\n"
-        "Return JSON only:\n"
-        "{\n"
-        '  "as_of_et": "YYYY-MM-DD HH:MM ET",\n'
-        '  "items": [\n'
-        '    {\n'
-        '      "ticker": "MSFT",\n'
-        '      "direction": "LONG" | "SHORT",\n'
-        '      "entry_zone": "400–405",\n'
-        '      "stop": "Below 392",\n'
-        '      "targets": ["425", "440"],\n'
-        '      "thesis": "Trend continuation after pullback.",\n'
-        '      "time_horizon": "1–3 weeks",\n'
-        '      "confidence": 0.68\n'
-        "    }\n"
-        "  ]\n"
-        "}\n\n"
-        "If no good ideas exist, return items: []."
-    )
-    payload = _perplexity_json_call(
-        _SWINGS_DESK_SYSTEM_PROMPT,
-        user_prompt,
-        source="swings_desk_ai_suggestions",
-        temperature=0.2,
-    )
-    if isinstance(payload, list):
-        payload = {"as_of_et": _options_as_of_et(), "items": payload}
-    if not isinstance(payload, dict):
-        if _ai_logging_enabled():
-            _ai_log_info("swings suggestions payload invalid type=%s", type(payload).__name__)
-        return {"as_of_et": _options_as_of_et(), "items": []}
-    items = payload.get("items") if isinstance(payload.get("items"), list) else []
-    if _ai_logging_enabled():
-        _ai_log_info(
-            "swings suggestions raw count=%s keys=%s",
-            len(items),
-            sorted(payload.keys()),
-        )
-    filtered = []
-    sug_seen: set[str] = set()
-    _sug_cco = _closed_content_ok_now()
-    reject_reasons = {"not_dict": 0, "bad_ticker": 0, "bad_direction": 0, "excluded": 0, "duplicate": 0}
-    for item in items:
-        if not isinstance(item, dict):
-            reject_reasons["not_dict"] += 1
-            continue
-        ticker = _sanitize_options_ticker(item.get("ticker"))
-        direction = (item.get("direction") or "").upper().strip()
-        if not ticker or direction not in {"LONG", "SHORT"}:
-            if not ticker:
-                reject_reasons["bad_ticker"] += 1
-            else:
-                reject_reasons["bad_direction"] += 1
-            continue
-        if ticker in clean_exclude:
-            reject_reasons["excluded"] += 1
-            continue
-        if ticker in sug_seen:
-            reject_reasons["duplicate"] += 1
-            continue
-        sug_seen.add(ticker)
-        filtered.append(
-            {
-                "ticker": ticker,
-                "direction": direction,
-                "entry_zone": _sanitize_desk_text(item.get("entry_zone") or ""),
-                "stop": _sanitize_desk_text(item.get("stop") or ""),
-                "targets": [_sanitize_desk_text(t) for t in item.get("targets")] if isinstance(item.get("targets"), list) else [],
-                "thesis": _sanitize_desk_catalyst(item.get("thesis") or "", _sug_cco),
-                "time_horizon": _sanitize_desk_text(item.get("time_horizon") or ""),
-                "confidence": _coerce_confidence(item.get("confidence")),
-            }
-        )
-        if len(filtered) >= 3:
-            break
-    if _ai_logging_enabled():
-        _ai_log_info(
-            "swings suggestions filtered count=%s rejects=%s",
-            len(filtered),
-            reject_reasons,
-        )
-    return {
-        "as_of_et": (payload.get("as_of_et") or _options_as_of_et()).strip(),
-        "items": filtered,
-    }
-
 
 def swings_desk_snapshot(force: bool = False, watchlist: list[str] | None = None, cache_only: bool = False) -> dict:
     watchlist_key = ",".join(_sanitize_options_ticker(t) for t in (watchlist or []) if _sanitize_options_ticker(t))
@@ -2675,23 +2552,17 @@ def swings_desk_snapshot(force: bool = False, watchlist: list[str] | None = None
                 "swings watchlist updates=%s",
                 len(watchlist_updates.get("updates") or []),
             )
-    suggestions = swings_ai_suggestions(
-        exclude=watchlist or [],
-        market_context_summary=market_context.get("summary"),
-    )
-    if _ai_logging_enabled():
-        _ai_log_info(
-            "swings ai suggestions=%s",
-            len(suggestions.get("items") or []),
-        )
-    if _ai_logging_enabled() and not (watchlist_updates.get("updates") or []) and not (suggestions.get("items") or []):
-        _ai_log_info("swings desk empty response watchlist_updates=0 suggestions=0")
-    as_of = suggestions.get("as_of_et") or watchlist_updates.get("as_of_et") or _options_as_of_et()
+    # Position sizing now uses Pal suggests tickers (via _AI_WATCHLIST_CACHE
+    # in routes.py) instead of a separate AI call.  ai_suggestions is kept as
+    # an empty list for backward compatibility.
+    if _ai_logging_enabled() and not (watchlist_updates.get("updates") or []):
+        _ai_log_info("swings desk empty response watchlist_updates=0")
+    as_of = watchlist_updates.get("as_of_et") or _options_as_of_et()
     payload = {
         "as_of_et": as_of,
         "market_snapshot": market_context.get("market_snapshot") or {},
         "watchlist_updates": watchlist_updates.get("updates") or [],
-        "ai_suggestions": suggestions.get("items") or [],
+        "ai_suggestions": [],
     }
     if ttl > 0:
         _SWINGS_DESK_V1_CACHE[cache_key] = (now, payload)
@@ -3089,7 +2960,6 @@ def investments_desk_snapshot(
     items = holdings_section.get("items") if isinstance(holdings_section.get("items"), list) else []
     filtered_items = []
     inv_seen: set[str] = set()
-    _inv_cco = _closed_content_ok_now()
     item_rejects = {"not_dict": 0, "bad_ticker": 0, "bad_action": 0, "not_in_holdings": 0, "duplicate": 0}
     holdings_set = set(holdings_clean)
     for item in items:
@@ -3115,8 +2985,8 @@ def investments_desk_snapshot(
             {
                 "ticker": ticker,
                 "action": action,
-                "reason": _sanitize_desk_catalyst(item.get("reason") or "", _inv_cco),
-                "risk_note": _sanitize_desk_catalyst(item.get("risk_note") or "", _inv_cco),
+                "reason": _sanitize_desk_catalyst(item.get("reason") or ""),
+                "risk_note": _sanitize_desk_catalyst(item.get("risk_note") or ""),
                 "confidence": _coerce_confidence(item.get("confidence")),
             }
         )
@@ -5100,27 +4970,6 @@ _CATALYST_VAGUE_RE = re.compile(
     r"|monitoring\s+(price\s+)?action"
     r"|price\s+action"
     r")\.?$",
-    re.IGNORECASE,
-)
-
-# Broader search (not anchored) — catches vague filler buried inside longer
-# sentences like "Strong performance in clean energy sector amid industry
-# tailwinds."  If a catalyst's only substance is one of these phrases padded
-# with generic qualifiers, it should be replaced.
-_CATALYST_VAGUE_CONTAINS_RE = re.compile(
-    r"\b("
-    r"industry tailwinds"
-    r"|market dynamics"
-    r"|current market (conditions|dynamics|environment)"
-    r"|current (conditions|dynamics)"
-    r"|favorable (conditions|dynamics|environment)"
-    r"|positive (momentum|sentiment)"
-    r"|strong (performance|momentum|gains)"
-    r"|solid (performance|momentum|gains)"
-    r"|continued (strength|momentum|gains)"
-    r"|benefiting\s+(from\s+)?(current|recent)\s+(market\s+)?(dynamics|conditions|trends)"
-    r"|standing out as\s+(an?\s+)?affordable"
-    r")\b",
     re.IGNORECASE,
 )
 

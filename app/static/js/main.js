@@ -1748,9 +1748,8 @@ const initWatchlistForms = (root = document) => {
         if (saveBtn) saveBtn.disabled = false;
       }
     };
-    // Auto-resize textarea to fit content, capped by tier
-    // Free ≤6 tickers → 2 rows (~64px); Premium ≤12 → 3 rows (~90px)
-    const maxH = maxTickers <= 6 ? 64 : 90;
+    // Auto-resize textarea to fit content (2 rows baseline, expands naturally)
+    const maxH = 64;
     const autoResize = () => {
       if (!manualInput || manualInput.tagName !== "TEXTAREA") return;
       manualInput.style.height = "auto";

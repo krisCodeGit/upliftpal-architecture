@@ -874,6 +874,21 @@ const initInlineCtas = (root = document) => {
   });
 };
 
+// Mark table wrappers that overflow so CSS can show a right-edge fade hint
+const markScrollableWrappers = (root = document) => {
+  root.querySelectorAll(".table-responsive, .swing-watchlist-scroll").forEach((el) => {
+    const check = () => {
+      el.classList.toggle("is-scrollable", el.scrollWidth > el.clientWidth + 2);
+    };
+    check();
+    // Re-check when user scrolls to the end — remove fade once fully scrolled
+    el.addEventListener("scroll", () => {
+      const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4;
+      el.classList.toggle("is-scrollable", !atEnd && el.scrollWidth > el.clientWidth + 2);
+    }, { passive: true });
+  });
+};
+
 const initWealthControls = (root = document) => {
   initSentimentToggle(root);
   initIdeasToggle(root);
@@ -884,6 +899,7 @@ const initWealthControls = (root = document) => {
   initWatchlistForms(root);
   initMomentumToggle(root);
   initLevelsToggle(root);
+  markScrollableWrappers(root);
 };
 
 const initHowItWorksVideo = () => {
@@ -1174,6 +1190,23 @@ const renderSectionLoaderMessage = (container, text, loading = false) => {
   `;
 };
 
+// Re-show a clickable "See latest..." link after manual watchlist save
+const showSeeLatestLink = (mode) => {
+  const container = getSectionLoaderForMode(mode);
+  if (!container) return;
+  const msg = mode === "long"
+    ? "Your Holdings changed &mdash; Get recommendations, Actions &amp; Allocations"
+    : "Your Watchlist changed &mdash; Get recommendations, Levels &amp; Positions";
+  container.innerHTML = `<p class="microcopy mb-0"><a href="#" class="link-accent" data-role="section-load-link">${msg}</a></p>`;
+  const link = container.querySelector("[data-role='section-load-link']");
+  if (link) {
+    link.addEventListener("click", (e) => {
+      e.preventDefault();
+      refreshDeskForMode(mode, { force: true, showLoadingLine: true, minVisibleMs: 500 });
+    }, { once: true });
+  }
+};
+
 const getSectionLoaderForMode = (mode) => {
   if (mode !== "long" && mode !== "swing") return null;
   const sectionId = mode === "swing" ? "#swingSection" : "#longSection";
@@ -1206,7 +1239,7 @@ const refreshSectionLoader = async (container, options = {}) => {
       })()
     : endpoint;
   if (options.showLoadingLine === true) {
-    const loadingText = options.loadingText || container.dataset.loadingText || "See latest snapshot &amp; allocations";
+    const loadingText = options.loadingText || container.dataset.loadingText || "Get recommendations, Actions &amp; Allocations for your Holdings";
     renderSectionLoaderMessage(container, loadingText, true);
   }
   const startedAt = Date.now();
@@ -1298,25 +1331,38 @@ const initSectionLoaders = () => {
       initWealthControls(container);
       initIdeasBoard();
     }
-    let loaded = false;
+    let loading = false;
     const loadSection = async () => {
-      if (loaded || container.dataset.loading === "true") return;
-      container.dataset.loading = "true";
+      if (loading || container.dataset.loading === "true") return;
+      loading = true;
       if (container.dataset.hasWarmCache === "true") {
-        container.classList.add("section-refreshing");
+        // Warm cache — silent background refresh, no visual change yet
       } else {
-        const loadingText = container.dataset.loadingText || "See latest snapshot &amp; allocations";
-        renderSectionLoaderMessage(container, loadingText);
+        const loadingText = container.dataset.loadingText || "Get recommendations, Actions &amp; Allocations for your Holdings";
+        renderSectionLoaderMessage(container, loadingText, true);
       }
       try {
-        loaded = await refreshSectionLoader(container);
+        await refreshSectionLoader(container, {
+          force: container.dataset.forceRefresh === "true",
+          showLoadingLine: false,
+        });
       } catch (error) {
         container.innerHTML = `<p class="microcopy text-warning">Pal is unable to reach an external service at this time.</p>`;
       } finally {
-        container.classList.remove("section-refreshing");
-        delete container.dataset.loading;
+        loading = false;
       }
     };
+
+    // Wire the static "See latest..." link as a click-to-load trigger
+    const wireStaticLink = () => {
+      const link = container.querySelector("[data-role='section-load-link']");
+      if (!link) return;
+      link.addEventListener("click", (e) => {
+        e.preventDefault();
+        loadSection();
+      });
+    };
+    wireStaticLink();
 
     const sectionBody = container.closest(".section-body");
     const hookToggle = () => {
@@ -1327,7 +1373,11 @@ const initSectionLoaders = () => {
       if (!toggle) return;
       toggle.addEventListener("click", () => {
         if (!sectionBody.classList.contains("collapsed")) {
-          loadSection();
+          // Only auto-load if we have a warm cache (silent background refresh).
+          // Otherwise show the static link and let the user click to load.
+          if (container.dataset.hasWarmCache === "true") {
+            loadSection();
+          }
         }
       });
     };
@@ -1335,7 +1385,11 @@ const initSectionLoaders = () => {
     if (sectionBody) {
       hookToggle();
       if (!sectionBody.classList.contains("collapsed")) {
-        loadSection();
+        // Section already open on page load — auto-load if cached, otherwise
+        // let the user click the link.
+        if (container.dataset.hasWarmCache === "true") {
+          loadSection();
+        }
       }
     } else {
       loadSection();
@@ -1379,7 +1433,7 @@ const refreshDeskForMode = async (mode, options = {}) => {
   const loader = getSectionLoaderForMode(mode);
   if (!loader || typeof refreshSectionLoader !== "function") return false;
   return refreshSectionLoader(loader, {
-    force: loader.dataset.forceRefresh === "true",
+    force: options.force === true || loader.dataset.forceRefresh === "true",
     manualRefresh: true,
     showLoadingLine: options.showLoadingLine === true,
     minVisibleMs: options.minVisibleMs,
@@ -1445,11 +1499,20 @@ const refreshPalSuggestions = async (root, mode, options = {}) => {
     if (rationale) {
       if (Array.isArray(data.rationale) && data.rationale.length) {
         if (rationaleWrap) rationaleWrap.classList.remove("d-none");
-        rationale.textContent = data.rationale
-          .map((item) => `${item.ticker} — ${item.reason}`)
-          .join(" · ");
+        let tbody = rationale.querySelector("tbody");
+        if (!tbody) {
+          rationale.innerHTML = '<table class="table table-sm table-striped align-middle mb-0 rationale-table"><thead class="table-light"><tr><th>Ticker</th><th>Why</th></tr></thead><tbody></tbody></table>';
+          tbody = rationale.querySelector("tbody");
+        }
+        tbody.innerHTML = data.rationale
+          .map(
+            (item) =>
+              `<tr><td class="rationale-ticker"><strong>${item.ticker}</strong></td><td class="rationale-reason">${item.reason}</td></tr>`
+          )
+          .join("");
       } else {
-        rationale.textContent = "";
+        const tbody = rationale.querySelector("tbody");
+        if (tbody) tbody.innerHTML = "";
         if (rationaleWrap) rationaleWrap.classList.add("d-none");
       }
     }
@@ -1460,7 +1523,8 @@ const refreshPalSuggestions = async (root, mode, options = {}) => {
       span.textContent = `[Refresh error] ${error.message}`;
     }
     if (rationale) {
-      rationale.textContent = `[Refresh error] ${error.message}`;
+      const errTbody = rationale.querySelector("tbody");
+      if (errTbody) errTbody.innerHTML = `<tr><td colspan="2" class="text-warning">[Refresh error] ${error.message}</td></tr>`;
     }
     if (errorLine) {
       errorLine.textContent = `[Refresh error] ${error.message}`;
@@ -1492,15 +1556,13 @@ const initWatchlistRefresh = (root = document) => {
       if (span) span.textContent = "Refreshing Pal suggestion";
       if (rationale) {
         if (rationaleWrap) rationaleWrap.classList.remove("d-none");
-        rationale.textContent = "Refreshing rationale";
+        const rTbody = rationale.querySelector("tbody");
+        if (rTbody) rTbody.innerHTML = '<tr><td colspan="2" class="text-muted">Refreshing rationale…</td></tr>';
       }
       if (refreshWrap) refreshWrap.classList.add("is-loading");
       if (errorLine) errorLine.classList.add("is-loading");
       try {
-        const result = await refreshPalSuggestions(root, mode, { form: btn.closest("form"), minVisibleMs: 500 });
-        if (result.ok) {
-          await refreshDeskForMode(mode, { showLoadingLine: true, minVisibleMs: 500 });
-        }
+        await refreshPalSuggestions(root, mode, { form: btn.closest("form"), minVisibleMs: 500 });
       } finally {
         btn.disabled = false;
         btn.textContent = originalLabel;
@@ -1564,6 +1626,46 @@ const initOptionsDeskRefresh = (root = document) => {
   });
 };
 
+// Client-side ticker validation — mirrors server _sanitize_ticker + _normalize_and_validate_watchlist
+const TICKER_STOPWORDS = new Set([
+  "I","IM","IVE","ID","MY","ME","WE","US","IT","ITS",
+  "DONT","HAVE","TO","ARE","WAS","WERE","WILL","CAN","NOT",
+  "IS","DO","DID","HAS","HAD","GET","GOT","LET","MAY","BE","BEEN","DOES",
+  "THE","AND","WITH","FROM","THIS","THAT","FOR","BUT","OR",
+  "AT","IN","ON","BY","AN","IF","SO","UP",
+  "YOU","YOUR","AS","OF",
+  "YES","NO","NONE","NA","OK",
+  "BUY","SELL","HOLD","LONG","PUT","CALL",
+  "TRADE","SHORT","SWING","ENTRY","EXIT","STOP",
+  "PRICE","PRICES",
+  "AM","PM","ET","EST","EDT","NOW","TODAY","WEEK",
+  "LIVE","DATA","NOTE","ALERT","NEWS","TOP",
+  "HIGH","CLOSE",
+]);
+const validateTickerInput = (value, maxTickers) => {
+  if (!value || !value.trim()) return null; // empty is fine
+  const tokens = value.trim().split(/[,\s]+/).filter(Boolean);
+  const issues = [];
+  const valid = [];
+  const seen = new Set();
+  for (const raw of tokens) {
+    const symbol = raw.toUpperCase().replace(/[^A-Z.]/g, "");
+    if (!symbol) {
+      issues.push(`"${raw}" has invalid characters`);
+    } else if (symbol.length > 5) {
+      issues.push(`"${raw}" is too long (max 5 chars)`);
+    } else if (TICKER_STOPWORDS.has(symbol)) {
+      issues.push(`"${raw}" is not a ticker`);
+    } else if (seen.has(symbol)) {
+      // duplicate — silently skip
+    } else {
+      seen.add(symbol);
+      valid.push(symbol);
+    }
+  }
+  return issues.length ? issues[0] : null;
+};
+
 const initWatchlistForms = (root = document) => {
   const forms = root.querySelectorAll("[data-role='watchlist-form']");
   if (!forms.length) return;
@@ -1571,7 +1673,8 @@ const initWatchlistForms = (root = document) => {
   forms.forEach((form) => {
     if (form.dataset.watchInit === "true") return;
     form.dataset.watchInit = "true";
-    const manualInput = form.querySelector("input[name$='watchlist']");
+    const maxTickers = parseInt(form.dataset.maxTickers || "0", 10) || 0;
+    const manualInput = form.querySelector("textarea[name$='watchlist']") || form.querySelector("input[name$='watchlist']");
     const warning = form.querySelector("[data-role='watchlist-warning']");
     const applyBtn = form.querySelector("[data-role='apply-pal-suggests']");
     const showStatus = (message, isError = false) => {
@@ -1584,38 +1687,31 @@ const initWatchlistForms = (root = document) => {
       clearTimeout(status._timer);
       status._timer = setTimeout(() => {
         status.classList.add("d-none");
-      }, isError ? 2600 : 1200);
+      }, isError ? 5000 : 1400);
     };
-    const hasCommaIssue = (value) => {
-      if (!value) return false;
-      const trimmed = value.trim();
-      if (!trimmed) return false;
-      if (trimmed.includes(",")) return false;
-      const parts = trimmed.split(/\s+/).filter(Boolean);
-      return parts.length > 1;
-    };
+    const hint = form.querySelector(".tiny-note");
     const updateWarning = () => {
       if (!warning) return;
-      if (manualInput && hasCommaIssue(manualInput.value)) {
+      const tickerIssue = manualInput ? validateTickerInput(manualInput.value, maxTickers) : null;
+      if (tickerIssue) {
+        warning.textContent = tickerIssue;
         warning.classList.remove("d-none");
-      } else {
-        warning.classList.add("d-none");
+        if (hint) hint.classList.add("d-none");
+        return;
       }
+      warning.classList.add("d-none");
+      if (hint) hint.classList.remove("d-none");
     };
-    let timer;
-    let pendingSave = false;
-    let queuedValue = null;
-    let lastSavedValue = manualInput ? manualInput.value : "";
+    const saveBtn = form.querySelector("[data-role='save-watchlist']");
+    let saving = false;
     const submitForm = async (mode) => {
-      if (pendingSave) {
-        queuedValue = manualInput ? manualInput.value : "";
-        return null;
-      }
+      if (saving) return null;
       const modeInput = form.querySelector("input[name='update_mode']");
       if (modeInput) modeInput.value = mode;
       const fd = new FormData(form);
       try {
-        pendingSave = true;
+        saving = true;
+        if (saveBtn) saveBtn.disabled = true;
         const res = await fetch(form.action, {
           method: "POST",
           headers: { "X-Requested-With": "XMLHttpRequest" },
@@ -1625,43 +1721,64 @@ const initWatchlistForms = (root = document) => {
         if (!res.ok) throw new Error(data.error || "Save failed");
         if (data && data.watchlist && manualInput) {
           manualInput.value = data.watchlist;
+          autoResize();
         }
-        if (manualInput) lastSavedValue = manualInput.value;
-        showStatus("Saved");
+        if (data && data.limit_note) {
+          showStatus(data.limit_note, true);
+        } else if (data && data.rejected && data.rejected.length) {
+          showStatus(`Saved (dropped: ${data.rejected.join(", ")})`, true);
+        } else {
+          showStatus("Saved");
+        }
+        // Brief green flash on save button
+        if (saveBtn) {
+          saveBtn.classList.add("saved");
+          setTimeout(() => saveBtn.classList.remove("saved"), 1200);
+        }
+        // Re-show "See latest..." so user can refresh with new tickers
+        const wMode = form.dataset.watchlistMode || "";
+        if (wMode) showSeeLatestLink(wMode);
         return data;
       } catch (error) {
-        console.warn("Watchlist autosave failed", error);
+        console.warn("Watchlist save failed", error);
         showStatus("Couldn't save. Try again.", true);
         return null;
       } finally {
-        pendingSave = false;
-        if (queuedValue !== null && queuedValue !== lastSavedValue) {
-          const nextValue = queuedValue;
-          queuedValue = null;
-          if (manualInput) {
-            manualInput.value = nextValue;
-          }
-          setTimeout(() => {
-            submitForm("custom");
-          }, 0);
-        } else {
-          queuedValue = null;
-        }
+        saving = false;
+        if (saveBtn) saveBtn.disabled = false;
       }
     };
-    const scheduleSave = () => {
-      if (!manualInput) return;
-      updateWarning();
-      if (hasCommaIssue(manualInput.value)) return;
-      if (manualInput.value === lastSavedValue) return;
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
-        submitForm("custom");
-      }, 800);
+    // Auto-resize textarea to fit content, capped by tier
+    // Free ≤6 tickers → 2 rows (~64px); Premium ≤12 → 3 rows (~90px)
+    const maxH = maxTickers <= 6 ? 64 : 90;
+    const autoResize = () => {
+      if (!manualInput || manualInput.tagName !== "TEXTAREA") return;
+      manualInput.style.height = "auto";
+      manualInput.style.height = Math.min(manualInput.scrollHeight, maxH) + "px";
     };
+    // Live validation as user types (no save)
     if (manualInput) {
-      manualInput.addEventListener("input", scheduleSave);
-      manualInput.addEventListener("blur", scheduleSave);
+      manualInput.addEventListener("input", () => { updateWarning(); autoResize(); });
+      autoResize(); // size on initial load
+    }
+    // Manual save on button click
+    if (saveBtn) {
+      saveBtn.addEventListener("click", () => {
+        updateWarning();
+        if (validateTickerInput(manualInput?.value, maxTickers)) return;
+        submitForm("custom");
+      });
+    }
+    // Also save on Enter key
+    if (manualInput) {
+      manualInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          updateWarning();
+          if (validateTickerInput(manualInput.value, maxTickers)) return;
+          submitForm("custom");
+        }
+      });
     }
     if (applyBtn) {
       applyBtn.addEventListener("click", async () => {
@@ -1705,7 +1822,7 @@ const initWatchlistForms = (root = document) => {
           }
           if (manualInput) {
             manualInput.value = data.watchlist || data.tickers || "";
-            lastSavedValue = manualInput.value;
+            autoResize();
           }
           if (span) {
             const suffix = data.error ? ` (${data.error})` : "";
@@ -1720,11 +1837,20 @@ const initWatchlistForms = (root = document) => {
           if (rationale) {
             if (Array.isArray(data.rationale) && data.rationale.length) {
               if (rationaleWrap) rationaleWrap.classList.remove("d-none");
-              rationale.textContent = data.rationale
-                .map((item) => `${item.ticker} — ${item.reason}`)
-                .join(" · ");
+              let applyTbody = rationale.querySelector("tbody");
+              if (!applyTbody) {
+                rationale.innerHTML = '<table class="table table-sm table-striped align-middle mb-0 rationale-table"><thead class="table-light"><tr><th>Ticker</th><th>Why</th></tr></thead><tbody></tbody></table>';
+                applyTbody = rationale.querySelector("tbody");
+              }
+              applyTbody.innerHTML = data.rationale
+                .map(
+                  (item) =>
+                    `<tr><td class="rationale-ticker"><strong>${item.ticker}</strong></td><td class="rationale-reason">${item.reason}</td></tr>`
+                )
+                .join("");
             } else {
-              rationale.textContent = "";
+              const applyTbody = rationale.querySelector("tbody");
+              if (applyTbody) applyTbody.innerHTML = "";
               if (rationaleWrap) rationaleWrap.classList.add("d-none");
             }
           }
@@ -3940,15 +4066,10 @@ const initSettingsAutosave = () => {
       for (const input of inputs) {
         const value = (input.value || "").trim();
         if (!value) continue;
-        const normalized = value.replace(/\s+/g, " ");
-        if (!normalized.includes(",") && normalized.split(" ").length > 1) {
-          showStatus("Use commas between tickers.", true);
-          return false;
-        }
-        const parts = normalized.split(",").map((part) => part.trim()).filter(Boolean);
-        const invalid = parts.find((part) => !/^[A-Za-z0-9\.]{1,6}$/.test(part));
+        const parts = value.split(/[,\s]+/).filter(Boolean);
+        const invalid = parts.find((part) => !/^[A-Za-z\.]{1,5}$/.test(part));
         if (invalid) {
-          showStatus("Use comma-separated tickers only.", true);
+          showStatus(`"${invalid}" doesn't look like a ticker.`, true);
           return false;
         }
       }

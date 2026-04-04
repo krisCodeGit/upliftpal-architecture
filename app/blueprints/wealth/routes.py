@@ -72,36 +72,27 @@ def _normalize_watchlist(raw: str) -> list[str]:
     return [t.strip().upper() for t in raw.split(",") if t.strip()]
 
 _TICKER_STOPWORDS = {
-    "I",
-    "IM",
-    "IVE",
-    "ID",
-    "DONT",
-    "HAVE",
-    "TO",
-    "PRICE",
-    "PRICES",
-    "BUY",
-    "SELL",
-    "HOLD",
-    "THE",
-    "AND",
-    "WITH",
-    "FROM",
-    "THIS",
-    "THAT",
-    "YOU",
-    "YOUR",
-    "ARE",
-    "WAS",
-    "WERE",
-    "WILL",
-    "CAN",
-    "NOT",
-    "YES",
-    "NO",
-    "NONE",
-    "NA",
+    # pronouns / contractions
+    "I", "IM", "IVE", "ID", "MY", "ME", "WE", "US", "IT", "ITS",
+    # common verbs / auxiliaries
+    "DONT", "HAVE", "TO", "ARE", "WAS", "WERE", "WILL", "CAN", "NOT",
+    "IS", "DO", "DID", "HAS", "HAD", "GET", "GOT", "LET", "MAY",
+    "BE", "BEEN", "DOES",
+    # articles / prepositions / conjunctions
+    "THE", "AND", "WITH", "FROM", "THIS", "THAT", "FOR", "BUT", "OR",
+    "AT", "IN", "ON", "BY", "AN", "IF", "SO", "UP",
+    "YOU", "YOUR", "AS", "OF",
+    # affirmatives / negatives
+    "YES", "NO", "NONE", "NA", "OK",
+    # trading action words
+    "BUY", "SELL", "HOLD", "LONG", "PUT", "CALL",
+    "TRADE", "SHORT", "SWING", "ENTRY", "EXIT", "STOP",
+    "PRICE", "PRICES",
+    # time references
+    "AM", "PM", "ET", "EST", "EDT", "NOW", "TODAY", "WEEK",
+    # common noise (OPEN=Opendoor, LOW=Lowes are real tickers — excluded)
+    "LIVE", "DATA", "NOTE", "ALERT", "NEWS", "TOP",
+    "HIGH", "CLOSE",
 }
 
 
@@ -112,6 +103,29 @@ def _sanitize_ticker(value: str) -> str:
     if symbol in _TICKER_STOPWORDS:
         return ""
     return symbol
+
+
+def _normalize_and_validate_watchlist(raw: str) -> tuple[list[str], list[str]]:
+    """Parse, validate, and deduplicate watchlist input.
+
+    Handles commas and spaces as delimiters.
+    Returns (valid_tickers, rejected_tokens).
+    """
+    tokens = re.split(r"[,\s]+", (raw or "").strip())
+    valid: list[str] = []
+    rejected: list[str] = []
+    seen: set[str] = set()
+    for token in tokens:
+        token = token.strip()
+        if not token:
+            continue
+        symbol = _sanitize_ticker(token)
+        if symbol and symbol not in seen:
+            valid.append(symbol)
+            seen.add(symbol)
+        elif not symbol:
+            rejected.append(token.upper())
+    return valid, rejected
 
 
 def _parse_ticker_list(raw: str, size: int) -> list[str]:
@@ -172,26 +186,18 @@ def _ai_watchlist_suggestion(mode: str, user_list: str, fallback: str, size: int
     timestamp = _format_et_timestamp()
     rationale = []
     try:
-        if mode == "long":
-            ai_payload = generate_watchlist_suggestion(mode, base, with_rationale=True, force=force)
-            if isinstance(ai_payload, dict):
-                ai_raw = ai_payload.get("raw")
-                parsed = ai_payload.get("tickers") or []
-                rationale = ai_payload.get("rationale") or []
-            else:
-                ai_raw = ai_payload
-                parsed = _parse_ticker_list(ai_raw, size)
-            if isinstance(ai_raw, str) and ai_raw.strip().startswith("[AI error"):
-                return base[:size], "Pal is unable to reach an external service at this time.", ai_raw.strip(), timestamp, rationale
-            if parsed:
-                return parsed[:size], None, ai_raw, timestamp, rationale
-            return base[:size], "Pal returned no tickers", ai_raw, timestamp, rationale
-        ai_raw = generate_watchlist_suggestion(mode, base, force=force)
+        ai_payload = generate_watchlist_suggestion(mode, base, with_rationale=True, force=force)
+        if isinstance(ai_payload, dict):
+            ai_raw = ai_payload.get("raw")
+            parsed = ai_payload.get("tickers") or []
+            rationale = ai_payload.get("rationale") or []
+        else:
+            ai_raw = ai_payload
+            parsed = _parse_ticker_list(ai_raw, size)
         if isinstance(ai_raw, str) and ai_raw.strip().startswith("[AI error"):
             return base[:size], "Pal is unable to reach an external service at this time.", ai_raw.strip(), timestamp, rationale
-        parsed = _parse_ticker_list(ai_raw, size)
         if parsed:
-            return parsed, None, ai_raw, timestamp, rationale
+            return parsed[:size], None, ai_raw, timestamp, rationale
         return base[:size], "Pal returned no tickers", ai_raw, timestamp, rationale
     except Exception as exc:
         print(f"[Wealth] AI watchlist suggestion failed mode={mode}: {exc}")
@@ -335,15 +341,15 @@ def _watchlist_refresh_seed(mode: str, prefs) -> tuple[str, str, int]:
 def _persist_watchlist(prefs, mode: str, items: list[str]) -> tuple[Preference, str]:
     normalized = [ticker for ticker in (_normalize_watchlist(",".join(items)) if items else []) if ticker]
     if mode == "swing":
-        if len(normalized) > 5 and not _is_premium_user():
-            raise ValueError("Free tier is limited to 5 tickers on the Swing desk.")
+        limit = 5 if not _is_premium_user() else 10
+        normalized = normalized[:limit]
         if prefs is None:
             prefs = Preference(user=current_user)
         prefs.swing_watchlist = ",".join(normalized)
         saved = prefs.swing_watchlist
     elif mode == "long":
-        if len(normalized) > 6 and not _is_premium_user():
-            raise ValueError("Free tier is limited to 6 tickers on the Long-term desk.")
+        limit = 6 if not _is_premium_user() else 12
+        normalized = normalized[:limit]
         if prefs is None:
             prefs = Preference(user=current_user)
         prefs.long_watchlist = ",".join(normalized)
@@ -659,14 +665,40 @@ def _swing_section_context(options_list, swing_list, long_list, capital_value, r
     swing_risk_fraction = _swing_risk_fraction(swing_risk_level)
     if not swing_capital:
         swing_capital = capital_value if isinstance(capital_value, (int, float)) else 10000
-    # Position sizing is based on the user's watchlist.  When the user adopts
-    # Pal suggests via "Replace watchlist", the watchlist updates and sizing
-    # follows automatically.
+    # Position sizing uses real Perplexity levels where available, with
+    # hash-based fallback per ticker.  The enhanced swings_watchlist_updates()
+    # returns numeric support/resistance alongside the existing fields.
     sizing_tickers = swing_list[:8]
     sizing_rows: list[dict] = []
+    estimated_tickers: list[str] = []
     if swing_capital and swing_risk_fraction and sizing_tickers:
+        # Build real levels map from watchlist updates
+        real_levels: dict[str, dict] = {}
+        for update in watchlist_updates:
+            t = update.get("ticker")
+            s = update.get("support")
+            r = update.get("resistance")
+            if t and s is not None and r is not None:
+                real_levels[t] = {"support": s, "resistance": r}
+
+        # Hash fallback for tickers missing real levels
+        fallback_tickers = [t for t in sizing_tickers if t not in real_levels]
+        fallback_map: dict[str, dict] = {}
+        if fallback_tickers:
+            for fl in price_levels_for_watchlist(fallback_tickers):
+                fallback_map[fl["ticker"]] = fl
+
+        levels: list[dict] = []
+        for t in sizing_tickers:
+            if t in real_levels:
+                levels.append({"ticker": t, **real_levels[t]})
+            elif t in fallback_map:
+                levels.append(fallback_map[t])
+                estimated_tickers.append(t)
+            else:
+                estimated_tickers.append(t)
+
         remaining_capital = swing_capital
-        levels = price_levels_for_watchlist(sizing_tickers)
         for level in levels:
             sizing = position_sizing_advice(
                 capital=swing_capital,
@@ -709,6 +741,14 @@ def _swing_section_context(options_list, swing_list, long_list, capital_value, r
                     "max_loss": max_loss,
                 }
             )
+    # Tiered footnote based on data quality
+    _base_note = "*Positions are based on your watchlist. Each position is capped at 15% of your capital."
+    if not estimated_tickers:
+        sizing_footnote = _base_note
+    elif len(estimated_tickers) == len(sizing_tickers):
+        sizing_footnote = f"{_base_note} Limited levels at this time. Please verify your charts before entry."
+    else:
+        sizing_footnote = f"{_base_note} Levels for {', '.join(estimated_tickers)} are limited. Please verify your charts before entry."
     watchlist_enabled = bool(swing_list)
     sizing_enabled = bool(sizing_rows)
     return {
@@ -719,6 +759,7 @@ def _swing_section_context(options_list, swing_list, long_list, capital_value, r
         "swing_ai_items": [],
         "swing_sizing_enabled": sizing_enabled,
         "swing_sizing_rows": sizing_rows,
+        "swing_sizing_footnote": sizing_footnote,
         "swing_has_watchlist": watchlist_enabled,
         "swing_closed_notice": None,
     }
@@ -750,16 +791,31 @@ def _long_section_context(options_list, swing_list, long_list, capital_value, ri
                     "allocation_amount": allocation_amount,
                 }
             )
+    # Footnote only when holdings data is incomplete (missing note)
+    holdings_list = snapshot.get("holdings") or []
+    incomplete_tickers = [
+        h["ticker"]
+        for h in holdings_list
+        if isinstance(h, dict) and h.get("ticker") and not h.get("note")
+    ]
+    if not incomplete_tickers:
+        holdings_footnote = ""
+    elif len(incomplete_tickers) == len(holdings_list):
+        holdings_footnote = "*Limited details at this time. Please verify your charts before entry."
+    else:
+        holdings_footnote = f"*Details for {', '.join(incomplete_tickers)} are limited. Please verify your charts before entry."
+
     return {
         "investments_as_of": snapshot.get("as_of_et"),
         "investments_market": snapshot.get("market_snapshot") or {},
-        "investments_holdings": snapshot.get("holdings") or [],
+        "investments_holdings": holdings_list,
         "investments_allocation": snapshot.get("allocation") or {},
         "investments_allocation_rows": allocation_rows,
         "investments_has_holdings": bool(long_list),
         "wealth_profile": wealth_profile,
         "investments_closed_notice": None,
         "portfolio_capital": portfolio_capital,
+        "investments_holdings_footnote": holdings_footnote,
     }
 
 @wealth_bp.route("/", methods=["GET", "POST"])
@@ -794,25 +850,30 @@ def overview():
                 swing_input = request.form.get("ai_value", DEFAULT_SWING_LIST)
             else:
                 swing_input = request.form.get("swing_watchlist", "")
-            swing_form = _normalize_watchlist(swing_input)
+            swing_form, rejected = _normalize_and_validate_watchlist(swing_input)
             if swing_form:
-                if len(swing_form) > 5:
-                    if _is_premium_user():
-                        if not is_ajax:
-                            flash("Tip: For best performance, keep this list to ~6 tickers. Larger lists may load slower.", "info")
-                    else:
-                        if is_ajax:
-                            return jsonify({"error": "Free tier is limited to 5 tickers on the Swing desk."}), 400
-                        flash("Free tier is limited to 5 tickers on the Swing desk.", "warning")
-                        return redirect(url_for("wealth.overview"))
+                truncated = []
+                swing_limit = 5 if not _is_premium_user() else 10
+                if len(swing_form) > swing_limit:
+                    truncated = swing_form[swing_limit:]
+                    swing_form = swing_form[:swing_limit]
                 if prefs is None:
                     prefs = Preference(user=current_user)
                 prefs.swing_watchlist = ",".join(swing_form)
                 db.session.add(prefs)
                 db.session.commit()
                 if is_ajax:
-                    return jsonify({"watchlist": prefs.swing_watchlist})
-                flash("Swing watchlist saved.", "success")
+                    resp: dict = {"watchlist": prefs.swing_watchlist}
+                    if rejected:
+                        resp["rejected"] = rejected
+                    if truncated:
+                        resp["truncated"] = truncated
+                        resp["limit_note"] = f"Free tier allows max {swing_limit} in Swings. Saved the first {swing_limit}. Go premium for more."
+                    return jsonify(resp)
+                if truncated:
+                    flash(f"Free tier allows max {swing_limit} tickers in Swings. Saved the first {swing_limit}. Go premium for more.", "info")
+                else:
+                    flash("Swing watchlist saved.", "success")
         elif form_id == "swing_settings":
             capital_input = request.form.get("swing_capital", "").strip()
             risk_level = request.form.get("swing_risk_level", "").strip()
@@ -847,25 +908,30 @@ def overview():
                 long_input = request.form.get("ai_value", DEFAULT_LONG_LIST)
             else:
                 long_input = request.form.get("long_watchlist", "")
-            long_form = _normalize_watchlist(long_input)
+            long_form, rejected = _normalize_and_validate_watchlist(long_input)
             if long_form:
-                if len(long_form) > 6:
-                    if _is_premium_user():
-                        if not is_ajax:
-                            flash("Tip: For best performance, keep this list to ~8 tickers. Larger lists may load slower.", "info")
-                    else:
-                        if is_ajax:
-                            return jsonify({"error": "Free tier is limited to 6 tickers on the Long-term desk."}), 400
-                        flash("Free tier is limited to 6 tickers on the Long-term desk.", "warning")
-                        return redirect(url_for("wealth.overview"))
+                truncated = []
+                long_limit = 6 if not _is_premium_user() else 12
+                if len(long_form) > long_limit:
+                    truncated = long_form[long_limit:]
+                    long_form = long_form[:long_limit]
                 if prefs is None:
                     prefs = Preference(user=current_user)
                 prefs.long_watchlist = ",".join(long_form)
                 db.session.add(prefs)
                 db.session.commit()
                 if is_ajax:
-                    return jsonify({"watchlist": prefs.long_watchlist})
-                flash("Long-term watchlist saved.", "success")
+                    resp = {"watchlist": prefs.long_watchlist}
+                    if rejected:
+                        resp["rejected"] = rejected
+                    if truncated:
+                        resp["truncated"] = truncated
+                        resp["limit_note"] = f"Free tier allows max {long_limit} in Investments. Saved the first {long_limit}. Go premium for more."
+                    return jsonify(resp)
+                if truncated:
+                    flash(f"Free tier allows max {long_limit} tickers in Investments. Saved the first {long_limit}. Go premium for more.", "info")
+                else:
+                    flash("Long-term watchlist saved.", "success")
         if is_ajax:
             return jsonify({"ok": True})
         return redirect(url_for("wealth.overview", **query_args))
@@ -966,6 +1032,7 @@ def overview():
         first_visit_wealth=first_visit_wealth,
         foundation_disclosures=foundation_disclosures,
         wearable_nudge=wearable_nudge,
+        is_premium=_is_premium_user(),
     )
 
 

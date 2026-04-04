@@ -77,11 +77,12 @@
         </table>
       </div>
       <p class="microcopy text-muted tiny-note mt-2 mb-0">
-        *Positions are based on your watchlist. Each position is capped at 15% of your capital.
+        {{ swing_sizing_footnote|default("*Positions are based on your watchlist. Each position is capped at 15% of your capital.") }}
       </p>
       {% else %}
       <p class="text-muted mb-0">Sizing appears once swing settings are set and Pal ideas are ready.</p>
       {% endif %}
     </div>
+
   </div>
 </div>

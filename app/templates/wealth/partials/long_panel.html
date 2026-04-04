@@ -32,8 +32,7 @@
               <tr>
                 <th>Ticker</th>
                 <th>Action</th>
-                <th>Reason</th>
-                <th>Risk Note</th>
+                <th>Note</th>
               </tr>
             </thead>
             <tbody>
@@ -41,13 +40,17 @@
               <tr>
                 <td data-label="Ticker"><strong>{{ item.ticker }}</strong></td>
                 <td data-label="Action">{{ item.action }}</td>
-                <td data-label="Reason">{{ item.reason }}</td>
-                <td data-label="Risk">{{ item.risk_note }}</td>
+                <td data-label="Note">{{ item.note }}</td>
               </tr>
               {% endfor %}
             </tbody>
           </table>
         </div>
+        {% if investments_holdings_footnote %}
+        <p class="microcopy text-muted tiny-note mt-2 mb-0">
+          {{ investments_holdings_footnote }}
+        </p>
+        {% endif %}
         {% else %}
         <p class="text-muted mb-0">No holdings updates right now.</p>
         {% endif %}

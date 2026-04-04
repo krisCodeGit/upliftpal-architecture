@@ -83,10 +83,11 @@
         <details class="mt-2" style="padding-left: 0.85rem; border-left: 2px solid rgba(246, 163, 33, 0.18);">
           <summary class="microcopy text-muted" style="cursor: pointer;">How to use this desk</summary>
           <div class="text-muted mt-2">
-            <p class="microcopy mb-2">Set your optional capital and goal to personalize guidance. Pal does not move money.</p>
-            <p class="microcopy mb-2">Add stocks or ETFs to <strong>Your holdings</strong>, or click <strong>Replace holdings with Pal suggests</strong>.</p>
-            <p class="microcopy mb-2">Use <strong>Refresh</strong> for the latest market snapshot, holdings updates, and allocation targets.</p>
-            <p class="microcopy mb-0">Place trades in your own broker. Broker integrations may be added in a future release.</p>
+            <p class="microcopy mb-2"><strong>1.</strong> Set your <strong>Capital</strong> and <strong>Goal</strong> to personalize guidance. Pal does not move money.</p>
+            <p class="microcopy mb-2"><strong>2.</strong> Use <strong>Refresh</strong> next to Pal suggests to see what Pal recommends.</p>
+            <p class="microcopy mb-2"><strong>3a.</strong> Want it all in one step? Tap <strong>Replace holdings with Pal suggests</strong>.</p>
+            <p class="microcopy mb-2"><strong>3b.</strong> Prefer your own picks? Update <strong>Your holdings</strong>, push <strong>&#x2714;</strong> to save, then tap <strong>"Your Holdings changed &mdash; Get recommendations, Actions &amp; Allocations"</strong>.</p>
+            <p class="microcopy mb-0"><strong>4.</strong> When you're ready, buy or sell using a simple app like <a href="https://robinhood.com" target="_blank" rel="noopener" class="link-accent">Robinhood</a> or <a href="https://www.fidelity.com" target="_blank" rel="noopener" class="link-accent">Fidelity</a>. Broker or app integrations may be added in a future release.</p>
           </div>
         </details>
         {% endif %}
@@ -156,24 +157,26 @@
       {% endif %}
       <div class="card mb-3">
         <div class="card-body">
-          <form method="post" action="{{ url_for('wealth.overview') }}" data-role="watchlist-form" data-watchlist-mode="long">
+          <form method="post" action="{{ url_for('wealth.overview') }}" data-role="watchlist-form" data-watchlist-mode="long" data-max-tickers="{{ 12 if is_premium else 6 }}">
             <input type="hidden" name="form_id" value="long">
             <input type="hidden" name="ai_value" value="{{ long_ai_value }}">
             <div class="d-flex justify-content-between align-items-center mb-2">
               <label class="form-label mb-0">Your holdings</label>
             </div>
-            <input class="form-control form-control-sm mb-2" type="text" name="long_watchlist" value="{{ long_watchlist_value }}" placeholder="VTI, VOO, MSFT">
-            <p class="microcopy text-warning mt-1 mb-2 d-none" data-role="watchlist-warning" data-mode="long">
-              Please separate tickers with commas, e.g., VTI, VOO, MSFT.
-            </p>
-            <p class="microcopy text-muted tiny-note mt-1 mb-2">*Changes are auto saved.</p>
+            <div class="d-flex align-items-start gap-1 mb-1">
+              <textarea class="form-control form-control-sm flex-grow-1 ticker-input{% if not is_premium %} ticker-input-free{% endif %}" name="long_watchlist" rows="1" placeholder="VTI, VOO, MSFT">{{ long_watchlist_value }}</textarea>
+              <button class="btn btn-sm btn-save-ticker mt-1" type="button" data-role="save-watchlist" title="Save">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M6.5 12L2 7.5l1.4-1.4L6.5 9.2l6.1-6.1L14 4.5z" fill="currentColor"/></svg>
+              </button>
+            </div>
+            <p class="microcopy text-warning mt-1 mb-1 d-none" data-role="watchlist-warning" data-mode="long"></p>
             <p class="microcopy text-muted mt-1 mb-0 d-none" data-role="autosave-status"></p>
+            <p class="microcopy text-muted tiny-note mt-1 mb-2">Edit your holdings if needed, &amp; push &#x2714; to save.</p>
             <input type="hidden" name="update_mode" value="custom">
             <div class="d-flex align-items-center justify-content-between mb-2">
               <button class="btn btn-link btn-sm p-0 section-refresh-link d-none" type="button" data-role="ai-refresh" data-mode="long">Refresh</button>
               <button class="btn btn-outline-primary btn-glass text-amber btn-sm flex-shrink-0 ms-auto" type="button" data-role="apply-pal-suggests" data-mode="long">Replace holdings with Pal suggests</button>
             </div>
-            <p class="microcopy text-muted tiny-note mt-1 mb-2">You can edit your holdings anytime.</p>
             <span class="microcopy text-muted">
               <strong class="text-amber">Pal suggests:</strong>
               <span data-role="ai-suggested" data-mode="long">{{ long_ai_value }}</span>
@@ -198,17 +201,27 @@
             {% endif %}
             <details class="mt-2 {% if not long_ai_rationale %}d-none{% endif %}" data-role="ai-rationale-wrap" data-mode="long">
               <summary class="microcopy link-accent" style="cursor: pointer;">Why Pal suggests these — tap to read</summary>
-              <p class="microcopy text-muted mt-2 mb-0" data-role="ai-rationale" data-mode="long">
-                {% for item in long_ai_rationale %}
-                  {{ item.ticker }} — {{ item.reason }}{% if not loop.last %} · {% endif %}
-                {% endfor %}
-              </p>
+              <div class="table-responsive rationale-scroll mt-2" data-role="ai-rationale" data-mode="long">
+                <table class="table table-sm table-striped align-middle mb-0 rationale-table">
+                  <thead class="table-light">
+                    <tr><th>Ticker</th><th>Why</th></tr>
+                  </thead>
+                  <tbody>
+                    {% for item in long_ai_rationale %}
+                    <tr>
+                      <td class="rationale-ticker"><strong>{{ item.ticker }}</strong></td>
+                      <td class="rationale-reason">{{ item.reason }}</td>
+                    </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
             </details>
           </form>
         </div>
       </div>
-      <div class="lazy-fragment" data-role="section-loader" data-force-refresh="true" data-cache-ttl-ms="{{ long_cache_ttl_ms }}" data-loading-text="See latest snapshot &amp; allocations" data-endpoint="{{ url_for('wealth.section_fragment', section_id='long', capital=capital_value, risk_pct=risk_pct_value, ui='disclosures_v2') }}">
-        <p class="microcopy mb-0 link-accent">See latest snapshot &amp; allocations</p>
+      <div class="lazy-fragment" data-role="section-loader" data-force-refresh="true" data-cache-ttl-ms="{{ long_cache_ttl_ms }}" data-loading-text="Get recommendations, Actions &amp; Allocations for your Holdings" data-endpoint="{{ url_for('wealth.section_fragment', section_id='long', capital=capital_value, risk_pct=risk_pct_value, ui='disclosures_v2') }}">
+        <p class="microcopy mb-0"><a href="#" class="link-accent" data-role="section-load-link">&#9654; Get recommendations, Actions &amp; Allocations for your Holdings</a></p>
       </div>
 
     </div>
@@ -230,27 +243,25 @@
       </summary>
       <div class="mt-2">
         <p class="microcopy text-muted tiny-note mb-2">Whale activity = big institutions or public figures making large moves that can shape longer-term market trends.</p>
-        <div class="table-responsive">
-          <table class="table table-sm table-hover align-middle mb-0">
+        <div class="table-responsive swing-watchlist-scroll">
+          <table class="table table-sm table-hover align-middle mb-0 disclosures-table">
             <thead class="table-light">
               <tr>
+                <th>Entity</th>
                 <th>Move</th>
                 <th>Tickers</th>
                 <th>Alpha</th>
-                <th>Entity</th>
-                <th>Theme</th>
                 <th>Period</th>
               </tr>
             </thead>
             <tbody>
               {% for item in foundation_disclosures.get('items', [])[:5] %}
               <tr>
+                <td data-label="Entity"><strong>{{ item.get('entity', '') }}</strong></td>
                 <td data-label="Move">{{ item.get('move') or "—" }}</td>
                 <td data-label="Tickers">{{ ", ".join(item.get('tickers', [])) }}</td>
                 <td data-label="Alpha">{{ item.get('alpha') or "—" }}</td>
-                <td data-label="Entity"><strong>{{ item.get('entity', '') }}</strong></td>
-                <td data-label="Theme">{{ item.get('theme', '') }}</td>
-                <td data-label="Period" class="text-muted">{{ item.get('reported_period', '') }} · {{ item.get('delay_note', '') }}</td>
+                <td data-label="Period" class="text-muted">{{ item.get('reported_period', '') }}{% if item.get('delay_note') %} · {{ item.get('delay_note') }}{% endif %}</td>
               </tr>
               {% endfor %}
             </tbody>
@@ -272,9 +283,11 @@
           <summary class="microcopy text-muted" style="cursor: pointer;">How to use this desk</summary>
           <div class="text-muted mt-2">
             <p class="microcopy mb-2">Use Swings for short-term trade ideas that may last a few days to a few weeks.</p>
-            <p class="microcopy mb-2">Open the desk, set your optional capital and risk per trade, then add names to <strong>Your watchlist</strong> or click <strong>Replace watchlist with Pal suggests</strong>.</p>
-            <p class="microcopy mb-2">Use <strong>Refresh</strong> when you want a current setup, then review key levels and position sizing before acting.</p>
-            <p class="microcopy mb-0">In the current version of Pal, execute the trade in your own broker. Broker integrations may be added in a future release.</p>
+            <p class="microcopy mb-2"><strong>1.</strong> Set your <strong>Capital</strong> and <strong>Risk/Trade</strong> to personalize sizing.</p>
+            <p class="microcopy mb-2"><strong>2.</strong> Use <strong>Refresh</strong> next to Pal suggests to see what Pal recommends.</p>
+            <p class="microcopy mb-2"><strong>3a.</strong> Want it all in one step? Tap <strong>Replace watchlist with Pal suggests</strong>.</p>
+            <p class="microcopy mb-2"><strong>3b.</strong> Prefer your own picks? Update <strong>Your watchlist</strong>, push <strong>&#x2714;</strong> to save, then tap <strong>"Your Watchlist changed &mdash; Get recommendations, Levels &amp; Positions"</strong>.</p>
+            <p class="microcopy mb-0"><strong>4.</strong> When you're ready, buy or sell using your own broker. Broker or app integrations may be added in a future release.</p>
           </div>
         </details>
       </div>
@@ -339,24 +352,26 @@
       {% endif %}
       <div class="card mb-3">
         <div class="card-body">
-          <form method="post" action="{{ url_for('wealth.overview') }}" data-role="watchlist-form" data-watchlist-mode="swing">
+          <form method="post" action="{{ url_for('wealth.overview') }}" data-role="watchlist-form" data-watchlist-mode="swing" data-max-tickers="{{ 10 if is_premium else 5 }}">
             <input type="hidden" name="form_id" value="swing">
             <input type="hidden" name="ai_value" value="{{ swing_ai_value }}">
             <div class="d-flex justify-content-between align-items-center mb-2">
               <label class="form-label mb-0">Your watchlist</label>
             </div>
-            <input class="form-control form-control-sm mb-2" type="text" name="swing_watchlist" value="{{ swing_watchlist_value }}" placeholder="SPY, QQQ, NVDA">
-            <p class="microcopy text-warning mt-1 mb-2 d-none" data-role="watchlist-warning" data-mode="swing">
-              Please separate tickers with commas, e.g., SPY, QQQ, NVDA.
-            </p>
-            <p class="microcopy text-muted tiny-note mt-1 mb-2">*Changes are auto saved.</p>
+            <div class="d-flex align-items-start gap-1 mb-1">
+              <textarea class="form-control form-control-sm flex-grow-1 ticker-input{% if not is_premium %} ticker-input-free{% endif %}" name="swing_watchlist" rows="1" placeholder="SPY, QQQ, NVDA">{{ swing_watchlist_value }}</textarea>
+              <button class="btn btn-sm btn-save-ticker mt-1" type="button" data-role="save-watchlist" title="Save">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M6.5 12L2 7.5l1.4-1.4L6.5 9.2l6.1-6.1L14 4.5z" fill="currentColor"/></svg>
+              </button>
+            </div>
+            <p class="microcopy text-warning mt-1 mb-1 d-none" data-role="watchlist-warning" data-mode="swing"></p>
             <p class="microcopy text-muted mt-1 mb-0 d-none" data-role="autosave-status"></p>
+            <p class="microcopy text-muted tiny-note mt-1 mb-2">Edit your watchlist if needed, &amp; push &#x2714; to save.</p>
             <input type="hidden" name="update_mode" value="custom">
             <div class="d-flex align-items-center justify-content-between mb-2">
               <button class="btn btn-link btn-sm p-0 section-refresh-link d-none" type="button" data-role="ai-refresh" data-mode="swing">Refresh</button>
               <button class="btn btn-outline-primary btn-glass text-amber btn-sm flex-shrink-0 ms-auto" type="button" data-role="apply-pal-suggests" data-mode="swing">Replace watchlist with Pal suggests</button>
             </div>
-            <p class="microcopy text-muted tiny-note mt-1 mb-2">You can edit your watchlist anytime.</p>
             <span class="microcopy text-muted">
               <strong class="text-amber">Pal suggests:</strong>
               <span data-role="ai-suggested" data-mode="swing">{{ swing_ai_value }}</span>
@@ -381,17 +396,27 @@
             {% endif %}
             <details class="mt-2 {% if not swing_ai_rationale %}d-none{% endif %}" data-role="ai-rationale-wrap" data-mode="swing">
               <summary class="microcopy link-accent" style="cursor: pointer;">Why Pal suggests these — tap to read</summary>
-              <p class="microcopy text-muted mt-2 mb-0" data-role="ai-rationale" data-mode="swing">
-                {% for item in swing_ai_rationale %}
-                  {{ item.ticker }} — {{ item.reason }}{% if not loop.last %} · {% endif %}
-                {% endfor %}
-              </p>
+              <div class="table-responsive rationale-scroll mt-2" data-role="ai-rationale" data-mode="swing">
+                <table class="table table-sm table-striped align-middle mb-0 rationale-table">
+                  <thead class="table-light">
+                    <tr><th>Ticker</th><th>Why</th></tr>
+                  </thead>
+                  <tbody>
+                    {% for item in swing_ai_rationale %}
+                    <tr>
+                      <td class="rationale-ticker"><strong>{{ item.ticker }}</strong></td>
+                      <td class="rationale-reason">{{ item.reason }}</td>
+                    </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
             </details>
           </form>
         </div>
       </div>
-      <div class="lazy-fragment" data-role="section-loader" data-force-refresh="true" data-cache-ttl-ms="{{ swing_cache_ttl_ms }}" data-loading-text="See latest key levels &amp; position sizing" data-endpoint="{{ url_for('wealth.section_fragment', section_id='swing', capital=capital_value, risk_pct=risk_pct_value) }}">
-        <p class="microcopy mb-0 link-accent">See latest key levels &amp; position sizing</p>
+      <div class="lazy-fragment" data-role="section-loader" data-force-refresh="true" data-cache-ttl-ms="{{ swing_cache_ttl_ms }}" data-loading-text="Get recommendations, Levels &amp; Positions for your Watchlist" data-endpoint="{{ url_for('wealth.section_fragment', section_id='swing', capital=capital_value, risk_pct=risk_pct_value) }}">
+        <p class="microcopy mb-0"><a href="#" class="link-accent" data-role="section-load-link">&#9654; Get recommendations, Levels &amp; Positions for your Watchlist</a></p>
       </div>
 
     </div>
@@ -416,7 +441,7 @@
             <p class="microcopy mb-2">Use Same-day Options for fast 0DTE ideas. This is the highest-risk Wealth desk.</p>
             <p class="microcopy mb-2">It is built for regular U.S. market hours only: <strong>9:30am to 4:00pm ET</strong>.</p>
             <p class="microcopy mb-2">Open the desk and click <strong>Refresh</strong> to load current opportunities, key levels, and scalp plans.</p>
-            <p class="microcopy mb-0">In the current version of Pal, confirm the setup on your live chart, then place the trade in your own broker with disciplined stops and exits.</p>
+            <p class="microcopy mb-0">When you're ready, confirm the setup on your live chart, then buy or sell using your own broker with disciplined stops and exits.</p>
           </div>
         </details>
       </div>

@@ -1231,6 +1231,8 @@ def _sanitize_options_ticker(value: str) -> str:
     symbol = re.sub(r"[^A-Z\.]", "", str(value or "").upper())
     if not symbol or not _OPTIONS_TICKER_PATTERN.match(symbol):
         return ""
+    if symbol in _TICKER_STOPWORDS:
+        return ""
     return symbol
 
 
@@ -2378,7 +2380,9 @@ def swings_watchlist_updates(watchlist: list[str], market_context_summary: str |
         "For each ticker:\n"
         "- Bias: Bullish, Bearish, or Neutral\n"
         "- One key level to watch\n"
-        "- One short note (1 sentence)\n\n"
+        "- Nearest support level (numeric, e.g. 195.0)\n"
+        "- Nearest resistance level (numeric, e.g. 210.0)\n"
+        "- One short sharp note (max 8 words — punchy, no filler)\n\n"
         "Return JSON only:\n"
         "{\n"
         '  "as_of_et": "YYYY-MM-DD HH:MM ET",\n'
@@ -2387,7 +2391,9 @@ def swings_watchlist_updates(watchlist: list[str], market_context_summary: str |
         '      "ticker": "AAPL",\n'
         '      "bias": "BULLISH" | "BEARISH" | "NEUTRAL",\n'
         '      "key_level": "195 support",\n'
-        '      "note": "Holding above rising support.",\n'
+        '      "support": 195.0,\n'
+        '      "resistance": 210.0,\n'
+        '      "note": "Holding rising support, vol rising.",\n'
         '      "confidence": 0.62\n'
         "    }\n"
         "  ]\n"
@@ -2436,11 +2442,24 @@ def swings_watchlist_updates(watchlist: list[str], market_context_summary: str |
                 rejects["duplicate"] += 1
                 continue
             wu_seen.add(ticker)
+            support = _coerce_float(item.get("support"))
+            resistance = _coerce_float(item.get("resistance"))
+            # Basic validation: support < resistance, both positive
+            if support is not None and resistance is not None:
+                if support >= resistance or support <= 0 or resistance <= 0:
+                    support = None
+                    resistance = None
+            elif support is not None or resistance is not None:
+                # Need both or neither for position sizing
+                support = None
+                resistance = None
             filtered.append(
                 {
                     "ticker": ticker,
                     "bias": bias,
                     "key_level": _sanitize_desk_text(item.get("key_level") or ""),
+                    "support": support,
+                    "resistance": resistance,
                     "note": _sanitize_desk_catalyst(item.get("note") or ""),
                     "confidence": _coerce_confidence(item.get("confidence")),
                 }
@@ -2466,7 +2485,7 @@ def swings_watchlist_updates(watchlist: list[str], market_context_summary: str |
             "{\n"
             '  "as_of_et": "YYYY-MM-DD HH:MM ET",\n'
             '  "updates": [\n'
-            '    {"ticker":"AAPL","bias":"BULLISH","key_level":"195 support","note":"Holding above rising support.","confidence":0.62}\n'
+            '    {"ticker":"AAPL","bias":"BULLISH","key_level":"195 support","support":195.0,"resistance":210.0,"note":"Holding rising support, vol rising.","confidence":0.62}\n'
             "  ]\n"
             "}"
         )
@@ -2668,7 +2687,7 @@ def investments_desk_snapshot(
         + "\n\n"
         "Tasks:\n"
         "1) Provide allocation guidance.\n"
-        "2) For each holding, recommend an action (hold, trim, rebalance, etc.) with rationale.\n\n"
+        "2) For each holding, recommend an action (hold, trim, rebalance, etc.) with a short sharp note (max 10 words, combine rationale and risk).\n\n"
         "Return JSON only matching:\n"
         "{\n"
         '  "as_of_et": "YYYY-MM-DD",\n'
@@ -2679,8 +2698,7 @@ def investments_desk_snapshot(
         '        {\n'
         '          "ticker": "AAPL",\n'
         '          "action": "HOLD" | "ADD_SLOWLY" | "TRIM" | "REBALANCE" | "WATCH",\n'
-        '          "reason": "1–2 sentences",\n'
-        '          "risk_note": "1 short sentence",\n'
+        '          "note": "1 short sharp sentence combining rationale and risk",\n'
         '          "confidence": 0.64\n'
         "        }\n"
         "      ]\n"
@@ -2740,129 +2758,73 @@ def investments_desk_snapshot(
             "allocation": allocation_section or {},
         }
 
+    # ── Holdings repair: 1 direct call with relaxed schema (no internal
+    #    repair doubling).  Asks for just holdings, simpler format.
+    def _extract_holdings_from(raw_payload) -> list:
+        """Pull holdings items from various response shapes."""
+        if isinstance(raw_payload, list):
+            return raw_payload
+        if not isinstance(raw_payload, dict):
+            return []
+        for key in ("holdings_updates", "items"):
+            if isinstance(raw_payload.get(key), list):
+                return raw_payload[key]
+        h = raw_payload.get("holdings")
+        if isinstance(h, dict) and isinstance(h.get("items"), list):
+            return h["items"]
+        if raw_payload.get("ticker"):
+            return [raw_payload]
+        return []
+
     if holdings_clean and not holdings_updates:
         repair_attempted = True
         repair_user = (
-            f"You returned zero holdings updates. Holdings are: {holdings_str}.\n\n"
-            "Return JSON ONLY with:\n"
-            "{\n"
-            '  "as_of_et": "YYYY-MM-DD",\n'
-            '  "holdings_updates": [\n'
-            "    {\n"
-            '      "ticker": "AAPL",\n'
-            '      "action": "HOLD" | "ADD_SLOWLY" | "TRIM" | "REBALANCE" | "WATCH",\n'
-            '      "reason": "1–2 sentences",\n'
-            '      "risk_note": "1 short sentence",\n'
-            '      "confidence": 0.64\n'
-            "    }\n"
-            "  ]\n"
-            "}"
+            f"Holdings: {holdings_str}. For each, return ticker and action.\n"
+            "Return JSON only:\n"
+            '{"holdings_updates":[\n'
+            '  {"ticker":"AAPL","action":"HOLD","note":"short sharp note combining reason and risk","confidence":0.6}\n'
+            "]}"
         )
-        repair_payload = _perplexity_json_call(
-            _INVESTMENTS_DESK_SYSTEM_PROMPT,
-            repair_user,
+        repair_messages = [{"role": "system", "content": _INVESTMENTS_DESK_SYSTEM_PROMPT}, {"role": "user", "content": repair_user}]
+        repair_raw = _perplexity_chat(
+            repair_messages,
+            model=_perplexity_default_model(),
+            temperature=DESK_CONFIGS["long"]["temperature"],
             source="investments_desk_holdings_repair",
-            temperature=DESK_CONFIGS["long"]["temperature"],
-            skip_repair_if_keys={"ticker", "action", "reason", "risk_note", "confidence"},
         )
-        if isinstance(repair_payload, list):
-            holdings_updates = repair_payload
-        elif isinstance(repair_payload, dict):
-            if not as_of_et:
-                as_of_et = repair_payload.get("as_of_et")
-            if isinstance(repair_payload.get("holdings_updates"), list):
-                holdings_updates = repair_payload.get("holdings_updates") or []
-            elif isinstance(repair_payload.get("items"), list):
-                holdings_updates = repair_payload.get("items") or []
-            elif isinstance(repair_payload.get("holdings"), dict) and isinstance(repair_payload.get("holdings", {}).get("items"), list):
-                holdings_updates = repair_payload.get("holdings", {}).get("items") or []
-            elif repair_payload.get("ticker"):
-                holdings_updates = [repair_payload]
+        _ai_log_snippet("investments holdings repair", repair_raw)
+        repair_payload = _parse_json_payload(repair_raw)
+        if not as_of_et and isinstance(repair_payload, dict):
+            as_of_et = repair_payload.get("as_of_et")
+        holdings_updates = _extract_holdings_from(repair_payload)
         if isinstance(sections.get("holdings"), dict):
             sections["holdings"]["items"] = holdings_updates
 
+    # ── Holdings last-resort: even simpler — just ticker + action, reason
+    #    and risk_note are optional.  Single direct call.
     if holdings_clean and not holdings_updates:
         repair_attempted = True
-        force_user = (
-            f"Return one holdings update per ticker. Holdings are: {holdings_str}.\n\n"
-            "Do NOT return an empty list. Return JSON ONLY with:\n"
-            "{\n"
-            '  "as_of_et": "YYYY-MM-DD",\n'
-            '  "holdings_updates": [\n'
-            "    {\n"
-            '      "ticker": "AAPL",\n'
-            '      "action": "HOLD" | "ADD_SLOWLY" | "TRIM" | "REBALANCE" | "WATCH",\n'
-            '      "reason": "1–2 sentences",\n'
-            '      "risk_note": "1 short sentence",\n'
-            '      "confidence": 0.64\n'
-            "    }\n"
-            "  ]\n"
-            "}"
+        fallback_user = (
+            f"Return one JSON object per ticker. Holdings: {holdings_str}.\n"
+            "Minimal format, no prose:\n"
+            '[{"ticker":"AAPL","action":"HOLD"}]'
         )
-        force_payload = _perplexity_json_call(
-            _INVESTMENTS_DESK_SYSTEM_PROMPT,
-            force_user,
-            source="investments_desk_holdings_force",
+        fallback_messages = [{"role": "system", "content": _INVESTMENTS_DESK_SYSTEM_PROMPT}, {"role": "user", "content": fallback_user}]
+        fallback_raw = _perplexity_chat(
+            fallback_messages,
+            model=_perplexity_default_model(),
             temperature=DESK_CONFIGS["long"]["temperature"],
-            skip_repair_if_keys={"ticker", "action", "reason", "risk_note", "confidence"},
+            source="investments_desk_holdings_fallback",
         )
-        if isinstance(force_payload, list):
-            holdings_updates = force_payload
-        elif isinstance(force_payload, dict):
-            if not as_of_et:
-                as_of_et = force_payload.get("as_of_et")
-            if isinstance(force_payload.get("holdings_updates"), list):
-                holdings_updates = force_payload.get("holdings_updates") or []
-            elif isinstance(force_payload.get("items"), list):
-                holdings_updates = force_payload.get("items") or []
-            elif isinstance(force_payload.get("holdings"), dict) and isinstance(force_payload.get("holdings", {}).get("items"), list):
-                holdings_updates = force_payload.get("holdings", {}).get("items") or []
-            elif force_payload.get("ticker"):
-                holdings_updates = [force_payload]
+        _ai_log_snippet("investments holdings fallback", fallback_raw)
+        fallback_payload = _parse_json_payload(fallback_raw)
+        if not as_of_et and isinstance(fallback_payload, dict):
+            as_of_et = fallback_payload.get("as_of_et")
+        holdings_updates = _extract_holdings_from(fallback_payload)
         if isinstance(sections.get("holdings"), dict):
             sections["holdings"]["items"] = holdings_updates
 
-    if holdings_clean and not holdings_updates:
-        repair_attempted = True
-        strict_user = (
-            f"Return EXACTLY one update per ticker. Holdings are: {holdings_str}.\n\n"
-            "Return JSON ONLY with:\n"
-            "{\n"
-            '  "as_of_et": "YYYY-MM-DD",\n'
-            '  "holdings_updates": [\n'
-            "    {\n"
-            '      "ticker": "AAPL",\n'
-            '      "action": "HOLD" | "ADD_SLOWLY" | "TRIM" | "REBALANCE" | "WATCH",\n'
-            '      "reason": "1–2 sentences",\n'
-            '      "risk_note": "1 short sentence",\n'
-            '      "confidence": 0.64\n'
-            "    }\n"
-            "  ]\n"
-            "}"
-        )
-        strict_payload = _perplexity_json_call(
-            _INVESTMENTS_DESK_SYSTEM_PROMPT,
-            strict_user,
-            source="investments_desk_holdings_force_strict",
-            temperature=DESK_CONFIGS["long"]["temperature"],
-            skip_repair_if_keys={"ticker", "action", "reason", "risk_note", "confidence"},
-        )
-        if isinstance(strict_payload, list):
-            holdings_updates = strict_payload
-        elif isinstance(strict_payload, dict):
-            if not as_of_et:
-                as_of_et = strict_payload.get("as_of_et")
-            if isinstance(strict_payload.get("holdings_updates"), list):
-                holdings_updates = strict_payload.get("holdings_updates") or []
-            elif isinstance(strict_payload.get("items"), list):
-                holdings_updates = strict_payload.get("items") or []
-            elif isinstance(strict_payload.get("holdings"), dict) and isinstance(strict_payload.get("holdings", {}).get("items"), list):
-                holdings_updates = strict_payload.get("holdings", {}).get("items") or []
-            elif strict_payload.get("ticker"):
-                holdings_updates = [strict_payload]
-        if isinstance(sections.get("holdings"), dict):
-            sections["holdings"]["items"] = holdings_updates
-
+    # ── Allocation repair: single direct call if main response missed it.
     allocation_missing = False
     if not allocation_section:
         allocation_missing = True
@@ -2876,27 +2838,23 @@ def investments_desk_snapshot(
     if allocation_missing:
         repair_attempted = True
         allocation_user = (
-            "Return JSON ONLY with:\n"
-            "{\n"
-            '  "as_of_et": "YYYY-MM-DD",\n'
-            '  "allocation": {\n'
-            '    "biases": [\n'
-            '      {"asset":"US Equities","bias":"Neutral"},\n'
-            '      {"asset":"International","bias":"Neutral"},\n'
-            '      {"asset":"Bonds","bias":"Neutral"},\n'
-            '      {"asset":"Cash","bias":"Neutral"}\n'
-            "    ],\n"
-            '    "rationale": "1–2 sentences"\n'
-            "  }\n"
-            "}"
+            "Return allocation biases only. JSON only:\n"
+            '{"allocation":{"biases":[\n'
+            '  {"asset":"US Equities","bias":"Neutral"},\n'
+            '  {"asset":"International","bias":"Neutral"},\n'
+            '  {"asset":"Bonds","bias":"Neutral"},\n'
+            '  {"asset":"Cash","bias":"Neutral"}\n'
+            '],"rationale":"1–2 sentences"}}'
         )
-        allocation_payload = _perplexity_json_call(
-            _INVESTMENTS_DESK_SYSTEM_PROMPT,
-            allocation_user,
-            source="investments_desk_allocation_repair",
+        alloc_messages = [{"role": "system", "content": _INVESTMENTS_DESK_SYSTEM_PROMPT}, {"role": "user", "content": allocation_user}]
+        alloc_raw = _perplexity_chat(
+            alloc_messages,
+            model=_perplexity_default_model(),
             temperature=DESK_CONFIGS["long"]["temperature"],
-            skip_repair_if_keys={"biases", "allocation", "rationale", "asset", "bias"},
+            source="investments_desk_allocation_repair",
         )
+        _ai_log_snippet("investments allocation repair", alloc_raw)
+        allocation_payload = _parse_json_payload(alloc_raw)
         if isinstance(allocation_payload, str) and _looks_like_refusal(allocation_payload):
             allocation_payload = {}
         if isinstance(allocation_payload, dict):
@@ -2981,12 +2939,21 @@ def investments_desk_snapshot(
             item_rejects["duplicate"] += 1
             continue
         inv_seen.add(ticker)
+        # Merge reason + risk_note into a single "note" field.
+        # Accept "note" directly, or fall back to combining legacy fields.
+        raw_note = (item.get("note") or "").strip()
+        if not raw_note:
+            reason = (item.get("reason") or "").strip()
+            risk = (item.get("risk_note") or "").strip()
+            if reason and risk:
+                raw_note = f"{reason} Risk: {risk}"
+            else:
+                raw_note = reason or risk
         filtered_items.append(
             {
                 "ticker": ticker,
                 "action": action,
-                "reason": _sanitize_desk_catalyst(item.get("reason") or ""),
-                "risk_note": _sanitize_desk_catalyst(item.get("risk_note") or ""),
+                "note": _sanitize_desk_catalyst(raw_note),
                 "confidence": _coerce_confidence(item.get("confidence")),
             }
         )
@@ -3094,30 +3061,40 @@ def _perplexity_watchlist_with_rationale(mode: str, base_tickers: List[str], req
     if mode == "swing":
         count = DESK_CONFIGS["swing"]["ticker_count"]
         ask = (
-            f"Return {count} tickers for multi-day swing trades with a 1-line reason each. "
+            f"Return {count} tickers for multi-day swing trades. "
             "Favor liquid names with strong relative strength, at least one sector ETF, and avoid duplicating the base list exactly."
         )
+        reason_guidance = (
+            "Each reason MUST include a specific number (price target, % move, key level, or dollar figure). "
+            "Be concise but concrete."
+        )
+        example = '[{"ticker":"NVDA","reason":"Holding $920 support with 12% upside to $1,030 resistance; strong volume on pullback."}]'
     else:
         count = DESK_CONFIGS["long"]["ticker_count"]
         ask = (
-            f"Return {count} tickers for long-term core holdings with a 1-line reason each. "
+            f"Return {count} tickers for long-term core holdings. "
             "Blend broad-market ETFs plus 1-2 mega-cap growth/healthcare names. "
             "Replace weaker names with higher quality or defensive plays."
         )
+        reason_guidance = (
+            "Each reason MUST include a specific number (historical return %, yield %, growth rate, or price level). "
+            "Make it compelling for a long-term investor."
+        )
+        example = '[{"ticker":"VOO","reason":"Tracks the S&P 500 with a 0.03% expense ratio; ~10% annualized returns over the past decade."}]'
     messages = [
         {
             "role": "system",
             "content": (
                 "You are a live market scout, using up-to-the-minute data to refresh watchlists."
                 " Keep the list realistic and grounded in today's flows."
+                " Every reason must cite at least one real number (price, %, yield, level)."
             ),
         },
         {
             "role": "user",
             "content": (
-                f"Base list: {focus}. {ask} "
-                "Return JSON only as an array of objects: "
-                '[{"ticker":"VOO","reason":"Broad US equity exposure with steady inflows."}].'
+                f"Base list: {focus}. {ask} {reason_guidance} "
+                f"Return JSON only as an array of objects: {example}."
             ),
         },
     ]
@@ -3131,46 +3108,27 @@ def _perplexity_watchlist_with_rationale(mode: str, base_tickers: List[str], req
 
 
 _TICKER_STOPWORDS = {
-    "I",
-    "IM",
-    "IVE",
-    "ID",
-    "DONT",
-    "HAVE",
-    "TO",
-    "PRICE",
-    "PRICES",
-    "BUY",
-    "SELL",
-    "HOLD",
-    "THE",
-    "AND",
-    "WITH",
-    "FROM",
-    "THIS",
-    "THAT",
-    "YOU",
-    "YOUR",
-    "ARE",
-    "WAS",
-    "WERE",
-    "WILL",
-    "CAN",
-    "NOT",
-    "YES",
-    "NO",
-    "NONE",
-    "NA",
-    "AS",
-    "OF",
-    "AM",
-    "PM",
-    "ET",
-    "EST",
-    "EDT",
-    "NOW",
-    "LIVE",
-    "DATA",
+    # pronouns / contractions
+    "I", "IM", "IVE", "ID", "MY", "ME", "WE", "US", "IT", "ITS",
+    # common verbs / auxiliaries
+    "DONT", "HAVE", "TO", "ARE", "WAS", "WERE", "WILL", "CAN", "NOT",
+    "IS", "DO", "DID", "HAS", "HAD", "GET", "GOT", "LET", "MAY",
+    "BE", "BEEN", "DOES",
+    # articles / prepositions / conjunctions
+    "THE", "AND", "WITH", "FROM", "THIS", "THAT", "FOR", "BUT", "OR",
+    "AT", "IN", "ON", "BY", "AN", "IF", "SO", "UP",
+    "YOU", "YOUR", "AS", "OF",
+    # affirmatives / negatives
+    "YES", "NO", "NONE", "NA", "OK",
+    # trading action words (never real tickers)
+    "BUY", "SELL", "HOLD", "LONG", "PUT", "CALL",
+    "TRADE", "SHORT", "SWING", "ENTRY", "EXIT", "STOP",
+    "PRICE", "PRICES",
+    # time references Perplexity leaks
+    "AM", "PM", "ET", "EST", "EDT", "NOW", "TODAY", "WEEK",
+    # other Perplexity noise (OPEN=Opendoor, LOW=Lowes are real tickers — excluded)
+    "LIVE", "DATA", "NOTE", "ALERT", "NEWS", "TOP",
+    "HIGH", "CLOSE",
 }
 
 
@@ -3337,11 +3295,13 @@ def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_ratio
             tickers = _parse_ticker_list(suggestion or "", count)
             if suggestion and not tickers:
                 logger.warning("watchlist parse filtered_all source=wealth_watchlist_%s_fallback", mode)
+            _fallback_reason = (
+                "High relative strength with favorable risk-reward setup."
+                if mode == "swing"
+                else "Quality name with strong long-term track record."
+            )
             rationale = [
-                {
-                    "ticker": ticker,
-                    "reason": "Strong liquidity and quality fit for this strategy.",
-                }
+                {"ticker": ticker, "reason": _fallback_reason}
                 for ticker in tickers[:count]
             ]
             raw = suggestion
@@ -4070,6 +4030,9 @@ def _pulse_watch_list(blocks, exclude_tickers: set[str] | None = None) -> list[d
         sanitized = re.sub(r"[^A-Z\.]", "", ticker)
         if not sanitized or not _OPTIONS_TICKER_PATTERN.match(sanitized):
             logger.warning("pulse_watch_list rejected invalid ticker: %r", ticker)
+            continue
+        if sanitized in _TICKER_STOPWORDS:
+            logger.warning("pulse_watch_list rejected stopword ticker: %r", ticker)
             continue
         ticker = sanitized
         # Deduplicate within this list and across the other list
@@ -4807,8 +4770,8 @@ def _has_valid_pulse_tickers(watch_list: list) -> bool:
         return False
     for item in watch_list:
         if isinstance(item, dict):
-            t = (item.get("ticker") or "").strip()
-            if t and _OPTIONS_TICKER_PATTERN.match(t):
+            t = (item.get("ticker") or "").strip().upper()
+            if t and _OPTIONS_TICKER_PATTERN.match(t) and t not in _TICKER_STOPWORDS:
                 return True
     return False
 

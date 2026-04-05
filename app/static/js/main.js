@@ -3524,9 +3524,18 @@ const hydrateDashboardCards = () => {
   const needsWealth = Boolean(wealthSummaryEl || wealthHeadlineEl);
   const needsHealth = Boolean(healthTipEl);
 
+  const renderWealthPayload = (data) => {
+    if (!needsWealth) return;
+    const wealthBrief = data?.wealth_brief || null;
+    const wealthPayload = wealthBrief
+      ? Object.assign({}, wealthBrief, { wealth_notice: data?.wealth_notice || "" })
+      : null;
+    renderMarketPulse(wealthPayload, data?.wealth_updated_at || data?.updated_at);
+  };
+
   const renderCombined = (data) => {
     if (needsWealth) {
-      renderMarketPulse(data.wealth_brief || null, data.wealth_updated_at || data.updated_at);
+      renderWealthPayload(data);
     }
     if (needsHealth) {
       renderHealthBrief(data.health_brief || null, data.health_updated_at || data.updated_at);
@@ -3548,7 +3557,7 @@ const hydrateDashboardCards = () => {
       try {
         const data = await fetchJSON("/dashboard/cards/wealth");
         processingOverride = null;
-        renderMarketPulse(data.wealth_brief || null, data.wealth_updated_at || data.updated_at);
+        renderWealthPayload(data);
         const cacheKey = `dashboard:${userKey}:wealth`;
         writeDashboardCache(cacheKey, data);
       } catch (error) {
@@ -3596,10 +3605,11 @@ const hydrateDashboardCards = () => {
             fetchJSON("/dashboard/cards/wealth")
               .then((retryData) => {
                 if (!retryData.wealth_processing) {
-                  renderMarketPulse(retryData.wealth_brief || null, retryData.wealth_updated_at || retryData.updated_at);
+                  renderWealthPayload(retryData);
                   writeDashboardCache(cacheKey, Object.assign({}, data, {
                     wealth_brief: retryData.wealth_brief,
                     wealth_updated_at: retryData.wealth_updated_at,
+                    wealth_notice: retryData.wealth_notice,
                   }));
                 } else if (attempt < 2) {
                   setTimeout(() => wealthRetry(attempt + 1), 4000);
@@ -3623,7 +3633,7 @@ const hydrateDashboardCards = () => {
     const cacheKey = `dashboard:${userKey}:wealth`;
     const cached = readDashboardCache(cacheKey);
     if (cached) {
-      renderMarketPulse(cached.data.wealth_brief || null, cached.data.wealth_updated_at || cached.data.updated_at);
+      renderWealthPayload(cached.data);
       if (isFresh(cached)) {
         return;
       }
@@ -3632,7 +3642,7 @@ const hydrateDashboardCards = () => {
       .then((data) => {
         // If wealth is still processing, keep the server-rendered content.
         if (!data.wealth_processing) {
-          renderMarketPulse(data.wealth_brief || null, data.wealth_updated_at || data.updated_at);
+          renderWealthPayload(data);
         }
         writeDashboardCache(cacheKey, data);
         if (data.wealth_processing) {
@@ -3640,7 +3650,7 @@ const hydrateDashboardCards = () => {
             fetchJSON("/dashboard/cards/wealth")
               .then((retryData) => {
                 if (!retryData.wealth_processing) {
-                  renderMarketPulse(retryData.wealth_brief || null, retryData.wealth_updated_at || retryData.updated_at);
+                  renderWealthPayload(retryData);
                   writeDashboardCache(cacheKey, retryData);
                 } else if (attempt < 2) {
                   setTimeout(() => wealthRetry(attempt + 1), 4000);

@@ -82,10 +82,31 @@
   50%{ transform:translateY(-4px); }
 }
 @keyframes hero-glow{
-  0%,100%{ opacity:.55; filter:hue-rotate(0deg) saturate(1); }
-  25%{ opacity:.85; }
-  50%{ opacity:1; filter:hue-rotate(-135deg) saturate(.65); }
-  75%{ opacity:.85; }
+  0%,100%{
+    opacity:.34;
+    transform:translate(-45%,-70%) rotate(24deg) scale(.85);
+    filter:blur(5px) saturate(.72);
+  }
+  18%{
+    opacity:.56;
+    transform:translate(-45%,-72%) rotate(24deg) scale(.91);
+    filter:blur(3px) saturate(.88);
+  }
+  42%{
+    opacity:.82;
+    transform:translate(-44%,-77%) rotate(23deg) scale(.99);
+    filter:blur(1.5px) saturate(1.04);
+  }
+  68%{
+    opacity:.48;
+    transform:translate(-45%,-79%) rotate(24deg) scale(.94);
+    filter:blur(5.5px) saturate(.7);
+  }
+  84%{
+    opacity:.38;
+    transform:translate(-46%,-75%) rotate(25deg) scale(.88);
+    filter:blur(6px) saturate(.62);
+  }
 }
 .hero-logo-shell{
   padding:0;
@@ -105,13 +126,18 @@
   content:"";
   position:absolute;
   top:50%;left:50%;
-  width:260%;height:280%;
-  transform:translate(-36%,-68%) rotate(25deg);
+  width:214%;height:262%;
+  transform:translate(-45%,-70%) rotate(24deg) scale(.85);
+  transform-origin:47% 86%;
   background:
-    radial-gradient(ellipse 28% 45% at 48% 38%, rgba(255,165,40,.15) 0%, rgba(255,150,35,.06) 30%, transparent 52%),
-    radial-gradient(ellipse 18% 28% at 47% 42%, rgba(255,180,60,.08) 0%, transparent 45%);
+    radial-gradient(ellipse 15% 24% at 39% 34%, rgba(255,206,128,.19) 0%, rgba(255,165,49,.15) 24%, rgba(255,122,18,.1) 42%, transparent 64%),
+    radial-gradient(ellipse 10% 19% at 41% 44%, rgba(242,145,34,.15) 0%, rgba(185,84,16,.08) 36%, transparent 56%),
+    radial-gradient(ellipse 15% 28% at 44% 23%, rgba(124,130,138,.11) 0%, rgba(92,97,104,.06) 38%, transparent 69%),
+    radial-gradient(ellipse 7% 15% at 47% 14%, rgba(116,122,128,.07) 0%, transparent 74%);
   pointer-events:none;
   z-index:-1;
+  opacity:.42;
+  filter:blur(4px) saturate(.8);
   animation:hero-glow 8s ease-in-out infinite;
 }
 .hero-tagline{
@@ -714,4 +740,3 @@
   .hero-logo-shell,
   .hero-logo-shell::after{ animation:none; }
 }
-

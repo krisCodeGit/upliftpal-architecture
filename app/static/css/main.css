@@ -2795,7 +2795,8 @@ html{
   position: relative;
   z-index: 2;
   padding: 0 2px;
-  margin-bottom: -12px;
+  margin-top: -4px;
+  margin-bottom: -2px;
   line-height: 1.3;
 }
 .edge-context__tagline {
@@ -2829,6 +2830,7 @@ html{
     margin-left:.1rem;
   }
   .edge-context{
+    margin-top:-4px;
     margin-bottom:-2px;
   }
   /* .edge-bridge removed */

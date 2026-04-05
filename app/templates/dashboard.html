@@ -124,10 +124,9 @@
 </script>
 {% endif %}
 
-{# ═══ EDGE CONTEXT (2-line block — state context + edge tagline) ═══ #}
+{# ═══ EDGE CONTEXT (single tagline — context line removed for cleaner layout) ═══ #}
 {% if user_edge %}
 <div class="edge-context">
-  <p class="edge-context__line">{{ user_edge.context | safe }}</p>
   <p class="edge-context__tagline" style="color:{{ user_edge.color }};">Your edge today: {{ user_edge.tagline }}</p>
 </div>
 {% elif oura_no_ring_data %}

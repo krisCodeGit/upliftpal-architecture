@@ -2795,7 +2795,7 @@ html{
   position: relative;
   z-index: 2;
   padding: 0 2px;
-  margin-bottom: -5px;
+  margin-bottom: -12px;
   line-height: 1.3;
 }
 .edge-context__tagline {

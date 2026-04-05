@@ -1263,6 +1263,10 @@ def create_app(test_config=None):
     @app.route("/behind-upliftpal")
     def behind_upliftpal_page():
         from flask import render_template
+        from flask_login import current_user
+
+        if current_user.is_authenticated:
+            return render_template("behind_upliftPal_membersOnly.html")
         return render_template("behind_upliftpal.html")
 
     @app.route("/dashboard")

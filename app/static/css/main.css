@@ -2795,8 +2795,8 @@ html{
   position: relative;
   z-index: 2;
   padding: 0 2px;
-  margin-top: -4px;
-  margin-bottom: -2px;
+  margin-top: -3px;
+  margin-bottom: -6px;
   line-height: 1.3;
 }
 .edge-context__tagline {
@@ -2830,8 +2830,8 @@ html{
     margin-left:.1rem;
   }
   .edge-context{
-    margin-top:-4px;
-    margin-bottom:-2px;
+    margin-top:-3px;
+    margin-bottom:-6px;
   }
   /* .edge-bridge removed */
   body[data-path="/dashboard"] .card-dashboard .card-body{

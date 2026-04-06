@@ -3431,7 +3431,20 @@ const hydrateDashboardCards = () => {
     return "balanced";
   };
 
-  const derivePulseMarketEdge = (value, summary, longs, shorts) => {
+  const derivePulseEdgeBucket = (summary, longs, shorts, regime) => {
+    const normalized = (regime || "").toString().trim().toLowerCase();
+    if (/(risk-off|defensive|fragile)/.test(normalized)) return "riskoff";
+    if (/(event-driven|rotation|narrow)/.test(normalized)) return "chop";
+    if (/(risk-on|broadening)/.test(normalized)) return "trend";
+    const lowered = (summary || "").toLowerCase();
+    if (longs.length && shorts.length) return "chop";
+    if (longs.length >= 2 && !shorts.length && /(surge|breakout|rally|jump|stronger)/.test(lowered)) return "breakout";
+    if (longs.length && !shorts.length) return "trend";
+    if (shorts.length) return "riskoff";
+    return "chop";
+  };
+
+  const derivePulseMarketEdge = (value, summary, longs, shorts, regime) => {
     const explicit = sanitizeAiText(value || "");
     const summarySanitized = sanitizeAiText(summary || "");
     const explicitWordCount = explicit ? explicit.split(/\s+/).filter(Boolean).length : 0;
@@ -3450,26 +3463,51 @@ const hydrateDashboardCards = () => {
     }
     const lowered = (summary || "").toLowerCase();
     if (!lowered || lowered.includes("markets are currently closed") || lowered.includes("extended hours")) return "";
+    const bucket = derivePulseEdgeBucket(summary, longs, shorts, regime);
+    if (bucket === "breakout") {
+      return "Breakout pressure is building - watch for follow-through beyond the first leaders.";
+    }
+    if (bucket === "trend") {
+      if (/(oil|strait|hormuz|energy)/.test(lowered)) {
+        return "Energy leadership is holding - watch whether strength broadens beyond the current winners.";
+      }
+      if (/(fed|cpi|ppi|inflation|yield|rates)/.test(lowered)) {
+        return "Trend support is holding - watch whether rate pressure keeps leadership unusually narrow.";
+      }
+      return "Trend support is holding - watch whether leadership broadens beyond the current winners.";
+    }
+    if (bucket === "riskoff") {
+      if (/(oil|strait|hormuz|energy)/.test(lowered)) {
+        return "Defensive rotation is building - watch whether energy leadership can offset broader pressure.";
+      }
+      if (/(fed|cpi|ppi|inflation|yield|rates)/.test(lowered)) {
+        return "Defensive rotation is building - watch whether rate-sensitive weakness spreads beyond obvious laggards.";
+      }
+      return "Defensive rotation is building - watch whether downside pressure spreads beyond the obvious laggards.";
+    }
+    if (/(deadline|ceasefire|talks|truce|tariff|headline)/.test(lowered)) {
+      return "Headline-driven chop - watch reaction to the next policy headline.";
+    }
     if (/(oil|strait|hormuz|energy)/.test(lowered)) {
-      return "Energy leadership is holding - watch whether weakness spreads beyond rate-sensitive names.";
+      return "Headline-driven chop - watch whether energy leadership can outlast the next policy swing.";
     }
     if (/(fed|cpi|ppi|inflation|yield|rates)/.test(lowered)) {
-      return "Rates remain the pressure point - watch whether defensives keep leading over growth.";
+      return "Rates-driven chop persists - watch whether buyers keep stepping in after each headline swing.";
     }
     if (/(jobs|payroll|labor|nfp)/.test(lowered)) {
-      return "Macro signals are mixed - watch whether cyclicals firm or defensives retake control.";
+      return "Macro-driven chop persists - watch whether cyclicals firm or defensives retake control.";
     }
     if (/(earnings|guidance)/.test(lowered)) {
-      return "Headline reactions are driving rotation - watch whether leadership broadens beyond the first winners.";
+      return "Headline-driven chop - watch whether leadership broadens beyond the first winners.";
     }
     if (longs.length && shorts.length) {
-      return "Rotation is active - watch whether leadership broadens or weakness spreads beyond laggards.";
+      return "Headline-driven chop - watch whether weakness spreads or leadership finally broadens.";
     }
     if (longs.length) {
-      return "Leadership is concentrated - watch whether today's winners pull in broader participation.";
+      return "Trend support is holding - watch whether today's winners pull in broader participation.";
     }
     if (shorts.length) {
-      return "Weakness is concentrated - watch whether pressure spreads beyond the current laggards.";
+      return "Defensive rotation is building - watch whether pressure spreads beyond the current laggards.";
     }
     return "";
   };
@@ -3492,7 +3530,8 @@ const hydrateDashboardCards = () => {
       lowered.includes("closed") ||
       lowered.includes("extended hours") ||
       lowered.includes("updating now") ||
-      lowered.includes("most recent session");
+      lowered.includes("most recent session") ||
+      lowered.includes("no dominant market driver");
     const isTooShort = !isOperationalMessage && trimmedSummary.length < minReadyLength;
     const isProcessing = isJsonish || isTooShort;
     const processingText = processingOverride || "Processing latest financials…";
@@ -3502,7 +3541,7 @@ const hydrateDashboardCards = () => {
     const shortEntries = normalizeWatchEntries(payload?.short_watch || []);
     const regime = derivePulseRegime(payload?.regime, summary, longEntries, shortEntries);
     const marketEdge = qualifyPulseMarketEdge(
-      derivePulseMarketEdge(payload?.market_edge, summary, longEntries, shortEntries),
+      derivePulseMarketEdge(payload?.market_edge, summary, longEntries, shortEntries, regime),
       notice
     );
     if (pulseProcessingEl) {

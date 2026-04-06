@@ -682,11 +682,13 @@ def _perplexity_market_context(
         "event and market effect. Avoid overloading the lead with too many nouns or clauses. "
         "Market Edge rule (CRITICAL): Add one concise market_edge line that combines beneath-the-surface insight plus "
         "what to watch next. It should feel like a professional market observation, not a second headline. Keep it to "
-        "10 to 16 words. Prefer structures like '<insight> - watch <implication>' or '<mixed condition> - wait for "
-        "<clarity>'. If the session context is pre-market, post-market, weekend, or holiday, fold that timing into "
-        "market_edge itself with compact phrasing such as 'Pre-market', 'Post-close', 'Weekend setup', or 'Holiday "
-        "setup' rather than relying on a separate label. Do not repeat the headline wording. Do not use advice "
-        "phrasing, filler, or predictions. "
+        "10 to 16 words. Adapt to the inferred market regime: trend, chop, breakout, or risk-off. Prefer strong "
+        "compressed phrasing like 'headline-driven chop', 'leadership holding', 'momentum building', 'rotation "
+        "building', or 'trend support'. Prefer structures like '<insight> - watch <implication>' or '<mixed "
+        "condition> - wait for <clarity>'. If the session context is pre-market, post-market, weekend, or holiday, "
+        "fold that timing into market_edge itself with compact phrasing such as 'Pre-market', 'Post-close', 'Weekend "
+        "setup', or 'Holiday setup' rather than relying on a separate label. Do not repeat the headline wording. Do "
+        "not use advice phrasing, filler, or predictions. "
         "Regime rule (CRITICAL): Classify the current market tone in exactly one word. Prefer styles like Rotation, "
         "Defensive, Fragile, Risk-on, Risk-off, Event-driven, Narrow, or Broadening. "
         "Session-awareness rule (CRITICAL): Pre-market emphasizes what is setting the tone. Open emphasizes immediate "
@@ -709,7 +711,9 @@ def _perplexity_market_context(
         "calm, beginner-friendly English. Prefer the shortest clear wording that preserves the event and market "
         "effect. Avoid overly stacked nouns or clauses. No percentages. No index math. No predictions. "
         "2. market_edge: exactly ONE concise line, 10 to 16 words preferred. Combine what is happening beneath the "
-        "surface plus what to watch next. Prefer patterns like '<insight> - watch <implication>' or '<mixed "
+        "surface plus what to watch next. It must adapt to the inferred regime: trend, chop, breakout, or risk-off. "
+        "Prefer strong compressed phrasing like 'headline-driven chop', 'leadership holding', 'momentum building', "
+        "'rotation building', or 'trend support'. Prefer patterns like '<insight> - watch <implication>' or '<mixed "
         "condition> - wait for <clarity>'. If the session context is pre-market, post-market, weekend, or holiday, "
         "fold that timing into market_edge itself with compact phrasing such as 'Pre-market', 'Post-close', "
         "'Weekend setup', or 'Holiday setup'. Do not repeat the headline wording. No trade instructions. No "
@@ -773,10 +777,12 @@ def _perplexity_market_context_safe_lite(
         "stands out, default to the dominant market theme with a concrete driver. Do not state whether markets are "
         "open or closed. Only describe the current or most recent session. Never reference prior days by name or "
         "date. Prefer the shortest clear wording that preserves the event and market effect. Add one market_edge line "
-        "with 10 to 16 words that combines insight plus what to watch next without repeating the lead. Prefer "
-        "patterns like '<insight> - watch <implication>' or '<mixed condition> - wait for <clarity>'. If the "
-        "session context is pre-market, post-market, weekend, or holiday, fold that timing into market_edge itself "
-        "with compact phrasing such as 'Pre-market', 'Post-close', 'Weekend setup', or 'Holiday setup'. Add a "
+        "with 10 to 16 words that combines insight plus what to watch next without repeating the lead. It must adapt "
+        "to the inferred regime: trend, chop, breakout, or risk-off. Prefer patterns like '<insight> - watch "
+        "<implication>' or '<mixed condition> - wait for <clarity>' and strong compressed phrasing like "
+        "'headline-driven chop', 'leadership holding', 'momentum building', 'rotation building', or 'trend support'. "
+        "If the session context is pre-market, post-market, weekend, or holiday, fold that timing into market_edge "
+        "itself with compact phrasing such as 'Pre-market', 'Post-close', 'Weekend setup', or 'Holiday setup'. Add a "
         "one-word regime. Optionally list up to 3 widely followed equities or ETFs per side with concrete drivers, "
         "formatted as 'TICKER: short context'. No promotional or trade-suggestive language. Plain English. No "
         "predictions."
@@ -823,10 +829,13 @@ def _fallback_market_brief(profile: str | None = None) -> dict:
         'Return JSON exactly matching {"pulse":"ONE sentence: biggest story and market impact.","market_edge":"ONE concise market insight.","regime":"ONE word","topLong":["Ticker 1: catalyst"],"topShort":["Ticker 1: catalyst"],"as_of_et":"YYYY-MM-DD HH:MM ET"}. '
         "Rules: pulse is one sentence only and leads with the single biggest event or dominant market driver, then "
         "its market impact. market_edge is one concise 10 to 16 word market observation that combines insight plus "
-        "what to watch next without repeating the pulse. Prefer patterns like '<insight> - watch <implication>' or "
-        "'<mixed condition> - wait for <clarity>'. If the session context is pre-market, post-market, weekend, or "
-        "holiday, fold that timing into market_edge itself with compact phrasing such as 'Pre-market', 'Post-close', "
-        "'Weekend setup', or 'Holiday setup'. regime is one word only. topLong and topShort each contain up to 3 entries with concrete, "
+        "what to watch next without repeating the pulse. It must adapt to the inferred regime: trend, chop, breakout, "
+        "or risk-off. Prefer patterns like '<insight> - watch <implication>' or '<mixed condition> - wait for "
+        "<clarity>' and strong compressed phrasing like 'headline-driven chop', 'leadership holding', 'momentum "
+        "building', 'rotation building', or 'trend support'. If the session context is pre-market, post-market, "
+        "weekend, or holiday, fold that timing into market_edge itself with compact phrasing such as 'Pre-market', "
+        "'Post-close', 'Weekend setup', or 'Holiday setup'. regime is one word only. topLong and topShort each "
+        "contain up to 3 entries with concrete, "
         "specific catalysts and no vague filler. Prefer the shortest clear wording that preserves the event and "
         "market effect. Use plain English. No percentages. No index math. No predictions. "
         "No trade-suggestive language."
@@ -4140,24 +4149,61 @@ def _derive_market_regime(summary: str, long_watch: list[dict], short_watch: lis
     return ""
 
 
-def _derive_market_edge(summary: str, long_watch: list[dict], short_watch: list[dict]) -> str:
+def _market_edge_regime_bucket(regime: str, summary: str, long_watch: list[dict], short_watch: list[dict]) -> str:
+    normalized = (regime or "").strip().lower()
+    if normalized in {"risk-off", "defensive", "fragile"}:
+        return "riskoff"
+    if normalized in {"event-driven", "rotation", "narrow"}:
+        return "chop"
+    if normalized in {"risk-on", "broadening"}:
+        return "trend"
+    lowered = (summary or "").lower()
+    if long_watch and short_watch:
+        return "chop"
+    if len(long_watch) >= 2 and not short_watch and any(term in lowered for term in ("surge", "breakout", "rally", "jump", "stronger")):
+        return "breakout"
+    if long_watch and not short_watch:
+        return "trend"
+    if short_watch:
+        return "riskoff"
+    return "chop"
+
+
+def _derive_market_edge(summary: str, long_watch: list[dict], short_watch: list[dict], regime: str = "") -> str:
     lowered = (summary or "").lower()
     if not summary or _summary_mentions_closed(summary) or "extended hours" in lowered:
         return ""
+    bucket = _market_edge_regime_bucket(regime, summary, long_watch, short_watch)
+    if bucket == "breakout":
+        return "Breakout pressure is building - watch for follow-through beyond the first leaders."
+    if bucket == "trend":
+        if any(term in lowered for term in ("oil", "strait", "hormuz", "energy")):
+            return "Energy leadership is holding - watch whether strength broadens beyond the current winners."
+        if any(term in lowered for term in ("fed", "cpi", "ppi", "inflation", "yield", "rates")):
+            return "Trend support is holding - watch whether rate pressure keeps leadership unusually narrow."
+        return "Trend support is holding - watch whether leadership broadens beyond the current winners."
+    if bucket == "riskoff":
+        if any(term in lowered for term in ("oil", "strait", "hormuz", "energy")):
+            return "Defensive rotation is building - watch whether energy leadership can offset broader pressure."
+        if any(term in lowered for term in ("fed", "cpi", "ppi", "inflation", "yield", "rates")):
+            return "Defensive rotation is building - watch whether rate-sensitive weakness spreads beyond obvious laggards."
+        return "Defensive rotation is building - watch whether downside pressure spreads beyond the obvious laggards."
+    if any(term in lowered for term in ("deadline", "ceasefire", "talks", "truce", "tariff", "headline")):
+        return "Headline-driven chop - watch reaction to the next policy headline."
     if any(term in lowered for term in ("oil", "strait", "hormuz", "energy")):
-        return "Energy leadership is holding - watch whether weakness spreads beyond rate-sensitive names."
+        return "Headline-driven chop - watch whether energy leadership can outlast the next policy swing."
     if any(term in lowered for term in ("fed", "cpi", "ppi", "inflation", "yield", "rates")):
-        return "Rates remain the pressure point - watch whether defensives keep leading over growth."
+        return "Rates-driven chop persists - watch whether buyers keep stepping in after each headline swing."
     if any(term in lowered for term in ("jobs", "payroll", "labor", "nfp")):
-        return "Macro signals are mixed - watch whether cyclicals firm or defensives retake control."
+        return "Macro-driven chop persists - watch whether cyclicals firm or defensives retake control."
     if any(term in lowered for term in ("earnings", "guidance")):
-        return "Headline reactions are driving rotation - watch whether leadership broadens beyond the first winners."
+        return "Headline-driven chop - watch whether leadership broadens beyond the first winners."
     if long_watch and short_watch:
-        return "Rotation is active - watch whether leadership broadens or weakness spreads beyond laggards."
+        return "Headline-driven chop - watch whether weakness spreads or leadership finally broadens."
     if long_watch:
-        return "Leadership is concentrated - watch whether today's winners pull in broader participation."
+        return "Trend support is holding - watch whether today's winners pull in broader participation."
     if short_watch:
-        return "Weakness is concentrated - watch whether pressure spreads beyond the current laggards."
+        return "Defensive rotation is building - watch whether pressure spreads beyond the current laggards."
     return ""
 
 
@@ -4299,12 +4345,12 @@ def _normalize_market_pulse(payload) -> dict:
         cleaned_short_watch.append({"ticker": ticker, "reason": reason})
     short_watch = cleaned_short_watch[:3]
 
-    market_edge = _normalize_market_edge(market_edge, summary)
     regime = _normalize_market_regime(regime)
-    if not market_edge:
-        market_edge = _derive_market_edge(summary, long_watch, short_watch)
     if not regime:
         regime = _derive_market_regime(summary, long_watch, short_watch)
+    market_edge = _normalize_market_edge(market_edge, summary)
+    if not market_edge:
+        market_edge = _derive_market_edge(summary, long_watch, short_watch, regime)
     return {
         "summary": summary,
         "market_edge": market_edge,
@@ -4313,6 +4359,28 @@ def _normalize_market_pulse(payload) -> dict:
         "short_watch": short_watch,
         "as_of_et": as_of_et,
     }
+
+
+def _apply_quiet_market_fallback(note: dict) -> dict:
+    if not isinstance(note, dict):
+        return note
+    if (note.get("summary") or "").strip():
+        return note
+    note["summary"] = "No dominant market driver right now."
+    if not (note.get("market_edge") or "").strip():
+        note["market_edge"] = "Conditions are quiet - watch for the first clear directional move."
+    return note
+
+
+def _clear_market_pulse_content(note: dict) -> dict:
+    if not isinstance(note, dict):
+        return note
+    note["summary"] = ""
+    note["market_edge"] = ""
+    note["regime"] = ""
+    note["long_watch"] = []
+    note["short_watch"] = []
+    return note
 
 
 def refresh_notable_disclosures(limit: int = 5) -> Optional[dict]:
@@ -5386,8 +5454,8 @@ def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = N
                 normalized_note["summary"] = ""
                 summary = ""
         if not summary and extended_session:
-            normalized_note["summary"] = "Extended hours — showing the most recent session."
-            summary = normalized_note["summary"]
+            normalized_note = _clear_market_pulse_content(normalized_note)
+            summary = ""
         if summary and not _looks_like_refusal(summary):
             if _ai_logging_enabled():
                 duration_ms = int((time.monotonic() - started) * 1000)
@@ -5469,8 +5537,8 @@ def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = N
                 normalized_safe["summary"] = ""
                 safe_summary = ""
         if not safe_summary and extended_session:
-            normalized_safe["summary"] = "Extended hours — showing the most recent session."
-            safe_summary = normalized_safe["summary"]
+            normalized_safe = _clear_market_pulse_content(normalized_safe)
+            safe_summary = ""
         if safe_summary and not _looks_like_refusal(safe_summary):
             if _ai_logging_enabled():
                 _final_longs_safe = [t.get("ticker", "?") for t in (normalized_safe.get("long_watch") or []) if isinstance(t, dict)]
@@ -5515,7 +5583,7 @@ def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = N
                     "dashboard wealth market_closed_during_open source=fallback summary=%r",
                     (fallback_note.get("summary") or "")[:180],
                 )
-            fallback_note["summary"] = "Snapshot updating now."
+            fallback_note = _clear_market_pulse_content(fallback_note)
             return fallback_note, False
         if market_open:
             fallback_summary = (fallback_note.get("summary") or "").strip()
@@ -5527,11 +5595,13 @@ def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = N
                         "dashboard wealth stale_as_of_date source=fallback as_of=%s summary=%r",
                         as_of_date.isoformat(),
                         fallback_summary[:180],
-                    )
-                fallback_note["summary"] = "Snapshot updating now."
+                )
+                fallback_note = _clear_market_pulse_content(fallback_note)
                 return fallback_note, False
+        if market_open and not (fallback_note.get("summary") or "").strip():
+            fallback_note = _apply_quiet_market_fallback(fallback_note)
         if extended_session and not (fallback_note.get("summary") or "").strip():
-            fallback_note["summary"] = "Extended hours — showing the most recent session."
+            fallback_note = _clear_market_pulse_content(fallback_note)
         return fallback_note, False
     return _cached_brief(cache_key, _generate)
 

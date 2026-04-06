@@ -124,10 +124,10 @@ DECLARATIONS = {
 
 # Tier-specific color accents (for frontend — tuned for dark backgrounds)
 EDGE_COLORS = {
-    "Peak Execution": "#43A047",   # brighter green
-    "Steady State": "#66BB6A",     # muted green (simplified traffic-light palette)
-    "Controlled Mode": "#FFA726",  # brighter amber
-    "Guard Mode": "#EF5350",       # brighter red
+    "Peak Execution": "#4ADE80",   # supportive green
+    "Steady State": "#66BB6A",     # lighter green
+    "Controlled Mode": "#F7A53F",  # brand amber
+    "Guard Mode": "#FB7185",       # softened red
 }
 
 # Edge context — the 2-line block below the top bar badge.

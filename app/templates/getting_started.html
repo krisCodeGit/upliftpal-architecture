@@ -106,19 +106,19 @@
           <p class="text-muted microcopy mb-2">Have an Oura Ring? Connect it in <a href="{{ url_for('settings.settings_home') }}#wearables" class="link-accent">Settings → Wearables</a> and Pal reads your readiness, sleep, and stress every morning — so you know when to push and when to hold.</p>
           <p class="text-muted microcopy mb-2">You'll see your state and score (1-10) in the top bar the moment you open the app. Below it, a daily edge tagline tells you how to play the day. The market card adapts too, framing data for your state. Four states, four colors:</p>
           <p class="microcopy mb-1" style="padding-left:.6rem; line-height:1.7;">
-            <span style="color:#43A047; font-weight:700;">● Peak Execution</span> <span class="text-muted">— Press your advantage</span><br>
-            <span style="color:#66BB6A; font-weight:700;">● Steady State</span> <span class="text-muted">— Discipline > Aggression</span><br>
-            <span style="color:#FFA726; font-weight:700;">● Controlled Mode</span> <span class="text-muted">— Precision > Volume</span><br>
-            <span style="color:#EF5350; font-weight:700;">● Guard Mode</span> <span class="text-muted">— Preservation > Participation</span>
+            <span class="edge-state edge-state--peak">● Peak Execution</span> <span class="text-muted">— Press your advantage</span><br>
+            <span class="edge-state edge-state--steady">● Steady State</span> <span class="text-muted">— Discipline > Aggression</span><br>
+            <span class="edge-state edge-state--controlled">● Controlled Mode</span> <span class="text-muted">— Precision > Volume</span><br>
+            <span class="edge-state edge-state--guard">● Guard Mode</span> <span class="text-muted">— Preservation > Participation</span>
           </p>
           <p class="text-muted microcopy mb-2">A Morning Edge Reveal greets you on first open each day, and the entire app adapts: nudges, Pal's tone, even which decisions it encourages.</p>
           <details class="mt-2 mb-2" style="padding-left: 0.9rem; border-left: 2px solid rgba(76, 175, 80, 0.25);">
             <summary class="microcopy" style="cursor: pointer; color: #f5f5f5; font-weight: 600;">What changes when Your Edge is active?</summary>
             <div class="text-muted mt-2">
               <p class="microcopy mb-2"><strong>Dashboard</strong> — Your state and score live in the top bar. Below it, a context line and edge tagline frame your day. The market card is labeled for your state (e.g. "For a steady day").</p>
-              <p class="microcopy mb-2"><strong>Wealth</strong> — In <span style="color:#FFA726;">Controlled</span> or <span style="color:#EF5350;">Guard</span> Mode, a nudge appears at the top of the Wealth page encouraging patience over impulsive trades.</p>
-              <p class="microcopy mb-2"><strong>Health</strong> — Mind Reset defaults adapt to your state. <span style="color:#43A047;">Peak</span> days start with an energized reset; <span style="color:#EF5350;">Guard</span> days default to calm.</p>
-              <p class="microcopy mb-0"><strong>Pal Chat</strong> — Pal's tone adjusts to your state. In <span style="color:#43A047;">Peak</span>, Pal is ambitious and action-oriented. In <span style="color:#EF5350;">Guard Mode</span>, Pal prioritizes rest and defers financial decisions.</p>
+              <p class="microcopy mb-2"><strong>Wealth</strong> — In <span class="edge-state--controlled">Controlled</span> or <span class="edge-state--guard">Guard</span> Mode, a nudge appears at the top of the Wealth page encouraging patience over impulsive trades.</p>
+              <p class="microcopy mb-2"><strong>Health</strong> — Mind Reset defaults adapt to your state. <span class="edge-state--peak">Peak</span> days start with an energized reset; <span class="edge-state--guard">Guard</span> days default to calm.</p>
+              <p class="microcopy mb-0"><strong>Pal Chat</strong> — Pal's tone adjusts to your state. In <span class="edge-state--peak">Peak</span>, Pal is ambitious and action-oriented. In <span class="edge-state--guard">Guard Mode</span>, Pal prioritizes rest and defers financial decisions.</p>
             </div>
           </details>
           <p class="text-muted microcopy mb-2">Wear your ring overnight after connecting — your Edge state will be ready the next morning. Pal syncs frequently in the first 24 hours so your data is there when you come back.</p>

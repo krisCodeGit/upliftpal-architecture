@@ -2582,7 +2582,7 @@ const initPalChat = () => {
 
     // Clean HTML tags for speech
     const cleanText = normalized;
-    
+
     if ('speechSynthesis' in window && cleanText.trim()) {
       const doSpeak = () => {
         const utterance = new SpeechSynthesisUtterance(cleanText);
@@ -2629,7 +2629,7 @@ const initPalChat = () => {
         if (chatTitle) chatTitle.textContent = "Double-tap mic to stop voice →";
         window.speechSynthesis.speak(utterance);
       };
-      
+
       // iOS Safari needs voices to be loaded first
       if (window.speechSynthesis.getVoices().length === 0 && !speechReady) {
         window.speechSynthesis.onvoiceschanged = () => {
@@ -3110,8 +3110,12 @@ const hydrateDashboardCards = () => {
   const wealthWhyEl = document.querySelector("[data-role='wealth-why']");
   const wealthStepEl = document.querySelector("[data-role='wealth-step']");
   const wealthLearnEl = document.querySelector("[data-role='wealth-learn']");
-  const wealthCloseEl = document.querySelector("[data-role='wealth-brief-close']");
-  const pulseFullSummaryEl = document.querySelector("[data-role='pulse-full-summary']");
+  const pulseOrientationEl = document.querySelector("[data-role='pulse-orientation']");
+  const pulseRegimeEl = document.querySelector("[data-role='pulse-regime']");
+  const pulseFocusEl = document.querySelector("[data-role='pulse-focus']");
+  const pulseFocusTextEl = document.querySelector("[data-role='pulse-focus-text']");
+  const pulseLeadWrapEl = document.querySelector("[data-role='pulse-lead-wrap']");
+  const pulseLeadHintEl = document.querySelector("[data-role='pulse-lead-hint']");
   const pulseProcessingEl = document.querySelector("[data-role='pulse-processing']");
   const wealthNoticeEl = document.querySelector("[data-role='dashboard-wealth-notice']");
   const pulseProcessingTextEl = document.querySelector("[data-role='pulse-processing-text']");
@@ -3119,8 +3123,7 @@ const hydrateDashboardCards = () => {
   const pulseRefreshLabel = document.querySelector("[data-role='dashboard-wealth-refresh-label']");
   const pulseRefreshNote = document.querySelector("[data-role='dashboard-wealth-refresh-note']");
   const pulseListsWrap = document.querySelector("[data-role='pulse-watchlists']");
-  const longListEl = document.querySelector("[data-role='pulse-list'][data-type='long']");
-  const shortListEl = document.querySelector("[data-role='pulse-list'][data-type='short']");
+  const pulseMoreToggleEls = Array.from(document.querySelectorAll("[data-role='pulse-more-toggle']"));
   const pulseScrollEl = document.querySelector("[data-role='market-pulse']");
   const wealthUpdatedEl = document.querySelector("[data-role='dashboard-wealth-updated']");
   const healthTipEl = document.querySelector("[data-role='health-tip']");
@@ -3163,11 +3166,8 @@ const hydrateDashboardCards = () => {
   };
   const isFresh = (payload) => Date.now() - payload.timestamp < DASHBOARD_CACHE_TTL_MS;
 
-  const renderWatchList = (listEl, items) => {
-    if (!listEl) return false;
-    const host = listEl.closest("[data-role='pulse-watch']");
-    listEl.innerHTML = "";
-    const entries = Array.isArray(items)
+  const normalizeWatchEntries = (items) =>
+    Array.isArray(items)
       ? items
           .map((item) => ({
             ticker: (item?.ticker || "").toUpperCase(),
@@ -3175,11 +3175,91 @@ const hydrateDashboardCards = () => {
           }))
           .filter((item) => item.ticker && item.reason)
       : [];
+
+  const pulseUsesCollapsedMobileLayout = () => window.matchMedia("(max-width: 600px)").matches;
+
+  const derivePulseSessionLabel = (notice) => {
+    const text = sanitizeAiText(notice || "");
+    if (!text) return "";
+    const lowered = text.toLowerCase();
+    if (lowered.startsWith("setting the tone:")) return "SETTING THE TONE";
+    if (lowered.startsWith("what could shape next week:")) return "WHAT COULD SHAPE NEXT WEEK";
+    if (lowered.startsWith("after the bell:")) return "AFTER THE BELL";
+    if (lowered.startsWith("market holiday context:")) return "MARKET HOLIDAY CONTEXT";
+    return "";
+  };
+
+  const syncPulseSectionState = (host, extraCount) => {
+    if (!host) return;
+    const type = host.dataset.type;
+    const listEl = host.querySelector(`[data-role='pulse-list'][data-type='${type}']`);
+    const toggleEl = host.querySelector(`[data-role='pulse-more-toggle'][data-type='${type}']`);
+    const emptyEl = host.querySelector(`[data-role='pulse-empty'][data-type='${type}']`);
+    const hasExtras = extraCount > 0;
+    const singleSideLayout = Boolean(host.closest(".pulse-single-side"));
+    const useCollapsed = pulseUsesCollapsedMobileLayout() && !singleSideLayout;
+    if (!hasExtras) {
+      host.dataset.hasMore = "false";
+      if (toggleEl) toggleEl.hidden = true;
+      if (listEl) listEl.hidden = true;
+      if (emptyEl) emptyEl.hidden = emptyEl.textContent.trim() === "";
+      host.dataset.expanded = "false";
+      return;
+    }
+    if (!host.dataset.expanded) {
+      host.dataset.expanded = useCollapsed ? "false" : "true";
+    }
+    host.dataset.hasMore = "true";
+    if (!useCollapsed) {
+      host.dataset.expanded = "true";
+      if (toggleEl) toggleEl.hidden = true;
+      if (listEl) listEl.hidden = false;
+      return;
+    }
+    if (toggleEl) {
+      toggleEl.hidden = false;
+      toggleEl.textContent = host.dataset.expanded === "true" ? "Less ↑" : `+${extraCount} more ↓`;
+    }
+    if (listEl) {
+      listEl.hidden = false;
+    }
+    if (emptyEl) emptyEl.hidden = true;
+  };
+
+  const renderWatchSection = (type, items) => {
+    const host = document.querySelector(`[data-role='pulse-watch'][data-type='${type}']`);
+    const featureEl = document.querySelector(`[data-role='pulse-feature'][data-type='${type}']`);
+    const featureTickerEl = featureEl?.querySelector("[data-role='pulse-feature-ticker']");
+    const featureReasonEl = featureEl?.querySelector("[data-role='pulse-feature-reason']");
+    const listEl = document.querySelector(`[data-role='pulse-list'][data-type='${type}']`);
+    const emptyEl = document.querySelector(`[data-role='pulse-empty'][data-type='${type}']`);
+    if (!host || !listEl) return false;
+    listEl.innerHTML = "";
+    const entries = Array.isArray(items)
+      ? normalizeWatchEntries(items)
+      : [];
     if (!entries.length) {
       if (host) host.hidden = true;
+      if (featureEl) featureEl.hidden = true;
+      if (emptyEl) {
+        emptyEl.textContent = "";
+        emptyEl.hidden = true;
+      }
+      host.dataset.expanded = "false";
+      syncPulseSectionState(host, 0);
       return false;
     }
-    entries.slice(0, 3).forEach((entry) => {
+    if (featureEl && featureTickerEl && featureReasonEl) {
+      featureTickerEl.textContent = entries[0].ticker;
+      featureReasonEl.textContent = sanitizeAiText(entries[0].reason);
+      featureEl.hidden = false;
+    }
+    if (emptyEl) {
+      emptyEl.textContent = "";
+      emptyEl.hidden = true;
+    }
+    const extras = entries.slice(1, 3);
+    extras.forEach((entry) => {
       const li = document.createElement("li");
       const tickerSpan = document.createElement("span");
       tickerSpan.className = "ticker";
@@ -3192,6 +3272,24 @@ const hydrateDashboardCards = () => {
       listEl.appendChild(li);
     });
     if (host) host.hidden = false;
+    syncPulseSectionState(host, extras.length);
+    return true;
+  };
+
+  const renderWatchPlaceholder = (type, message) => {
+    const host = document.querySelector(`[data-role='pulse-watch'][data-type='${type}']`);
+    const featureEl = document.querySelector(`[data-role='pulse-feature'][data-type='${type}']`);
+    const listEl = document.querySelector(`[data-role='pulse-list'][data-type='${type}']`);
+    const emptyEl = document.querySelector(`[data-role='pulse-empty'][data-type='${type}']`);
+    if (!host || !emptyEl || !listEl) return false;
+    host.hidden = false;
+    host.dataset.expanded = "false";
+    if (featureEl) featureEl.hidden = true;
+    listEl.innerHTML = "";
+    listEl.hidden = true;
+    emptyEl.textContent = message;
+    emptyEl.hidden = false;
+    syncPulseSectionState(host, 0);
     return true;
   };
 
@@ -3205,6 +3303,24 @@ const hydrateDashboardCards = () => {
     }
     const atBottom = pulseScrollEl.scrollTop + pulseScrollEl.clientHeight >= pulseScrollEl.scrollHeight - 4;
     pulseScrollEl.dataset.scrollEnd = atBottom ? "true" : "false";
+  };
+
+  const updatePulseLeadExpansionState = () => {
+    if (!wealthSummaryEl || !pulseLeadWrapEl || !pulseLeadHintEl) return;
+    const fullText = sanitizeAiText(wealthSummaryEl.dataset.fullText || "");
+    const hasContent = Boolean(fullText);
+    const isExpanded = pulseLeadWrapEl.dataset.expanded === "true";
+    const isOverflowing = hasContent && wealthSummaryEl.scrollHeight > wealthSummaryEl.clientHeight + 2;
+    const isExpandable = hasContent && (isOverflowing || isExpanded);
+    pulseLeadWrapEl.dataset.expandable = isExpandable ? "true" : "false";
+    if (!isExpandable) {
+      pulseLeadWrapEl.dataset.expanded = "false";
+      pulseLeadHintEl.hidden = true;
+      pulseLeadHintEl.textContent = "more ↓";
+      return;
+    }
+    pulseLeadHintEl.hidden = false;
+    pulseLeadHintEl.textContent = isExpanded ? "Less ↑" : "more ↓";
   };
 
   const splitSummary = (text) => {
@@ -3222,7 +3338,7 @@ const hydrateDashboardCards = () => {
     }
     raw = raw.replace(/\[\d+\]/g, "");
     raw = sanitizeAiText(raw);
-    if (!raw) return { lead: "", closing: "", full: "" };
+    if (!raw) return { lead: "", leadFull: "", full: "" };
     const replacements = [
       { token: "__US__", value: "U.S." },
       { token: "__UK__", value: "U.K." },
@@ -3265,21 +3381,87 @@ const hydrateDashboardCards = () => {
     };
     const full = restore(parts.map((p) => p.trim()).join(" "));
     if (parts.length === 1) {
-      return { lead: clampLine(full), leadFull: full, closing: "", closingFull: "", full };
+      return { lead: clampLine(full), leadFull: full, full };
     }
     let leadRaw = parts[0].trim();
     if (leadRaw.length < 8 && parts.length > 1) {
       leadRaw = `${leadRaw} ${parts[1].trim()}`;
     }
     const leadRestored = restore(leadRaw);
-    const closingRestored = restore(parts[parts.length - 1].trim());
     return {
       lead: clampLine(leadRestored),
       leadFull: leadRestored,
-      closing: clampLine(closingRestored),
-      closingFull: closingRestored,
       full,
     };
+  };
+
+  const derivePulseRegime = (value, summary, longs, shorts) => {
+    const explicit = sanitizeAiText(value || "");
+    if (explicit) return explicit;
+    const lowered = (summary || "").toLowerCase();
+    if (!lowered || lowered.includes("markets are currently closed") || lowered.includes("extended hours")) return "";
+    if (longs.length && shorts.length) return "Rotation";
+    if (/(oil|strait|hormuz|tariff|geopolit|inflation|yield|rates)/.test(lowered)) {
+      return shorts.length ? "Defensive" : "Fragile";
+    }
+    if (/(fed|cpi|ppi|nfp|jobs|payroll|earnings|guidance)/.test(lowered)) return "Event-driven";
+    if (longs.length >= 2) return "Broadening";
+    if (shorts.length >= 2) return "Risk-off";
+    if (longs.length === 1 || shorts.length === 1) return "Narrow";
+    return "";
+  };
+
+  const derivePulseRegimeTone = (regime) => {
+    const normalized = (regime || "").toString().trim().toLowerCase();
+    if (!normalized) return "";
+    if (/(risk-on|broadening)/.test(normalized)) return "supportive";
+    if (/(rotation|event-driven|narrow)/.test(normalized)) return "balanced";
+    if (/fragile/.test(normalized)) return "cautious";
+    if (/(risk-off|defensive)/.test(normalized)) return "defensive";
+    return "balanced";
+  };
+
+  const derivePulseMarketEdge = (value, summary, longs, shorts) => {
+    const explicit = sanitizeAiText(value || "");
+    const summarySanitized = sanitizeAiText(summary || "");
+    const explicitWordCount = explicit ? explicit.split(/\s+/).filter(Boolean).length : 0;
+    if (
+      explicit &&
+      explicitWordCount >= 10 &&
+      explicitWordCount <= 16 &&
+      (explicit.match(/[.!?]/g) || []).length <= 1 &&
+      !/\b(should|consider|buy|sell|add|avoid|expect|likely|could|may)\b/i.test(explicit) &&
+      !/\b(monitor closely|keep an eye on)\b/i.test(explicit) &&
+      /\b(watch|wait for)\b/i.test(explicit) &&
+      summarySanitized &&
+      explicit.toLowerCase() !== summarySanitized.toLowerCase()
+    ) {
+      return explicit;
+    }
+    const lowered = (summary || "").toLowerCase();
+    if (!lowered || lowered.includes("markets are currently closed") || lowered.includes("extended hours")) return "";
+    if (/(oil|strait|hormuz|energy)/.test(lowered)) {
+      return "Energy leadership is holding - watch whether weakness spreads beyond rate-sensitive names.";
+    }
+    if (/(fed|cpi|ppi|inflation|yield|rates)/.test(lowered)) {
+      return "Rates remain the pressure point - watch whether defensives keep leading over growth.";
+    }
+    if (/(jobs|payroll|labor|nfp)/.test(lowered)) {
+      return "Macro signals are mixed - watch whether cyclicals firm or defensives retake control.";
+    }
+    if (/(earnings|guidance)/.test(lowered)) {
+      return "Headline reactions are driving rotation - watch whether leadership broadens beyond the first winners.";
+    }
+    if (longs.length && shorts.length) {
+      return "Rotation is active - watch whether leadership broadens or weakness spreads beyond laggards.";
+    }
+    if (longs.length) {
+      return "Leadership is concentrated - watch whether today's winners pull in broader participation.";
+    }
+    if (shorts.length) {
+      return "Weakness is concentrated - watch whether pressure spreads beyond the current laggards.";
+    }
+    return "";
   };
 
   let processingOverride = null;
@@ -3290,7 +3472,7 @@ const hydrateDashboardCards = () => {
     const notice = (payload && (payload.notice || payload.wealth_notice)) || "";
     const summary = (payload && payload.summary) || "";
     const trimmedSummary = summary.trim();
-    const minReadyLength = 80;
+    const minReadyLength = 60;
     const isJsonish =
       trimmedSummary.startsWith("{") ||
       trimmedSummary.startsWith("[") ||
@@ -3305,7 +3487,11 @@ const hydrateDashboardCards = () => {
     const isProcessing = isJsonish || isTooShort;
     const processingText = processingOverride || "Processing latest financials…";
     const showProcessing = Boolean(processingOverride) || isProcessing;
-    const { lead, leadFull, closing, closingFull, full } = splitSummary(summary);
+    const { lead, leadFull, full } = splitSummary(summary);
+    const longEntries = normalizeWatchEntries(payload?.long_watch || []);
+    const shortEntries = normalizeWatchEntries(payload?.short_watch || []);
+    const regime = derivePulseRegime(payload?.regime, summary, longEntries, shortEntries);
+    const marketEdge = derivePulseMarketEdge(payload?.market_edge, summary, longEntries, shortEntries);
     if (pulseProcessingEl) {
       pulseProcessingEl.hidden = !showProcessing;
     }
@@ -3323,13 +3509,34 @@ const hydrateDashboardCards = () => {
       pulseScrollEl.classList.toggle("is-jsonish", isProcessing && isJsonish);
     }
     if (wealthNoticeEl) {
-      if (notice) {
-        wealthNoticeEl.textContent = notice;
+      const sessionLabel = derivePulseSessionLabel(notice);
+      if (sessionLabel) {
+        wealthNoticeEl.textContent = sessionLabel;
         wealthNoticeEl.hidden = false;
       } else {
         wealthNoticeEl.textContent = "";
         wealthNoticeEl.hidden = true;
       }
+    }
+    if (pulseOrientationEl) {
+      pulseOrientationEl.hidden = !regime;
+    }
+    if (pulseRegimeEl) {
+      pulseRegimeEl.textContent = regime;
+      pulseRegimeEl.hidden = !regime;
+      if (regime) {
+        pulseRegimeEl.dataset.tone = derivePulseRegimeTone(regime);
+      } else {
+        delete pulseRegimeEl.dataset.tone;
+      }
+    }
+    if (pulseFocusEl) {
+      if (pulseFocusTextEl) {
+        pulseFocusTextEl.textContent = marketEdge || "";
+      } else {
+        pulseFocusEl.textContent = marketEdge ? `Market Edge: ${marketEdge}` : "";
+      }
+      pulseFocusEl.hidden = !marketEdge;
     }
     if (wealthHeadlineEl) {
       const fallback = wealthHeadlineEl.dataset.fallback || "Building your Wealth Snapshot…";
@@ -3339,14 +3546,14 @@ const hydrateDashboardCards = () => {
         el.textContent = "";
         el.classList.add("d-none");
       });
-      if (wealthCloseEl) {
-        wealthCloseEl.textContent = "";
-        wealthCloseEl.hidden = true;
-      }
     } else if (wealthSummaryEl) {
-      const staticClose = "Top Longs show where strength is building; Top Shorts flag where pressure is growing.";
       const fallback = wealthSummaryEl.dataset.fallback || "Priming Pal’s market pulse…";
-      wealthSummaryEl.textContent = lead || staticClose || fallback;
+      const topSummary = leadFull || full || lead || fallback;
+      wealthSummaryEl.textContent = topSummary;
+      wealthSummaryEl.dataset.fullText = full || topSummary;
+      if (pulseLeadWrapEl) {
+        pulseLeadWrapEl.dataset.expanded = "false";
+      }
     }
     if (wealthUpdatedEl && updatedAt) {
       wealthUpdatedEl.textContent = `Updated ${updatedAt}`;
@@ -3356,49 +3563,27 @@ const hydrateDashboardCards = () => {
       requestAnimationFrame(() => updatePulseScrollState());
       return;
     }
-    const hasLong = renderWatchList(longListEl, payload?.long_watch || []);
-    const hasShort = renderWatchList(shortListEl, payload?.short_watch || []);
-    // If headline is a "markets are closed" fallback and we have longs/shorts,
-    // append the static closing so the user sees context alongside the data.
-    let closingInHeadline = false;
-    if (wealthSummaryEl && (hasLong || hasShort)) {
-      const cur = wealthSummaryEl.textContent || "";
-      if (/markets are.*closed/i.test(cur) && !cur.includes("Top Longs")) {
-        const staticClose = "Top Longs show where strength is building; Top Shorts flag where pressure is growing.";
-        wealthSummaryEl.textContent = cur.replace(/\s*Content will update automatically when markets reopen\.\s*$/, "") + " " + staticClose;
-        closingInHeadline = true;
-      }
-    }
+    const hasLong = renderWatchSection("long", longEntries);
+    const hasShort = renderWatchSection("short", shortEntries);
+    const hasLongPlaceholder = !hasLong && hasShort
+      ? renderWatchPlaceholder("long", "No clear strength pocket yet - upside is not concentrated.")
+      : false;
+    const hasShortPlaceholder = !hasShort && hasLong
+      ? renderWatchPlaceholder("short", "Pressure is diffuse - no single pocket is dominating downside yet.")
+      : false;
+    const showLongBlock = hasLong || hasLongPlaceholder;
+    const showShortBlock = hasShort || hasShortPlaceholder;
     if (pulseListsWrap) {
-      pulseListsWrap.hidden = !(hasLong || hasShort);
+      pulseListsWrap.hidden = !(showLongBlock || showShortBlock);
+      pulseListsWrap.classList.toggle("pulse-single-side", Boolean(showLongBlock) !== Boolean(showShortBlock));
     }
     if (pulseScrollEl) {
-      pulseScrollEl.classList.toggle("pulse-compact", !(hasLong || hasShort));
+      pulseScrollEl.classList.toggle("pulse-compact", !(showLongBlock || showShortBlock));
     }
-    // Full untruncated lead sentence below the watchlists for users who scroll.
-    if (pulseFullSummaryEl) {
-      const leadWasClamped = leadFull && leadFull !== lead;
-      const showFull = leadWasClamped && (hasLong || hasShort);
-      if (showFull) {
-        pulseFullSummaryEl.textContent = leadFull;
-        pulseFullSummaryEl.hidden = false;
-      } else {
-        pulseFullSummaryEl.textContent = "";
-        pulseFullSummaryEl.hidden = true;
-      }
-    }
-    // Static closing sentence — explains the format for new/non-finance users.
-    // Skip if already appended to the headline (closed-market fallback).
-    if (wealthCloseEl) {
-      if ((hasLong || hasShort) && !closingInHeadline) {
-        wealthCloseEl.textContent = "Top Longs show where strength is building; Top Shorts flag where pressure is growing.";
-        wealthCloseEl.hidden = false;
-      } else {
-        wealthCloseEl.textContent = "";
-        wealthCloseEl.hidden = true;
-      }
-    }
-    requestAnimationFrame(() => updatePulseScrollState());
+    requestAnimationFrame(() => {
+      updatePulseLeadExpansionState();
+      updatePulseScrollState();
+    });
   };
 
   let pulseScrollTimer = null;
@@ -3415,8 +3600,48 @@ const hydrateDashboardCards = () => {
       updatePulseScrollState();
     };
     pulseScrollEl.addEventListener("scroll", handlePulseScroll);
-    window.addEventListener("resize", () => updatePulseScrollState());
+    window.addEventListener("resize", () => {
+      updatePulseLeadExpansionState();
+      updatePulseScrollState();
+    });
   }
+
+  if (pulseLeadWrapEl && wealthSummaryEl) {
+    pulseLeadWrapEl.addEventListener("click", () => {
+      if (pulseLeadWrapEl.dataset.expandable !== "true") return;
+      pulseLeadWrapEl.dataset.expanded = pulseLeadWrapEl.dataset.expanded === "true" ? "false" : "true";
+      requestAnimationFrame(() => {
+        updatePulseLeadExpansionState();
+        updatePulseScrollState();
+      });
+    });
+  }
+
+  pulseMoreToggleEls.forEach((button) => {
+    button.addEventListener("click", () => {
+      const type = button.dataset.type;
+      const host = document.querySelector(`[data-role='pulse-watch'][data-type='${type}']`);
+      if (!host) return;
+      host.dataset.expanded = host.dataset.expanded === "true" ? "false" : "true";
+      const extraCount = host.querySelectorAll(`[data-role='pulse-list'][data-type='${type}'] li`).length;
+      syncPulseSectionState(host, extraCount);
+      requestAnimationFrame(() => {
+        updatePulseLeadExpansionState();
+        updatePulseScrollState();
+      });
+    });
+  });
+
+  window.addEventListener("resize", () => {
+    ["long", "short"].forEach((type) => {
+      const host = document.querySelector(`[data-role='pulse-watch'][data-type='${type}']`);
+      if (!host) return;
+      const extraCount = host.querySelectorAll(`[data-role='pulse-list'][data-type='${type}'] li`).length;
+      syncPulseSectionState(host, extraCount);
+    });
+    updatePulseLeadExpansionState();
+    updatePulseScrollState();
+  });
 
   const updateHealthScrollState = () => {
     if (!healthScrollEl) return;

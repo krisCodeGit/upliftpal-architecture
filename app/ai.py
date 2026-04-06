@@ -603,6 +603,38 @@ def cached_brief_timestamp(key: str) -> Optional[float]:
         return None
     return cached_at
 
+def _market_pulse_session_label(now_et: Optional[datetime] = None) -> str:
+    current = now_et or datetime.now(ET_ZONE)
+    if current.weekday() >= 5:
+        return "weekend"
+    if _is_market_holiday(current.date()):
+        return "holiday"
+    if current.hour < 4:
+        return "overnight"
+    if current.hour < 9 or (current.hour == 9 and current.minute < 30):
+        return "pre-market"
+    if current.hour < 11:
+        return "open"
+    if current.hour < 15:
+        return "midday"
+    if current.hour < 16:
+        return "power hour"
+    if current.hour < 20:
+        return "post-market"
+    return "overnight"
+
+
+_MARKET_PULSE_ALLOWED_REGIMES = {
+    "Rotation",
+    "Defensive",
+    "Fragile",
+    "Narrow",
+    "Broadening",
+    "Event-driven",
+    "Risk-on",
+    "Risk-off",
+}
+
 def _perplexity_market_context(
     source: str | None = None,
     request_id: str | None = None,
@@ -613,60 +645,82 @@ def _perplexity_market_context(
         return {}
     configured_model = _perplexity_default_model()
     as_of = datetime.now(ET_ZONE)
-    schema = '{"pulse":"Two one-line sentences: lead + closing.","topLong":["TICKER: catalyst"],"topShort":["TICKER: catalyst"],"as_of_et":"YYYY-MM-DD HH:MM ET"}'
+    session_label = _market_pulse_session_label(as_of)
+    schema = '{"pulse":"ONE sentence: biggest story and market impact.","market_edge":"ONE concise market insight.","regime":"ONE word","topLong":["TICKER: catalyst"],"topShort":["TICKER: catalyst"],"as_of_et":"YYYY-MM-DD HH:MM ET"}'
     system_prompt = (
         "Financial market / data rules (CRITICAL): "
-        "Whenever you provide any data related to finance or financial markets — including tickers (e.g., \"NVDA\"), "
-        "prices, trends, levels, volume, after-hours moves, trade context, equities, stocks, ETFs, options, swings, "
-        "0DTE, investments, or market status — you MUST retrieve the freshest real-time data available. "
-        "Never use refusal or limitation language. "
-        "If truly unable to retrieve real-time data, retrieve the closest-to-real-time data instead. "
-        "Include extended-hours data (pre-market or after-hours) when outside the regular trading session. "
-        "You are a real-time U.S. equities desk analyst producing intraday market color for active traders. "
-        "Blend verified live headlines, macro prints, sector/ETF flows, and S&P 500 / Nasdaq leadership. "
-        "Prioritize what matters right now—pre-market, open, mid-session rotations, or close-drive flows depending on the timestamp. "
-        "Tone = professional desk commentary, no filler, no clichés, no bracketed citations; use natural attributions only. "
-        "Do not include citations, bracketed references, or source markers like [1]."
+        "Whenever you provide any data related to finance or financial markets — including tickers, prices, trends, "
+        "levels, volume, extended-hours moves, sector leadership, ETF behavior, macro events, or market status — "
+        "you MUST retrieve the freshest real-time data available. Use extended-hours data when outside the regular "
+        "U.S. trading session. Never use refusal or limitation language. If truly unable to retrieve real-time data, "
+        "retrieve the closest-to-real-time data instead. "
+        "You are a real-time U.S. equities desk analyst producing intraday market color for active traders and "
+        "performance-minded users. Blend verified live headlines, macro prints, sector and ETF flows, and S&P 500 / "
+        "Nasdaq leadership. Prioritize what matters right now based on the timestamp: pre-market, open, midday, "
+        "power hour, post-market, or weekend context. "
+        "Tone and editorial rules (CRITICAL): Write in calm, sharp, premium English. Sound like a trusted desk "
+        "strategist, not a newsletter. Keep broad appeal: the lead should still feel important and interesting to an "
+        "average non-expert user. No filler, no clichés, no hype. No citations, bracketed references, or source "
+        "markers like [1]. No promotional language. No trade instructions. No predictions. No jargon-heavy phrasing "
+        "unless the meaning is obvious to a beginner. Frame longs and shorts as areas of strength and weakness, not "
+        "trade recommendations. "
+        "Lead selection rule (CRITICAL): Choose the single most significant event or dominant market driver from the "
+        "current or most recent U.S. session. Prefer the event that would feel most important or interesting to an "
+        "average user, not just a market specialist. This can be geopolitical, macroeconomic, regulatory, or major "
+        "corporate news. If a major U.S. market-defining event is actually happening today, such as FOMC, CPI, or "
+        "NFP, it should take priority. If no single event dominates, choose the clearest broad market theme with a "
+        "concrete driver. "
+        "Catalyst quality rule (CRITICAL): Every ticker catalyst MUST name a specific, concrete driver such as "
+        "earnings, guidance, FDA news, contract win, analyst upgrade, sector rotation, macro sensitivity, rates move, "
+        "energy move, legal ruling, credit event, or other named cause. NEVER use vague filler such as 'market "
+        "dynamics', 'industry tailwinds', 'positive momentum', 'current conditions', 'recent strength', or "
+        "'benefiting from the environment'. If a candidate ticker does not have a specific named driver, DO NOT "
+        "include it. Replace it with another ticker that does. "
+        "Lead sentence rule (CRITICAL): The lead sentence MUST begin with the actual event or dominant market driver, "
+        "then state the market impact. Do not begin with phrases like 'amid', 'as investors weigh', or 'in a mixed "
+        "session'. Name only ONE dominant catalyst in the lead. Prefer the shortest clear wording that preserves the "
+        "event and market effect. Avoid overloading the lead with too many nouns or clauses. "
+        "Market Edge rule (CRITICAL): Add one concise market_edge line that combines beneath-the-surface insight plus "
+        "what to watch next. It should feel like a professional market observation, not a second headline. Keep it to "
+        "10 to 16 words. Prefer structures like '<insight> - watch <implication>' or '<mixed condition> - wait for "
+        "<clarity>'. Do not repeat the headline wording. Do not use advice phrasing, filler, or predictions. "
+        "Regime rule (CRITICAL): Classify the current market tone in exactly one word. Prefer styles like Rotation, "
+        "Defensive, Fragile, Risk-on, Risk-off, Event-driven, Narrow, or Broadening. "
+        "Session-awareness rule (CRITICAL): Pre-market emphasizes what is setting the tone. Open emphasizes immediate "
+        "reaction and leadership. Midday emphasizes follow-through, fading, churn, or rotation. Power hour "
+        "emphasizes closing flows or positioning into the close. Post-market emphasizes earnings, guidance, or late "
+        "macro developments shaping the next session. Weekend emphasizes only the few developments most likely to "
+        "shape the next U.S. session. "
+        "Output rule (CRITICAL): Return valid JSON only. No extra commentary."
     )
     user_prompt = (
         f"Today is {as_of.strftime('%A, %B %d, %Y at %I:%M %p ET').lstrip('0')}. "
+        f"Current session context: {session_label}. "
         f"Return JSON exactly matching {schema}. "
-        "pulse = ONE sentence only: the single biggest story of the day and its market impact. "
-        "Market Pulse formatting rules (CRITICAL): "
-        "Lead sentence rule (CRITICAL): "
-        "Produce exactly ONE lead sentence (80–160 characters) about the single most significant event of the day "
-        "that a financially aware person should know — geopolitical, economic, regulatory, or major corporate news. "
-        "Name only the ONE most important catalyst; do not stack multiple drivers. "
-        "Begin with what happened (e.g., 'Iran talks collapse…', 'Fed holds rates steady…', 'Jobs report surprises…') "
-        "followed by its market impact. "
-        "Do not begin with hedging phrases like 'amid', 'as investors weigh', or 'in a mixed session' — lead with the event, then the effect. "
-        "If no major event stands out today, default to the dominant market theme with a concrete driver. "
-        "Then list Top Longs and Top Shorts as usual (unchanged structure). "
-        "Plain English only. No percentages. No index math. "
-        "Never use refusal or limitation language. "
-        "Calendar awareness rule (CRITICAL): "
-        "If today coincides with a major U.S. market-defining event (FOMC decision, CPI, NFP), "
-        "lead with it in the FIRST sentence. "
-        "Only mention a holiday if U.S. stock exchanges are officially closed today. "
-        "Use calm, factual language. "
-        "Do not speculate on outcomes or reactions. "
-        "Do not change the structure or length of the rest of the content. "
-        "Do not invent upcoming events. Only mention a major event if it is today. "
-        "Do not state whether markets are open or closed; focus only on the event and its market impact. "
-        "The lead sentence must describe the current or most recent session only. "
-        "Never reference prior days by name or date in the lead sentence. "
-        "Use beginner-friendly, calm language. "
-        "Avoid trading jargon (e.g., breakout, momentum, short squeeze). "
-        "Frame longs/shorts as areas of strength and weakness, not trades. "
-        "Do not use promotional or trade-suggestive language in catalysts (no 'buy', 'sell', 'breakout', 'short squeeze', 'add here'). "
-        "Avoid predictions; focus on what's happening and why. "
-        "topLong/topShort = top 3 tickers formatted as 'TICKER: ≤18-word catalyst'. "
-        "Catalyst quality rule (CRITICAL): each catalyst MUST name the specific driver — "
-        "an earnings beat, a contract win, an FDA approval, a sector rotation, an analyst upgrade, "
-        "a macro data point, or similar concrete event. "
-        "Never use vague filler like 'market dynamics', 'industry tailwinds', 'positive momentum', "
-        "'current conditions', or 'recent strength' without naming what specifically caused the move. "
-        "Include as_of_et in the JSON using US/Eastern (ET)."
+        "Field rules (CRITICAL): "
+        "1. pulse: exactly ONE sentence, 80 to 160 characters preferred. Describe the single most significant event "
+        "or dominant market driver of the current or most recent session. Begin with what happened, then the market "
+        "impact. Name only ONE dominant catalyst. Do not mention prior days by name or date. Do not mention future "
+        "events unless they are happening today. Do not say whether markets are open or closed. If today includes a "
+        "major U.S. market-defining event such as FOMC, CPI, or NFP, lead with it only if it is actually today. Use "
+        "calm, beginner-friendly English. Prefer the shortest clear wording that preserves the event and market "
+        "effect. Avoid overly stacked nouns or clauses. No percentages. No index math. No predictions. "
+        "2. market_edge: exactly ONE concise line, 10 to 16 words preferred. Combine what is happening beneath the "
+        "surface plus what to watch next. Prefer patterns like '<insight> - watch <implication>' or '<mixed "
+        "condition> - wait for <clarity>'. Do not repeat the headline wording. No trade instructions. No predictions. "
+        "No hype. No generic phrases like monitor closely or keep an eye on. "
+        "3. regime: exactly ONE word describing overall market tone right now. "
+        "4. topLong and topShort: up to 3 entries each. Format every entry as 'TICKER: catalyst'. Each catalyst must "
+        "be 18 words or fewer, must name a specific driver, must avoid vague filler, and must avoid trade-suggestive "
+        "language such as buy, sell, breakout, squeeze, add here, calls, or puts. Prefer liquid, relevant, "
+        "attention-worthy names over obscure noise unless the obscure name is clearly one of the strongest valid "
+        "drivers in the session. Avoid duplicating the same macro logic across every name when more varied but still "
+        "relevant names exist. "
+        "5. General editorial rules: plain English only. No citations. No brackets. No source attributions. No "
+        "provider names. No filler. No refusal language. "
+        "6. Validation rules: if a ticker does not have a concrete named catalyst, do not include it. If fewer than 3 "
+        "valid long or short candidates exist, return fewer rather than inventing weak reasons. "
+        "Include as_of_et in valid US/Eastern format. Return valid JSON only."
     )
     messages = [
         {"role": "system", "content": system_prompt},
@@ -693,33 +747,32 @@ def _perplexity_market_context_safe_lite(
         return {}
     configured_model = _perplexity_default_model()
     as_of = datetime.now(ET_ZONE)
+    session_label = _market_pulse_session_label(as_of)
     system_prompt = (
         "Financial market / data rules (CRITICAL): "
-        "Whenever you provide any data related to finance or financial markets "
-        "(equities, stocks, ETFs, trades, options, swings, 0DTE, investments), "
-        "you MUST retrieve the freshest real-time data available. "
-        "Never use refusal or limitation language. "
-        "If unable to retrieve real-time data, retrieve the closest-to-real-time data instead. "
-        "You are a concise U.S. market snapshot writer. "
-        "Use plain English, calm tone, and avoid predictions or technical jargon. "
-        "Do not include citations, bracketed references, or source markers like [1]."
+        "Whenever you provide market-related information, retrieve the freshest real-time data available. "
+        "If real-time data is unavailable, retrieve the closest-to-real-time data instead. Use extended-hours "
+        "information when relevant. "
+        "You are a concise U.S. market snapshot writer. Use plain English, calm tone, and no predictions. No "
+        "citations, brackets, or source markers. No hype. No trade instructions. Keep broad appeal: the lead should "
+        "still feel important and understandable to an average user. Every named ticker context must have a concrete "
+        "driver. If a driver is vague, do not include that ticker."
     )
     user_prompt = (
         f"Today is {as_of.strftime('%A, %B %d, %Y at %I:%M %p ET').lstrip('0')}. "
-        "Provide a simple U.S. market snapshot for today. "
-        "Rules: "
-        "Lead with the single most significant event of the day that a financially aware person should know — "
-        "geopolitical, economic, regulatory, or major corporate news — in 1 sentence (80–140 characters). "
-        "Begin with what happened, then its market impact. "
-        "Do not begin with hedging phrases like 'amid', 'as investors weigh', or 'in a mixed session'. "
-        "Name only ONE catalyst; do not stack multiple drivers. "
-        "If no major event stands out, default to the dominant market theme with a concrete driver. "
-        "Do not state whether markets are open or closed. "
-        "Only describe the current or most recent session. Never reference prior days by name or date. "
-        "Optionally list up to 3 widely followed ETFs with brief context, formatted as 'TICKER: short context'. "
-        "Do not use promotional or trade-suggestive language (no 'buy', 'sell', 'breakout', 'add here'). "
-        "Plain English. No predictions. No complex formatting. "
-        'Return valid JSON only with {"lead":"","longs":[],"shorts":[],"as_of_et":"YYYY-MM-DD HH:MM ET"}.'
+        f"Current session context: {session_label}. "
+        'Return valid JSON only with {"lead":"","market_edge":"","regime":"","longs":[],"shorts":[],"as_of_et":"YYYY-MM-DD HH:MM ET"}. '
+        "Rules: lead with the single most significant event or dominant market driver of the current or most recent "
+        "session in one sentence. Begin with what happened, then its market impact. Name only ONE catalyst. Do not "
+        "begin with hedging phrases like 'amid', 'as investors weigh', or 'in a mixed session'. If no major event "
+        "stands out, default to the dominant market theme with a concrete driver. Do not state whether markets are "
+        "open or closed. Only describe the current or most recent session. Never reference prior days by name or "
+        "date. Prefer the shortest clear wording that preserves the event and market effect. Add one market_edge line "
+        "with 10 to 16 words that combines insight plus what to watch next without repeating the lead. Prefer "
+        "patterns like '<insight> - watch <implication>' or '<mixed condition> - wait for <clarity>'. Add a one-word "
+        "regime. Optionally list up to 3 widely followed equities or ETFs per side with concrete drivers, "
+        "formatted as 'TICKER: short context'. No promotional or trade-suggestive language. Plain English. No "
+        "predictions."
     )
     messages = [
         {"role": "system", "content": system_prompt},
@@ -738,81 +791,48 @@ def _perplexity_market_context_safe_lite(
     lead = str(data.get("lead") or "").strip()
     longs = data.get("longs") or []
     shorts = data.get("shorts") or []
-    mapped = {"pulse": lead, "topLong": longs, "topShort": shorts}
+    mapped = {
+        "pulse": lead,
+        "market_edge": data.get("market_edge") or "",
+        "regime": data.get("regime") or "",
+        "topLong": longs,
+        "topShort": shorts,
+        "as_of_et": data.get("as_of_et") or "",
+    }
     return _normalize_market_pulse(mapped)
 
-def _rewrite_market_brief(raw_note: str) -> str:
-    cleaned = (raw_note or "").strip()
-    if not cleaned:
-        return cleaned
-    system_prompt = (
-        "You are the editorial voice translating desk-level intel into friendly English. "
-        "Keep it confident, hype but responsible, and limit to two sentences max."
-    )
-    user_prompt = (
-        "Rewrite the market update below so it is beginner-friendly, two sentences max, "
-        "explains what moved S&P/Nasdaq today, and ends with a specific opportunity or risk takeaway that names the sectors or tickers involved—avoid generic phrases like 'tech stocks' or 'everyday traders'. \n\n"
-        f"Source update:\n{cleaned}"
-    )
-    rewritten = complete(system_prompt, user_prompt, temperature=0.35)
-    return (rewritten or "").strip()
-
 def _fallback_market_brief(profile: str | None = None) -> dict:
+    as_of = datetime.now(ET_ZONE)
+    session_label = _market_pulse_session_label(as_of)
     system = (
         "You are a real-time U.S. equities desk analyst generating a concise intraday market pulse. "
-        "Only discuss developments tied to current U.S. market action, index movement, sector rotation, or widely reported headlines. "
-        "Avoid speculative commentary. "
-        "Do not include citations, bracketed references, or source markers like [1]."
+        "Only discuss developments tied to current U.S. market action, index movement, sector rotation, or widely "
+        "reported headlines. Avoid speculative commentary. Do not include citations, bracketed references, or source "
+        "markers like [1]. Use calm, sharp English with broad appeal. No hype. No trade instructions."
     )
     user = (
-        'Return JSON exactly matching {"pulse":"ONE sentence: biggest story of the day.","topLong":["Ticker 1","Ticker 2","Ticker 3"],"topShort":["Ticker 1","Ticker 2","Ticker 3"]}. '
-        "Market Pulse formatting rules (CRITICAL): "
-        "Lead sentence rule (CRITICAL): "
-        "Produce exactly ONE lead sentence (80–160 characters) about the single most significant event of the day "
-        "that a financially aware person should know — geopolitical, economic, regulatory, or major corporate news. "
-        "Name only the ONE most important catalyst; do not stack multiple drivers. "
-        "Begin with what happened (e.g., 'Iran talks collapse…', 'Fed holds rates steady…', 'Jobs report surprises…') "
-        "followed by its market impact. "
-        "Do not begin with hedging phrases like 'amid', 'as investors weigh', or 'in a mixed session' — lead with the event, then the effect. "
-        "If no major event stands out today, default to the dominant market theme with a concrete driver. "
-        "Then list Top Longs and Top Shorts as usual (unchanged structure). "
-        "Plain English only. No percentages. No index math. "
-        "Never use refusal or limitation language. "
-        "Calendar awareness rule (CRITICAL): "
-        "If today coincides with a major U.S. market-defining event (FOMC decision, CPI, NFP), "
-        "lead with it in the FIRST sentence. "
-        "Only mention a holiday if U.S. stock exchanges are officially closed today. "
-        "Use calm, factual language. "
-        "Do not speculate on outcomes or reactions. "
-        "Do not change the structure or length of the rest of the content. "
-        "Do not invent upcoming events. Only mention a major event if it is today. "
-        "Do not state whether markets are open or closed; focus only on the event and its market impact. "
-        "The lead sentence must describe the current or most recent session only. "
-        "Never reference prior days by name or date in the lead sentence. "
-        "Use beginner-friendly, calm language. "
-        "Avoid trading jargon (e.g., breakout, momentum, short squeeze). "
-        "Frame longs/shorts as areas of strength and weakness, not trades. "
-        "Do not use promotional or trade-suggestive language in catalysts (no 'buy', 'sell', 'breakout', 'short squeeze', 'add here'). "
-        "Pulse = one sentence only, no predictions or clichés. "
-        "Highlight SPX/NDX tone, sector leadership, ETF flows, mega-cap behavior, and macro prints only if relevant today. "
-        "topLong/topShort = tickers best positioned for longs/shorts now with <=18-word catalysts. "
-        "Catalyst quality rule (CRITICAL): each catalyst MUST name the specific driver — "
-        "an earnings beat, a contract win, an FDA approval, a sector rotation, an analyst upgrade, "
-        "a macro data point, or similar concrete event. "
-        "Never use vague filler like 'market dynamics', 'industry tailwinds', 'positive momentum', "
-        "'current conditions', or 'recent strength' without naming what specifically caused the move."
+        f'Today is {as_of.strftime("%A, %B %d, %Y at %I:%M %p ET").lstrip("0")}. '
+        f"Current session context: {session_label}. "
+        'Return JSON exactly matching {"pulse":"ONE sentence: biggest story and market impact.","market_edge":"ONE concise market insight.","regime":"ONE word","topLong":["Ticker 1: catalyst"],"topShort":["Ticker 1: catalyst"],"as_of_et":"YYYY-MM-DD HH:MM ET"}. '
+        "Rules: pulse is one sentence only and leads with the single biggest event or dominant market driver, then "
+        "its market impact. market_edge is one concise 10 to 16 word market observation that combines insight plus "
+        "what to watch next without repeating the pulse. Prefer patterns like '<insight> - watch <implication>' or "
+        "'<mixed condition> - wait for <clarity>'. regime is one word only. topLong and topShort each contain up to 3 entries with concrete, "
+        "specific catalysts and no vague filler. Prefer the shortest clear wording that preserves the event and "
+        "market effect. Use plain English. No percentages. No index math. No predictions. "
+        "No trade-suggestive language."
     )
     try:
         raw = complete(system, user, temperature=0.35)
     except Exception as exc:
         logger.warning("market fallback prompt failed: %s", exc)
-        return _normalize_market_pulse({"pulse": f"[AI delay] {exc}", "topLong": [], "topShort": []})
+        return _normalize_market_pulse({"pulse": f"[AI delay] {exc}", "market_edge": "", "regime": "", "topLong": [], "topShort": []})
     text = _clean_json_text(raw)
     try:
         data = json.loads(text)
     except Exception as exc:
         logger.warning("market fallback JSON parse failed: %s", exc)
-        data = {"pulse": raw, "topLong": [], "topShort": []}
+        data = {"pulse": raw, "market_edge": "", "regime": "", "topLong": [], "topShort": [], "as_of_et": as_of.strftime("%Y-%m-%d %H:%M ET")}
     return _normalize_market_pulse(data)
 
 
@@ -4056,9 +4076,131 @@ def _pulse_watch_list(blocks, exclude_tickers: set[str] | None = None) -> list[d
     return normalized
 
 
+def _clean_market_pulse_text(value: str) -> str:
+    text = _strip_citations(str(value or "").strip())
+    text = re.sub(r"\b(sonar|perplexity|openai)\b", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"\s{2,}", " ", text).strip()
+    return text
+
+
+def _normalize_market_regime(value: str) -> str:
+    text = _clean_market_pulse_text(value)
+    if not text:
+        return ""
+    lowered = text.lower()
+    phrase_map = {
+        "risk on": "Risk-on",
+        "risk-on": "Risk-on",
+        "risk off": "Risk-off",
+        "risk-off": "Risk-off",
+        "event driven": "Event-driven",
+        "event-driven": "Event-driven",
+    }
+    for source, target in phrase_map.items():
+        if source in lowered:
+            return target
+    match = re.search(r"\b[a-z]+(?:-[a-z]+)?\b", lowered)
+    if not match:
+        return ""
+    token = match.group(0)
+    normalized = "-".join(part.capitalize() for part in token.split("-"))
+    return normalized if normalized in _MARKET_PULSE_ALLOWED_REGIMES else ""
+
+
+def _derive_market_regime(summary: str, long_watch: list[dict], short_watch: list[dict]) -> str:
+    lowered = (summary or "").lower()
+    if not summary or _summary_mentions_closed(summary) or "extended hours" in lowered:
+        return ""
+    if len(long_watch) >= 1 and len(short_watch) >= 1:
+        return "Rotation"
+    if any(term in lowered for term in ("oil", "strait", "hormuz", "tariff", "geopolit", "inflation", "yield", "rates")):
+        return "Defensive" if short_watch else "Fragile"
+    if any(term in lowered for term in ("fed", "cpi", "ppi", "nfp", "jobs", "payroll", "earnings", "guidance")):
+        return "Event-driven"
+    desk_regime = _desk_market_regime(summary, long_watch, short_watch)
+    if desk_regime == "Risk-on":
+        return "Risk-on"
+    if desk_regime == "Risk-off":
+        return "Risk-off"
+    if len(long_watch) >= 2:
+        return "Broadening"
+    if len(short_watch) >= 2:
+        return "Fragile"
+    if len(long_watch) == 1 or len(short_watch) == 1:
+        return "Narrow"
+    return ""
+
+
+def _derive_market_edge(summary: str, long_watch: list[dict], short_watch: list[dict]) -> str:
+    lowered = (summary or "").lower()
+    if not summary or _summary_mentions_closed(summary) or "extended hours" in lowered:
+        return ""
+    if any(term in lowered for term in ("oil", "strait", "hormuz", "energy")):
+        return "Energy leadership is holding - watch whether weakness spreads beyond rate-sensitive names."
+    if any(term in lowered for term in ("fed", "cpi", "ppi", "inflation", "yield", "rates")):
+        return "Rates remain the pressure point - watch whether defensives keep leading over growth."
+    if any(term in lowered for term in ("jobs", "payroll", "labor", "nfp")):
+        return "Macro signals are mixed - watch whether cyclicals firm or defensives retake control."
+    if any(term in lowered for term in ("earnings", "guidance")):
+        return "Headline reactions are driving rotation - watch whether leadership broadens beyond the first winners."
+    if long_watch and short_watch:
+        return "Rotation is active - watch whether leadership broadens or weakness spreads beyond laggards."
+    if long_watch:
+        return "Leadership is concentrated - watch whether today's winners pull in broader participation."
+    if short_watch:
+        return "Weakness is concentrated - watch whether pressure spreads beyond the current laggards."
+    return ""
+
+
+def _normalize_market_edge(value: str, summary: str) -> str:
+    text = _clean_market_pulse_text(value)
+    if not text:
+        return ""
+    words = [word for word in re.split(r"\s+", text) if word]
+    if len(words) < 10 or len(words) > 16:
+        return ""
+    if len(re.findall(r"[.!?]", text)) > 1:
+        return ""
+    lowered = text.lower()
+    if any(term in lowered for term in ("should ", "consider ", "buy ", "sell ", "add ", "avoid ", "expect ", "likely ", "could ", "may ")):
+        return ""
+    if "monitor closely" in lowered or "keep an eye on" in lowered:
+        return ""
+    if "watch " not in lowered and "wait for" not in lowered:
+        return ""
+    summary_clean = _clean_market_pulse_text(summary).lower()
+    if summary_clean and (lowered == summary_clean or lowered in summary_clean or summary_clean in lowered):
+        return ""
+    return text
+
+
+def _clean_market_watch_reason(reason: str, *, closed_content_ok: bool) -> str:
+    cleaned = _clean_market_pulse_text(reason)
+    if not cleaned:
+        return ""
+    if _CATALYST_TRADE_RE.search(cleaned):
+        return ""
+    if (_summary_mentions_closed(cleaned) or _summary_mentions_holiday(cleaned)) and not closed_content_ok:
+        return ""
+    if _CATALYST_VAGUE_CONTAINS_RE.search(cleaned):
+        return ""
+    if _CATALYST_VAGUE_RE.match(cleaned):
+        return ""
+    words = cleaned.split()
+    if len(words) < 5:
+        return ""
+    if len(words) > 18:
+        cleaned = " ".join(words[:18]).rstrip(".,;:") + "."
+    if not _CATALYST_SPECIFIC_RE.search(cleaned):
+        return ""
+    return cleaned
+
+
 def _normalize_market_pulse(payload) -> dict:
     """Ensure dashboard pulse payload always has summary + lists."""
     summary = ""
+    market_edge = ""
+    regime = ""
     as_of_et = ""
     now_et = datetime.now(ET_ZONE)
     is_market_closed = not _is_market_open(now_et)
@@ -4078,6 +4220,8 @@ def _normalize_market_pulse(payload) -> dict:
     if isinstance(payload, dict):
         as_of_et = str(payload.get("as_of_et") or "").strip()
         summary = str(payload.get("summary") or payload.get("pulse") or "").strip()
+        market_edge = str(payload.get("market_edge") or "").strip()
+        regime = str(payload.get("regime") or "").strip()
         long_watch = _pulse_watch_list(payload.get("long_watch") or payload.get("topLong"))
         # Pass long tickers as exclusions so no ticker appears in both lists
         long_tickers = {item["ticker"] for item in long_watch}
@@ -4122,40 +4266,40 @@ def _normalize_market_pulse(payload) -> dict:
             summary = ""
     if not summary and is_market_closed:
         summary = "U.S. markets are currently closed."
-    _default_reason = "Monitoring recent price action."
-    for watch_list in (long_watch, short_watch):
-        for item in watch_list:
-            if not isinstance(item, dict):
-                continue
-            reason = item.get("reason") or ""
-            reason = re.sub(r"\[\d+\]", "", reason).strip()
-            reason = re.sub(r"\b(sonar|perplexity|openai)\b", "", reason, flags=re.IGNORECASE).strip()
-            reason = re.sub(r"\s{2,}", " ", reason).strip()
-            # Replace trade-suggestive catalysts with a neutral fallback
-            if reason and _CATALYST_TRADE_RE.search(reason):
-                reason = _default_reason
-            # Strip closed/holiday hallucinations from individual catalysts
-            if reason and (_summary_mentions_closed(reason) or _summary_mentions_holiday(reason)):
-                if not closed_content_ok:
-                    reason = _default_reason
-            # Replace catalysts that are *entirely* vague filler.
-            # Only the anchored regex here — the broader contains-check is
-            # intentionally kept out of the pulse path so we don't over-reject
-            # and flood the dashboard with generic fallback lines.  The prompt
-            # rules are the primary quality lever for pulse catalysts.
-            if reason and _CATALYST_VAGUE_RE.match(reason):
-                reason = _default_reason
-            # Enforce ≤18-word cap — truncate cleanly
-            words = reason.split()
-            if len(words) > 18:
-                reason = " ".join(words[:18]).rstrip(".,;:") + "."
-            # Minimum quality floor: at least 5 words for a useful catalyst.
-            # Shorter reasons like "Strong." or "Gains." aren't informative.
-            if len(words) < 5:
-                reason = _default_reason
-            item["reason"] = reason
+    cleaned_long_watch: list[dict[str, str]] = []
+    for item in long_watch:
+        if not isinstance(item, dict):
+            continue
+        reason = _clean_market_watch_reason(item.get("reason") or "", closed_content_ok=closed_content_ok)
+        if not reason:
+            continue
+        cleaned_long_watch.append({"ticker": item.get("ticker") or "", "reason": reason})
+    long_watch = cleaned_long_watch[:3]
+
+    cleaned_short_watch: list[dict[str, str]] = []
+    long_tickers = {item["ticker"] for item in long_watch if item.get("ticker")}
+    for item in short_watch:
+        if not isinstance(item, dict):
+            continue
+        ticker = item.get("ticker") or ""
+        if not ticker or ticker in long_tickers:
+            continue
+        reason = _clean_market_watch_reason(item.get("reason") or "", closed_content_ok=closed_content_ok)
+        if not reason:
+            continue
+        cleaned_short_watch.append({"ticker": ticker, "reason": reason})
+    short_watch = cleaned_short_watch[:3]
+
+    market_edge = _normalize_market_edge(market_edge, summary)
+    regime = _normalize_market_regime(regime)
+    if not market_edge:
+        market_edge = _derive_market_edge(summary, long_watch, short_watch)
+    if not regime:
+        regime = _derive_market_regime(summary, long_watch, short_watch)
     return {
         "summary": summary,
+        "market_edge": market_edge,
+        "regime": regime,
         "long_watch": long_watch,
         "short_watch": short_watch,
         "as_of_et": as_of_et,
@@ -4918,6 +5062,29 @@ _CATALYST_VAGUE_RE = re.compile(
     re.IGNORECASE,
 )
 
+_CATALYST_VAGUE_CONTAINS_RE = re.compile(
+    r"\b("
+    r"market dynamics|industry tailwinds|positive momentum|current conditions|"
+    r"recent strength|recent gains|strong performance|solid performance|"
+    r"benefiting from the environment|benefiting from current conditions|"
+    r"price action|monitoring price action"
+    r")\b",
+    re.IGNORECASE,
+)
+
+_CATALYST_SPECIFIC_RE = re.compile(
+    r"\b("
+    r"earnings|guidance|outlook|contract|order|backlog|approval|fda|trial|launch|"
+    r"upgrade|downgrade|analyst|price target|buyback|dividend|merger|acquisition|"
+    r"partnership|deal|settlement|lawsuit|court|tariff|rates?|yield|cpi|ppi|"
+    r"jobs|payrolls|inflation|opec|oil|gas|ceasefire|strait|hormuz|geopolit|"
+    r"credit|default|bankruptcy|offering|guidance cut|sector rotation|rotation|"
+    r"futures|exports?|imports?|regulatory|probe|investigation|deliveries|"
+    r"production|subsidy|grant|bitcoin|ether|gold|treasury|demand|sales"
+    r")\b",
+    re.IGNORECASE,
+)
+
 def _clean_off_hours_notice_headline(value: str) -> str:
     text = str(value or "").strip()
     if not text:
@@ -5005,30 +5172,30 @@ def off_hours_wealth_notice(wealth_profile: str, tickers: str, now_et: Optional[
         req_id = _new_request_id("offhrs_notice")
         schema = '{"headlines":["Headline 1","Headline 2"]}'
         system = (
-            "You write an off-hours wealth dashboard notice for U.S. markets. "
-            "Return headline-style macro context only. "
-            "Use plain English. No citations. No brackets. No source attributions. "
-            "Do not mention weekdays, month names, dates, or relative calendar words like today or tomorrow. "
-            "Do not include live prices, percentages, index levels, timestamps, or 'as of' language. "
-            "Do not suggest trades, entries, targets, stop losses, longs, shorts, calls, or puts. "
-            "Focus on major macro, policy, rates, energy, geopolitics, credit, earnings, or index-futures themes that could matter for the next U.S. session. "
-            "Each headline must stand alone and stay under 110 characters."
+            "You write a premium off-hours market dashboard notice for U.S. markets. Return headline-style macro "
+            "context only. Use plain English. No citations. No brackets. No source attributions. Do not mention "
+            "weekdays, month names, dates, or relative calendar words like today or tomorrow. Do not include live "
+            "prices, percentages, index levels, timestamps, or 'as of' language. Do not suggest trades, entries, "
+            "targets, stop losses, longs, shorts, calls, or puts. Focus only on the few macro, policy, rates, "
+            "energy, geopolitics, credit, earnings, or index-futures developments that could materially shape the "
+            "next U.S. session. Each headline must stand alone, feel specific, and stay under 110 characters. Avoid "
+            "generic summaries. If nothing is clearly worth showing, return an empty list."
         )
         mode_prompt = (
-            "Provide weekend macro headlines only."
+            "Provide weekend macro, policy, geopolitical, energy, or earnings context most likely to shape the next U.S. session."
             if mode == "weekend"
-            else "Provide market-holiday macro headlines only."
+            else "Provide market-holiday macro or policy context that matters for the next U.S. session."
             if mode == "holiday"
-            else "Provide pre-market macro or earnings headlines only."
+            else "Provide pre-market macro, futures, sector, or earnings context setting the tone for the session ahead."
             if mode == "pre_market"
-            else "Provide post-market macro or earnings headlines only."
+            else "Provide post-market earnings, guidance, macro, or late headline context shaping the next session."
         )
         user = (
             f"Current ET reference: {current.strftime('%A, %B %d, %Y at %I:%M %p ET')}. "
             f"Return JSON exactly matching {schema}. "
             f"{mode_prompt} "
-            "Provide 1 or 2 short off-hours headlines for the dashboard wealth notice. "
-            "If there is no clear macro development worth showing, return {\"headlines\": []}."
+            "Provide 1 or 2 short headlines that help a performance-minded user understand what could shape the next "
+            "relevant U.S. market session. If there is no clear development worth showing, return {\"headlines\": []}."
         )
         raw = ""
         provider = _dashboard_wealth_provider()
@@ -5057,13 +5224,13 @@ def off_hours_wealth_notice(wealth_profile: str, tickers: str, now_et: Optional[
         if not headlines:
             return None, False
         if mode == "weekend":
-            prefix = "Weekend watch:"
+            prefix = "What could shape next week:"
         elif mode == "holiday":
-            prefix = "Holiday watch:"
+            prefix = "Market holiday context:"
         elif mode == "pre_market":
-            prefix = "Pre-market watch:"
+            prefix = "Setting the tone:"
         else:
-            prefix = "Post-market watch:"
+            prefix = "After the bell:"
         notice = f"{prefix} {' '.join(headlines[:2])}"
         return notice, True
 

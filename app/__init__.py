@@ -691,6 +691,22 @@ def create_app(test_config=None):
             text = re.sub(r"\s{2,}", " ", text).strip()
             return text
 
+        def _sanitize_regime(value: str) -> str:
+            text = _sanitize_ai_text(value)
+            if not text:
+                return ""
+            lowered = text.lower()
+            if "risk on" in lowered or "risk-on" in lowered:
+                return "Risk-on"
+            if "risk off" in lowered or "risk-off" in lowered:
+                return "Risk-off"
+            if "event driven" in lowered or "event-driven" in lowered:
+                return "Event-driven"
+            match = re.search(r"\b[a-z]+(?:-[a-z]+)?\b", lowered)
+            if not match:
+                return ""
+            return "-".join(part.capitalize() for part in match.group(0).split("-"))
+
         if isinstance(payload, str):
             raw = payload.strip()
             if raw.startswith("{") or raw.startswith("["):
@@ -740,6 +756,8 @@ def create_app(test_config=None):
                 summary_text = _sanitize_ai_text(summary_text)
                 return {
                     "summary": summary_text,
+                    "market_edge": _sanitize_ai_text(payload.get("market_edge") or ""),
+                    "regime": _sanitize_regime(payload.get("regime") or ""),
                     "headline": "",
                     "what_happened": "",
                     "why_it_matters": "",
@@ -747,10 +765,13 @@ def create_app(test_config=None):
                     "learn": "",
                     "long_watch": _parse_watch(payload.get("topLong")),
                     "short_watch": _parse_watch(payload.get("topShort")),
+                    "as_of_et": _sanitize_ai_text(payload.get("as_of_et") or ""),
                 }
             summary = (payload.get("summary") or "").strip()
             summary = re.sub(r"\[\d+\]", "", summary).strip() if summary else summary
             summary = _sanitize_ai_text(summary)
+            market_edge = _sanitize_ai_text(payload.get("market_edge") or "")
+            regime = _sanitize_regime(payload.get("regime") or "")
             headline = _sanitize_ai_text(payload.get("headline") or "")
             what_happened = _sanitize_ai_text(payload.get("what_happened") or "")
             why_it_matters = _sanitize_ai_text(payload.get("why_it_matters") or "")
@@ -772,6 +793,8 @@ def create_app(test_config=None):
                 ]
             return {
                 "summary": summary,
+                "market_edge": market_edge,
+                "regime": regime,
                 "headline": headline,
                 "what_happened": what_happened,
                 "why_it_matters": why_it_matters,
@@ -779,10 +802,13 @@ def create_app(test_config=None):
                 "learn": learn,
                 "long_watch": long_watch,
                 "short_watch": short_watch,
+                "as_of_et": _sanitize_ai_text(payload.get("as_of_et") or ""),
             }
         summary = _sanitize_ai_text(payload)
         return {
             "summary": summary,
+            "market_edge": "",
+            "regime": "",
             "headline": "",
             "what_happened": "",
             "why_it_matters": "",
@@ -790,6 +816,7 @@ def create_app(test_config=None):
             "learn": "",
             "long_watch": [],
             "short_watch": [],
+            "as_of_et": "",
         }
 
     def _normalize_ticker_string(raw: str) -> str:

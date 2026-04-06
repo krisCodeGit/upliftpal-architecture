@@ -1,6 +1,18 @@
-# UpliftPal MVP (Ec2(64bit(x86)AMI,Ubuntu), Gunicorn(Flask),Nginx, SQLite/Supabase)
+# UpliftPal MVP
 
-Quick start:
+UpliftPal is a Flask app running on AWS EC2 behind Nginx and Gunicorn.
+
+Current MVP infrastructure:
+- App server: Flask + Gunicorn
+- Reverse proxy: Nginx
+- Database: SQLite3 at `instance/upliftpal.db`
+- Shared server-side cache/log artifacts: file-based under `logs/`
+- Future direction: PostgreSQL for DB and Redis for shared cache
+
+## Quick Start
+
+From the `upliftpal_mvp` directory:
+
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
@@ -8,39 +20,118 @@ pip install --upgrade pip
 pip install -r requirements.txt
 cp .env.example .env
 python manage.py init-db
-flask --app app run --debug
+flask --app manage:app run --debug
 ```
+
+Then open the local Flask URL shown in the terminal.
+
+## Ubuntu Bootstrap
+
+For a fresh Ubuntu server, use:
+
+```bash
+bash scripts/setup_ubuntu.sh
+```
+
+That script now:
+- installs required Ubuntu packages
+- creates `.venv`
+- installs Python dependencies
+- creates `instance/` and `logs/`
+- creates `.env` from `.env.example` if needed
+- runs `python manage.py init-db`
+
+It does not auto-create your Nginx or systemd config. Those remain an explicit deployment step.
+
+## Local App Entry Point
+
+The local Flask entrypoint is:
+
+- [manage.py](/Users/kris/Documents/Documents%20-%20Kris%E2%80%99s%20MacBook%20Pro/UpliftPal/upliftpal_mvp/manage.py)
+
+That file creates the app with:
+
+```python
+app = create_app()
+```
+
+The app factory lives in:
+
+- [app/__init__.py](/Users/kris/Documents/Documents%20-%20Kris%E2%80%99s%20MacBook%20Pro/UpliftPal/upliftpal_mvp/app/__init__.py)
+
+## Common Commands
+
+Initialize or re-initialize the SQLite schema:
+
+```bash
+python manage.py init-db
+```
+
+Run the app locally:
+
+```bash
+flask --app manage:app run --debug
+```
+
+Run the Oura sync command manually:
+
+```bash
+flask --app manage:app sync-oura
+```
+
+## Production Shape
+
+High-level production request path:
+
+```text
+Cloudflare -> AWS EC2 -> Nginx -> Gunicorn -> Flask
+```
+
+Typical production Gunicorn command:
+
+```bash
+gunicorn --bind 127.0.0.1:8000 manage:app
+```
+
+Then Nginx proxies public traffic to Gunicorn.
+
+## Environment Configuration
+
+Runtime configuration lives in:
+
+- `.env`
+- [app/config.py](/Users/kris/Documents/Documents%20-%20Kris%E2%80%99s%20MacBook%20Pro/UpliftPal/upliftpal_mvp/app/config.py)
+
+That includes:
+- Flask secrets and app settings
+- database URL
+- Stripe / email settings
+- AI model and API configuration
+- cache TTL settings
+- asset versioning
+- wearable integration settings
+
+## AI / Cache Notes
 
 ### Dashboard chat context
 
-Set `CHAT_CONTEXT_MESSAGES` in `.env` to control how many back-and-forth turns (default `0`, i.e., off) the dashboard chat keeps per member session. Any positive number turns on lightweight memory; keep it at `0` (or leave it undefined) to minimize token usage. The last N turns live in the signed Flask session so every worker sees the same context without extra infrastructure; clearing cookies or logging out resets the memory.
+Set `CHAT_CONTEXT_MESSAGES` in `.env` to control how many back-and-forth turns the dashboard chat keeps per member session. The stored context lives in the signed Flask session.
 
 ### Cache tuning
 
 Cache TTLs live in `.env` and are expressed in seconds. Set a value to `0` to disable caching for that area.
 
-- `OPTIONS_DESK_CACHE` / `OPTIONS_DESK_CACHE_AFTER_HOURS`: options desk (0DTE) payload + levels.
-- `SWING_DESK_CACHE`: swing watchlist suggestions and desk payloads.
-- `INVESTMENT_DESK_CACHE`: long-term watchlist suggestions and desk payloads.
-- `DASHBOARD_WEALTH_CARD_CACHE` / `DASHBOARD_HEALTH_CARD_CACHE`: dashboard cards.
-- `DASHBOARD_WEALTH_OFF_HOURS_NOTE_CACHE`: dashboard wealth off-hours headline notice.
+- `OPTIONS_DESK_CACHE`: options desk payload + levels
+- `SWING_DESK_CACHE`: swings desk payloads
+- `INVESTMENT_DESK_CACHE`: investments desk payloads
+- `DASHBOARD_WEALTH_CARD_CACHE`: dashboard wealth card
+- `DASHBOARD_HEALTH_CARD_CACHE`: dashboard health card
+- `DASHBOARD_WEALTH_OFF_HOURS_NOTE_CACHE`: off-hours dashboard wealth notice
 
-### Wealth off-hours controls
+## Related Docs
 
-Reference behavior for Dashboard Wealth and Wealth page off-hours handling lives in `docs/wealth_dashboard_off_hours_controls.md`.
-
-### Customer support playbooks
-
-Reference onboarding copy for Pal lives in `docs/customer_support/pal_onboarding_playbook.md`. Update that doc whenever we tweak the 3-step experience so the dashboard FAQ + system prompts stay in sync.
-
-## Agentic AI roadmap
-
-UpliftPal already leans on OpenAI chat completions for market intel, workouts, and nutrition coaching. The next step is to plug into the official **OpenAI Agent Builder** and **Agent SDK** once they’re generally available for self-hosted apps. Currently they (and similar google Agent builer) are only available for remote Inference through their API's running on their cloud. That upgrade will let us:
-
-- register dedicated Wealth + Health agents with plan-of-attack prompts inside Agent Builder
-- call those agents from Flask via the Agent SDK (instead of plain chat completions) for better tool use, memory, and multi-step reasoning
-- experiment with live actions (e.g., brokerage hooks, wearable data) while keeping today’s async UX in place
-
-For now, the blueprint/AI modules are structured so we can swap the underlying client without touching templates or views when we’re ready to ship the Agent SDK integration.
-
-Calling OpenAI’s Agent Builder agents still routes through OpenAI’s API, so network latency and model thinking time are basically the same as calling openAI chat today—sometimes a bit longer because the agent chain does more reasoning/tooling under the hood. The win isn’t raw speed; it’s better structure (built‑in tools, memory, reusability) so we can offload more complex workflows to OpenAI. If we need faster responses, we’d focus on caching, streaming partial results, or tuning the prompts/models—not just swapping the endpoint.
+- [docs/technical_flow.md](/Users/kris/Documents/Documents%20-%20Kris%E2%80%99s%20MacBook%20Pro/UpliftPal/upliftpal_mvp/docs/technical_flow.md)
+- [docs/ai_prompts_Dashboard_MarketPulse.md](/Users/kris/Documents/Documents%20-%20Kris%E2%80%99s%20MacBook%20Pro/UpliftPal/upliftpal_mvp/docs/ai_prompts_Dashboard_MarketPulse.md)
+- [docs/ai_prompts_WealthDesks.md](/Users/kris/Documents/Documents%20-%20Kris%E2%80%99s%20MacBook%20Pro/UpliftPal/upliftpal_mvp/docs/ai_prompts_WealthDesks.md)
+- [docs/ai_prompts_ImageEdits.md](/Users/kris/Documents/Documents%20-%20Kris%E2%80%99s%20MacBook%20Pro/UpliftPal/upliftpal_mvp/docs/ai_prompts_ImageEdits.md)
+- [docs/future_self_architecture.md](/Users/kris/Documents/Documents%20-%20Kris%E2%80%99s%20MacBook%20Pro/UpliftPal/upliftpal_mvp/docs/future_self_architecture.md)

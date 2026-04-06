@@ -3177,28 +3177,6 @@ const hydrateDashboardCards = () => {
 
   const pulseUsesCollapsedMobileLayout = () => window.matchMedia("(max-width: 600px)").matches;
 
-  const derivePulseEdgePrefix = (notice) => {
-    const text = sanitizeAiText(notice || "");
-    if (!text) return "";
-    const lowered = text.toLowerCase();
-    if (lowered.startsWith("setting the tone:")) return "Pre-market";
-    if (lowered.startsWith("what could shape next week:")) return "Weekend setup";
-    if (lowered.startsWith("after the bell:")) return "Post-close";
-    if (lowered.startsWith("market holiday context:")) return "Holiday setup";
-    return "";
-  };
-
-  const qualifyPulseMarketEdge = (edge, notice) => {
-    const cleanEdge = sanitizeAiText(edge || "");
-    if (!cleanEdge) return "";
-    const prefix = derivePulseEdgePrefix(notice);
-    if (!prefix) return cleanEdge;
-    const loweredEdge = cleanEdge.toLowerCase();
-    const loweredPrefix = prefix.toLowerCase();
-    if (loweredEdge.startsWith(loweredPrefix)) return cleanEdge;
-    return `${prefix} ${cleanEdge.charAt(0).toLowerCase()}${cleanEdge.slice(1)}`;
-  };
-
   const syncPulseSectionState = (host, extraCount) => {
     if (!host) return;
     const type = host.dataset.type;
@@ -3517,7 +3495,6 @@ const hydrateDashboardCards = () => {
   const renderMarketPulse = (payload, updatedAt) => {
     if (!wealthSummaryEl && !wealthHeadlineEl) return;
     lastWealthPayload = payload || lastWealthPayload;
-    const notice = (payload && (payload.notice || payload.wealth_notice)) || "";
     const summary = (payload && payload.summary) || "";
     const trimmedSummary = summary.trim();
     const minReadyLength = 60;
@@ -3540,10 +3517,7 @@ const hydrateDashboardCards = () => {
     const longEntries = normalizeWatchEntries(payload?.long_watch || []);
     const shortEntries = normalizeWatchEntries(payload?.short_watch || []);
     const regime = derivePulseRegime(payload?.regime, summary, longEntries, shortEntries);
-    const marketEdge = qualifyPulseMarketEdge(
-      derivePulseMarketEdge(payload?.market_edge, summary, longEntries, shortEntries, regime),
-      notice
-    );
+    const marketEdge = derivePulseMarketEdge(payload?.market_edge, summary, longEntries, shortEntries, regime);
     if (pulseProcessingEl) {
       pulseProcessingEl.hidden = !showProcessing;
     }
@@ -3793,11 +3767,7 @@ const hydrateDashboardCards = () => {
 
   const renderWealthPayload = (data) => {
     if (!needsWealth) return;
-    const wealthBrief = data?.wealth_brief || null;
-    const wealthPayload = wealthBrief
-      ? Object.assign({}, wealthBrief, { wealth_notice: data?.wealth_notice || "" })
-      : null;
-    renderMarketPulse(wealthPayload, data?.wealth_updated_at || data?.updated_at);
+    renderMarketPulse(data?.wealth_brief || null, data?.wealth_updated_at || data?.updated_at);
   };
 
   const renderCombined = (data) => {
@@ -3860,7 +3830,7 @@ const hydrateDashboardCards = () => {
     fetchJSON("/dashboard/cards")
       .then((data) => {
         // If wealth is still processing, don't overwrite the server-rendered
-        // content (which may include a valid off-hours notice headline).
+        // content with a transient loading state.
         if (data.wealth_processing) {
           if (needsHealth) renderHealthBrief(data.health_brief || null, data.health_updated_at || data.updated_at);
         } else {
@@ -3876,7 +3846,6 @@ const hydrateDashboardCards = () => {
                   writeDashboardCache(cacheKey, Object.assign({}, data, {
                     wealth_brief: retryData.wealth_brief,
                     wealth_updated_at: retryData.wealth_updated_at,
-                    wealth_notice: retryData.wealth_notice,
                   }));
                 } else if (attempt < 2) {
                   setTimeout(() => wealthRetry(attempt + 1), 4000);

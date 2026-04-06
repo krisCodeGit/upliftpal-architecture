@@ -1310,7 +1310,6 @@ def create_app(test_config=None):
             cached_brief_timestamp_allow_stale,
             last_open_wealth_lists,
             last_open_wealth_timestamp,
-            off_hours_wealth_notice,
             wealth_off_hours_mode,
             wealth_brief_cache_key,
             health_brief_cache_key,
@@ -1340,17 +1339,11 @@ def create_app(test_config=None):
         use_stale_wealth = cache_only or off_hours_mode in {"full_closed", "weekend", "holiday"}
         wealth_started = time.monotonic()
         wealth_source = "cache"
-        wealth_notice = None
         wealth_cache_key = wealth_brief_cache_key(wealth_profile, wealth_tickers)
         if use_stale_wealth:
             wealth_snapshot = cached_brief_snapshot_allow_stale(wealth_cache_key)
             wealth_cached_at = cached_brief_timestamp_allow_stale(wealth_cache_key)
             _hol_name = market_holiday_name(now.date()) if off_hours_mode == "holiday" else None
-            closed_notice = (
-                f"U.S. markets are closed for {_hol_name}. Any data shown reflects the most recent activity and may not be live."
-                if off_hours_mode == "holiday"
-                else "U.S. markets are currently closed. Any data shown reflects the most recent activity and may not be live."
-            )
             empty_summary = (
                 f"U.S. markets are closed for {_hol_name}. Content will update automatically when markets reopen."
                 if off_hours_mode == "holiday"
@@ -1358,7 +1351,6 @@ def create_app(test_config=None):
             )
             if wealth_snapshot:
                 wealth_source = "cache_only"
-                wealth_notice = closed_notice
             else:
                 last_open_lists = last_open_wealth_lists(wealth_profile, wealth_tickers) or {}
                 wealth_snapshot = {
@@ -1369,7 +1361,6 @@ def create_app(test_config=None):
                 wealth_cached_at = last_open_wealth_timestamp(wealth_profile, wealth_tickers)
                 if wealth_snapshot["long_watch"] or wealth_snapshot["short_watch"]:
                     wealth_source = "cache_only_last_open"
-                    wealth_notice = closed_notice
                 else:
                     wealth_source = "cache_only_empty"
         else:
@@ -1398,10 +1389,6 @@ def create_app(test_config=None):
                     wealth_cached_at = time.time()
                     wealth_snapshot = _normalize_pulse(wealth_snapshot)
                     wealth_snapshot = _sanitize_cached_wealth_summary(wealth_snapshot)
-        if off_hours_mode in {"pre_market", "post_market", "weekend", "holiday"}:
-            off_hours_notice = off_hours_wealth_notice(wealth_profile, wealth_tickers, now)
-            if off_hours_notice:
-                wealth_notice = off_hours_notice
         wealth_ms = int((time.monotonic() - wealth_started) * 1000)
         health_snapshot = cached_daily_health_brief(health_goal, fitness_level)
         health_cached_at = cached_brief_timestamp(health_brief_cache_key(health_goal, fitness_level))
@@ -1524,7 +1511,6 @@ def create_app(test_config=None):
             wealth_profile=wealth_profile,
             health_social_event=social_event,
             health_social_count=social_count,
-            wealth_notice=wealth_notice,
             show_first_look_overlay=show_first_look_overlay,
             show_first_session_banner=show_first_session_banner or show_resurface_banner,
             show_returning_banner=show_returning_banner and not (show_first_session_banner or show_resurface_banner or show_dashboard_empty_state),
@@ -1632,7 +1618,6 @@ def create_app(test_config=None):
             cached_brief_timestamp_allow_stale,
             last_open_wealth_lists,
             last_open_wealth_timestamp,
-            off_hours_wealth_notice,
             wealth_off_hours_mode,
             wealth_brief_cache_key,
             health_brief_cache_key,
@@ -1658,17 +1643,11 @@ def create_app(test_config=None):
         off_hours_mode = wealth_off_hours_mode(now)
         use_stale_wealth = cache_only or off_hours_mode in {"full_closed", "weekend", "holiday"}
         wealth_cache_key = wealth_brief_cache_key(wealth_profile, wealth_tickers)
-        wealth_notice = None
         wealth_source = "cache"
         if use_stale_wealth:
             wealth_brief = cached_brief_snapshot_allow_stale(wealth_cache_key)
             wealth_before = cached_brief_timestamp_allow_stale(wealth_cache_key)
             _hol_name = market_holiday_name(now.date()) if off_hours_mode == "holiday" else None
-            closed_notice = (
-                f"U.S. markets are closed for {_hol_name}. Any data shown reflects the most recent activity and may not be live."
-                if off_hours_mode == "holiday"
-                else "U.S. markets are currently closed. Any data shown reflects the most recent activity and may not be live."
-            )
             empty_summary = (
                 f"U.S. markets are closed for {_hol_name}. Content will update automatically when markets reopen."
                 if off_hours_mode == "holiday"
@@ -1676,7 +1655,6 @@ def create_app(test_config=None):
             )
             if wealth_brief:
                 wealth_source = "cache_only"
-                wealth_notice = closed_notice
             else:
                 last_open_lists = last_open_wealth_lists(wealth_profile, wealth_tickers) or {}
                 wealth_brief = {
@@ -1687,7 +1665,6 @@ def create_app(test_config=None):
                 wealth_before = last_open_wealth_timestamp(wealth_profile, wealth_tickers)
                 if wealth_brief["long_watch"] or wealth_brief["short_watch"]:
                     wealth_source = "cache_only_last_open"
-                    wealth_notice = closed_notice
                 else:
                     wealth_source = "cache_only_empty"
         else:
@@ -1744,10 +1721,6 @@ def create_app(test_config=None):
             wealth_after = cached_brief_timestamp_allow_stale(wealth_cache_key) or wealth_before
         else:
             wealth_after = cached_brief_timestamp(wealth_cache_key) or wealth_before
-        if off_hours_mode in {"pre_market", "post_market", "weekend", "holiday"}:
-            off_hours_notice = off_hours_wealth_notice(wealth_profile, wealth_tickers, now)
-            if off_hours_notice:
-                wealth_notice = off_hours_notice
         health_after = cached_brief_timestamp(health_brief_cache_key(health_goal, fitness_level)) or health_before
         updated_at = _format_dashboard_timestamp(now)
         payload = {
@@ -1756,7 +1729,6 @@ def create_app(test_config=None):
             "updated_at": updated_at,
             "wealth_updated_at": _format_cached_timestamp(wealth_after),
             "health_updated_at": _format_cached_timestamp(health_after),
-            "wealth_notice": wealth_notice,
         }
         if wealth_source == "cache_only_empty":
             payload["wealth_processing"] = True
@@ -1785,7 +1757,6 @@ def create_app(test_config=None):
             cached_brief_timestamp_allow_stale,
             last_open_wealth_lists,
             last_open_wealth_timestamp,
-            off_hours_wealth_notice,
             wealth_off_hours_mode,
             wealth_brief_cache_key,
         )
@@ -1807,17 +1778,11 @@ def create_app(test_config=None):
         off_hours_mode = wealth_off_hours_mode(now)
         use_stale_wealth = cache_only or off_hours_mode in {"full_closed", "weekend", "holiday"}
         wealth_cache_key = wealth_brief_cache_key(wealth_profile, wealth_tickers)
-        wealth_notice = None
         wealth_source = "cache"
         if use_stale_wealth:
             wealth_brief = cached_brief_snapshot_allow_stale(wealth_cache_key)
             before = cached_brief_timestamp_allow_stale(wealth_cache_key)
             _hol_name = market_holiday_name(now.date()) if off_hours_mode == "holiday" else None
-            closed_notice = (
-                f"U.S. markets are closed for {_hol_name}. Any data shown reflects the most recent activity and may not be live."
-                if off_hours_mode == "holiday"
-                else "U.S. markets are currently closed. Any data shown reflects the most recent activity and may not be live."
-            )
             empty_summary = (
                 f"U.S. markets are closed for {_hol_name}. Content will update automatically when markets reopen."
                 if off_hours_mode == "holiday"
@@ -1825,7 +1790,6 @@ def create_app(test_config=None):
             )
             if wealth_brief:
                 wealth_source = "cache_only"
-                wealth_notice = closed_notice
             else:
                 last_open_lists = last_open_wealth_lists(wealth_profile, wealth_tickers) or {}
                 wealth_brief = {
@@ -1836,7 +1800,6 @@ def create_app(test_config=None):
                 before = last_open_wealth_timestamp(wealth_profile, wealth_tickers)
                 if wealth_brief["long_watch"] or wealth_brief["short_watch"]:
                     wealth_source = "cache_only_last_open"
-                    wealth_notice = closed_notice
                 else:
                     wealth_source = "cache_only_empty"
         else:
@@ -1860,10 +1823,6 @@ def create_app(test_config=None):
                 else:
                     wealth_source = "ai"
                     wealth_brief = daily_wealth_brief(wealth_profile, wealth_tickers, "dashboard_wealth")
-        if off_hours_mode in {"pre_market", "post_market", "weekend", "holiday"}:
-            off_hours_notice = off_hours_wealth_notice(wealth_profile, wealth_tickers, now)
-            if off_hours_notice:
-                wealth_notice = off_hours_notice
         updated_at = _format_dashboard_timestamp(now)
         payload = {
             "wealth_brief": _normalize_pulse(wealth_brief),
@@ -1872,7 +1831,6 @@ def create_app(test_config=None):
                 (cached_brief_timestamp_allow_stale(wealth_cache_key) if use_stale_wealth else cached_brief_timestamp(wealth_cache_key))
                 or before
             ),
-            "wealth_notice": wealth_notice,
         }
         if wealth_source == "cache_only_empty":
             payload["wealth_processing"] = True

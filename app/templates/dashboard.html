@@ -200,27 +200,6 @@
     {% set pulse_short_feature = pulse_short[0] if pulse_short else None %}
     {% set pulse_long_extra = pulse_long[1:3] if pulse_long|length > 1 else [] %}
     {% set pulse_short_extra = pulse_short[1:3] if pulse_short|length > 1 else [] %}
-    {% set pulse_edge_prefix = "" %}
-    {% if wealth_notice %}
-      {% set pulse_notice_lower = wealth_notice|lower %}
-      {% if pulse_notice_lower.startswith('setting the tone:') %}
-        {% set pulse_edge_prefix = "Pre-market" %}
-      {% elif pulse_notice_lower.startswith('what could shape next week:') %}
-        {% set pulse_edge_prefix = "Weekend setup" %}
-      {% elif pulse_notice_lower.startswith('after the bell:') %}
-        {% set pulse_edge_prefix = "Post-close" %}
-      {% elif pulse_notice_lower.startswith('market holiday context:') %}
-        {% set pulse_edge_prefix = "Holiday setup" %}
-      {% endif %}
-    {% endif %}
-    {% set pulse_market_edge_display = pulse_market_edge %}
-    {% if pulse_edge_prefix and pulse_market_edge %}
-      {% set pulse_market_edge_lower = pulse_market_edge|lower %}
-      {% set pulse_edge_prefix_lower = pulse_edge_prefix|lower %}
-      {% if not pulse_market_edge_lower.startswith(pulse_edge_prefix_lower) %}
-        {% set pulse_market_edge_display = pulse_edge_prefix ~ " " ~ pulse_market_edge[0]|lower ~ pulse_market_edge[1:] %}
-      {% endif %}
-    {% endif %}
     {% set pulse_fallback = "Priming Pal's market pulse…" %}
     {% set foundation_fallback = "Building your Wealth Snapshot…" %}
     <div class="market-pulse-scroll flex-grow-1" data-role="market-pulse">
@@ -244,7 +223,7 @@
       </button>
       <p class="market-pulse-focus mb-0" data-role="pulse-focus" {% if not pulse_market_edge %}hidden{% endif %}>
         <span class="market-pulse-focus-label">Market Edge:</span>
-        <span class="market-pulse-focus-text" data-role="pulse-focus-text">{{ pulse_market_edge_display }}</span>
+        <span class="market-pulse-focus-text" data-role="pulse-focus-text">{{ pulse_market_edge }}</span>
       </p>
       <div class="market-pulse-watchlists" data-role="pulse-watchlists" {% if not pulse_long and not pulse_short %}hidden{% endif %}>
         <div class="market-pulse-watch" data-role="pulse-watch" data-type="long" data-expanded="false" {% if not pulse_long %}hidden{% endif %}>

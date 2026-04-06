@@ -343,7 +343,6 @@ def _levels_cache_ttl_default() -> int:
 _BRIEF_TTL_DEFAULT = 1800  # 30 minutes
 _LAST_OPEN_TTL = 7 * 24 * 3600  # 7 days
 _AFTER_HOURS_TTL_DEFAULT = 8 * 3600  # 8 hours
-_OFF_HOURS_NOTICE_TTL_DEFAULT = 2 * 3600  # 2 hours
 _FIXED_MARKET_HOLIDAYS = {(1, 1), (6, 19), (7, 4), (11, 11), (12, 25)}
 
 
@@ -400,6 +399,14 @@ def _after_hours_cache_enabled() -> bool:
     return _env_flag("AFTER_US_MKT_EXTENDED_HRS_CACHE")
 
 
+def _after_hours_cache_start_hour() -> int:
+    return max(0, min(23, _env_int("AFTER_US_MKT_EXTENDED_HRS_START_ET", 18)))
+
+
+def _after_hours_cache_end_hour() -> int:
+    return max(0, min(23, _env_int("AFTER_US_MKT_EXTENDED_HRS_END_ET", 4)))
+
+
 def _is_market_holiday(day: date) -> bool:
     return day in _market_holidays_for_year(day.year)
 
@@ -436,7 +443,13 @@ def market_holiday_name(day: date) -> str:
 def _is_after_hours_window(now: Optional[datetime] = None) -> bool:
     current = now or datetime.now(ET_ZONE)
     hour = current.hour
-    return hour >= 20 or hour < 4
+    start = _after_hours_cache_start_hour()
+    end = _after_hours_cache_end_hour()
+    if start == end:
+        return True
+    if start < end:
+        return start <= hour < end
+    return hour >= start or hour < end
 
 
 def _is_full_closed_window(now: Optional[datetime] = None) -> bool:
@@ -542,8 +555,6 @@ def _brief_cache_ttl(key: str) -> int:
     base = (key or "").split(":", 1)[0]
     if base == "wealth_brief":
         return _apply_after_hours_ttl(_env_int("DASHBOARD_WEALTH_CARD_CACHE", _BRIEF_TTL_DEFAULT))
-    if base == "wealth_off_hours_note":
-        return _env_int("DASHBOARD_WEALTH_OFF_HOURS_NOTE_CACHE", _OFF_HOURS_NOTICE_TTL_DEFAULT)
     if base == "health_brief":
         return _env_int("DASHBOARD_HEALTH_CARD_CACHE", _BRIEF_TTL_DEFAULT)
     if base == "mind_reset":
@@ -563,11 +574,6 @@ def _last_open_cache_key(wealth_profile: str, tickers: str) -> str:
 def wealth_brief_cache_key(wealth_profile: str, tickers: str) -> str:
     # Profile ignored — Market Pulse content is shared across all profiles.
     return f"wealth_brief:{_normalize_ticker_key(tickers)}"
-
-def wealth_off_hours_note_cache_key(wealth_profile: str, tickers: str, mode: str) -> str:
-    profile_key = (wealth_profile or "foundation").strip().lower() or "foundation"
-    mode_key = (mode or "off_hours").strip().lower() or "off_hours"
-    return f"wealth_off_hours_note:{mode_key}:{profile_key}:{_normalize_ticker_key(tickers)}"
 
 def health_brief_cache_key(health_goal: str, fitness_level: str) -> str:
     goal_key = (health_goal or "recomp").strip().lower() or "recomp"
@@ -5092,27 +5098,9 @@ def _cached_brief(key: str, generator):
             _BRIEF_INFLIGHT.pop(key, None)
     return value
 
-_OFF_HOURS_NOTICE_CALENDAR_RE = re.compile(
-    r"\b("
-    r"monday|tuesday|wednesday|thursday|friday|saturday|sunday|"
-    r"today|tonight|tomorrow|yesterday|"
-    r"jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|"
-    r"aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?"
-    r")\b",
-    re.IGNORECASE,
-)
-_OFF_HOURS_NOTICE_DATE_RE = re.compile(r"\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?)\b")
-_OFF_HOURS_NOTICE_TRADE_RE = re.compile(
-    r"\b("
-    r"trade|trading|setup|entry|target|stop(?:\s+loss)?|go long|go short|"
-    r"buy|sell|call(?:s)?|put(?:s)?|position|signal|add here|trim here"
-    r")\b",
-    re.IGNORECASE,
-)
-
 # Promotional / trade-suggestive language filter for watchlist catalysts.
-# Lighter than the off-hours filter — allows "trading" (as in "trading higher")
-# but catches actionable directives that shouldn't appear in catalysts.
+# Allows "trading" (as in "trading higher") but catches actionable directives
+# that shouldn't appear in catalysts.
 _CATALYST_TRADE_RE = re.compile(
     r"\b("
     r"buy now|sell now|go long|go short|add here|trim here|"
@@ -5162,64 +5150,6 @@ _CATALYST_SPECIFIC_RE = re.compile(
     re.IGNORECASE,
 )
 
-def _clean_off_hours_notice_headline(value: str) -> str:
-    text = str(value or "").strip()
-    if not text:
-        return ""
-    text = re.sub(r"^\s*(?:[-*•]+|\d+[\).\-\s]+)", "", text)
-    text = re.sub(r"^\s*(?:weekend|after-hours|after hours|off-hours|off hours)\s+watch\s*:\s*", "", text, flags=re.IGNORECASE)
-    text = _strip_citations(text)
-    text = re.sub(r"\b(sonar|perplexity|openai)\b", "", text, flags=re.IGNORECASE)
-    text = re.sub(r"\s{2,}", " ", text).strip(" \"'")
-    if not text:
-        return ""
-    if _OFF_HOURS_NOTICE_CALENDAR_RE.search(text) or _OFF_HOURS_NOTICE_DATE_RE.search(text):
-        return ""
-    if _OFF_HOURS_NOTICE_TRADE_RE.search(text):
-        return ""
-    if " as of " in text.lower():
-        return ""
-    if len(text) < 16 or len(text) > 140:
-        return ""
-    if text[-1] not in ".!?":
-        text = f"{text}."
-    return text
-
-def _normalize_off_hours_notice_headlines(payload) -> list[str]:
-    candidates: list[str] = []
-    if isinstance(payload, dict):
-        raw_items = payload.get("headlines") or payload.get("items") or payload.get("bullets") or []
-        if isinstance(raw_items, str):
-            raw_items = [raw_items]
-        if not raw_items:
-            for key in ("headline", "notice", "summary"):
-                value = payload.get(key)
-                if value:
-                    raw_items = [value]
-                    break
-        if isinstance(raw_items, list):
-            candidates = [str(item or "").strip() for item in raw_items if str(item or "").strip()]
-    elif isinstance(payload, list):
-        candidates = [str(item or "").strip() for item in payload if str(item or "").strip()]
-    else:
-        raw = str(payload or "").strip()
-        if raw:
-            candidates = [part.strip() for part in re.split(r"[\n;]+", raw) if part.strip()]
-    cleaned: list[str] = []
-    seen: set[str] = set()
-    for item in candidates:
-        headline = _clean_off_hours_notice_headline(item)
-        if not headline:
-            continue
-        dedupe_key = headline.lower()
-        if dedupe_key in seen:
-            continue
-        seen.add(dedupe_key)
-        cleaned.append(headline)
-        if len(cleaned) >= 2:
-            break
-    return cleaned
-
 def wealth_off_hours_mode(now_et: Optional[datetime] = None) -> Optional[str]:
     current = now_et or datetime.now(ET_ZONE)
     if current.weekday() >= 5:
@@ -5237,81 +5167,6 @@ def wealth_off_hours_mode(now_et: Optional[datetime] = None) -> Optional[str]:
     if current.hour < 9 or (current.hour == 9 and current.minute < 30):
         return "pre_market"
     return "post_market"
-
-def off_hours_wealth_notice(wealth_profile: str, tickers: str, now_et: Optional[datetime] = None) -> Optional[str]:
-    current = now_et or datetime.now(ET_ZONE)
-    mode = wealth_off_hours_mode(current)
-    if not mode:
-        return None
-    cache_key = wealth_off_hours_note_cache_key(wealth_profile, tickers, mode)
-
-    def _generate():
-        req_id = _new_request_id("offhrs_notice")
-        schema = '{"headlines":["Headline 1","Headline 2"]}'
-        system = (
-            "You write a premium off-hours market dashboard notice for U.S. markets. Return headline-style macro "
-            "context only. Use plain English. No citations. No brackets. No source attributions. Do not mention "
-            "weekdays, month names, dates, or relative calendar words like today or tomorrow. Do not include live "
-            "prices, percentages, index levels, timestamps, or 'as of' language. Do not suggest trades, entries, "
-            "targets, stop losses, longs, shorts, calls, or puts. Focus only on the few macro, policy, rates, "
-            "energy, geopolitics, credit, earnings, or index-futures developments that could materially shape the "
-            "next U.S. session. Each headline must stand alone, feel specific, and stay under 110 characters. Avoid "
-            "generic summaries. If nothing is clearly worth showing, return an empty list."
-        )
-        mode_prompt = (
-            "Provide weekend macro, policy, geopolitical, energy, or earnings context most likely to shape the next U.S. session."
-            if mode == "weekend"
-            else "Provide market-holiday macro or policy context that matters for the next U.S. session."
-            if mode == "holiday"
-            else "Provide pre-market macro, futures, sector, or earnings context setting the tone for the session ahead."
-            if mode == "pre_market"
-            else "Provide post-market earnings, guidance, macro, or late headline context shaping the next session."
-        )
-        user = (
-            f"Current ET reference: {current.strftime('%A, %B %d, %Y at %I:%M %p ET')}. "
-            f"Return JSON exactly matching {schema}. "
-            f"{mode_prompt} "
-            "Provide 1 or 2 short headlines that help a performance-minded user understand what could shape the next "
-            "relevant U.S. market session. If there is no clear development worth showing, return {\"headlines\": []}."
-        )
-        raw = ""
-        provider = _dashboard_wealth_provider()
-        try:
-            if provider in {"perplexity", "sonar"}:
-                messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
-                raw = _perplexity_chat(
-                    messages,
-                    model=_perplexity_default_model(),
-                    temperature=0.1,
-                    source="dashboard_off_hours_notice",
-                    request_id=req_id,
-                )
-            else:
-                raw = complete(system, user, temperature=0.1, source="dashboard_off_hours_notice")
-        except Exception as exc:
-            logger.warning("off-hours wealth notice generation failed: %s", exc)
-            return None, False
-        _ai_log_snippet(f"perplexity raw response source=dashboard_off_hours_notice req_id={req_id}", raw)
-        text = _clean_json_text(raw)
-        try:
-            payload = json.loads(text)
-        except Exception:
-            payload = text
-        headlines = _normalize_off_hours_notice_headlines(payload)
-        if not headlines:
-            return None, False
-        if mode == "weekend":
-            prefix = "What could shape next week:"
-        elif mode == "holiday":
-            prefix = "Market holiday context:"
-        elif mode == "pre_market":
-            prefix = "Setting the tone:"
-        else:
-            prefix = "After the bell:"
-        notice = f"{prefix} {' '.join(headlines[:2])}"
-        return notice, True
-
-    return _cached_brief(cache_key, _generate)
 
 def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = None) -> dict:
     """Simple-market digest for the dashboard."""

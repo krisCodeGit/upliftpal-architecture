@@ -3117,7 +3117,6 @@ const hydrateDashboardCards = () => {
   const pulseLeadWrapEl = document.querySelector("[data-role='pulse-lead-wrap']");
   const pulseLeadHintEl = document.querySelector("[data-role='pulse-lead-hint']");
   const pulseProcessingEl = document.querySelector("[data-role='pulse-processing']");
-  const wealthNoticeEl = document.querySelector("[data-role='dashboard-wealth-notice']");
   const pulseProcessingTextEl = document.querySelector("[data-role='pulse-processing-text']");
   const pulseRefreshBtn = document.querySelector("[data-role='dashboard-wealth-refresh']");
   const pulseRefreshLabel = document.querySelector("[data-role='dashboard-wealth-refresh-label']");
@@ -3178,15 +3177,26 @@ const hydrateDashboardCards = () => {
 
   const pulseUsesCollapsedMobileLayout = () => window.matchMedia("(max-width: 600px)").matches;
 
-  const derivePulseSessionLabel = (notice) => {
+  const derivePulseEdgePrefix = (notice) => {
     const text = sanitizeAiText(notice || "");
     if (!text) return "";
     const lowered = text.toLowerCase();
-    if (lowered.startsWith("setting the tone:")) return "SETTING THE TONE";
-    if (lowered.startsWith("what could shape next week:")) return "WHAT COULD SHAPE NEXT WEEK";
-    if (lowered.startsWith("after the bell:")) return "AFTER THE BELL";
-    if (lowered.startsWith("market holiday context:")) return "MARKET HOLIDAY CONTEXT";
+    if (lowered.startsWith("setting the tone:")) return "Pre-market";
+    if (lowered.startsWith("what could shape next week:")) return "Weekend setup";
+    if (lowered.startsWith("after the bell:")) return "Post-close";
+    if (lowered.startsWith("market holiday context:")) return "Holiday setup";
     return "";
+  };
+
+  const qualifyPulseMarketEdge = (edge, notice) => {
+    const cleanEdge = sanitizeAiText(edge || "");
+    if (!cleanEdge) return "";
+    const prefix = derivePulseEdgePrefix(notice);
+    if (!prefix) return cleanEdge;
+    const loweredEdge = cleanEdge.toLowerCase();
+    const loweredPrefix = prefix.toLowerCase();
+    if (loweredEdge.startsWith(loweredPrefix)) return cleanEdge;
+    return `${prefix} ${cleanEdge.charAt(0).toLowerCase()}${cleanEdge.slice(1)}`;
   };
 
   const syncPulseSectionState = (host, extraCount) => {
@@ -3491,7 +3501,10 @@ const hydrateDashboardCards = () => {
     const longEntries = normalizeWatchEntries(payload?.long_watch || []);
     const shortEntries = normalizeWatchEntries(payload?.short_watch || []);
     const regime = derivePulseRegime(payload?.regime, summary, longEntries, shortEntries);
-    const marketEdge = derivePulseMarketEdge(payload?.market_edge, summary, longEntries, shortEntries);
+    const marketEdge = qualifyPulseMarketEdge(
+      derivePulseMarketEdge(payload?.market_edge, summary, longEntries, shortEntries),
+      notice
+    );
     if (pulseProcessingEl) {
       pulseProcessingEl.hidden = !showProcessing;
     }
@@ -3507,16 +3520,6 @@ const hydrateDashboardCards = () => {
     if (pulseScrollEl) {
       pulseScrollEl.classList.toggle("is-processing", isProcessing);
       pulseScrollEl.classList.toggle("is-jsonish", isProcessing && isJsonish);
-    }
-    if (wealthNoticeEl) {
-      const sessionLabel = derivePulseSessionLabel(notice);
-      if (sessionLabel) {
-        wealthNoticeEl.textContent = sessionLabel;
-        wealthNoticeEl.hidden = false;
-      } else {
-        wealthNoticeEl.textContent = "";
-        wealthNoticeEl.hidden = true;
-      }
     }
     if (pulseOrientationEl) {
       pulseOrientationEl.hidden = !regime;

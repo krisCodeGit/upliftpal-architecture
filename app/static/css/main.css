@@ -1799,15 +1799,6 @@ body[data-path^="/health/"] .health-shell{
   letter-spacing:.02em;
   color:rgba(255,255,255,.58);
 }
-.market-pulse-session{
-  letter-spacing:.12em;
-  text-transform:uppercase;
-  font-size:.56rem;
-  color:rgba(255,255,255,.36) !important;
-  white-space:nowrap;
-  overflow:hidden;
-  text-overflow:ellipsis;
-}
 .market-pulse-regime{
   display:inline-flex;
   align-items:center;

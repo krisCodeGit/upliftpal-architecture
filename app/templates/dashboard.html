@@ -215,7 +215,9 @@
     {% endif %}
     {% set pulse_market_edge_display = pulse_market_edge %}
     {% if pulse_edge_prefix and pulse_market_edge %}
-      {% if not pulse_market_edge|lower.startswith(pulse_edge_prefix|lower) %}
+      {% set pulse_market_edge_lower = pulse_market_edge|lower %}
+      {% set pulse_edge_prefix_lower = pulse_edge_prefix|lower %}
+      {% if not pulse_market_edge_lower.startswith(pulse_edge_prefix_lower) %}
         {% set pulse_market_edge_display = pulse_edge_prefix ~ " " ~ pulse_market_edge[0]|lower ~ pulse_market_edge[1:] %}
       {% endif %}
     {% endif %}

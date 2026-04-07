@@ -42,14 +42,14 @@ main.container{
   padding-right:clamp(1rem, 4vw, 1.5rem);
 }
 body[data-path="/dashboard"] main.container{
-  padding-top:.25rem !important;
+  padding-top:0 !important;
   padding-bottom:1rem;
   padding-left:.7rem;
   padding-right:.7rem;
 }
 body[data-path="/dashboard"] .navbar{
   padding-top:.25rem;
-  padding-bottom:.25rem;
+  padding-bottom:.1rem;
 }
 body[data-path="/wealth"] main.container,
 body[data-path^="/wealth/"] main.container,

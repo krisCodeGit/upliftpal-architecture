@@ -163,7 +163,7 @@
                       <select name="goal" class="form-select input-visual" data-pref-field="health_goal">
                         <option value="cut" {% if default_goal == 'cut' %}selected{% endif %}>Lose Fat</option>
                         <option value="bulk" {% if default_goal == 'bulk' %}selected{% endif %}>Build Muscle</option>
-                        <option value="recomp" {% if default_goal == 'recomp' %}selected{% endif %}>Get Fit</option>
+                        <option value="recomp" {% if default_goal == 'recomp' %}selected{% endif %}>Lean &amp; Strong</option>
                       </select>
                     </div>
                     <div class="col-5">
@@ -194,6 +194,7 @@
                 <div id="macroResult" class="ai-output ai-text">
                   {{ metric_grid(macro_defaults) }}
                 </div>
+                <p class="microcopy text-muted mt-2 mb-1">Next move: <a href="#mealLab" class="link-accent">snap your next meal</a> to see how it fits these macros.</p>
                 <p class="microcopy mt-2 mb-1" style="color: var(--accent); font-style: italic;" data-role="macro-insight"><span id="physiqueInsight">{{ default_insight }}</span></p>
                 <p class="microcopy text-muted mb-0" data-role="macro-hydration">{{ hydration }}</p>
               </div>
@@ -238,7 +239,7 @@
                     <select name="goal" class="form-select input-visual" data-role="vision-goal" data-pref-field="health_goal">
                       <option value="cut" {% if default_goal == 'cut' %}selected{% endif %}>Lose Fat</option>
                       <option value="bulk" {% if default_goal == 'bulk' %}selected{% endif %}>Build Muscle</option>
-                      <option value="recomp" {% if default_goal == 'recomp' %}selected{% endif %}>Get Fit</option>
+                      <option value="recomp" {% if default_goal == 'recomp' %}selected{% endif %}>Lean &amp; Strong</option>
                     </select>
                   </div>
                   <div class="col-4">

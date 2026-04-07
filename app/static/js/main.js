@@ -280,7 +280,7 @@ const getHealthSettingsContext = () => {
   const settingsUrl = normalizeText(pane.dataset.settingsUrl).trim();
   return {
     memberName: memberName || "friend",
-    goalLabel: goalLabel || "Get Fit & Feel Strong",
+    goalLabel: goalLabel || "Lean & Strong",
     targetWeight,
     settingsUrl: settingsUrl || "/settings",
   };

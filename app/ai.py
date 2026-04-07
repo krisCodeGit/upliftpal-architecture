@@ -3727,10 +3727,10 @@ def analyze_meal(
     name = (member_name or "friend").strip() or "friend"
     normalized_goal = (goal or "recomp").strip().lower() or "recomp"
     goal_name = (goal_label or "").strip() or {
-        "cut": "Cut",
-        "bulk": "Lean bulk",
-        "recomp": "Recomp",
-    }.get(normalized_goal, "Recomp")
+        "cut": "Lose Fat",
+        "bulk": "Build Muscle",
+        "recomp": "Lean & Strong",
+    }.get(normalized_goal, "Lean & Strong")
     schema = (
         '{"meal_detected":"yes|no|unclear","ambiguity_level":"low|medium|high",'
         '"score":"7/10","score_reason":"<=14 words","encouragement":"<=14 words",'

@@ -26,15 +26,15 @@ from app.audit import log_audit_event
 logger = logging.getLogger("upliftpal.health")
 
 GOAL_LABELS = {
-    "cut": "Lose Fat & Get Defined",
-    "bulk": "Build Muscle & Stay Lean",
-    "recomp": "Get Fit & Feel Strong",
+    "cut": "Lose Fat",
+    "bulk": "Build Muscle",
+    "recomp": "Lean & Strong",
 }
 
 MEAL_GOAL_LABELS = {
-    "cut": "Lose Fat & Get Defined",
-    "bulk": "Build Muscle & Stay Lean",
-    "recomp": "Get Fit & Feel Strong",
+    "cut": "Lose Fat",
+    "bulk": "Build Muscle",
+    "recomp": "Lean & Strong",
 }
 
 VISION_CUES = {
@@ -61,7 +61,7 @@ def _member_first_name() -> str:
 
 def _health_goal_label(goal: Optional[str]) -> str:
     goal_value = (goal or "recomp").strip().lower()
-    return GOAL_LABELS.get(goal_value, "Get Fit & Feel Strong")
+    return GOAL_LABELS.get(goal_value, "Lean & Strong")
 
 
 def _vision_hook(name: str, goal: str, weeks: int) -> Dict[str, str]:
@@ -418,7 +418,7 @@ def meal():
         photo_mime,
         member_name=member_name,
         goal=meal_goal,
-        goal_label=MEAL_GOAL_LABELS.get(meal_goal, "Recomp"),
+        goal_label=MEAL_GOAL_LABELS.get(meal_goal, "Lean & Strong"),
     )
     if (
         photo_bytes
@@ -432,7 +432,7 @@ def meal():
             None,
             member_name=member_name,
             goal=meal_goal,
-            goal_label=MEAL_GOAL_LABELS.get(meal_goal, "Recomp"),
+            goal_label=MEAL_GOAL_LABELS.get(meal_goal, "Lean & Strong"),
         )
     analysis = result.get("analysis") if isinstance(result, dict) else result
     response = {

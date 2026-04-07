@@ -79,20 +79,9 @@ body[data-path="/dashboard"] .row.g-3{
 body[data-path="/dashboard"] .card-dashboard .card-body{
   padding:.55rem .6rem .6rem;
 }
-/* ── Breathing divider: "Personal state" → "Market context" ── */
+/* ── Breathing space: "Personal state" → "Market context" ── */
 body[data-path="/dashboard"] .card-dashboard:first-of-type{
-  margin-top:14px;
-  position:relative;
-}
-body[data-path="/dashboard"] .card-dashboard:first-of-type::before{
-  content:'';
-  position:absolute;
-  top:-8px;
-  left:10%;
-  right:10%;
-  height:1px;
-  background:rgba(255,255,255,0.06);
-  border-radius:1px;
+  margin-top:6px;
 }
 
 h1,h2,h3,h4,h5,h6{
@@ -2133,10 +2122,10 @@ body[data-path^="/health/"] .health-shell{
   display:none;
   appearance:none;
   border:none;
-  background:transparent;
-  color:rgba(23,193,189,.82);
-  padding:0;
-  margin:.02rem 0 .1rem;
+  background:rgba(10,10,11,.94);
+  color:rgba(23,193,189,.92);
+  padding:.14rem .38rem;
+  margin:.04rem 0 .1rem;
   font-size:.62rem;
   font-weight:500;
   letter-spacing:.03em;
@@ -2145,6 +2134,8 @@ body[data-path^="/health/"] .health-shell{
   text-decoration:underline;
   text-decoration-thickness:1px;
   text-underline-offset:2px;
+  border-radius:999px;
+  box-shadow:0 1px 0 rgba(255,255,255,.05), 0 6px 16px rgba(0,0,0,.24);
 }
 .market-pulse-list{
   list-style:none;
@@ -2255,10 +2246,10 @@ body[data-path^="/health/"] .health-shell{
     position:absolute;
     left:.42rem;
     right:.42rem;
-    bottom:1.15rem;
-    height:1.5rem;
+    bottom:1.04rem;
+    height:1.12rem;
     pointer-events:none;
-    background:linear-gradient(180deg, rgba(24,21,23,0), rgba(24,21,23,.32) 58%, rgba(24,21,23,.82));
+    background:linear-gradient(180deg, rgba(24,21,23,0), rgba(24,21,23,.14) 44%, rgba(24,21,23,.42) 74%, rgba(24,21,23,.62));
     transition:opacity .22s ease;
   }
   .market-pulse-watch[data-expanded="true"] .market-pulse-list{
@@ -2270,6 +2261,7 @@ body[data-path^="/health/"] .health-shell{
   }
 .market-pulse-watch[data-expanded="true"] .market-pulse-more-toggle{
     color:rgba(53,214,209,.94);
+    background:rgba(10,10,11,.74);
   }
   .market-pulse-watch[data-expanded="true"] .market-pulse-feature{
     margin-bottom:.16rem;
@@ -3216,8 +3208,8 @@ html{
   position: relative;
   z-index: 2;
   padding: 0 2px;
-  margin-top: 6px;
-  margin-bottom: 4px;
+  margin-top: -2px;
+  margin-bottom: 0;
   line-height: 1.45;
 }
 .edge-context__body-mind {
@@ -3260,8 +3252,8 @@ html{
     margin-left:.25rem;
   }
   .edge-context{
-    margin-top:4px;
-    margin-bottom:2px;
+    margin-top:-2px;
+    margin-bottom:0;
   }
   .edge-context__body-mind{
     font-size:.68rem;

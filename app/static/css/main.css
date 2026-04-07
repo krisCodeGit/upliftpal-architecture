@@ -79,6 +79,21 @@ body[data-path="/dashboard"] .row.g-3{
 body[data-path="/dashboard"] .card-dashboard .card-body{
   padding:.55rem .6rem .6rem;
 }
+/* ── Breathing divider: "Personal state" → "Market context" ── */
+body[data-path="/dashboard"] .card-dashboard:first-of-type{
+  margin-top:14px;
+  position:relative;
+}
+body[data-path="/dashboard"] .card-dashboard:first-of-type::before{
+  content:'';
+  position:absolute;
+  top:-8px;
+  left:10%;
+  right:10%;
+  height:1px;
+  background:rgba(255,255,255,0.06);
+  border-radius:1px;
+}
 
 h1,h2,h3,h4,h5,h6{
   color:var(--text);
@@ -3186,6 +3201,7 @@ html{
   letter-spacing: 0.02em;
   vertical-align: middle;
   white-space: nowrap;
+  opacity: 0.85;
   animation: navHeadlineFadeIn 0.6s ease-out;
 }
 @keyframes navHeadlineFadeIn {
@@ -3198,15 +3214,15 @@ html{
   position: relative;
   z-index: 2;
   padding: 0 2px;
-  margin-top: -3px;
-  margin-bottom: -6px;
-  line-height: 1.35;
+  margin-top: 6px;
+  margin-bottom: 4px;
+  line-height: 1.45;
 }
 .edge-context__body-mind {
-  font-size: 0.74rem;
+  font-size: 0.70rem;
   font-weight: 500;
-  color: rgba(255, 255, 255, 0.6);
-  margin-bottom: 1px;
+  color: rgba(255, 255, 255, 0.48);
+  margin-bottom: 3px;
   animation: edgeBodyMindFadeIn 0.5s ease-out 0.15s both;
 }
 .edge-context__tagline {
@@ -3214,7 +3230,7 @@ html{
   font-weight: 560;
   letter-spacing: 0.02em;
   margin-bottom: 0;
-  opacity: .9;
+  opacity: .85;
   animation: edgeTagShimmer 2s ease-out 0.3s both;
 }
 @keyframes edgeBodyMindFadeIn {
@@ -3233,11 +3249,11 @@ html{
     margin-left:.25rem;
   }
   .edge-context{
-    margin-top:-3px;
-    margin-bottom:-6px;
+    margin-top:4px;
+    margin-bottom:2px;
   }
   .edge-context__body-mind{
-    font-size:.68rem;
+    font-size:.66rem;
   }
   /* .edge-bridge removed */
   body[data-path="/dashboard"] .card-dashboard .card-body{

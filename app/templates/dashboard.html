@@ -124,7 +124,12 @@
 </script>
 {% endif %}
 
-{# ═══ Edge context (body/mind + tagline) now lives inside nav — see base.html ═══ #}
+{# ═══ Edge context (body/mind + metrics) now lives inside nav — see base.html ═══ #}
+
+{# ═══ EDGE TAGLINE — bridges personal state → market context ═══ #}
+{% if user_edge %}
+<p class="edge-tagline"><span class="edge-tagline__label">Your edge today:</span> <span class="edge-tagline__value" style="color:{{ user_edge.color }};">{{ user_edge.tagline }}</span></p>
+{% endif %}
 
 {# ═══ FEATURE NUDGE (gentle, one at a time, 30+ days inactive) ═══ #}
 {% if active_nudge %}

@@ -2250,10 +2250,10 @@ body[data-path^="/health/"] .health-shell{
     position:absolute;
     left:.42rem;
     right:.42rem;
-    bottom:1.04rem;
-    height:1.12rem;
+    bottom:.98rem;
+    height:.86rem;
     pointer-events:none;
-    background:linear-gradient(180deg, rgba(24,21,23,0), rgba(24,21,23,.14) 44%, rgba(24,21,23,.42) 74%, rgba(24,21,23,.62));
+    background:linear-gradient(180deg, rgba(24,21,23,0), rgba(24,21,23,.08) 42%, rgba(24,21,23,.24) 72%, rgba(24,21,23,.4));
     transition:opacity .22s ease;
   }
   .market-pulse-watch[data-expanded="true"] .market-pulse-list{
@@ -3250,6 +3250,25 @@ html{
   100% { opacity: 1; transform: translateX(0); }
 }
 
+/* ── Edge tagline (bridging personal state → market card) ── */
+.edge-tagline {
+  position: relative;
+  z-index: 3;
+  font-size: 0.75rem;
+  letter-spacing: 0.02em;
+  margin: 0 0 -8px 2px;
+  padding: 2px 0;
+  white-space: nowrap;
+  animation: edgeTagShimmer 2s ease-out 0.3s both;
+}
+.edge-tagline__label {
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.85);
+}
+.edge-tagline__value {
+  font-weight: 600;
+}
+
 /* ── Narrow-screen polish (≤380px — Samsung S8+ etc, keeps iPhone untouched) ── */
 @media (max-width:380px){
   .nav-headline{
@@ -3265,6 +3284,10 @@ html{
   }
   .edge-context__metrics{
     font-size:.6rem;
+  }
+  .edge-tagline{
+    font-size:.7rem;
+    margin-bottom:-5px;
   }
   /* .edge-bridge removed */
   body[data-path="/dashboard"] .card-dashboard .card-body{

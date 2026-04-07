@@ -3654,6 +3654,18 @@ const hydrateDashboardCards = () => {
   }
 
   pulseMoreToggleEls.forEach((button) => {
+    let lastTouchEndAt = 0;
+    button.addEventListener(
+      "touchend",
+      (event) => {
+        const now = Date.now();
+        if (now - lastTouchEndAt < 320) {
+          event.preventDefault();
+        }
+        lastTouchEndAt = now;
+      },
+      { passive: false }
+    );
     button.addEventListener("click", () => {
       const type = button.dataset.type;
       const host = document.querySelector(`[data-role='pulse-watch'][data-type='${type}']`);

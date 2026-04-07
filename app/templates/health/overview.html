@@ -94,7 +94,7 @@
     <div class="tab-pane fade show active" id="guidance-pane" role="tabpanel" aria-labelledby="guidance-tab"
          data-member-name="{{ member_name }}"
          data-goal-label="{{ goal_label }}"
-         data-target-weight="{{ default_weight }}"
+         data-target-weight="{{ '%g'|format(default_weight) }}"
          data-settings-url="{{ url_for('settings.settings_home') }}">
       <div class="row g-3 mt-0">
         <div class="col-12">
@@ -161,17 +161,17 @@
                     <div class="col-4">
                       <label class="form-label small text-muted">Goal</label>
                       <select name="goal" class="form-select input-visual" data-pref-field="health_goal">
-                        <option value="recomp" {% if default_goal == 'recomp' %}selected{% endif %}>Recomp</option>
-                        <option value="cut" {% if default_goal == 'cut' %}selected{% endif %}>Cut</option>
-                        <option value="bulk" {% if default_goal == 'bulk' %}selected{% endif %}>Bulk</option>
+                        <option value="cut" {% if default_goal == 'cut' %}selected{% endif %}>Lose Fat</option>
+                        <option value="bulk" {% if default_goal == 'bulk' %}selected{% endif %}>Build Muscle</option>
+                        <option value="recomp" {% if default_goal == 'recomp' %}selected{% endif %}>Get Fit</option>
                       </select>
                     </div>
-                    <div class="col-4">
-                      <label class="form-label small text-muted">Goal weight (lbs)</label>
-                      <input name="weight" class="form-control input-visual" value="{{ default_weight }}" placeholder="e.g., 175" data-pref-field="target_weight">
+                    <div class="col-5">
+                      <label class="form-label small text-muted text-nowrap">Goal weight (lbs)</label>
+                      <input name="weight" class="form-control input-visual" value="{{ '%g'|format(default_weight) }}" placeholder="e.g., 175" data-pref-field="target_weight">
                     </div>
-                    <div class="col-4">
-                      <label class="form-label small text-muted">Activity level</label>
+                    <div class="col-3">
+                      <label class="form-label small text-muted text-nowrap">Activity</label>
                       <select name="activity" class="form-select input-visual" data-pref-field="fitness_level">
                         <option value="beginner" {% if level_value == 'beginner' %}selected{% endif %}>Low</option>
                         <option value="intermediate" {% if level_value == 'intermediate' %}selected{% endif %}>Mid</option>
@@ -333,7 +333,7 @@
            data-goal="{{ goal_value }}"
            data-level="{{ level_value }}"
            data-weeks="{{ default_weeks }}"
-           data-weight="{{ default_weight }}"
+           data-weight="{{ '%g'|format(default_weight) }}"
            data-gender="{{ default_gender }}">
         <div class="col-lg-6">
           <div class="card h-100" id="workout">

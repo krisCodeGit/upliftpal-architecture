@@ -3344,6 +3344,14 @@ const hydrateDashboardCards = () => {
       { token: "__EU__", value: "E.U." },
       { token: "__EG__", value: "e.g." },
       { token: "__IE__", value: "i.e." },
+      { token: "__AM_LOWER_DOT__", value: "a.m." },
+      { token: "__PM_LOWER_DOT__", value: "p.m." },
+      { token: "__AM_UPPER_DOT__", value: "A.M." },
+      { token: "__PM_UPPER_DOT__", value: "P.M." },
+      { token: "__AM_LOWER__", value: "a.m" },
+      { token: "__PM_LOWER__", value: "p.m" },
+      { token: "__AM_UPPER__", value: "A.M" },
+      { token: "__PM_UPPER__", value: "P.M" },
       { token: "__DR__", value: "Dr." },
       { token: "__MR__", value: "Mr." },
       { token: "__MS__", value: "Ms." },
@@ -3364,7 +3372,7 @@ const hydrateDashboardCards = () => {
     ];
     let safeRaw = raw.replace(/(\d)\.(\d)/g, "$1__DECIMAL__$2");
     replacements.forEach(({ token, value }) => {
-      safeRaw = safeRaw.replace(new RegExp(value.replace(".", "\\."), "g"), token);
+      safeRaw = safeRaw.replace(new RegExp(value.replace(/\./g, "\\."), "g"), token);
     });
     const parts = safeRaw.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [safeRaw];
     const restore = (value) =>

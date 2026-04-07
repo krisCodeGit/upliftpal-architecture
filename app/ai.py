@@ -2309,6 +2309,10 @@ def _desk_market_bullets(summary: str, long_watch: list[dict], short_watch: list
     _abbr_tokens = [
         ("__US__", "U.S."), ("__UK__", "U.K."), ("__EU__", "E.U."),
         ("__SP__", "S&P."), ("__EG__", "e.g."), ("__IE__", "i.e."),
+        ("__AM_LOWER_DOT__", "a.m."), ("__PM_LOWER_DOT__", "p.m."),
+        ("__AM_UPPER_DOT__", "A.M."), ("__PM_UPPER_DOT__", "P.M."),
+        ("__AM_LOWER__", "a.m"), ("__PM_LOWER__", "p.m"),
+        ("__AM_UPPER__", "A.M"), ("__PM_UPPER__", "P.M"),
         ("__DR__", "Dr."), ("__MR__", "Mr."), ("__MS__", "Ms."),
         ("__MRS__", "Mrs."),
         ("__JAN__", "Jan."), ("__FEB__", "Feb."), ("__MAR__", "Mar."),

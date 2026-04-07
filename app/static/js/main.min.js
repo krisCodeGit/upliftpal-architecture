@@ -3390,10 +3390,11 @@ const hydrateDashboardCards = () => {
     if (parts.length === 1) {
       return { lead: clampLine(full), leadFull: full, full };
     }
-    let leadRaw = parts[0].trim();
-    if (leadRaw.length < 8 && parts.length > 1) {
-      leadRaw = `${leadRaw} ${parts[1].trim()}`;
-    }
+    const leadRaw = parts
+      .slice(0, 2)
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .join(" ");
     const leadRestored = restore(leadRaw);
     return {
       lead: clampLine(leadRestored),
@@ -3583,9 +3584,9 @@ const hydrateDashboardCards = () => {
       });
     } else if (wealthSummaryEl) {
       const fallback = wealthSummaryEl.dataset.fallback || "Priming Pal’s market pulse…";
-      const topSummary = leadFull || full || lead || fallback;
+      const topSummary = full || leadFull || lead || fallback;
       wealthSummaryEl.textContent = topSummary;
-      wealthSummaryEl.dataset.fullText = full || topSummary;
+      wealthSummaryEl.dataset.fullText = topSummary;
       if (pulseLeadWrapEl) {
         pulseLeadWrapEl.dataset.expanded = "false";
       }

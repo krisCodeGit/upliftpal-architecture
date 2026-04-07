@@ -112,11 +112,11 @@
     </main>
     {% block site_footer %}
     {% if current_user.is_authenticated %}
-    <footer class="text-center py-3">
-      <nav style="display: flex; justify-content: center; gap: 1.25rem; flex-wrap: wrap;">
-        <a href="{{ url_for('terms_of_service') }}" class="text-muted microcopy">Terms</a>
-        <a href="{{ url_for('privacy_policy') }}" class="text-muted microcopy">Privacy</a>
-        <a href="mailto:support@upliftpal.com" class="text-muted microcopy">Support</a>
+    <footer class="site-footer">
+      <nav class="site-footer__links" aria-label="Footer">
+        <a href="{{ url_for('terms_of_service') }}">Terms</a>
+        <a href="{{ url_for('privacy_policy') }}">Privacy</a>
+        <a href="mailto:support@upliftpal.com">Support</a>
       </nav>
     </footer>
     {% endif %}

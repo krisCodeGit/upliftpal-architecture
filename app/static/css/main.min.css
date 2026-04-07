@@ -3397,8 +3397,8 @@ html{
 /* ── Site footer ── */
 .site-footer {
   border-top: 1px solid rgba(255,255,255,0.06);
-  padding: 1.5rem 0 2rem;
-  margin-top: 3rem;
+  padding: 1.25rem 0 1.75rem;
+  margin-top: 2.5rem;
 }
 .site-footer__disclaimer {
   font-size: 0.7rem;
@@ -3411,16 +3411,19 @@ html{
 .site-footer__links {
   display: flex;
   justify-content: center;
-  gap: 1.5rem;
+  gap: 1.1rem;
   flex-wrap: wrap;
 }
 .site-footer__links a {
-  font-size: 0.75rem;
-  color: rgba(255,255,255,0.4);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: rgba(255,255,255,0.34);
   text-decoration: none;
   min-height: 44px;
   display: flex;
   align-items: center;
+  transition: color .15s ease, opacity .15s ease;
 }
 .site-footer__links a:hover {
   color: var(--accent);

@@ -3192,7 +3192,8 @@ html{
 /* ── Nav headline (daily body & mind headline in top bar) ── */
 .nav-headline {
   display: inline-block;
-  margin-left: 0.5rem;
+  margin-left: 0.35rem;
+  margin-right: auto;
   font-size: 0.82rem;
   font-weight: 600;
   font-style: italic;

@@ -265,6 +265,12 @@ def _ensure_preference_schema(app: Flask) -> None:
             if "swing_risk_level" not in columns:
                 cursor.execute("ALTER TABLE preference ADD COLUMN swing_risk_level VARCHAR(32) DEFAULT ''")
                 conn.commit()
+            if "current_weight" not in columns:
+                cursor.execute("ALTER TABLE preference ADD COLUMN current_weight FLOAT")
+                conn.commit()
+            if "weight_unit" not in columns:
+                cursor.execute("ALTER TABLE preference ADD COLUMN weight_unit VARCHAR(8) DEFAULT 'lb'")
+                conn.commit()
         except Exception as exc:  # pragma: no cover - best-effort upgrade
             logger.warning("preference schema check failed: %s", exc)
         finally:

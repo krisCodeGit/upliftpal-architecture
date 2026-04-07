@@ -79,7 +79,9 @@ class Preference(db.Model):
     wealth_profile = db.Column(db.String(32), default="foundation")
     health_goal = db.Column(db.String(128), default="recomp")
     fitness_level = db.Column(db.String(64), default="intermediate")
+    current_weight = db.Column(db.Float)
     target_weight = db.Column(db.Float, default=180.0)
+    weight_unit = db.Column(db.String(8), default="lb")
     projection_weeks = db.Column(db.Integer, default=12)
     gender = db.Column(db.String(32), default="")
     # Wearable preferences
@@ -114,6 +116,7 @@ class VitalitySignal(db.Model):
     date = db.Column(db.Date, nullable=False)
     readiness_score = db.Column(db.Integer)
     sleep_score = db.Column(db.Integer)
+    activity_score = db.Column(db.Integer)
     hrv_balance = db.Column(db.Integer)
     resting_hr = db.Column(db.Float)
     stress_pct = db.Column(db.Float)

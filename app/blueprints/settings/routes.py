@@ -25,6 +25,11 @@ from app.ai import (
     swings_desk_snapshot,
 )
 from app.models import AdminSetting, Preference, User, WearableConnection
+from app.blueprints.health.services import (
+    convert_weight_to_lbs,
+    format_weight_value,
+    normalize_weight_unit,
+)
 from . import settings_bp
 
 
@@ -44,10 +49,11 @@ def settings_home():
 
     # Health preferences
     health_goal = prefs.health_goal or "recomp"
-    target_weight = prefs.target_weight or 180.0
+    weight_unit = normalize_weight_unit(prefs.weight_unit if prefs else "lb")
+    current_weight = format_weight_value(prefs.current_weight if prefs else None, weight_unit)
+    target_weight = format_weight_value(prefs.target_weight if prefs else None, weight_unit)
     gender = prefs.gender or ""
     fitness_level = prefs.fitness_level or "intermediate"
-    projection_weeks = prefs.projection_weeks or 12
 
     # Subscription status
     subscription = current_user.subscription
@@ -82,10 +88,11 @@ def settings_home():
         "settings.html",
         current_profile=current_value,
         health_goal=health_goal,
+        current_weight=current_weight,
         target_weight=target_weight,
+        weight_unit=weight_unit,
         gender=gender,
         fitness_level=fitness_level,
-        projection_weeks=projection_weeks,
         is_premium=is_premium,
         premium_status_label=premium_status_label,
         premium_default_price_id=os.getenv("PREMIUM_PRICE_ID", ""),
@@ -531,37 +538,42 @@ def update_wealth_profile():
 @login_required
 def update_health_preferences():
     health_goal = (request.form.get("health_goal") or "recomp").strip().lower()
+    current_weight_raw = (request.form.get("current_weight") or "").strip()
     target_weight_raw = request.form.get("target_weight", "")
     gender = (request.form.get("gender") or "").strip().lower()
     fitness_level = (request.form.get("fitness_level") or "intermediate").strip().lower()
-    projection_weeks_raw = request.form.get("projection_weeks", "12")
+    weight_unit = normalize_weight_unit(request.form.get("weight_unit") or "lb")
 
     # Validate health goal
     if health_goal not in {"cut", "recomp", "bulk"}:
         flash("Invalid health goal.", "warning")
         return redirect(url_for("settings.settings_home"))
 
-    # Validate target weight
-    try:
-        target_weight = float(target_weight_raw)
-        if target_weight <= 0:
-            raise ValueError("Weight must be positive")
-    except (ValueError, TypeError):
-        flash("Invalid target weight.", "warning")
-        return redirect(url_for("settings.settings_home"))
+    current_weight = None
+    if current_weight_raw:
+        try:
+            current_weight_value = float(current_weight_raw)
+            if current_weight_value <= 0:
+                raise ValueError("Weight must be positive")
+            current_weight = convert_weight_to_lbs(current_weight_value, weight_unit)
+        except (ValueError, TypeError):
+            flash("Invalid current weight.", "warning")
+            return redirect(url_for("settings.settings_home"))
+
+    target_weight = None
+    if target_weight_raw:
+        try:
+            target_weight_value = float(target_weight_raw)
+            if target_weight_value <= 0:
+                raise ValueError("Weight must be positive")
+            target_weight = convert_weight_to_lbs(target_weight_value, weight_unit)
+        except (ValueError, TypeError):
+            flash("Invalid target weight.", "warning")
+            return redirect(url_for("settings.settings_home"))
 
     # Validate fitness level
     if fitness_level not in {"beginner", "intermediate", "advanced"}:
-        flash("Invalid fitness level.", "warning")
-        return redirect(url_for("settings.settings_home"))
-
-    # Validate projection weeks
-    try:
-        projection_weeks = int(projection_weeks_raw)
-        if projection_weeks not in {4, 8, 12, 16, 24}:
-            raise ValueError("Invalid projection weeks")
-    except (ValueError, TypeError):
-        flash("Invalid projection weeks.", "warning")
+        flash("Invalid activity level.", "warning")
         return redirect(url_for("settings.settings_home"))
 
     # Update preferences
@@ -570,10 +582,11 @@ def update_health_preferences():
         prefs = Preference(user=current_user)
 
     prefs.health_goal = health_goal
+    prefs.current_weight = current_weight
     prefs.target_weight = target_weight
+    prefs.weight_unit = weight_unit
     prefs.gender = gender
     prefs.fitness_level = fitness_level
-    prefs.projection_weeks = projection_weeks
 
     db.session.add(prefs)
     db.session.commit()
@@ -583,10 +596,11 @@ def update_health_preferences():
         user=current_user,
         metadata={
             "health_goal": health_goal,
+            "current_weight": current_weight,
             "target_weight": target_weight,
+            "weight_unit": weight_unit,
             "gender": gender,
             "fitness_level": fitness_level,
-            "projection_weeks": projection_weeks,
             "source": "settings",
         },
     )

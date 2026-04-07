@@ -131,7 +131,7 @@ def _authed_get(connection, url: str, params: dict = None) -> dict:
 
 
 def fetch_daily_data(connection, start_date: str, end_date: str) -> list:
-    """Fetch readiness, sleep, and stress data from Oura for a date range.
+    """Fetch readiness, sleep, stress, and activity data from Oura for a date range.
 
     Args:
         connection: WearableConnection instance
@@ -139,11 +139,12 @@ def fetch_daily_data(connection, start_date: str, end_date: str) -> list:
         end_date: "YYYY-MM-DD"
 
     Returns: list of dicts, one per day, with normalized fields:
-        {date, readiness_score, sleep_score, hrv_balance, resting_hr, stress_pct}
+        {date, readiness_score, sleep_score, activity_score, hrv_balance,
+         resting_hr, stress_pct}
     """
     params = {"start_date": start_date, "end_date": end_date}
 
-    # Fetch from 3 endpoints
+    # Fetch from 4 endpoints
     try:
         readiness_resp = _authed_get(
             connection, f"{OURA_API_BASE}/daily_readiness", params
@@ -153,6 +154,9 @@ def fetch_daily_data(connection, start_date: str, end_date: str) -> list:
         )
         stress_resp = _authed_get(
             connection, f"{OURA_API_BASE}/daily_stress", params
+        )
+        activity_resp = _authed_get(
+            connection, f"{OURA_API_BASE}/daily_activity", params
         )
     except Exception as exc:
         logger.error("Oura API fetch failed: %s", exc)
@@ -179,17 +183,27 @@ def fetch_daily_data(connection, start_date: str, end_date: str) -> list:
         day = item.get("day", "")
         stress_by_date[day] = {"stress_pct": item.get("stress_high", 0)}
 
+    activity_by_date = {}
+    for item in activity_resp.get("data", []):
+        day = item.get("day", "")
+        activity_by_date[day] = {"activity_score": item.get("score")}
+
     # Merge all dates
-    all_dates = set(readiness_by_date) | set(sleep_by_date) | set(stress_by_date)
+    all_dates = (
+        set(readiness_by_date) | set(sleep_by_date)
+        | set(stress_by_date) | set(activity_by_date)
+    )
     results = []
     for day in sorted(all_dates):
         r = readiness_by_date.get(day, {})
         s = sleep_by_date.get(day, {})
         st = stress_by_date.get(day, {})
+        a = activity_by_date.get(day, {})
         results.append({
             "date": day,
             "readiness_score": r.get("readiness_score"),
             "sleep_score": s.get("sleep_score"),
+            "activity_score": a.get("activity_score"),
             "hrv_balance": r.get("hrv_balance"),
             "resting_hr": r.get("resting_hr"),
             "stress_pct": st.get("stress_pct", 0),

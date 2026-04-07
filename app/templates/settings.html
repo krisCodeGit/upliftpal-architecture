@@ -63,9 +63,9 @@
           </summary>
 
           <div class="mt-3">
-            <form method="post" action="{{ url_for('settings.update_health_preferences') }}">
+            <form method="post" action="{{ url_for('settings.update_health_preferences') }}" class="settings-form-emphasis">
               <div class="row g-3">
-                <div class="col-md-6">
+                <div class="col-6">
                   <label for="health_goal" class="form-label">Goal</label>
                   <select class="form-select" id="health_goal" name="health_goal" required>
                     <option value="cut" {% if health_goal == "cut" %}selected{% endif %}>Lose Fat</option>
@@ -73,13 +73,35 @@
                     <option value="bulk" {% if health_goal == "bulk" %}selected{% endif %}>Build Muscle</option>
                   </select>
                 </div>
-                <div class="col-md-6">
-                  <label for="target_weight" class="form-label">Target weight (lbs)</label>
-                  <input type="number" step="0.1" class="form-control" id="target_weight" name="target_weight" value="{{ '%g'|format(target_weight) }}" required>
+                <div class="col-6">
+                  <label for="fitness_level" class="form-label">Activity level</label>
+                  <select class="form-select" id="fitness_level" name="fitness_level" required>
+                    <option value="beginner" {% if fitness_level == "beginner" %}selected{% endif %}>Low</option>
+                    <option value="intermediate" {% if fitness_level == "intermediate" %}selected{% endif %}>Mid</option>
+                    <option value="advanced" {% if fitness_level == "advanced" %}selected{% endif %}>High</option>
+                  </select>
                 </div>
               </div>
               <div class="row g-3 mt-1">
-                <div class="col-md-6">
+                <div class="col-6">
+                  <label for="current_weight" class="form-label">Current weight</label>
+                  <input type="number" step="0.1" class="form-control" id="current_weight" name="current_weight" value="{{ current_weight }}" placeholder="Optional">
+                </div>
+                <div class="col-6">
+                  <label for="target_weight" class="form-label">Target weight</label>
+                  <input type="number" step="0.1" class="form-control" id="target_weight" name="target_weight" value="{{ target_weight }}" placeholder="Optional">
+                </div>
+              </div>
+              <p class="field-explain mt-2 mb-0">Weight is optional. Add current or target weight for more precise nutrition plans.</p>
+              <div class="row g-3 mt-1">
+                <div class="col-6">
+                  <label for="weight_unit" class="form-label">Weight unit</label>
+                  <select class="form-select" id="weight_unit" name="weight_unit" required>
+                    <option value="lb" {% if weight_unit == "lb" %}selected{% endif %}>Pounds (lbs)</option>
+                    <option value="kg" {% if weight_unit == "kg" %}selected{% endif %}>Kilos (kg)</option>
+                  </select>
+                </div>
+                <div class="col-6">
                   <label for="gender" class="form-label">Gender</label>
                   <select class="form-select" id="gender" name="gender">
                     <option value="" {% if not gender %}selected{% endif %}>Prefer not to say</option>
@@ -88,28 +110,45 @@
                     <option value="nonbinary" {% if gender == "nonbinary" %}selected{% endif %}>Non-binary</option>
                   </select>
                 </div>
-                <div class="col-md-6">
-                  <label for="fitness_level" class="form-label">Fitness level</label>
-                  <select class="form-select" id="fitness_level" name="fitness_level" required>
-                    <option value="beginner" {% if fitness_level == "beginner" %}selected{% endif %}>Beginner</option>
-                    <option value="intermediate" {% if fitness_level == "intermediate" %}selected{% endif %}>Intermediate</option>
-                    <option value="advanced" {% if fitness_level == "advanced" %}selected{% endif %}>Advanced</option>
-                  </select>
-                </div>
-              </div>
-              <div class="row g-3 mt-1">
-                <div class="col-md-6">
-                  <label for="projection_weeks" class="form-label">Future physique projection (weeks)</label>
-                  <select class="form-select" id="projection_weeks" name="projection_weeks" required>
-                    <option value="4" {% if projection_weeks == 4 %}selected{% endif %}>4 weeks</option>
-                    <option value="12" {% if projection_weeks == 12 %}selected{% endif %}>12 weeks</option>
-                    <option value="18" {% if projection_weeks == 18 %}selected{% endif %}>18 weeks</option>
-                    <option value="24" {% if projection_weeks == 24 %}selected{% endif %}>24 weeks</option>
-                  </select>
-                </div>
               </div>
               <button class="btn btn-primary btn-glass mt-3" type="submit">Update health preferences</button>
             </form>
+            <script>
+            (function() {
+              var unitField = document.getElementById('weight_unit');
+              var currentField = document.getElementById('current_weight');
+              var targetField = document.getElementById('target_weight');
+              if (!unitField || !targetField) return;
+
+              var LB_PER_KG = 2.2046226218;
+              var previousUnit = unitField.value || 'lb';
+
+              function formatWeight(value) {
+                if (!isFinite(value)) return '';
+                return String(Math.round(value * 10) / 10).replace(/\.0$/, '');
+              }
+
+              function convertField(field, nextUnit) {
+                if (!field || !field.value) return;
+                var numericValue = parseFloat(field.value);
+                if (!isFinite(numericValue) || numericValue <= 0) return;
+                var converted = previousUnit === 'kg' && nextUnit === 'lb'
+                  ? numericValue * LB_PER_KG
+                  : previousUnit === 'lb' && nextUnit === 'kg'
+                    ? numericValue / LB_PER_KG
+                    : numericValue;
+                field.value = formatWeight(converted);
+              }
+
+              unitField.addEventListener('change', function() {
+                var nextUnit = unitField.value || 'lb';
+                if (nextUnit === previousUnit) return;
+                convertField(currentField, nextUnit);
+                convertField(targetField, nextUnit);
+                previousUnit = nextUnit;
+              });
+            })();
+            </script>
           </div>
         </details>
       </div>
@@ -211,7 +250,7 @@
 
           <div class="mt-3">
             <h3 class="h6 mb-3">Profile</h3>
-            <form method="post" action="{{ url_for('settings.update_profile') }}">
+            <form method="post" action="{{ url_for('settings.update_profile') }}" class="settings-form-emphasis">
               <div class="row g-3">
                 <div class="col-md-6">
                   <label for="username" class="form-label">Username</label>
@@ -229,7 +268,7 @@
             <hr class="my-4">
 
             <h3 class="h6 mb-3">Change password</h3>
-            <form method="post" action="{{ url_for('settings.change_password') }}">
+            <form method="post" action="{{ url_for('settings.change_password') }}" class="settings-form-emphasis">
               <div class="row g-3">
                 <div class="col-md-6">
                   <label for="current_password" class="form-label">Current password</label>

@@ -9,7 +9,17 @@ from typing import Dict, List, Optional
 from flask import render_template, request, redirect, url_for, flash, current_app
 from flask_login import login_required, current_user
 from . import health_bp
-from .services import macro_targets, hydration_tip, physique_insight
+from .services import (
+    macro_targets,
+    nutrition_goal_guidance,
+    nutrition_estimate_note,
+    physique_insight,
+    convert_weight_to_lbs,
+    format_weight_value,
+    normalize_weight_unit,
+    resolve_macro_weight_lbs,
+    weight_unit_label,
+)
 from app.ai import (
     generate_mind_reset,
     generate_workout,
@@ -250,15 +260,18 @@ def overview():
         db.session.commit()
     goal = (prefs.health_goal if prefs and prefs.health_goal else "recomp")
     level = _normalize_fitness_level(prefs.fitness_level if prefs and prefs.fitness_level else "intermediate")
-    default_weight = (prefs.target_weight if prefs and prefs.target_weight else 180)
+    display_weight_unit = normalize_weight_unit(prefs.weight_unit if prefs else "lb")
+    target_weight_lbs = (prefs.target_weight if prefs and prefs.target_weight else None)
+    current_weight_lbs = (prefs.current_weight if prefs and prefs.current_weight else None)
+    macro_weight_lbs = resolve_macro_weight_lbs(current_weight_lbs, target_weight_lbs, goal)
     if prefs and (prefs.projection_weeks is None or prefs.projection_weeks != 12):
         prefs.projection_weeks = 12
         db.session.add(prefs)
         db.session.commit()
     default_weeks = (prefs.projection_weeks if prefs and prefs.projection_weeks else 12)
     default_gender = (prefs.gender if prefs and prefs.gender else "")
-    macro_defaults = macro_targets(default_weight, goal, level)
-    hydration = hydration_tip(goal)
+    macro_defaults = macro_targets(macro_weight_lbs, goal, level)
+    goal_guidance = nutrition_goal_guidance(goal)
     insight = physique_insight(goal, False)
     goal_label = GOAL_LABELS.get(goal, goal.title())
     filter_active = _filters_active()
@@ -280,8 +293,13 @@ def overview():
         "health/overview.html",
         prefs=prefs,
         macro_defaults=macro_defaults,
-        hydration=hydration,
-        default_weight=default_weight,
+        goal_guidance=goal_guidance,
+        macro_weight=macro_weight_lbs,
+        macro_weight_display=format_weight_value(target_weight_lbs, display_weight_unit),
+        target_weight_display=format_weight_value(target_weight_lbs, display_weight_unit),
+        macro_estimate_note=nutrition_estimate_note(macro_weight_lbs),
+        display_weight_unit=display_weight_unit,
+        display_weight_unit_label=weight_unit_label(display_weight_unit),
         default_goal=goal,
         default_weeks=default_weeks,
         default_gender=default_gender,
@@ -307,12 +325,26 @@ def overview():
 @health_bp.route("/macros", methods=["POST"])
 @login_required
 def macros():
-    try:
-        weight = float(request.form.get("weight", "180"))
-    except ValueError:
-        weight = 180.0
     prefs = current_user.preferences
+    weight_unit = normalize_weight_unit(
+        request.form.get("weight_unit") or (prefs.weight_unit if prefs and prefs.weight_unit else "lb")
+    )
+    weight_raw = (request.form.get("weight") or request.form.get("current_weight") or "").strip()
+    explicit_target_weight = False
+    try:
+        if weight_raw:
+            weight_display = float(weight_raw)
+            if weight_display <= 0:
+                raise ValueError
+            target_weight = convert_weight_to_lbs(weight_display, weight_unit)
+            explicit_target_weight = True
+        else:
+            raise ValueError
+    except ValueError:
+        target_weight = prefs.target_weight if prefs and prefs.target_weight else None
+    current_weight = prefs.current_weight if prefs and prefs.current_weight else None
     goal = request.form.get("goal") or (prefs.health_goal if prefs and prefs.health_goal else "recomp")
+    weight = resolve_macro_weight_lbs(current_weight, target_weight, goal)
     weeks = request.form.get("weeks") or (str(prefs.projection_weeks) if prefs and prefs.projection_weeks else "12")
     try:
         weeks_value = int(weeks)
@@ -336,8 +368,8 @@ def macros():
     if prefs.health_goal != goal:
         prefs.health_goal = goal
         changed = True
-    if prefs.target_weight != weight:
-        prefs.target_weight = weight
+    if explicit_target_weight and prefs.target_weight != target_weight:
+        prefs.target_weight = target_weight
         changed = True
     if prefs.projection_weeks != weeks_value:
         prefs.projection_weeks = weeks_value
@@ -345,9 +377,17 @@ def macros():
     if prefs.fitness_level != activity:
         prefs.fitness_level = activity
         changed = True
+    if prefs.weight_unit != weight_unit:
+        prefs.weight_unit = weight_unit
+        changed = True
     if changed:
         db.session.commit()
-    return {"macros": macros, "insight": insight}
+    return {
+        "macros": macros,
+        "insight": insight,
+        "guidance_html": nutrition_goal_guidance(goal),
+        "estimate_note": nutrition_estimate_note(weight),
+    }
 
 @health_bp.route("/preferences", methods=["POST"])
 @login_required
@@ -365,11 +405,33 @@ def save_preferences():
         if prefs.health_goal != normalized:
             prefs.health_goal = normalized
             changed = True
+    elif field == "current_weight":
+        unit = normalize_weight_unit(prefs.weight_unit if prefs and prefs.weight_unit else "lb")
+        if value in (None, ""):
+            weight_val = None
+        else:
+            try:
+                entered_weight = float(value)
+                if entered_weight <= 0:
+                    raise ValueError
+                weight_val = convert_weight_to_lbs(entered_weight, unit)
+            except (TypeError, ValueError):
+                return {"status": "error", "message": "Invalid weight"}, 400
+        if prefs.current_weight != weight_val:
+            prefs.current_weight = weight_val
+            changed = True
     elif field == "target_weight":
-        try:
-            weight_val = float(value)
-        except (TypeError, ValueError):
-            return {"status": "error", "message": "Invalid weight"}, 400
+        unit = normalize_weight_unit(prefs.weight_unit if prefs and prefs.weight_unit else "lb")
+        if value in (None, ""):
+            weight_val = None
+        else:
+            try:
+                entered_weight = float(value)
+                if entered_weight <= 0:
+                    raise ValueError
+                weight_val = convert_weight_to_lbs(entered_weight, unit)
+            except (TypeError, ValueError):
+                return {"status": "error", "message": "Invalid weight"}, 400
         if prefs.target_weight != weight_val:
             prefs.target_weight = weight_val
             changed = True
@@ -475,8 +537,13 @@ def _coach_context():
     except (TypeError, ValueError):
         weeks_value = 12
     weight_raw = request.args.get("weight") or (prefs.target_weight if prefs and prefs.target_weight else None)
+    weight_unit = normalize_weight_unit(request.args.get("weight_unit") or (prefs.weight_unit if prefs and prefs.weight_unit else "lb"))
     try:
-        weight_value = float(weight_raw) if weight_raw is not None else None
+        weight_value = (
+            convert_weight_to_lbs(float(weight_raw), weight_unit)
+            if weight_raw is not None
+            else None
+        )
     except (TypeError, ValueError):
         weight_value = None
     gender = request.args.get("gender") or (prefs.gender if prefs and prefs.gender else "")

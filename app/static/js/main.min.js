@@ -289,7 +289,7 @@ const getHealthSettingsContext = () => {
 const renderHealthSettingsNudge = (contextKey = "general") => {
   const ctx = getHealthSettingsContext();
   if (!ctx) return "";
-  const weightText = ctx.targetWeight ? `${ctx.targetWeight} lb target` : "";
+  const weightText = ctx.targetWeight ? `${ctx.targetWeight} target` : "";
   let message = `Using: ${ctx.goalLabel}.`;
   if (contextKey === "vision") {
     message = `Using: ${ctx.goalLabel}${weightText ? ` • ${weightText}` : ""}.`;
@@ -544,6 +544,16 @@ const attachForms = () => {
         return;
       }
       renderMacroResult(macroTarget, data);
+      const estimateNote = document.querySelector("[data-role='macro-estimate-note']");
+      if (estimateNote) {
+        const noteText = typeof data.estimate_note === "string" ? data.estimate_note.trim() : "";
+        estimateNote.textContent = noteText;
+        estimateNote.hidden = !noteText;
+      }
+      const guidance = document.querySelector("[data-role='macro-guidance']");
+      if (guidance && typeof data.guidance_html === "string") {
+        guidance.innerHTML = data.guidance_html;
+      }
       const insight = document.getElementById("physiqueInsight");
       if (insight) {
         insight.textContent = data.insight || "";
@@ -2001,6 +2011,7 @@ const hydrateCoachPanels = () => {
     level: workoutLevelField?.value || section.dataset.level,
     weeks: weeksField?.value || section.dataset.weeks,
     weight: weightField?.value || section.dataset.weight,
+    weight_unit: section.dataset.weightUnit,
     gender: genderField?.value || section.dataset.gender,
     minutes: workoutDurationField?.value,
   });

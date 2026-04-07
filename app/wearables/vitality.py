@@ -130,29 +130,43 @@ EDGE_COLORS = {
     "Guard Mode": "#FB7185",       # softened red
 }
 
-# Edge context — the 2-line block below the top bar badge.
-# Line 1: situational awareness.  Line 2: the memorable "edge tagline".
-# Bridge: micro-label that ties state → market card below.
+# Edge context — the body & mind block below the top bar.
+# nav_headline: short headline shown in the nav bar.
+# body_mind / body_mind_stress: summary line with score placeholders.
+# tagline: the memorable "edge tagline" (line 2 below nav).
+# bridge: micro-label that ties state → market card below.
 EDGE_CONTEXT = {
     "Peak Execution": {
         "context": "High clarity. <strong>Size your best ideas.</strong> High energy.",
         "tagline": "Press your advantage",
         "bridge": "For a peak day",
+        "nav_headline": "You're sharp today",
+        "body_mind": "Your body & mind are fully aligned.",
+        "body_mind_stress": "Your body & mind are fully aligned, but stress is elevated.",
     },
     "Steady State": {
         "context": "Not a peak day. <strong>Trade clean.</strong> Stay controlled.",
         "tagline": "Discipline > Aggression",
         "bridge": "For a steady day",
+        "nav_headline": "You're in rhythm today",
+        "body_mind": "Your body & mind are in rhythm.",
+        "body_mind_stress": "Your body & mind are in rhythm, but stress is elevated.",
     },
     "Controlled Mode": {
         "context": "Not fully sharp. <strong>Reduce exposure.</strong> Tighten up.",
         "tagline": "Precision > Volume",
         "bridge": "For a recovery day",
+        "nav_headline": "Stay controlled today",
+        "body_mind": "Your body & mind are slightly off.",
+        "body_mind_stress": "Your body & mind are slightly off, and stress is elevated.",
     },
     "Guard Mode": {
         "context": "This is where mistakes happen. <strong>Step back.</strong>",
         "tagline": "Preservation > Participation",
         "bridge": "For a rest day",
+        "nav_headline": "Protect your energy today",
+        "body_mind": "Your body & mind need recovery.",
+        "body_mind_stress": "Your body & mind need recovery, and stress is elevated.",
     },
 }
 
@@ -160,7 +174,8 @@ EDGE_CONTEXT = {
 def get_edge_declaration(edge_state: str) -> dict:
     """Get a rotating declaration for the given edge state.
 
-    Returns: {state, headline, supporting_line, color, context, tagline}
+    Returns: {state, headline, supporting_line, color, context, tagline,
+              nav_headline, body_mind, body_mind_stress}
     """
     bank = DECLARATIONS.get(edge_state, DECLARATIONS["Steady State"])
     ctx = EDGE_CONTEXT.get(edge_state, EDGE_CONTEXT["Steady State"])
@@ -178,6 +193,9 @@ def get_edge_declaration(edge_state: str) -> dict:
         "context": ctx["context"],
         "tagline": ctx["tagline"],
         "bridge": ctx["bridge"],
+        "nav_headline": ctx["nav_headline"],
+        "body_mind": ctx["body_mind"],
+        "body_mind_stress": ctx["body_mind_stress"],
     }
 
 
@@ -212,7 +230,7 @@ def get_today_edge(user, bypass_cache: bool = False) -> dict | None:
     # Required keys guard: if a deploy adds new fields (e.g. context,
     # tagline), stale session data missing those keys is discarded
     # automatically so the template never renders blank values.
-    _REQUIRED_EDGE_KEYS = {"state", "color", "context", "tagline", "bridge"}
+    _REQUIRED_EDGE_KEYS = {"state", "color", "context", "tagline", "bridge", "nav_headline"}
 
     if not bypass_cache:
         sess_edge = session.get("_edge_cached")
@@ -234,6 +252,10 @@ def get_today_edge(user, bypass_cache: bool = False) -> dict | None:
     decl = get_edge_declaration(signal.edge_state)
     decl["vitality_score"] = signal.vitality_score
     decl["tier"] = signal.vitality_tier
+    decl["sleep_score"] = signal.sleep_score
+    decl["activity_score"] = signal.activity_score
+    decl["readiness_score"] = signal.readiness_score
+    decl["stress_pct"] = signal.stress_pct
 
     # Store in both caches
     g._edge_cache = decl
@@ -414,6 +436,7 @@ def _sync_from_oura(user, connection, target_date: date):
 
     signal.readiness_score = day.get("readiness_score")
     signal.sleep_score = day.get("sleep_score")
+    signal.activity_score = day.get("activity_score")
     signal.hrv_balance = day.get("hrv_balance")
     signal.resting_hr = day.get("resting_hr")
     signal.stress_pct = day.get("stress_pct")

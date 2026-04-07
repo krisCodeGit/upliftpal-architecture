@@ -124,9 +124,14 @@
 </script>
 {% endif %}
 
-{# ═══ EDGE CONTEXT (single tagline — context line removed for cleaner layout) ═══ #}
+{# ═══ BODY & MIND BRIEF + EDGE TAGLINE ═══ #}
 {% if user_edge %}
 <div class="edge-context">
+  {% if user_edge.sleep_score and user_edge.activity_score and user_edge.readiness_score %}
+  {# Stress is "elevated" when > 25% of the day was high-stress #}
+  {% set stress_elevated = user_edge.stress_pct is not none and user_edge.stress_pct > 0.25 %}
+  <p class="edge-context__body-mind">{{ (user_edge.body_mind_stress if stress_elevated else user_edge.body_mind) }} Sleep {{ (user_edge.sleep_score / 10) | round(1) }} · Activity {{ (user_edge.activity_score / 10) | round(1) }} · Vitals {{ (user_edge.readiness_score / 10) | round(1) }}</p>
+  {% endif %}
   <p class="edge-context__tagline" style="color:{{ user_edge.color }};">Your edge today: {{ user_edge.tagline }}</p>
 </div>
 {% elif oura_no_ring_data %}

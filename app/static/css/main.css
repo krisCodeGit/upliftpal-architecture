@@ -81,7 +81,7 @@ body[data-path="/dashboard"] .card-dashboard .card-body{
 }
 /* ── Breathing space: "Personal state" → "Market context" ── */
 body[data-path="/dashboard"] .card-dashboard:first-of-type{
-  margin-top:6px;
+  margin-top:2px;
 }
 
 h1,h2,h3,h4,h5,h6{
@@ -3208,8 +3208,8 @@ html{
   position: relative;
   z-index: 2;
   padding: 0 2px;
-  margin-top: -2px;
-  margin-bottom: 0;
+  margin-top: -6px;
+  margin-bottom: -4px;
   line-height: 1.45;
 }
 .edge-context__body-mind {
@@ -3252,8 +3252,8 @@ html{
     margin-left:.25rem;
   }
   .edge-context{
-    margin-top:-2px;
-    margin-bottom:0;
+    margin-top:-5px;
+    margin-bottom:-4px;
   }
   .edge-context__body-mind{
     font-size:.68rem;

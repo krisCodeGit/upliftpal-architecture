@@ -79,7 +79,8 @@ body[data-path="/dashboard"] .row.g-3{
   --bs-gutter-x:.6rem;
 }
 body[data-path="/dashboard"] .card-dashboard .card-body{
-  padding:.55rem .6rem .6rem;
+  padding:.4rem .6rem .6rem;
+  gap:.1rem !important;
 }
 /* ── Breathing space: "Personal state" → "Market context" ── */
 body[data-path="/dashboard"] .card-dashboard:first-of-type{
@@ -1798,6 +1799,7 @@ body[data-path^="/health/"] .health-shell{
   align-items:flex-start;
   gap:.28rem;
   flex-wrap:wrap;
+  margin-top:-4px;
 }
 .market-pulse-regime-label{
   font-size:.72rem;
@@ -3265,7 +3267,7 @@ html{
   }
   /* .edge-bridge removed */
   body[data-path="/dashboard"] .card-dashboard .card-body{
-    padding:.45rem .5rem .5rem;
+    padding:.35rem .5rem .5rem;
   }
   .card-dashboard + .card-dashboard--borderless{
     margin-top:.65rem;

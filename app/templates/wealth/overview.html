@@ -1,5 +1,17 @@
 <!-- Wealth Page — Your Future Self's Financial Edge -->
 {% extends "base.html" %}
+{% block page_css %}
+<style>
+  @media (max-width: 600px) {
+    .section-block,
+    .section-header,
+    .section-header > div,
+    [data-role="section-toggle"] {
+      touch-action: manipulation;
+    }
+  }
+</style>
+{% endblock %}
 {% block content %}
 <div class="wealth-shell">
 

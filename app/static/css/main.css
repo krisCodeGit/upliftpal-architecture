@@ -1740,6 +1740,7 @@ body[data-path^="/health/"] .health-shell{
   scrollbar-width:thin;
   scrollbar-color:rgba(255,255,255,.16) transparent;
   -webkit-overflow-scrolling:touch;
+  touch-action:manipulation;
 }
 .market-pulse-scroll.pulse-compact{
   height:auto;
@@ -1845,6 +1846,7 @@ body[data-path^="/health/"] .health-shell{
   display:block;
   width:100%;
   position:relative;
+  touch-action:manipulation;
 }
 .market-pulse-lead-wrap[hidden]{
   display:none !important;
@@ -2237,6 +2239,7 @@ body[data-path^="/health/"] .health-shell{
   .market-pulse-more-toggle{
     display:inline-block;
     font-size:.58rem;
+    touch-action:manipulation;
   }
   .market-pulse-watch[data-expanded="false"] .market-pulse-list{
     max-height:0;

@@ -1,5 +1,17 @@
 <!-- Personal hub — the AI performance layer for health, mindset & financial decisions -->
 {% extends "base.html" %}
+{% block page_css %}
+<style>
+  @media (max-width: 600px) {
+    .market-pulse-watch,
+    .market-pulse-feature,
+    .market-pulse-list,
+    .market-pulse-more-toggle {
+      touch-action: manipulation;
+    }
+  }
+</style>
+{% endblock %}
 {% block content %}
 {% if show_first_session_banner %}
 <div class="alert alert-info fade show onboarding-banner" data-role="dashboard-onboarding-banner" data-banner-type="first_session">

@@ -158,17 +158,24 @@
               <div class="macro-panel collapsed" data-role="macro-panel">
                 <form method="post" action="/health/macros" data-role="macro-form" enctype="multipart/form-data">
                   <div class="row g-2">
-                    <div class="col-6">
+                    <div class="col-4">
+                      <label class="form-label small text-muted">Goal</label>
+                      <select name="goal" class="form-select input-visual" data-pref-field="health_goal">
+                        <option value="recomp" {% if default_goal == 'recomp' %}selected{% endif %}>Recomp</option>
+                        <option value="cut" {% if default_goal == 'cut' %}selected{% endif %}>Cut</option>
+                        <option value="bulk" {% if default_goal == 'bulk' %}selected{% endif %}>Bulk</option>
+                      </select>
+                    </div>
+                    <div class="col-4">
                       <label class="form-label small text-muted">Goal weight (lbs)</label>
                       <input name="weight" class="form-control input-visual" value="{{ default_weight }}" placeholder="e.g., 175" data-pref-field="target_weight">
                     </div>
-                    <div class="col-6">
-                      <label class="form-label small text-muted">Gender</label>
-                      <select name="gender" class="form-select input-visual" data-role="macro-gender" data-pref-field="gender">
-                        <option value="" {% if not default_gender %}selected{% endif %}>Prefer not to say</option>
-                        <option value="female" {% if default_gender == 'female' %}selected{% endif %}>Female</option>
-                        <option value="male" {% if default_gender == 'male' %}selected{% endif %}>Male</option>
-                        <option value="nonbinary" {% if default_gender == 'nonbinary' %}selected{% endif %}>Non-binary</option>
+                    <div class="col-4">
+                      <label class="form-label small text-muted">Activity level</label>
+                      <select name="activity" class="form-select input-visual" data-pref-field="fitness_level">
+                        <option value="beginner" {% if level_value == 'beginner' %}selected{% endif %}>Low</option>
+                        <option value="intermediate" {% if level_value == 'intermediate' %}selected{% endif %}>Mid</option>
+                        <option value="advanced" {% if level_value == 'advanced' %}selected{% endif %}>High</option>
                       </select>
                     </div>
                   </div>

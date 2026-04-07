@@ -1,15 +1,30 @@
 """Utility helpers for macro math and quick coaching notes."""
 
-def macro_targets(weight_lbs: float, goal: str = "recomp") -> dict:
-    if goal == "cut":
-        calories = weight_lbs * 10
-        protein = weight_lbs * 1.0
-    elif goal == "bulk":
-        calories = weight_lbs * 15
-        protein = weight_lbs * 0.9
-    else:
-        calories = weight_lbs * 12
-        protein = weight_lbs * 0.9
+def _normalize_activity_level(activity_level: str | None) -> str:
+    normalized = (activity_level or "").strip().lower()
+    if normalized in {"low", "beginner", "novice"}:
+        return "beginner"
+    if normalized in {"mid", "medium", "intermediate"}:
+        return "intermediate"
+    if normalized in {"high", "advanced", "athlete"}:
+        return "advanced"
+    return "intermediate"
+
+
+def macro_targets(weight_lbs: float, goal: str = "recomp", activity_level: str | None = None) -> dict:
+    activity = _normalize_activity_level(activity_level)
+    calorie_map = {
+        "cut": {"beginner": 10.0, "intermediate": 11.0, "advanced": 12.0},
+        "recomp": {"beginner": 12.0, "intermediate": 13.0, "advanced": 14.0},
+        "bulk": {"beginner": 14.0, "intermediate": 15.0, "advanced": 16.0},
+    }
+    protein_map = {
+        "cut": {"beginner": 1.0, "intermediate": 1.0, "advanced": 1.05},
+        "recomp": {"beginner": 0.9, "intermediate": 0.95, "advanced": 1.0},
+        "bulk": {"beginner": 0.9, "intermediate": 0.95, "advanced": 1.0},
+    }
+    calories = weight_lbs * calorie_map.get(goal, calorie_map["recomp"])[activity]
+    protein = weight_lbs * protein_map.get(goal, protein_map["recomp"])[activity]
     fats = 0.3 * calories / 9
     carbs = (calories - (protein*4 + fats*9)) / 4
     return {

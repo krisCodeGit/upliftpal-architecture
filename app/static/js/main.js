@@ -4404,12 +4404,22 @@ const initSettingsAutosave = () => {
 
 const initPreferenceAutosave = () => {
   const fields = document.querySelectorAll("[data-pref-field]");
+  const syncMatchingFields = (prefField, value, sourceField) => {
+    const matching = document.querySelectorAll(`[data-pref-field='${prefField}']`);
+    matching.forEach((field) => {
+      if (field === sourceField) return;
+      if (field.value === value) return;
+      field.value = value;
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  };
   fields.forEach((field) => {
     let lastValue = field.value;
     field.addEventListener("change", async () => {
       const newValue = field.value;
       if (newValue === lastValue) return;
       lastValue = newValue;
+      syncMatchingFields(field.dataset.prefField, newValue, field);
       try {
         await fetch("/health/preferences", {
           method: "POST",
@@ -4425,6 +4435,7 @@ const initPreferenceAutosave = () => {
         const newValue = field.value;
         if (newValue === lastValue) return;
         lastValue = newValue;
+        syncMatchingFields(field.dataset.prefField, newValue, field);
         fetch("/health/preferences", {
           method: "POST",
           headers: { "Content-Type": "application/json" },

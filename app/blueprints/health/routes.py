@@ -257,7 +257,7 @@ def overview():
         db.session.commit()
     default_weeks = (prefs.projection_weeks if prefs and prefs.projection_weeks else 12)
     default_gender = (prefs.gender if prefs and prefs.gender else "")
-    macro_defaults = macro_targets(default_weight, goal)
+    macro_defaults = macro_targets(default_weight, goal, level)
     hydration = hydration_tip(goal)
     insight = physique_insight(goal, False)
     goal_label = GOAL_LABELS.get(goal, goal.title())
@@ -318,14 +318,15 @@ def macros():
         weeks_value = int(weeks)
     except ValueError:
         weeks_value = 12
-    gender = (request.form.get("gender") or "").strip()
+    activity = request.form.get("activity") or request.form.get("level") or (prefs.fitness_level if prefs and prefs.fitness_level else "intermediate")
+    activity = _normalize_fitness_level(activity)
     photo = request.files.get("physique_photo")
     photo_bytes = None
     photo_mime = None
     if photo and photo.filename:
         photo_bytes = photo.read()
         photo_mime = photo.mimetype
-    macros = macro_targets(weight, goal)
+    macros = macro_targets(weight, goal, activity)
     ai_insight = analyze_macro_photo(goal, weight, photo_bytes, photo_mime) if photo_bytes else None
     insight = ai_insight or physique_insight(goal, bool(photo_bytes))
     if not prefs:
@@ -341,8 +342,8 @@ def macros():
     if prefs.projection_weeks != weeks_value:
         prefs.projection_weeks = weeks_value
         changed = True
-    if (prefs.gender or "") != gender:
-        prefs.gender = gender
+    if prefs.fitness_level != activity:
+        prefs.fitness_level = activity
         changed = True
     if changed:
         db.session.commit()

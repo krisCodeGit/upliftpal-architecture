@@ -124,29 +124,7 @@
 </script>
 {% endif %}
 
-{# ═══ BODY & MIND BRIEF + EDGE TAGLINE ═══ #}
-{% if user_edge %}
-<div class="edge-context">
-  {% if user_edge.sleep_score and user_edge.activity_score and user_edge.readiness_score %}
-  {# Stress is "elevated" when > 25% of the day was high-stress #}
-  {% set stress_elevated = user_edge.stress_pct is not none and user_edge.stress_pct > 0.25 %}
-  <p class="edge-context__body-mind">{{ (user_edge.body_mind_stress if stress_elevated else user_edge.body_mind) }} <span class="edge-context__metrics">Sleep {{ (user_edge.sleep_score / 10) | round(1) }} · Activity {{ (user_edge.activity_score / 10) | round(1) }} · Vitals {{ (user_edge.readiness_score / 10) | round(1) }}</span></p>
-  {% endif %}
-  <p class="edge-context__tagline" style="color:{{ user_edge.color }};">Your edge today: {{ user_edge.tagline }}</p>
-</div>
-{% elif oura_no_ring_data %}
-{# ═══ NO RING DATA YET (connected but Oura has nothing to return) ═══ #}
-<div class="oura-note oura-note--connected">
-  <span class="oura-note__dot"></span>
-  <span class="oura-note__text">Your Oura ring is connected. Wear it tonight and your Edge state will be ready tomorrow morning.</span>
-</div>
-{% elif oura_syncing %}
-{# ═══ OURA SYNCING NOTICE (data on the way, just connected) ═══ #}
-<div class="oura-note oura-note--syncing">
-  <span class="oura-note__dot"></span>
-  <span class="oura-note__text">Your Oura data is syncing with Pal — your personal insights will be ready shortly.</span>
-</div>
-{% endif %}
+{# ═══ Edge context (body/mind + tagline) now lives inside nav — see base.html ═══ #}
 
 {# ═══ FEATURE NUDGE (gentle, one at a time, 30+ days inactive) ═══ #}
 {% if active_nudge %}

@@ -50,6 +50,8 @@ body[data-path="/dashboard"] main.container{
 body[data-path="/dashboard"] .navbar{
   padding-top:.25rem;
   padding-bottom:.1rem;
+  border-bottom:none;
+  background:var(--bg) !important;
 }
 body[data-path="/wealth"] main.container,
 body[data-path^="/wealth/"] main.container,

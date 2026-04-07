@@ -18,7 +18,7 @@
   <div class="d-flex align-items-start">
     <div class="flex-grow-1 pe-3">
       <p class="microcopy text-muted mb-0">
-        Your daily performance layer — health, mindset, and financial decisions in one place. New here? A quick first look can help you get oriented.
+        Welcome! Tap <strong>Getting Started</strong> in the top menu for a full walkthrough — or jump right in below.
       </p>
     </div>
     <div class="d-flex align-items-center gap-2">
@@ -30,19 +30,18 @@
 {% endif %}
 
 {% if show_dashboard_empty_state %}
-<div class="card mb-3" data-role="dashboard-onboarding-banner" data-banner-type="welcome">
+<div class="card mb-2" data-role="dashboard-onboarding-banner" data-banner-type="welcome">
   <div class="card-body">
     <div class="d-flex justify-content-between align-items-start">
       <div class="flex-grow-1">
         <h6 class="mb-1">Welcome, {{ current_user.first_name or current_user.username }}!</h6>
         <p class="microcopy text-muted mb-2">
           {% if show_future_self_prompt %}
-          Your AI performance layer for health, mindset, and financial decisions — all in one place. Start with
-          <a href="/future-self" class="link-accent">See Your Future Self</a>, or check out
-          <a href="{{ url_for('getting_started') }}" class="link-accent">Getting Started</a> (top right menu) for a full walkthrough.
+          Start with <a href="/future-self" class="link-accent">Meet Your Future Self</a> — it takes 15 seconds.
+          You can always find <a href="{{ url_for('getting_started') }}" class="link-accent">Getting Started</a> in the top menu for a full guide.
           {% else %}
-          Your AI performance layer for health, mindset, and financial decisions — all in one place.
-          Check out <a href="{{ url_for('getting_started') }}" class="link-accent">Getting Started</a> for a quick walkthrough.
+          Your daily edge — market insights, health tools, and AI that connects them.
+          Tap <a href="{{ url_for('getting_started') }}" class="link-accent">Getting Started</a> in the top menu anytime for a full guide.
           {% endif %}
         </p>
       </div>
@@ -51,19 +50,17 @@
   </div>
 </div>
 {% elif show_returning_banner %}
-<div class="card mb-3" data-role="dashboard-onboarding-banner" data-banner-type="daily_snapshot">
+<div class="card mb-2" data-role="dashboard-onboarding-banner" data-banner-type="daily_snapshot">
   <div class="card-body">
     <div class="d-flex justify-content-between align-items-start">
       <div>
         <h6 class="mb-1">Your daily snapshot</h6>
         <p class="microcopy text-muted mb-0">
           {% if show_future_self_prompt %}
-          Health, mindset, and financial decisions — aligned in one place.
-          Haven't tried <a href="/future-self" class="link-accent">See Your Future Self</a> yet? It takes 15 seconds.
-          Or check <a href="{{ url_for('getting_started') }}" class="link-accent">Getting Started</a> for a full walkthrough.
+          Haven't tried <a href="/future-self" class="link-accent">Meet Your Future Self</a> yet? It takes 15 seconds.
+          Remember, <a href="{{ url_for('getting_started') }}" class="link-accent">Getting Started</a> in the top menu has everything.
           {% else %}
-          Health, mindset, and financial decisions — aligned in one place.
-          Check <a href="{{ url_for('getting_started') }}" class="link-accent">Getting Started</a> for a quick walkthrough, or jump into Wealth and Health below.
+          Welcome back. Need a refresher? <a href="{{ url_for('getting_started') }}" class="link-accent">Getting Started</a> in the top menu walks through every feature.
           {% endif %}
         </p>
       </div>
@@ -77,10 +74,10 @@
 <div class="first-look-overlay" data-role="first-look-overlay">
   <div class="first-look-modal" role="dialog" aria-modal="true">
     <h6 class="mb-1 text-dark">Welcome to UpliftPal</h6>
-    <p class="text-muted mb-3">The first AI performance layer connecting your health, mindset, and financial decisions. Take a quick tour to see how it works.</p>
+    <p class="text-muted mb-3">Your daily edge — market insights, health tools, and an AI that connects them. Take a quick tour, or find <strong>Getting Started</strong> in the top menu anytime for a full guide.</p>
     <div class="d-flex gap-2">
-      <button class="btn btn-primary btn-sm" type="button" data-role="first-look-start">Take a 60-second tour</button>
-      <button class="btn btn-outline-dark btn-sm" type="button" data-role="first-look-dismiss">Explore freely</button>
+      <button class="btn btn-primary btn-sm" type="button" data-role="first-look-start">Quick tour (60 sec)</button>
+      <button class="btn btn-outline-dark btn-sm" type="button" data-role="first-look-dismiss">I'll explore</button>
     </div>
   </div>
 </div>
@@ -141,6 +138,8 @@
 {# ═══ EDGE TAGLINE — bridges personal state → market context ═══ #}
 {% if user_edge %}
 <p class="edge-tagline"><span class="edge-tagline__label">Your edge today:</span> <span class="edge-tagline__value" style="color:{{ user_edge.color }};">{{ user_edge.tagline }}</span></p>
+{% else %}
+<div class="no-edge-spacer"></div>
 {% endif %}
 
 {# ═══ FEATURE NUDGE (gentle, one at a time, 30+ days inactive) ═══ #}
@@ -151,15 +150,12 @@
       <div class="flex-grow-1">
         {% if active_nudge == "future_self" %}
         <p class="mb-0" style="font-size:.9rem;"><strong style="color:#fbb24c;">Meet Your Future Self</strong> — the most powerful motivation tool in UpliftPal. Upload a photo and see who you're becoming. <a href="/future-self" style="color:#fbb24c;text-decoration:underline;text-underline-offset:2px;">Try it now →</a></p>
-        {% elif active_nudge == "meal_snap" %}
-        <p class="mb-1" style="font-size:.9rem;"><strong style="color:#fbb24c;">Snap &amp; Score a Meal</strong> — take a photo of any meal and get instant nutrition insights in seconds. <a href="/health#mealLab" style="color:#fbb24c;text-decoration:underline;text-underline-offset:2px;">Try it now →</a></p>
-        <p class="mb-0" style="font-size:.75rem;color:rgba(255,255,255,.4);">For a quick overview of all features, see <a href="{{ url_for('getting_started') }}" style="color:rgba(255,255,255,.5);text-decoration:underline;text-underline-offset:2px;">Getting Started</a>.</p>
+        {% elif active_nudge == "wearable" %}
+        <p class="mb-1" style="font-size:.9rem;"><strong style="color:#fbb24c;">Connect Your Wearable</strong> — pair an Oura Ring and unlock a deeper level of mind &amp; body insights, personalized to your daily state.</p>
+        <p class="mb-0" style="font-size:.75rem;color:rgba(255,255,255,.4);">See <a href="{{ url_for('getting_started') }}" style="color:rgba(255,255,255,.5);text-decoration:underline;text-underline-offset:2px;">Getting Started</a> for how easy it is to connect.</p>
         {% elif active_nudge == "mind_reset" %}
         <p class="mb-1" style="font-size:.9rem;"><strong style="color:#fbb24c;">2-Minute Mind Reset</strong> — a quick reset to cut through noise and sharpen your next decision. <a href="/health#mindReset" style="color:#fbb24c;text-decoration:underline;text-underline-offset:2px;">Try it now →</a></p>
-        <p class="mb-0" style="font-size:.75rem;color:rgba(255,255,255,.4);">For a quick overview of all features, see <a href="{{ url_for('getting_started') }}" style="color:rgba(255,255,255,.5);text-decoration:underline;text-underline-offset:2px;">Getting Started</a>.</p>
-        {% elif active_nudge == "future_wealth" %}
-        <p class="mb-1" style="font-size:.9rem;"><strong style="color:#fbb24c;">See Your Future Wealth</strong> — enter a small weekly amount and see what it becomes over 10 or 20 years. It takes 10 seconds. <a href="/wealth" style="color:#fbb24c;text-decoration:underline;text-underline-offset:2px;">Try it now →</a></p>
-        <p class="mb-0" style="font-size:.75rem;color:rgba(255,255,255,.4);">For a quick overview of all features, see <a href="{{ url_for('getting_started') }}" style="color:rgba(255,255,255,.5);text-decoration:underline;text-underline-offset:2px;">Getting Started</a>.</p>
+        <p class="mb-0" style="font-size:.75rem;color:rgba(255,255,255,.4);">Check out <a href="{{ url_for('getting_started') }}" style="color:rgba(255,255,255,.5);text-decoration:underline;text-underline-offset:2px;">Getting Started</a> for other features.</p>
         {% endif %}
       </div>
       <button type="button" class="btn-close btn-close-white ms-2" style="font-size:.6rem;opacity:.4;" data-role="nudge-dismiss" aria-label="Dismiss"></button>
@@ -168,14 +164,24 @@
 </div>
 <script>
 (function(){
-  var btn=document.querySelector('[data-role="nudge-dismiss"]');
-  if(!btn)return;
-  btn.addEventListener('click',function(){
-    var card=this.closest('[data-role="feature-nudge"]');
-    var type=card?card.dataset.nudgeType:'';
+  var card=document.querySelector('[data-role="feature-nudge"]');
+  if(!card)return;
+  var type=card.dataset.nudgeType||'';
+  var key='uplift_nudge_views_'+type;
+  var views=parseInt(localStorage.getItem(key)||'0',10)+1;
+  localStorage.setItem(key,String(views));
+
+  var dismissNudge=function(){
+    localStorage.removeItem(key);
     fetch('/api/nudge/dismiss',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nudge_type:type})});
-    if(card)card.style.display='none';
-  });
+    card.style.display='none';
+  };
+
+  /* Auto-dismiss: shown twice, gone before 3rd visit */
+  if(views>=2){dismissNudge();return;}
+
+  var btn=card.querySelector('[data-role="nudge-dismiss"]');
+  if(btn)btn.addEventListener('click',dismissNudge);
 })();
 </script>
 {% endif %}
@@ -448,10 +454,10 @@
   const titleEl = firstLookTour.querySelector("[data-role='first-look-step-title']");
   const bodyEl = firstLookTour.querySelector("[data-role='first-look-step-body']");
   const steps = [
-    { title: "Dashboard", body: "Your daily performance layer -- Market Pulse, quick actions, and Pal all in one place. Start with Show My Future Self to see who you become." },
-    { title: "Wealth", body: "Market Pulse gives you a daily research snapshot. Open Wealth to dig deeper -- investments, swings, and same-day options adapt to your profile." },
-    { title: "Health", body: "Snap & Score a meal in 5 seconds. Try a 2-min Mind Reset before your next financial decision. Workout and nutrition plans fit real life." },
-    { title: "Pal", body: "Ask Pal anything -- beginner or advanced. It connects your health, mindset, and financial decisions into one conversation." },
+    { title: "Your Market Edge", body: "Market Pulse gives you today's tone, key movers, and research — right on the dashboard. Open Wealth anytime for deeper analysis." },
+    { title: "Meet Your Future Self", body: "A 15-second exercise that shows you who you're becoming. It anchors every decision you make here." },
+    { title: "Quick Actions", body: "A 2-min Mind Reset before a big decision. Snap & Score a meal in 5 seconds. Small tools, real impact — all under Health." },
+    { title: "Your Reference Guide", body: "Tap Getting Started in the top menu anytime. It walks you through every feature, step by step — your go-to if you ever need a refresher." },
   ];
   let stepIndex = 0;
 
@@ -532,9 +538,22 @@
   };
 
   banners.forEach((banner) => {
+    const bannerType = banner.dataset.bannerType || "unknown";
+    const storageKey = "uplift_banner_views_" + bannerType;
+    const views = parseInt(localStorage.getItem(storageKey) || "0", 10) + 1;
+    localStorage.setItem(storageKey, String(views));
+
+    /* Auto-dismiss: shown twice, gone before 3rd visit */
+    if (views >= 2) {
+      localStorage.removeItem(storageKey);
+      dismissBanner(banner);
+      return;
+    }
+
     const closeBtn = banner.querySelector("[data-role='dashboard-banner-close']");
     if (!closeBtn) return;
     closeBtn.addEventListener("click", () => {
+      localStorage.removeItem(storageKey);
       dismissBanner(banner);
     });
   });

@@ -82,10 +82,8 @@ body[data-path="/dashboard"] .card-dashboard .card-body{
   padding:.4rem .6rem .6rem;
   gap:.1rem !important;
 }
-/* ── Breathing space: "Personal state" → "Market context" ── */
-body[data-path="/dashboard"] .card-dashboard:first-of-type{
-  margin-top:2px;
-}
+/* ── Hairline gap when no Oura/edge content between nav and market card ── */
+.no-edge-spacer{ height:2px; }
 
 h1,h2,h3,h4,h5,h6{
   color:var(--text);

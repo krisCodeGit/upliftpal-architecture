@@ -386,20 +386,12 @@ def _ensure_user_schema(app: Flask) -> None:
             # Feature usage tracking columns (onboarding redesign)
             if "first_future_self_at" not in columns:
                 cursor.execute("ALTER TABLE user ADD COLUMN first_future_self_at DATETIME")
-            if "first_future_wealth_at" not in columns:
-                cursor.execute("ALTER TABLE user ADD COLUMN first_future_wealth_at DATETIME")
-            if "first_meal_snap_at" not in columns:
-                cursor.execute("ALTER TABLE user ADD COLUMN first_meal_snap_at DATETIME")
-            if "first_mind_reset_at" not in columns:
-                cursor.execute("ALTER TABLE user ADD COLUMN first_mind_reset_at DATETIME")
             if "dashboard_onboarding_dismissed_at" not in columns:
                 cursor.execute("ALTER TABLE user ADD COLUMN dashboard_onboarding_dismissed_at DATETIME")
             if "nudge_dismissed_future_self" not in columns:
                 cursor.execute("ALTER TABLE user ADD COLUMN nudge_dismissed_future_self DATETIME")
-            if "nudge_dismissed_future_wealth" not in columns:
-                cursor.execute("ALTER TABLE user ADD COLUMN nudge_dismissed_future_wealth DATETIME")
-            if "nudge_dismissed_meal_snap" not in columns:
-                cursor.execute("ALTER TABLE user ADD COLUMN nudge_dismissed_meal_snap DATETIME")
+            if "nudge_dismissed_wearable" not in columns:
+                cursor.execute("ALTER TABLE user ADD COLUMN nudge_dismissed_wearable DATETIME")
             if "nudge_dismissed_mind_reset" not in columns:
                 cursor.execute("ALTER TABLE user ADD COLUMN nudge_dismissed_mind_reset DATETIME")
             conn.commit()
@@ -1437,7 +1429,12 @@ def create_app(test_config=None):
         hours_since_login = None
         if first_login_at:
             hours_since_login = (now_utc - first_login_at).total_seconds() / 3600.0
-        show_first_look_overlay = bool(session.get("first_look_prompt")) and not current_user.has_seen_first_look
+        show_first_look_overlay = (
+            not current_user.has_seen_first_look
+            and first_login_at is not None
+            and hours_since_login is not None
+            and hours_since_login <= 24
+        )
         onboarding_banner_dismissed = current_user.dashboard_onboarding_dismissed_at is not None
         resurface_first_look = False
         if first_login_at and not current_user.has_seen_first_look and not onboarding_banner_dismissed:
@@ -1458,6 +1455,7 @@ def create_app(test_config=None):
             first_login_at
             and hours_since_login is not None
             and 24 < hours_since_login <= 72
+            and not current_user.has_seen_first_look
             and not onboarding_banner_dismissed
         )
         show_resurface_banner = resurface_first_look and not show_first_look_overlay
@@ -1481,15 +1479,19 @@ def create_app(test_config=None):
             or show_returning_banner
         )
         if not has_active_banners and first_login_at and hours_since_login is not None and hours_since_login >= 168:
-            # Priority: Future Self → Future Wealth → Meal Snap → Mind Reset
+            # Priority: Future Self → Wearable → Future Wealth (3 nudges max)
             if not current_user.first_future_self_at and not current_user.nudge_dismissed_future_self:
                 active_nudge = "future_self"
-            elif not current_user.first_future_wealth_at and not current_user.nudge_dismissed_future_wealth:
-                active_nudge = "future_wealth"
-            elif not current_user.first_meal_snap_at and not current_user.nudge_dismissed_meal_snap:
-                active_nudge = "meal_snap"
-            elif not current_user.first_mind_reset_at and not current_user.nudge_dismissed_mind_reset:
-                active_nudge = "mind_reset"
+            else:
+                # Check if user already has an active wearable connection
+                from app.models import WearableConnection
+                has_wearable = WearableConnection.query.filter_by(
+                    user_id=current_user.id, is_active=True
+                ).first() is not None
+                if not has_wearable and not current_user.nudge_dismissed_wearable:
+                    active_nudge = "wearable"
+                elif not current_user.nudge_dismissed_mind_reset:
+                    active_nudge = "mind_reset"
         total_ms = int((time.monotonic() - started) * 1000)
         total_s = total_ms / 1000.0
         logger.warning(
@@ -1591,10 +1593,8 @@ def create_app(test_config=None):
         now = datetime.utcnow()
         if nudge_type == "future_self":
             current_user.nudge_dismissed_future_self = now
-        elif nudge_type == "future_wealth":
-            current_user.nudge_dismissed_future_wealth = now
-        elif nudge_type == "meal_snap":
-            current_user.nudge_dismissed_meal_snap = now
+        elif nudge_type == "wearable":
+            current_user.nudge_dismissed_wearable = now
         elif nudge_type == "mind_reset":
             current_user.nudge_dismissed_mind_reset = now
         else:

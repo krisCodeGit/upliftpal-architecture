@@ -1133,16 +1133,11 @@ def _perplexity_json_call(
     _ai_log_snippet(f"perplexity response source={source}", raw)
     if source:
         fast_keys = {
-            "swings_desk_ai_suggestions": "items",
-            "swings_desk_ai_suggestions_repair": "items",
             "swings_desk_watchlist_updates": "updates",
             "swings_desk_watchlist_updates_repair": "updates",
             "investments_desk_overview": "sections",
             "investments_desk_holdings_repair": "holdings_updates",
-            "investments_desk_holdings_force": "holdings_updates",
-            "investments_desk_holdings_force_strict": "holdings_updates",
             "investments_desk_allocation_repair": "allocation",
-            "investments_desk_allocation_repair_repair": "allocation",
         }
         key = None
         for prefix, required in fast_keys.items():

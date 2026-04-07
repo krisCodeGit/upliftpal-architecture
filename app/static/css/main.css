@@ -3598,12 +3598,12 @@ html{
     0 2px 8px -4px rgba(0,0,0,.5);
 }
 .tp-hub__action[data-path="mind-reset"],
-.tp-hub__action[data-path="nutrition"]{
+.tp-hub__action[data-path="workout"]{
   --tp-action-shape: polygon(7% 0, 92% 0, 100% 50%, 92% 100%, 7% 100%, 0 76%, 0 24%);
   justify-self:end;
 }
 .tp-hub__action[data-path="meal-snap"],
-.tp-hub__action[data-path="workout"]{
+.tp-hub__action[data-path="nutrition"]{
   --tp-action-shape: polygon(8% 0, 93% 0, 100% 24%, 100% 76%, 93% 100%, 8% 100%, 0 50%);
   justify-self:start;
 }
@@ -3618,17 +3618,17 @@ html{
   padding-left:.95rem;
 }
 .tp-hub__action[data-path="nutrition"]{
+  width:88%;
+  min-height:40px;
+  padding-left:.9rem;
+}
+.tp-hub__action[data-path="workout"]{
   --tp-action-shape: polygon(5% 0, 95% 0, 100% 26%, 100% 74%, 95% 100%, 5% 100%, 0 74%, 0 26%);
   width:82%;
   min-height:38px;
   padding-right:.9rem;
 }
-.tp-hub__action[data-path="workout"]{
-  width:88%;
-  min-height:40px;
-  padding-left:.9rem;
-}
-.tp-hub__action[data-path="nutrition"]::after{
+.tp-hub__action[data-path="workout"]::after{
   opacity:.22;
 }
 
@@ -3707,14 +3707,14 @@ html{
     padding-left:.85rem;
   }
   .tp-hub__action[data-path="nutrition"]{
-    width:84%;
-    min-height:35px;
-    padding-right:.75rem;
-  }
-  .tp-hub__action[data-path="workout"]{
     width:90%;
     min-height:36px;
     padding-left:.75rem;
+  }
+  .tp-hub__action[data-path="workout"]{
+    width:84%;
+    min-height:35px;
+    padding-right:.75rem;
   }
   .tp-hub__name{
     font-size:.62rem;

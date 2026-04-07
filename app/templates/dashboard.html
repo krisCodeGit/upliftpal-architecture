@@ -130,7 +130,7 @@
   {% if user_edge.sleep_score and user_edge.activity_score and user_edge.readiness_score %}
   {# Stress is "elevated" when > 25% of the day was high-stress #}
   {% set stress_elevated = user_edge.stress_pct is not none and user_edge.stress_pct > 0.25 %}
-  <p class="edge-context__body-mind">{{ (user_edge.body_mind_stress if stress_elevated else user_edge.body_mind) }} Sleep {{ (user_edge.sleep_score / 10) | round(1) }} · Activity {{ (user_edge.activity_score / 10) | round(1) }} · Vitals {{ (user_edge.readiness_score / 10) | round(1) }}</p>
+  <p class="edge-context__body-mind">{{ (user_edge.body_mind_stress if stress_elevated else user_edge.body_mind) }} <span class="edge-context__metrics">Sleep {{ (user_edge.sleep_score / 10) | round(1) }} · Activity {{ (user_edge.activity_score / 10) | round(1) }} · Vitals {{ (user_edge.readiness_score / 10) | round(1) }}</span></p>
   {% endif %}
   <p class="edge-context__tagline" style="color:{{ user_edge.color }};">Your edge today: {{ user_edge.tagline }}</p>
 </div>

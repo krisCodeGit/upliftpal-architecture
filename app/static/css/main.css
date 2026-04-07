@@ -1864,10 +1864,10 @@ body[data-path^="/health/"] .health-shell{
   position:absolute;
   left:0;
   right:0;
-  bottom:.02rem;
-  height:1.18rem;
+  bottom:0;
+  height:.88rem;
   pointer-events:none;
-  background:linear-gradient(180deg, rgba(24,21,23,0), rgba(24,21,23,.72) 55%, rgba(24,21,23,.92));
+  background:linear-gradient(180deg, rgba(24,21,23,0), rgba(24,21,23,.22) 46%, rgba(24,21,23,.5) 78%, rgba(24,21,23,.68));
 }
 .market-pulse-lead-wrap[data-expanded="true"] .market-pulse-lead{
   display:block;
@@ -1922,16 +1922,18 @@ body[data-path^="/health/"] .health-shell{
 }
 .market-pulse-lead-wrap[data-expandable="true"][data-expanded="false"] .market-pulse-lead-hint{
   position:absolute;
-  right:.04rem;
-  bottom:.08rem;
+  right:.08rem;
+  bottom:.1rem;
   margin-top:0;
-  padding:.16rem .34rem;
+  padding:.18rem .42rem;
   line-height:1;
   pointer-events:none;
   border-radius:999px;
-  background:rgba(24,21,23,.96);
-  box-shadow:0 1px 0 rgba(255,255,255,.04), 0 6px 18px rgba(0,0,0,.28);
-  text-shadow:0 1px 0 rgba(0,0,0,.35);
+  z-index:1;
+  color:rgba(23,193,189,.94);
+  background:rgba(10,10,11,.98);
+  box-shadow:0 1px 0 rgba(255,255,255,.06), 0 8px 20px rgba(0,0,0,.34);
+  text-shadow:none;
 }
 .market-pulse-lead-wrap[data-expandable="true"][data-expanded="true"] .market-pulse-lead-hint{
   position:static;
@@ -3219,11 +3221,20 @@ html{
   line-height: 1.45;
 }
 .edge-context__body-mind {
-  font-size: 0.70rem;
+  font-size: 0.73rem;
   font-weight: 500;
-  color: rgba(255, 255, 255, 0.48);
-  margin-bottom: 3px;
+  color: rgba(255, 255, 255, 0.55);
+  margin-bottom: 2px;
+  line-height: 1.5;
   animation: edgeBodyMindFadeIn 0.5s ease-out 0.15s both;
+}
+.edge-context__metrics {
+  font-size: 0.65rem;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.34);
+  letter-spacing: 0.01em;
+  display: block;
+  margin-top: 1px;
 }
 .edge-context__tagline {
   font-size: 0.75rem;
@@ -3253,7 +3264,10 @@ html{
     margin-bottom:2px;
   }
   .edge-context__body-mind{
-    font-size:.66rem;
+    font-size:.68rem;
+  }
+  .edge-context__metrics{
+    font-size:.6rem;
   }
   /* .edge-bridge removed */
   body[data-path="/dashboard"] .card-dashboard .card-body{

@@ -25,13 +25,11 @@ from app.ai import (
     _is_market_holiday,
     _is_market_open,
     mask_provider_names_for_ui,
+    watchlist_discovery_seed,
 )
 from app import db
 from app.models import Preference
 
-
-DEFAULT_SWING_LIST = "SMCI,LLY,AVGO,XLE,XLF"  # 5 tickers for Swings
-DEFAULT_LONG_LIST = "VTI,VOO,XLK,LLY,MSFT"  # 5 tickers for Long-Term
 ALT_POOL = ["SMH", "XBI", "IWM", "TLT", "GLD", "USO", "XLK", "XLC", "XLP", "XLI", "ARKK"]
 AI_WATCHLIST_TTL_SECONDS = 1800  # fallback TTL when env is unset/invalid
 _AI_WATCHLIST_CACHE: dict[str, dict] = {}
@@ -70,6 +68,10 @@ def _format_et_timestamp(dt: Optional[datetime] = None) -> str:
 
 def _normalize_watchlist(raw: str) -> list[str]:
     return [t.strip().upper() for t in raw.split(",") if t.strip()]
+
+
+def _discovery_watchlist_csv(mode: str) -> str:
+    return ",".join(watchlist_discovery_seed(mode))
 
 _TICKER_STOPWORDS = {
     # pronouns / contractions
@@ -286,14 +288,14 @@ def _watchlists_from_preferences(prefs) -> dict:
     swing_ai, swing_ai_error, swing_ai_raw, swing_ai_time, swing_ai_rationale = _cached_ai_watchlist(
         "swing",
         swing_raw,
-        DEFAULT_SWING_LIST,
+        _discovery_watchlist_csv("swing"),
         size=swing_count,
         allow_default=has_swing_pref,
     )
     long_ai, long_ai_error, long_ai_raw, long_ai_time, long_ai_rationale = _cached_ai_watchlist(
         "long",
         long_raw,
-        DEFAULT_LONG_LIST,
+        _discovery_watchlist_csv("long"),
         size=long_count,
         allow_default=has_long_pref,
     )
@@ -330,12 +332,12 @@ def _watchlist_refresh_seed(mode: str, prefs) -> tuple[str, str, int]:
     from app.ai import DESK_CONFIGS
 
     if mode == "swing":
-        user_raw = prefs.swing_watchlist if prefs and prefs.swing_watchlist else DEFAULT_SWING_LIST
-        fallback = DEFAULT_SWING_LIST
+        user_raw = prefs.swing_watchlist if prefs and prefs.swing_watchlist else ""
+        fallback = _discovery_watchlist_csv("swing")
         size = DESK_CONFIGS["swing"]["ticker_count"]
     elif mode == "long":
-        user_raw = prefs.long_watchlist if prefs and prefs.long_watchlist else DEFAULT_LONG_LIST
-        fallback = DEFAULT_LONG_LIST
+        user_raw = prefs.long_watchlist if prefs and prefs.long_watchlist else ""
+        fallback = _discovery_watchlist_csv("long")
         size = DESK_CONFIGS["long"]["ticker_count"]
     else:
         raise ValueError(f"Unknown watchlist mode: {mode}")
@@ -851,7 +853,7 @@ def overview():
         elif form_id == "swing":
             mode = request.form.get("update_mode", "custom")
             if mode == "ai":
-                swing_input = request.form.get("ai_value", DEFAULT_SWING_LIST)
+                swing_input = request.form.get("ai_value", "")
             else:
                 swing_input = request.form.get("swing_watchlist", "")
             swing_form, rejected = _normalize_and_validate_watchlist(swing_input)
@@ -909,7 +911,7 @@ def overview():
         elif form_id == "long":
             mode = request.form.get("update_mode", "custom")
             if mode == "ai":
-                long_input = request.form.get("ai_value", DEFAULT_LONG_LIST)
+                long_input = request.form.get("ai_value", "")
             else:
                 long_input = request.form.get("long_watchlist", "")
             long_form, rejected = _normalize_and_validate_watchlist(long_input)

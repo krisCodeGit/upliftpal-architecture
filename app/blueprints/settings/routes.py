@@ -21,8 +21,10 @@ from app.ai import (
     generate_watchlist_suggestion,
     investments_desk_snapshot,
     options_desk_snapshot,
+    preload_market_pulse_headlines,
     refresh_notable_disclosures,
     swings_desk_snapshot,
+    watchlist_discovery_seed,
 )
 from app.models import AdminSetting, Preference, User, WearableConnection
 from app.blueprints.health.services import (
@@ -198,13 +200,54 @@ def _default_long_list() -> list[str]:
     return parsed or ["VTI", "VOO", "XLK", "LLY", "MSFT"]
 
 
+def _market_pulse_targets(prefs) -> list[str]:
+    default_focus = "NVDA,TSLA,MSFT,SPY,QQQ"
+    targets = [""]
+    wealth_focus = (prefs.wealth_focus or "").strip() if prefs else ""
+    if wealth_focus:
+        normalized_focus = ",".join([t.strip().upper() for t in wealth_focus.split(",") if t.strip()])
+        normalized_default = ",".join([t.strip().upper() for t in default_focus.split(",") if t.strip()])
+        if normalized_focus and normalized_focus != normalized_default:
+            targets.append(normalized_focus)
+    return list(dict.fromkeys(targets))
+
+
 def _preload_dashboard_cache() -> dict:
     results = {"dashboard_wealth": 0, "dashboard_health": 0}
-    # Market Pulse cache is shared across profiles — single call suffices.
-    daily_wealth_brief("foundation", "", "admin_preload")
-    results["dashboard_wealth"] += 1
-    daily_health_brief("recomp", "intermediate", "admin_preload")
-    results["dashboard_health"] += 1
+    prefs = current_user.preferences
+
+    wealth_targets = _market_pulse_targets(prefs)
+
+    default_health = ("recomp", "intermediate")
+    current_health = (
+        ((prefs.health_goal or "recomp").strip() if prefs and prefs.health_goal else "recomp"),
+        ((prefs.fitness_level or "intermediate").strip() if prefs and prefs.fitness_level else "intermediate"),
+    )
+    health_targets = [default_health]
+    if current_health != default_health:
+        health_targets.append(current_health)
+
+    for tickers in wealth_targets:
+        daily_wealth_brief(
+            "foundation",
+            tickers,
+            "admin_preload",
+            force_refresh=True,
+            preserve_cached_on_failure=True,
+        )
+        results["dashboard_wealth"] += 1
+    for goal, level in dict.fromkeys(health_targets):
+        daily_health_brief(
+            goal,
+            level,
+            "admin_preload",
+            force_refresh=True,
+            preserve_cached_on_failure=True,
+        )
+        results["dashboard_health"] += 1
+    response_cache = current_app.extensions.get("dashboard_response_cache")
+    if isinstance(response_cache, dict):
+        response_cache.clear()
     return results
 
 
@@ -215,22 +258,37 @@ def _preload_wealth_cache() -> dict:
         "investments": 0,
         "watchlist": 0,
     }
-    options_desk_snapshot(force=True)
+    options_desk_snapshot(force=True, preserve_cached_on_failure=True)
     results["options"] += 1
-    swings_desk_snapshot(force=True)
+    swings_desk_snapshot(
+        force=True,
+        watchlist=None,
+        preserve_cached_on_failure=True,
+    )
     results["swings"] += 1
-    default_long = _default_long_list()
-    # Investments desk cache is profile-independent — single call suffices.
     investments_desk_snapshot(
         force=True,
-        watchlist=default_long,
+        watchlist=None,
         portfolio_capital=None,
         risk_appetite=None,
         wealth_profile="foundation",
+        preserve_cached_on_failure=True,
     )
     results["investments"] += 1
-    generate_watchlist_suggestion("swing", _default_swing_list(), with_rationale=True, force=True)
-    generate_watchlist_suggestion("long", default_long, with_rationale=True, force=True)
+    generate_watchlist_suggestion(
+        "swing",
+        watchlist_discovery_seed("swing"),
+        with_rationale=True,
+        force=True,
+        preserve_cached_on_failure=True,
+    )
+    generate_watchlist_suggestion(
+        "long",
+        watchlist_discovery_seed("long"),
+        with_rationale=True,
+        force=True,
+        preserve_cached_on_failure=True,
+    )
     results["watchlist"] += 2
     return results
 
@@ -253,7 +311,7 @@ def admin_clear_market_pulse_cache():
         flash("Admin access required.", "warning")
         return redirect(url_for("settings.settings_home"))
     result = clear_market_pulse_cache()
-    flash(f"Market Pulse cache cleared ({result['cleared']} entries).", "success")
+    flash(f"Full Market Pulse cache cleared ({result['cleared']} entries).", "success")
     return redirect(url_for("settings.settings_home") + "#admin")
 
 
@@ -295,9 +353,49 @@ def admin_preload_market_pulse_cache():
     if not _is_admin():
         flash("Admin access required.", "warning")
         return redirect(url_for("settings.settings_home"))
-    # Market Pulse cache is shared across profiles — single call suffices.
-    daily_wealth_brief("foundation", "", "admin_preload_pulse")
-    flash("Market Pulse cache warmed.", "success")
+    prefs = current_user.preferences
+    warmed_keys = 0
+    for tickers in _market_pulse_targets(prefs):
+        daily_wealth_brief(
+            "foundation",
+            tickers,
+            "admin_preload_pulse",
+            force_refresh=True,
+            preserve_cached_on_failure=True,
+        )
+        warmed_keys += 1
+
+    response_cache = current_app.extensions.get("dashboard_response_cache")
+    if isinstance(response_cache, dict):
+        response_cache.clear()
+
+    flash(
+        f"Full Market Pulse refresh attempted ({warmed_keys} key{'s' if warmed_keys != 1 else ''}); prior cache is preserved if fresh content fails checks.",
+        "success",
+    )
+    return redirect(url_for("settings.settings_home") + "#admin")
+
+
+@settings_bp.route("/settings/admin/preload-market-pulse-headlines", methods=["POST"])
+@login_required
+def admin_preload_market_pulse_headlines():
+    if not _is_admin():
+        flash("Admin access required.", "warning")
+        return redirect(url_for("settings.settings_home"))
+    prefs = current_user.preferences
+    warmed_keys = 0
+    for tickers in _market_pulse_targets(prefs):
+        preload_market_pulse_headlines("foundation", tickers, "admin_preload_pulse_headlines")
+        warmed_keys += 1
+
+    response_cache = current_app.extensions.get("dashboard_response_cache")
+    if isinstance(response_cache, dict):
+        response_cache.clear()
+
+    flash(
+        f"Market Pulse headlines refresh attempted ({warmed_keys} key{'s' if warmed_keys != 1 else ''}); watchlists were preserved.",
+        "success",
+    )
     return redirect(url_for("settings.settings_home") + "#admin")
 
 
@@ -309,7 +407,7 @@ def admin_preload_dashboard_cache():
         return redirect(url_for("settings.settings_home"))
     results = _preload_dashboard_cache()
     flash(
-        f"Dashboard cache warmed (wealth {results['dashboard_wealth']}, health {results['dashboard_health']}).",
+        f"Dashboard AI refresh attempted (wealth {results['dashboard_wealth']}, health {results['dashboard_health']}); prior cache is preserved if fresh content fails checks.",
         "success",
     )
     return redirect(url_for("settings.settings_home") + "#admin")
@@ -323,7 +421,7 @@ def admin_preload_wealth_cache():
         return redirect(url_for("settings.settings_home"))
     results = _preload_wealth_cache()
     flash(
-        "Wealth cache warmed (options {options}, swings {swings}, investments {investments}).".format(**results),
+        "Common Wealth page AI refresh attempted (options {options}, swings {swings}, investments {investments}, watchlists {watchlist}); prior cache is preserved if fresh content is weak.".format(**results),
         "success",
     )
     return redirect(url_for("settings.settings_home") + "#admin")
@@ -338,7 +436,7 @@ def admin_preload_all_cache():
     dash = _preload_dashboard_cache()
     wealth = _preload_wealth_cache()
     flash(
-        "All AI caches warmed — Dashboard (wealth {dw}, health {dh}), Wealth page (options {opt}, swings {sw}, investments {inv}, watchlists {wl}).".format(
+        "Dashboard + common Wealth AI refresh attempted — Dashboard (wealth {dw}, health {dh}), Wealth page (options {opt}, swings {sw}, investments {inv}, watchlists {wl}). Existing cache is preserved when a refresh comes back weak.".format(
             dw=dash["dashboard_wealth"],
             dh=dash["dashboard_health"],
             opt=wealth["options"],
@@ -363,7 +461,7 @@ def admin_save_watchlist_defaults():
     _set_admin_setting("default_long_watchlist", long_value)
     if request.headers.get("X-Requested-With") == "XMLHttpRequest":
         return jsonify({"ok": True})
-    flash("Default watchlists saved.", "success")
+    flash("Example watchlists saved.", "success")
     return redirect(url_for("settings.settings_home") + "#admin")
 
 
@@ -373,8 +471,8 @@ def admin_generate_watchlist_defaults():
     if not _is_admin():
         flash("Admin access required.", "warning")
         return redirect(url_for("settings.settings_home"))
-    base_swing = _default_swing_list()
-    base_long = _default_long_list()
+    base_swing = watchlist_discovery_seed("swing")
+    base_long = watchlist_discovery_seed("long")
     swing_payload = generate_watchlist_suggestion("swing", base_swing, with_rationale=True, force=True)
     long_payload = generate_watchlist_suggestion("long", base_long, with_rationale=True, force=True)
     swing_tickers = swing_payload.get("tickers") if isinstance(swing_payload, dict) else []
@@ -383,7 +481,7 @@ def admin_generate_watchlist_defaults():
         _set_admin_setting("default_swing_watchlist", ",".join(swing_tickers))
     if long_tickers:
         _set_admin_setting("default_long_watchlist", ",".join(long_tickers))
-    flash("Pal has updated defaults with the most recent analysis.", "success")
+    flash("Pal has updated the example watchlists with the most recent analysis.", "success")
     return redirect(url_for("settings.settings_home") + "#admin")
 
 

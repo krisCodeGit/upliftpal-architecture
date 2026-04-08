@@ -1835,8 +1835,17 @@ def options_plans(candidates: dict, levels: list[dict], force: bool = False) -> 
     return plans
 
 
-def options_desk_snapshot(force: bool = False, cache_only: bool = False) -> dict:
+def options_desk_snapshot(
+    force: bool = False,
+    cache_only: bool = False,
+    preserve_cached_on_failure: bool = False,
+) -> dict:
     cache_key = "options_desk_v1"
+    previous_cached = (
+        _cached_desk_snapshot_allow_stale(_OPTIONS_DESK_V1_CACHE, cache_key)
+        if force and preserve_cached_on_failure
+        else None
+    )
     now = time.time()
     ttl = _options_cache_ttl_default()
     cached = _OPTIONS_DESK_V1_CACHE.get(cache_key)
@@ -1895,6 +1904,11 @@ def options_desk_snapshot(force: bool = False, cache_only: bool = False) -> dict
         "plans": plans or [],
         "used_fallback": bool(scout.get("used_fallback")) if isinstance(scout, dict) else False,
     }
+    if force and preserve_cached_on_failure and previous_cached and not _options_payload_is_usable(payload):
+        prev_ts, prev_payload = previous_cached
+        _OPTIONS_DESK_V1_CACHE[cache_key] = (prev_ts, prev_payload)
+        _write_desk_file_entry(cache_key, prev_payload, timestamp=prev_ts)
+        return prev_payload
     if ttl > 0:
         _OPTIONS_DESK_V1_CACHE[cache_key] = (now, payload)
         _write_desk_file_entry(cache_key, payload)
@@ -2556,9 +2570,19 @@ def swings_watchlist_updates(watchlist: list[str], market_context_summary: str |
         "updates": filtered_updates,
     }
 
-def swings_desk_snapshot(force: bool = False, watchlist: list[str] | None = None, cache_only: bool = False) -> dict:
+def swings_desk_snapshot(
+    force: bool = False,
+    watchlist: list[str] | None = None,
+    cache_only: bool = False,
+    preserve_cached_on_failure: bool = False,
+) -> dict:
     watchlist_key = ",".join(_sanitize_options_ticker(t) for t in (watchlist or []) if _sanitize_options_ticker(t))
     cache_key = f"swings_overview_v1:{watchlist_key or 'none'}"
+    previous_cached = (
+        _cached_desk_snapshot_allow_stale(_SWINGS_DESK_V1_CACHE, cache_key)
+        if force and preserve_cached_on_failure
+        else None
+    )
     market_context = _shared_desk_market_context("operator")
     now = time.time()
     ttl = _desk_cache_ttl("SWING_DESK_CACHE", DESK_CONFIGS["swing"]["cache_ttl"])
@@ -2628,6 +2652,14 @@ def swings_desk_snapshot(force: bool = False, watchlist: list[str] | None = None
         "watchlist_updates": watchlist_updates.get("updates") or [],
         "ai_suggestions": [],
     }
+    if force and preserve_cached_on_failure and previous_cached and not _swings_payload_is_usable(payload):
+        prev_ts, prev_payload = previous_cached
+        restored_payload = dict(prev_payload) if isinstance(prev_payload, dict) else prev_payload
+        if isinstance(restored_payload, dict):
+            restored_payload["market_snapshot"] = market_context.get("market_snapshot") or {}
+        _SWINGS_DESK_V1_CACHE[cache_key] = (prev_ts, restored_payload)
+        _write_desk_file_entry(cache_key, restored_payload, timestamp=prev_ts)
+        return restored_payload
     if ttl > 0:
         _SWINGS_DESK_V1_CACHE[cache_key] = (now, payload)
         _write_desk_file_entry(cache_key, payload)
@@ -2641,6 +2673,7 @@ def investments_desk_snapshot(
     risk_appetite: str | None = None,
     wealth_profile: str | None = None,
     cache_only: bool = False,
+    preserve_cached_on_failure: bool = False,
 ) -> dict:
     holdings = watchlist or []
     holdings_clean = [_sanitize_options_ticker(t) for t in holdings]
@@ -2653,6 +2686,11 @@ def investments_desk_snapshot(
     # The market_snapshot (which has profile-specific labels) is injected fresh on
     # every access, so a single cached AI response serves both profiles.
     cache_key = f"investments_overview_v2:{holdings_str or 'none'}:{cap_key}:{risk_key}"
+    previous_cached = (
+        _cached_desk_snapshot_allow_stale(_INVESTMENTS_DESK_V1_CACHE, cache_key)
+        if force and preserve_cached_on_failure
+        else None
+    )
     if _ai_logging_enabled():
         _ai_log_info(
             "investments desk request profile=%s holdings=%s capital=%s risk=%s cache_key=%s",
@@ -3056,20 +3094,35 @@ def investments_desk_snapshot(
             sorted((result.get("market_snapshot") or {}).keys()),
             sorted(allocation_section.keys()) if isinstance(allocation_section, dict) else type(allocation_section).__name__,
         )
+    if force and preserve_cached_on_failure and previous_cached and not _investments_payload_is_usable(result):
+        prev_ts, prev_payload = previous_cached
+        restored_payload = dict(prev_payload) if isinstance(prev_payload, dict) else prev_payload
+        if isinstance(restored_payload, dict):
+            restored_payload["market_snapshot"] = market_context.get("market_snapshot") or {}
+        _INVESTMENTS_DESK_V1_CACHE[cache_key] = (prev_ts, restored_payload)
+        _write_desk_file_entry(cache_key, restored_payload, timestamp=prev_ts)
+        return restored_payload
     if ttl > 0:
         _INVESTMENTS_DESK_V1_CACHE[cache_key] = (now, result)
         _write_desk_file_entry(cache_key, result)
     return result
 
+def watchlist_discovery_seed(mode: str) -> list[str]:
+    mode_value = (mode or "").strip().lower()
+    if mode_value == "swing":
+        return ["SPY", "QQQ", "IWM", "SMH", "NVDA", "TSLA", "XLF", "XLE"]
+    return ["VTI", "VOO", "QQQ", "SCHD", "XLV", "XLF", "MSFT", "LLY"]
+
+
 def _watchlist_cache_key(mode: str, base_tickers: List[str]) -> str:
-    normalized = ",".join(_focus_list(base_tickers, limit=8, default=["SPY", "QQQ"]))
+    normalized = ",".join(_focus_list(base_tickers, limit=8, default=watchlist_discovery_seed(mode)))
     return f"{mode}:{normalized}"
 
 def _perplexity_watchlist(mode: str, base_tickers: List[str], request_id: str | None = None) -> Optional[str]:
     if not _sonar_configured_for_wealth():
         return None
     model = _perplexity_default_model()
-    focus = ", ".join(_focus_list(base_tickers, limit=8, default=["SPY", "QQQ"]))
+    focus = ", ".join(_focus_list(base_tickers, limit=8, default=watchlist_discovery_seed(mode)))
     if mode == "swing":
         count = DESK_CONFIGS["swing"]["ticker_count"]
         ask = (
@@ -3089,9 +3142,21 @@ def _perplexity_watchlist(mode: str, base_tickers: List[str], request_id: str | 
             "content": (
                 "You are a live market scout, using up-to-the-minute data to refresh watchlists."
                 " Keep the list realistic and grounded in today's flows."
+                " Treat any base list as user preference context, not a hard constraint."
+                " Keep strong names if they still deserve to be there, but replace weak or stale names aggressively when better current opportunities exist."
+                " Returning the same list is only correct if it is still truly the best risk-adjusted set."
             ),
         },
-        {"role": "user", "content": f"Base list: {focus}. {ask} Only output tickers separated by commas."},
+        {
+            "role": "user",
+            "content": (
+                f"Base list: {focus}. "
+                f"{ask} "
+                "Use the base list as a starting bias only, not as a prison. "
+                "Optimize for what gives the user the best current opportunity set, not for preserving familiarity. "
+                "Only output tickers separated by commas."
+            ),
+        },
     ]
     raw = _perplexity_chat(messages, model=model, temperature=0.2, source=f"wealth_watchlist_{mode}", request_id=request_id)
     _ai_log_snippet(f"perplexity raw response source=wealth_watchlist_{mode} req_id={request_id}", raw)
@@ -3103,7 +3168,7 @@ def _perplexity_watchlist_with_rationale(mode: str, base_tickers: List[str], req
     if not _sonar_configured_for_wealth():
         return None
     model = _perplexity_default_model()
-    focus = ", ".join(_focus_list(base_tickers, limit=8, default=["SPY", "QQQ"]))
+    focus = ", ".join(_focus_list(base_tickers, limit=8, default=watchlist_discovery_seed(mode)))
     if mode == "swing":
         count = DESK_CONFIGS["swing"]["ticker_count"]
         ask = (
@@ -3134,12 +3199,17 @@ def _perplexity_watchlist_with_rationale(mode: str, base_tickers: List[str], req
                 "You are a live market scout, using up-to-the-minute data to refresh watchlists."
                 " Keep the list realistic and grounded in today's flows."
                 " Every reason must cite at least one real number (price, %, yield, level)."
+                " Treat any base list as user preference context, not a hard constraint."
+                " Keep strong names if they still deserve to be there, but replace weak or stale names aggressively when better current opportunities exist."
+                " Returning the same list is only correct if it is still truly the best risk-adjusted set."
             ),
         },
         {
             "role": "user",
             "content": (
                 f"Base list: {focus}. {ask} {reason_guidance} "
+                "Use the base list as a starting bias only, not as a prison. "
+                "Optimize for what gives the user the best current opportunity set, not for preserving familiarity. "
                 f"Return JSON only as an array of objects: {example}."
             ),
         },
@@ -3308,7 +3378,13 @@ def _parse_ticker_list(raw: str, size: int) -> list[str]:
     return deduped
 
 
-def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_rationale: bool = False, force: bool = False):
+def generate_watchlist_suggestion(
+    mode: str,
+    base_tickers: List[str],
+    with_rationale: bool = False,
+    force: bool = False,
+    preserve_cached_on_failure: bool = False,
+):
     """Ask AI for a compact, theme-specific watchlist."""
     mode = mode.lower()
     req_id = _new_request_id("watchlist")
@@ -3318,6 +3394,7 @@ def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_ratio
         key = f"{key}:rationale"
     now = time.time()
     cached = _WATCHLIST_CACHE.get(key)
+    previous_cached = cached if force and preserve_cached_on_failure and cached else None
     if cache_ttl > 0 and not force and cached and (now - cached[0]) < cache_ttl:
         if _ai_logging_enabled():
             _ai_log_info("watchlist cache hit mode=%s req_id=%s", mode, req_id)
@@ -3360,6 +3437,8 @@ def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_ratio
             if _ai_logging_enabled() and tickers:
                 _ai_log_info("watchlist source=Sonar mode=%s rationale=fallback req_id=%s", mode, req_id)
         payload = {"tickers": tickers[:count], "rationale": rationale[:count], "raw": raw}
+        if force and preserve_cached_on_failure and previous_cached and not payload["tickers"]:
+            return previous_cached[1]
         if cache_ttl > 0:
             _WATCHLIST_CACHE[key] = (now, payload)
         if _ai_logging_enabled():
@@ -3375,6 +3454,8 @@ def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_ratio
             "You are a portfolio assistant generating a concise list of liquid US equities/ETFs. "
             "Keep it tight, diversified, and realistic for the described time horizon. "
             "Favor names with current momentum/liquidity; drop weaker names if better risk-adjusted options exist."
+            " Treat the base list as user preference context, not a hard constraint."
+            " Keep strong names if they still earn a place, but replace weak or stale names aggressively when better current opportunities exist."
         )
         if mode == "swing":
             config = DESK_CONFIGS["swing"]
@@ -3383,6 +3464,7 @@ def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_ratio
                 f"Return {count} tickers (comma separated, no prose) for multi-day swing trades. "
                 f"Start from the base list but only keep high-conviction names; replace weaker names with stronger momentum/liquidity. "
                 f"Include at least one sector ETF or mega-cap. Avoid returning the exact base list unless every name is truly best-in-class. "
+                "Optimize for the best current opportunity set, not for preserving familiarity. "
                 f"Base list: {focus}."
             )
         else:
@@ -3392,6 +3474,7 @@ def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_ratio
                 f"Return {count} tickers (comma separated, no prose) for long-term core holds. "
                 f"Blend broad-market ETFs plus 1-2 mega-cap growth/healthcare names. Keep only highest conviction from the base; replace weaker names with higher quality or defensive tilt. "
                 f"Avoid returning the exact base list unless it is already optimal. Base list: {focus}."
+                " Optimize for the best current opportunity set, not for preserving familiarity."
             )
         suggestion = complete(
             system,
@@ -3423,6 +3506,12 @@ def generate_watchlist_suggestion(mode: str, base_tickers: List[str], with_ratio
         )
         duration_ms = int((time.monotonic() - started) * 1000)
         _ai_log_info("watchlist duration_ms=%s mode=%s req_id=%s", duration_ms, mode, req_id)
+    if force and preserve_cached_on_failure and previous_cached:
+        config = DESK_CONFIGS["swing" if mode == "swing" else "long"]
+        count = config["ticker_count"]
+        parsed = _parse_ticker_list(suggestion or "", count)
+        if not parsed:
+            return previous_cached[1]
     return suggestion
 
 def generate_workout(goal: str, level: str, minutes: int = 30) -> dict:
@@ -4855,6 +4944,28 @@ def clear_market_pulse_headlines() -> dict:
     return {"cleared": cleared}
 
 
+def clear_brief_cache_keys(keys: list[str]) -> dict:
+    """Clear specific brief cache keys from memory and file-backed storage."""
+    targets = {str(key).strip() for key in (keys or []) if str(key).strip()}
+    if not targets:
+        return {"cleared": 0}
+    cleared = 0
+    for key in list(targets):
+        if key in _BRIEF_CACHE:
+            _BRIEF_CACHE.pop(key, None)
+            cleared += 1
+    file_cache = _read_brief_file_cache()
+    file_hit = False
+    for key in list(targets):
+        if key in file_cache:
+            file_cache.pop(key, None)
+            cleared += 1
+            file_hit = True
+    if file_hit:
+        _write_brief_file_cache(file_cache)
+    return {"cleared": cleared}
+
+
 def clear_ai_cache() -> dict:
     """Clear in-memory and file-backed AI caches used across desks."""
     counts = {
@@ -4892,9 +5003,9 @@ def _read_brief_file_entry(key: str) -> Optional[tuple[float, Any]]:
         return None
     return ts, entry.get("value")
 
-def _write_brief_file_entry(key: str, value: Any) -> None:
+def _write_brief_file_entry(key: str, value: Any, timestamp: float | None = None) -> None:
     cache = _read_brief_file_cache()
-    cache[key] = {"timestamp": time.time(), "value": value}
+    cache[key] = {"timestamp": float(timestamp if timestamp is not None else time.time()), "value": value}
     _write_brief_file_cache(cache)
 
 def _delete_brief_file_entry(key: str) -> None:
@@ -4917,9 +5028,19 @@ def _read_desk_file_entry(key: str, ttl: float) -> Optional[tuple[float, Any]]:
         return None
     return ts, entry.get("value")
 
-def _write_desk_file_entry(key: str, value: Any) -> None:
+def _read_desk_file_entry_allow_stale(key: str) -> Optional[tuple[float, Any]]:
     cache = _read_desk_file_cache()
-    cache[key] = {"timestamp": time.time(), "value": value}
+    entry = cache.get(key)
+    if not isinstance(entry, dict):
+        return None
+    ts = entry.get("timestamp")
+    if not isinstance(ts, (int, float)):
+        return None
+    return ts, entry.get("value")
+
+def _write_desk_file_entry(key: str, value: Any, timestamp: float | None = None) -> None:
+    cache = _read_desk_file_cache()
+    cache[key] = {"timestamp": float(timestamp if timestamp is not None else time.time()), "value": value}
     _write_desk_file_cache(cache)
 
 def _delete_desk_file_entry(key: str) -> None:
@@ -4927,6 +5048,41 @@ def _delete_desk_file_entry(key: str) -> None:
     if key in cache:
         cache.pop(key, None)
         _write_desk_file_cache(cache)
+
+def _cached_desk_snapshot_allow_stale(
+    cache_store: dict[str, tuple[float, Any]],
+    cache_key: str,
+) -> Optional[tuple[float, Any]]:
+    cached = cache_store.get(cache_key)
+    if isinstance(cached, tuple) and len(cached) == 2:
+        ts, payload = cached
+        if isinstance(ts, (int, float)):
+            return float(ts), payload
+    return _read_desk_file_entry_allow_stale(cache_key)
+
+def _options_payload_is_usable(payload: Any) -> bool:
+    if not isinstance(payload, dict):
+        return False
+    return bool(payload.get("candidates") or payload.get("levels") or payload.get("plans"))
+
+def _swings_payload_is_usable(payload: Any) -> bool:
+    if not isinstance(payload, dict):
+        return False
+    return bool(payload.get("watchlist_updates") or payload.get("ai_suggestions"))
+
+def _investments_payload_is_usable(payload: Any) -> bool:
+    if not isinstance(payload, dict):
+        return False
+    holdings = payload.get("holdings")
+    if isinstance(holdings, list) and holdings:
+        return True
+    allocation = payload.get("allocation")
+    if isinstance(allocation, dict):
+        biases = allocation.get("biases")
+        rationale = (allocation.get("rationale") or "").strip()
+        if isinstance(biases, list) and biases and rationale:
+            return True
+    return False
 
 def _read_last_open_lists(key: str) -> Optional[dict]:
     cache = _read_brief_file_cache()
@@ -5059,22 +5215,36 @@ def cached_brief_timestamp_allow_stale(key: str) -> Optional[float]:
     ts = entry.get("timestamp")
     return ts if isinstance(ts, (int, float)) else None
 
-def _cached_brief(key: str, generator):
-    snapshot = cached_brief_snapshot(key)
-    if snapshot is not None:
-        if _ai_logging_enabled():
-            _ai_log_info("brief cache hit key=%s req_id=%s", key, _new_request_id("brief"))
-        return snapshot
-    inflight = None
-    with _BRIEF_INFLIGHT_LOCK:
-        inflight = _BRIEF_INFLIGHT.get(key)
-    if inflight:
-        inflight.wait(6.0)
+def _cached_brief(
+    key: str,
+    generator,
+    *,
+    force_refresh: bool = False,
+    preserve_existing_on_refresh_failure: bool = False,
+):
+    previous_value = None
+    previous_ts = None
+    if force_refresh:
+        previous_value = cached_brief_snapshot_allow_stale(key)
+        previous_ts = cached_brief_timestamp_allow_stale(key)
+        _BRIEF_CACHE.pop(key, None)
+        _delete_brief_file_entry(key)
+    else:
         snapshot = cached_brief_snapshot(key)
         if snapshot is not None:
             if _ai_logging_enabled():
-                _ai_log_info("brief cache wait hit key=%s req_id=%s", key, _new_request_id("brief"))
+                _ai_log_info("brief cache hit key=%s req_id=%s", key, _new_request_id("brief"))
             return snapshot
+        inflight = None
+        with _BRIEF_INFLIGHT_LOCK:
+            inflight = _BRIEF_INFLIGHT.get(key)
+        if inflight:
+            inflight.wait(6.0)
+            snapshot = cached_brief_snapshot(key)
+            if snapshot is not None:
+                if _ai_logging_enabled():
+                    _ai_log_info("brief cache wait hit key=%s req_id=%s", key, _new_request_id("brief"))
+                return snapshot
     created = False
     with _BRIEF_INFLIGHT_LOCK:
         inflight = _BRIEF_INFLIGHT.get(key)
@@ -5082,20 +5252,36 @@ def _cached_brief(key: str, generator):
             inflight = threading.Event()
             _BRIEF_INFLIGHT[key] = inflight
             created = True
-    result = generator()
-    cacheable = True
-    value = result
-    if isinstance(result, tuple):
-        value, cacheable = result
-    ttl = _brief_cache_ttl(key)
-    if cacheable and ttl > 0:
-        _BRIEF_CACHE[key] = (time.time(), value)
-        _write_brief_file_entry(key, value)
-    if created:
-        inflight.set()
-        with _BRIEF_INFLIGHT_LOCK:
-            _BRIEF_INFLIGHT.pop(key, None)
-    return value
+    try:
+        result = generator()
+        cacheable = True
+        value = result
+        if isinstance(result, tuple):
+            value, cacheable = result
+        ttl = _brief_cache_ttl(key)
+        if cacheable and ttl > 0:
+            ts = time.time()
+            _BRIEF_CACHE[key] = (ts, value)
+            _write_brief_file_entry(key, value, timestamp=ts)
+            return value
+        if force_refresh and preserve_existing_on_refresh_failure and previous_value is not None and ttl > 0:
+            restored_ts = previous_ts if isinstance(previous_ts, (int, float)) else time.time()
+            _BRIEF_CACHE[key] = (restored_ts, previous_value)
+            _write_brief_file_entry(key, previous_value, timestamp=restored_ts)
+            return previous_value
+        return value
+    except Exception:
+        ttl = _brief_cache_ttl(key)
+        if force_refresh and preserve_existing_on_refresh_failure and previous_value is not None and ttl > 0:
+            restored_ts = previous_ts if isinstance(previous_ts, (int, float)) else time.time()
+            _BRIEF_CACHE[key] = (restored_ts, previous_value)
+            _write_brief_file_entry(key, previous_value, timestamp=restored_ts)
+        raise
+    finally:
+        if created:
+            inflight.set()
+            with _BRIEF_INFLIGHT_LOCK:
+                _BRIEF_INFLIGHT.pop(key, None)
 
 # Promotional / trade-suggestive language filter for watchlist catalysts.
 # Allows "trading" (as in "trading higher") but catches actionable directives
@@ -5167,7 +5353,14 @@ def wealth_off_hours_mode(now_et: Optional[datetime] = None) -> Optional[str]:
         return "pre_market"
     return "post_market"
 
-def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = None) -> dict:
+def daily_wealth_brief(
+    wealth_profile: str,
+    tickers: str,
+    source: str | None = None,
+    *,
+    force_refresh: bool = False,
+    preserve_cached_on_failure: bool = False,
+) -> dict:
     """Simple-market digest for the dashboard."""
     profile = (wealth_profile or "foundation").strip().lower() or "foundation"
     tickers_value = (tickers or "").strip()
@@ -5457,9 +5650,56 @@ def daily_wealth_brief(wealth_profile: str, tickers: str, source: str | None = N
         if extended_session and not (fallback_note.get("summary") or "").strip():
             fallback_note = _clear_market_pulse_content(fallback_note)
         return fallback_note, False
-    return _cached_brief(cache_key, _generate)
+    return _cached_brief(
+        cache_key,
+        _generate,
+        force_refresh=force_refresh,
+        preserve_existing_on_refresh_failure=preserve_cached_on_failure,
+    )
 
-def daily_health_brief(health_goal: str, fitness_level: str, source: str | None = None) -> dict:
+
+def preload_market_pulse_headlines(
+    wealth_profile: str,
+    tickers: str,
+    source: str | None = None,
+) -> dict:
+    """Refresh Market Pulse headline content while preserving current watchlists."""
+    cache_key = wealth_brief_cache_key(wealth_profile, tickers)
+    durable_lists = last_open_wealth_lists(wealth_profile, tickers) or {}
+    previous = cached_brief_snapshot_allow_stale(cache_key)
+    previous_longs = durable_lists.get("long_watch")
+    previous_shorts = durable_lists.get("short_watch")
+    if previous_longs is None and isinstance(previous, dict):
+        previous_longs = previous.get("long_watch")
+    if previous_shorts is None and isinstance(previous, dict):
+        previous_shorts = previous.get("short_watch")
+    refreshed = daily_wealth_brief(
+        wealth_profile,
+        tickers,
+        source,
+        force_refresh=True,
+        preserve_cached_on_failure=True,
+    )
+    if not isinstance(refreshed, dict):
+        return refreshed
+    merged = dict(refreshed)
+    if previous_longs is not None:
+        merged["long_watch"] = previous_longs
+    if previous_shorts is not None:
+        merged["short_watch"] = previous_shorts
+    ts = time.time()
+    _BRIEF_CACHE[cache_key] = (ts, merged)
+    _write_brief_file_entry(cache_key, merged, timestamp=ts)
+    return merged
+
+def daily_health_brief(
+    health_goal: str,
+    fitness_level: str,
+    source: str | None = None,
+    *,
+    force_refresh: bool = False,
+    preserve_cached_on_failure: bool = False,
+) -> dict:
     """Quick mind-body spark plus a trending headline for the dashboard."""
     goal_value = (health_goal or "recomp").strip()
     level_value = (fitness_level or "intermediate").strip()
@@ -5589,7 +5829,12 @@ def daily_health_brief(health_goal: str, fitness_level: str, source: str | None 
         # Do not cache fallback payload so we retry for richer data.
         return _fallback_health_brief(), False
 
-    return _cached_brief(cache_key, _generate)
+    return _cached_brief(
+        cache_key,
+        _generate,
+        force_refresh=force_refresh,
+        preserve_existing_on_refresh_failure=preserve_cached_on_failure,
+    )
 
 def cached_daily_wealth_brief(wealth_profile: str, tickers: str) -> Optional[dict]:
     return cached_brief_snapshot(wealth_brief_cache_key(wealth_profile, tickers))

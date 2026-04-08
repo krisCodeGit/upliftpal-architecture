@@ -1427,6 +1427,14 @@ const getWatchlistRefreshContext = (root, mode, form = null) => {
   };
 };
 
+const isPalSuggestionStale = (form) => {
+  if (!form) return false;
+  const ttlMs = parseInt(form.dataset.aiCacheTtlMs || "0", 10) || 0;
+  const cacheTs = parseFloat(form.dataset.aiCacheTs || "0");
+  if (!ttlMs || !Number.isFinite(cacheTs) || cacheTs <= 0) return false;
+  return Date.now() - cacheTs * 1000 > ttlMs;
+};
+
 const wireProcessingRefresh = (root, mode) => {
   const errorLine = root.querySelector(`[data-role='ai-error'][data-mode='${mode}']`);
   const aiRefreshBtn = root.querySelector(`[data-role='ai-refresh'][data-mode='${mode}']`);
@@ -1502,6 +1510,9 @@ const refreshPalSuggestions = async (root, mode, options = {}) => {
     }
     if (updated && data.time) {
       updated.textContent = data.time;
+    }
+    if (form && Number.isFinite(Number(data.cache_timestamp))) {
+      form.dataset.aiCacheTs = String(data.cache_timestamp);
     }
     if (hiddenInput) {
       hiddenInput.value = (data.tickers || "").replace(/\s+/g, "");
@@ -1823,10 +1834,29 @@ const initWatchlistForms = (root = document) => {
         progressLine.classList.add("ai-processing", "is-loading");
         progressLine.innerHTML = `See latest Pal suggests <span class="ai-refresh-logo" aria-hidden="true"></span> <span class="section-refresh-link">Refreshing...</span>`;
         try {
+          if (isPalSuggestionStale(form)) {
+            const refreshResult = await refreshPalSuggestions(root, mode, { form, minVisibleMs: 500 });
+            if (!refreshResult.ok) {
+              showStatus("Pal could not refresh ideas right now. Try again in a moment.", true);
+              keepProgressLine = true;
+              return;
+            }
+          }
+          applyBtn.textContent = "Applying...";
+          progressLine.classList.remove("d-none");
+          progressLine.classList.add("ai-processing", "is-loading");
+          progressLine.innerHTML = `Applying Pal suggests <span class="ai-refresh-logo" aria-hidden="true"></span>`;
+          const refreshedContext = getWatchlistRefreshContext(root, mode, form);
+          const activeHiddenInput = refreshedContext.hiddenInput || hiddenInput;
+          const activeSpan = refreshedContext.span || span;
+          const visibleTickers = activeHiddenInput && activeHiddenInput.value
+            ? activeHiddenInput.value
+            : ((activeSpan && activeSpan.textContent) || "").split("(")[0].trim();
           const res = await fetch(buildApplyWatchlistEndpoint(mode), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             credentials: "same-origin",
+            body: JSON.stringify({ visible_tickers: visibleTickers }),
           });
           const data = await res.json();
           if (!res.ok) {
@@ -1843,6 +1873,9 @@ const initWatchlistForms = (root = document) => {
           }
           if (updated && data.time) {
             updated.textContent = data.time;
+          }
+          if (Number.isFinite(Number(data.cache_timestamp))) {
+            form.dataset.aiCacheTs = String(data.cache_timestamp);
           }
           if (hiddenInput) {
             hiddenInput.value = (data.tickers || "").replace(/\s+/g, "");

@@ -169,7 +169,7 @@
       {% endif %}
       <div class="card mb-3">
         <div class="card-body">
-          <form method="post" action="{{ url_for('wealth.overview') }}" data-role="watchlist-form" data-watchlist-mode="long" data-max-tickers="{{ 12 if is_premium else 6 }}">
+          <form method="post" action="{{ url_for('wealth.overview') }}" data-role="watchlist-form" data-watchlist-mode="long" data-max-tickers="{{ 12 if is_premium else 6 }}" data-ai-cache-ts="{{ long_ai_cache_ts or '' }}" data-ai-cache-ttl-ms="{{ long_ai_cache_ttl_ms }}">
             <input type="hidden" name="form_id" value="long">
             <input type="hidden" name="ai_value" value="{{ long_ai_value }}">
             <div class="d-flex justify-content-between align-items-center mb-2">
@@ -364,7 +364,7 @@
       {% endif %}
       <div class="card mb-3">
         <div class="card-body">
-          <form method="post" action="{{ url_for('wealth.overview') }}" data-role="watchlist-form" data-watchlist-mode="swing" data-max-tickers="{{ 10 if is_premium else 5 }}">
+          <form method="post" action="{{ url_for('wealth.overview') }}" data-role="watchlist-form" data-watchlist-mode="swing" data-max-tickers="{{ 10 if is_premium else 5 }}" data-ai-cache-ts="{{ swing_ai_cache_ts or '' }}" data-ai-cache-ttl-ms="{{ swing_ai_cache_ttl_ms }}">
             <input type="hidden" name="form_id" value="swing">
             <input type="hidden" name="ai_value" value="{{ swing_ai_value }}">
             <div class="d-flex justify-content-between align-items-center mb-2">
@@ -440,7 +440,7 @@
       <div>
         <h2 class="mb-0 section-title">Same-Day Options</h2>
         <p class="text-muted small mb-0 d-flex align-items-center flex-wrap gap-1">
-          <span>A+ setups live · Cache ≤90s</span>
+          <span>A+ setups live · Cache ≤60s</span>
           <span class="d-inline-flex align-items-center gap-1 section-refresh-wrap">
             <span>Get 0DTE options</span>
             <span class="ai-refresh-logo" aria-hidden="true"></span>

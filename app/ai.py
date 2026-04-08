@@ -547,6 +547,67 @@ def _as_of_et_to_date(value: Optional[str]) -> Optional[date]:
             return None
     return None
 
+def _parse_as_of_et_datetime(value: Optional[str]) -> Optional[datetime]:
+    if not value:
+        return None
+    cleaned = str(value).strip()
+    for fmt in ("%Y-%m-%d %H:%M ET", "%Y-%m-%d %H:%M"):
+        try:
+            parsed = datetime.strptime(cleaned, fmt)
+            return parsed.replace(tzinfo=ET_ZONE)
+        except ValueError:
+            continue
+    match = re.search(r"(\d{4}-\d{2}-\d{2} \d{2}:\d{2})(?:\s*ET)?", cleaned)
+    if not match:
+        return None
+    try:
+        return datetime.strptime(match.group(1), "%Y-%m-%d %H:%M").replace(tzinfo=ET_ZONE)
+    except ValueError:
+        return None
+
+def _options_as_of_is_timely(
+    value: Optional[str],
+    now_et: Optional[datetime] = None,
+    *,
+    max_age_minutes: int = 20,
+    allow_future_minutes: int = 5,
+) -> bool:
+    parsed = _parse_as_of_et_datetime(value)
+    if not parsed:
+        return False
+    current = now_et or datetime.now(ET_ZONE)
+    age_seconds = (current - parsed).total_seconds()
+    if age_seconds < -(allow_future_minutes * 60):
+        return False
+    if age_seconds > (max_age_minutes * 60):
+        return False
+    return parsed.date() == current.date()
+
+def _normalize_options_as_of_et(
+    value: Optional[str],
+    fallback: Optional[str] = None,
+    *,
+    now_et: Optional[datetime] = None,
+    max_age_minutes: int = 20,
+    allow_future_minutes: int = 5,
+) -> str:
+    current = now_et or datetime.now(ET_ZONE)
+    if _options_as_of_is_timely(
+        value,
+        current,
+        max_age_minutes=max_age_minutes,
+        allow_future_minutes=allow_future_minutes,
+    ):
+        return str(value).strip()
+    if _options_as_of_is_timely(
+        fallback,
+        current,
+        max_age_minutes=max_age_minutes,
+        allow_future_minutes=allow_future_minutes,
+    ):
+        return str(fallback).strip()
+    return _options_as_of_et(current)
+
 def _desk_cache_ttl(env_key: str, default_ttl: int) -> int:
     base = _env_int(env_key, default_ttl)
     return _apply_after_hours_ttl(base)
@@ -1609,9 +1670,10 @@ def options_levels(tickers: list[str], force: bool = False) -> list[dict]:
                 _ai_log_info("options levels invalid payload type=%s", type(payload).__name__)
             return []
     levels = []
+    now_et = datetime.now(ET_ZONE)
     now_label = _options_as_of_et()
     rejected = 0
-    reject_reasons = {"not_dict": 0, "bad_ticker": 0, "bad_price": 0, "bounds": 0}
+    reject_reasons = {"not_dict": 0, "bad_ticker": 0, "bad_price": 0, "bad_as_of": 0, "bounds": 0, "range": 0}
     for item in payload:
         if isinstance(item, str):
             parsed_item = _extract_structured_json_block(_clean_json_text(item))
@@ -1638,6 +1700,11 @@ def options_levels(tickers: list[str], force: bool = False) -> list[dict]:
             reject_reasons["bad_price"] += 1
             rejected += 1
             continue
+        as_of_et = (item.get("as_of_et") or now_label).strip() or now_label
+        if not _options_as_of_is_timely(as_of_et, now_et):
+            reject_reasons["bad_as_of"] += 1
+            rejected += 1
+            continue
         ph = _coerce_float(item.get("ph"))
         pl = _coerce_float(item.get("pl"))
         r1 = _coerce_float(item.get("r1"))
@@ -1656,10 +1723,23 @@ def options_levels(tickers: list[str], force: bool = False) -> list[dict]:
         r1 = _within_bounds(r1)
         s1 = _within_bounds(s1)
         vwap = _within_bounds(vwap)
+        tolerance = max(price * 0.0025, 0.2)
+        if ph is not None and price > ph + tolerance:
+            reject_reasons["range"] += 1
+            rejected += 1
+            continue
+        if pl is not None and price < pl - tolerance:
+            reject_reasons["range"] += 1
+            rejected += 1
+            continue
+        if ph is not None and pl is not None and ph < pl:
+            reject_reasons["range"] += 1
+            rejected += 1
+            continue
         levels.append(
             {
                 "ticker": ticker,
-                "as_of_et": (item.get("as_of_et") or now_label).strip() or now_label,
+                "as_of_et": _normalize_options_as_of_et(as_of_et, now_label, now_et=now_et),
                 "price": round(price, 1),
                 "ph": round(ph, 1) if ph is not None else None,
                 "pl": round(pl, 1) if pl is not None else None,
@@ -1731,21 +1811,18 @@ def options_plans(candidates: dict, levels: list[dict], force: bool = False) -> 
         "- Keep it concise but executable.\n"
         "- Return a JSON array only. Do not include commentary or code fences."
     )
-    payload = _perplexity_json_call(
-        _OPTIONS_DESK_SYSTEM_PROMPT,
-        user_prompt,
-        source="options_desk_plan",
-        temperature=0.2,
-    )
-    if isinstance(payload, dict):
-        if _ai_logging_enabled():
-            _ai_log_info("options plans payload dict; wrapping into list")
-        payload = [payload]
-    if not isinstance(payload, list):
-        if _ai_logging_enabled():
-            _ai_log_info("options plans invalid payload type=%s", type(payload).__name__)
-        return []
+    def _coerce_plan_payload(payload_value):
+        if isinstance(payload_value, dict):
+            if _ai_logging_enabled():
+                _ai_log_info("options plans payload dict; wrapping into list")
+            payload_value = [payload_value]
+        if not isinstance(payload_value, list):
+            if _ai_logging_enabled():
+                _ai_log_info("options plans invalid payload type=%s", type(payload_value).__name__)
+            return []
+        return payload_value
     levels_map = {}
+    now_et = datetime.now(ET_ZONE)
     for level in levels:
         if not isinstance(level, dict):
             continue
@@ -1760,71 +1837,129 @@ def options_plans(candidates: dict, levels: list[dict], force: bool = False) -> 
             ticker = _sanitize_options_ticker(item.get("ticker"))
             if ticker:
                 candidate_map[ticker] = (item.get("bias") or "").upper()
-    plans = []
-    rejected = 0
-    reject_reasons = {"not_dict": 0, "bad_ticker": 0, "missing_levels": 0, "bad_bias": 0}
-    for item in payload:
-        if not isinstance(item, dict):
-            reject_reasons["not_dict"] += 1
-            rejected += 1
-            continue
-        ticker = _sanitize_options_ticker(item.get("ticker"))
-        if not ticker:
-            reject_reasons["bad_ticker"] += 1
-            rejected += 1
-            continue
-        if ticker not in levels_map:
-            fallback_levels = item.get("key_levels") if isinstance(item.get("key_levels"), dict) else {}
-            if fallback_levels:
-                levels_map[ticker] = fallback_levels
-            else:
-                reject_reasons["missing_levels"] += 1
-                rejected += 1
+    def _normalize_plan_payload(payload_value):
+        plans_local = []
+        rejected_local = 0
+        reject_reasons_local = {"not_dict": 0, "bad_ticker": 0, "missing_levels": 0, "bad_bias": 0}
+        for item in payload_value:
+            if isinstance(item, str):
+                parsed_item = _extract_structured_json_block(_clean_json_text(item))
+                if not isinstance(parsed_item, dict):
+                    try:
+                        parsed_item = json.loads(_clean_json_text(item))
+                    except Exception:
+                        parsed_item = None
+                if isinstance(parsed_item, dict):
+                    item = parsed_item
+            if not isinstance(item, dict):
+                reject_reasons_local["not_dict"] += 1
+                rejected_local += 1
                 continue
-        bias = (item.get("bias") or candidate_map.get(ticker) or "").upper()
-        if bias not in {"CALL", "PUT"}:
-            reject_reasons["bad_bias"] += 1
-            rejected += 1
-            continue
-        level = levels_map[ticker]
-        price_value = level.get("price") if isinstance(level, dict) else None
-        vwap_value = level.get("vwap") if isinstance(level, dict) else None
-        s1_value = level.get("s1") if isinstance(level, dict) else None
-        r1_value = level.get("r1") if isinstance(level, dict) else None
-        ph_value = level.get("ph") if isinstance(level, dict) else None
-        pl_value = level.get("pl") if isinstance(level, dict) else None
-        if price_value is None:
-            price_value = item.get("price") if isinstance(item.get("price"), (int, float)) else price_value
-        plans.append(
-            {
-                "ticker": ticker,
-                "as_of_et": (item.get("as_of_et") or (level.get("as_of_et") if isinstance(level, dict) else None) or _options_as_of_et()).strip(),
-                "bias": bias,
-                "thesis": _strip_citations(item.get("thesis") or ""),
-                "key_levels": {
-                    "price": price_value,
-                    "vwap": vwap_value,
-                    "s1": s1_value,
-                    "r1": r1_value,
-                    "ph": ph_value,
-                    "pl": pl_value,
-                },
-                "entry_trigger": _strip_citations(item.get("entry_trigger") or ""),
-                "stop": _strip_citations(item.get("stop") or ""),
-                "targets": [_strip_citations(t) for t in item.get("targets")] if isinstance(item.get("targets"), list) else [],
-                "trade_management": [_strip_citations(t) for t in item.get("trade_management")]
-                if isinstance(item.get("trade_management"), list)
-                else [],
-                "confirm_on_chart_checklist": [_strip_citations(t) for t in item.get("confirm_on_chart_checklist")]
-                if isinstance(item.get("confirm_on_chart_checklist"), list)
-                else [],
-                "avoid_trade_if": [_strip_citations(t) for t in item.get("avoid_trade_if")]
-                if isinstance(item.get("avoid_trade_if"), list)
-                else [],
-            }
+            ticker = _sanitize_options_ticker(item.get("ticker"))
+            if not ticker:
+                reject_reasons_local["bad_ticker"] += 1
+                rejected_local += 1
+                continue
+            if ticker not in levels_map:
+                fallback_levels = item.get("key_levels") if isinstance(item.get("key_levels"), dict) else {}
+                if fallback_levels:
+                    levels_map[ticker] = fallback_levels
+                else:
+                    reject_reasons_local["missing_levels"] += 1
+                    rejected_local += 1
+                    continue
+            bias = (item.get("bias") or candidate_map.get(ticker) or "").upper()
+            if bias not in {"CALL", "PUT"}:
+                reject_reasons_local["bad_bias"] += 1
+                rejected_local += 1
+                continue
+            level = levels_map[ticker]
+            price_value = level.get("price") if isinstance(level, dict) else None
+            vwap_value = level.get("vwap") if isinstance(level, dict) else None
+            s1_value = level.get("s1") if isinstance(level, dict) else None
+            r1_value = level.get("r1") if isinstance(level, dict) else None
+            ph_value = level.get("ph") if isinstance(level, dict) else None
+            pl_value = level.get("pl") if isinstance(level, dict) else None
+            level_as_of = level.get("as_of_et") if isinstance(level, dict) else None
+            if price_value is None:
+                price_value = item.get("price") if isinstance(item.get("price"), (int, float)) else price_value
+            plans_local.append(
+                {
+                    "ticker": ticker,
+                    "as_of_et": _normalize_options_as_of_et(
+                        item.get("as_of_et"),
+                        level_as_of,
+                        now_et=now_et,
+                    ),
+                    "bias": bias,
+                    "thesis": _strip_citations(item.get("thesis") or ""),
+                    "key_levels": {
+                        "price": price_value,
+                        "vwap": vwap_value,
+                        "s1": s1_value,
+                        "r1": r1_value,
+                        "ph": ph_value,
+                        "pl": pl_value,
+                    },
+                    "entry_trigger": _strip_citations(item.get("entry_trigger") or ""),
+                    "stop": _strip_citations(item.get("stop") or ""),
+                    "targets": [_strip_citations(t) for t in item.get("targets")] if isinstance(item.get("targets"), list) else [],
+                    "trade_management": [_strip_citations(t) for t in item.get("trade_management")]
+                    if isinstance(item.get("trade_management"), list)
+                    else [],
+                    "confirm_on_chart_checklist": [_strip_citations(t) for t in item.get("confirm_on_chart_checklist")]
+                    if isinstance(item.get("confirm_on_chart_checklist"), list)
+                    else [],
+                    "avoid_trade_if": [_strip_citations(t) for t in item.get("avoid_trade_if")]
+                    if isinstance(item.get("avoid_trade_if"), list)
+                    else [],
+                }
+            )
+            if len(plans_local) >= DESK_CONFIGS["options"]["ticker_count"]:
+                break
+        return plans_local, rejected_local, reject_reasons_local
+
+    payload = _coerce_plan_payload(
+        _perplexity_json_call(
+            _OPTIONS_DESK_SYSTEM_PROMPT,
+            user_prompt,
+            source="options_desk_plan",
+            temperature=0.2,
         )
-        if len(plans) >= DESK_CONFIGS["options"]["ticker_count"]:
-            break
+    )
+    plans, rejected, reject_reasons = _normalize_plan_payload(payload)
+    if not plans:
+        repair_prompt = (
+            f"Return a valid JSON array only for 0DTE scalp plans on: {', '.join(tickers)}.\n"
+            "Use the verified levels below as the source of truth:\n"
+            f"{levels_json}\n\n"
+            "Rules:\n"
+            "- One object per ticker.\n"
+            "- bias must be CALL or PUT.\n"
+            "- Include ticker, as_of_et, thesis, key_levels, entry_trigger, stop, targets, trade_management, confirm_on_chart_checklist, avoid_trade_if.\n"
+            "- No prose, no markdown, no code fences.\n"
+            "- Return a JSON array only."
+        )
+        repair_payload = _coerce_plan_payload(
+            _perplexity_json_call(
+                _OPTIONS_DESK_SYSTEM_PROMPT,
+                repair_prompt,
+                source="options_desk_plan_repair",
+                temperature=0.2,
+            )
+        )
+        repair_plans, repair_rejected, repair_reasons = _normalize_plan_payload(repair_payload)
+        if repair_plans:
+            plans = repair_plans
+            rejected = repair_rejected
+            reject_reasons = repair_reasons
+        elif _ai_logging_enabled():
+            _ai_log_info(
+                "options plans repair rejected=%s kept=%s reasons=%s",
+                repair_rejected,
+                len(repair_plans),
+                repair_reasons,
+            )
     if _ai_logging_enabled() and rejected:
         _ai_log_info(
             "options plans rejected=%s kept=%s reasons=%s",
@@ -1841,13 +1976,13 @@ def options_desk_snapshot(
     preserve_cached_on_failure: bool = False,
 ) -> dict:
     cache_key = "options_desk_v1"
+    ttl = _options_cache_ttl_default()
     previous_cached = (
-        _cached_desk_snapshot_allow_stale(_OPTIONS_DESK_V1_CACHE, cache_key)
+        _cached_desk_snapshot_allow_stale(_OPTIONS_DESK_V1_CACHE, cache_key, max_age=ttl)
         if force and preserve_cached_on_failure
         else None
     )
     now = time.time()
-    ttl = _options_cache_ttl_default()
     cached = _OPTIONS_DESK_V1_CACHE.get(cache_key)
     if cached:
         cached_payload = cached[1]
@@ -1897,7 +2032,24 @@ def options_desk_snapshot(
     if _ai_logging_enabled():
         _ai_log_info("options desk plans=%s", len(plans))
     payload = {
-        "as_of_et": scout.get("as_of_et") if isinstance(scout, dict) else _options_as_of_et(),
+        "as_of_et": _normalize_options_as_of_et(
+            next(
+                (
+                    plan.get("as_of_et")
+                    for plan in (plans or [])
+                    if isinstance(plan, dict) and plan.get("as_of_et")
+                ),
+                next(
+                    (
+                        level.get("as_of_et")
+                        for level in (levels or [])
+                        if isinstance(level, dict) and level.get("as_of_et")
+                    ),
+                    scout.get("as_of_et") if isinstance(scout, dict) else None,
+                ),
+            ),
+            scout.get("as_of_et") if isinstance(scout, dict) else None,
+        ),
         "tier": scout.get("tier") if isinstance(scout, dict) else "A_PLUS",
         "candidates": candidates or [],
         "levels": levels or [],
@@ -5052,18 +5204,30 @@ def _delete_desk_file_entry(key: str) -> None:
 def _cached_desk_snapshot_allow_stale(
     cache_store: dict[str, tuple[float, Any]],
     cache_key: str,
+    max_age: float | None = None,
 ) -> Optional[tuple[float, Any]]:
     cached = cache_store.get(cache_key)
     if isinstance(cached, tuple) and len(cached) == 2:
         ts, payload = cached
         if isinstance(ts, (int, float)):
+            if max_age is not None and (time.time() - ts) > max_age:
+                return None
             return float(ts), payload
-    return _read_desk_file_entry_allow_stale(cache_key)
+    file_cached = _read_desk_file_entry_allow_stale(cache_key)
+    if not file_cached:
+        return None
+    ts, payload = file_cached
+    if max_age is not None and (time.time() - ts) > max_age:
+        return None
+    return ts, payload
 
 def _options_payload_is_usable(payload: Any) -> bool:
     if not isinstance(payload, dict):
         return False
-    return bool(payload.get("candidates") or payload.get("levels") or payload.get("plans"))
+    plans = payload.get("plans") or []
+    candidates = payload.get("candidates") or []
+    levels = payload.get("levels") or []
+    return bool(plans) or bool(candidates and levels)
 
 def _swings_payload_is_usable(payload: Any) -> bool:
     if not isinstance(payload, dict):

@@ -25,6 +25,7 @@ from app.ai import (
     _is_market_holiday,
     _is_market_open,
     mask_provider_names_for_ui,
+    watchlist_cache_ttl,
     watchlist_discovery_seed,
 )
 from app import db
@@ -356,6 +357,10 @@ def _watchlists_from_preferences(prefs) -> dict:
         "long_ai_raw": long_ai_raw,
         "swing_ai_time": swing_ai_time,
         "long_ai_time": long_ai_time,
+        "swing_ai_cache_ts": cached_swing.get("timestamp"),
+        "long_ai_cache_ts": cached_long.get("timestamp"),
+        "swing_ai_cache_ttl_ms": max(0, int((watchlist_cache_ttl("swing") or AI_WATCHLIST_TTL_SECONDS) * 1000)),
+        "long_ai_cache_ttl_ms": max(0, int((watchlist_cache_ttl("long") or AI_WATCHLIST_TTL_SECONDS) * 1000)),
         "long_ai_rationale": long_ai_rationale,
         "swing_ai_rationale": swing_ai_rationale,
     }
@@ -455,7 +460,11 @@ def refresh_watchlist(mode):
         now = datetime.now(ET_ZONE)
         is_market_open = _is_market_open(now)
         cache_only = not is_market_open
-        payload = options_desk_snapshot(force=not cache_only, cache_only=cache_only)
+        payload = options_desk_snapshot(
+            force=not cache_only,
+            cache_only=cache_only,
+            preserve_cached_on_failure=not cache_only,
+        )
         tickers = [
             item.get("ticker")
             for item in (payload.get("candidates") or [])
@@ -491,6 +500,7 @@ def refresh_watchlist(mode):
             "time": timestamp,
             "error": error,
             "rationale": rationale,
+            "cache_timestamp": time.time(),
         }
     )
 
@@ -509,8 +519,26 @@ def apply_watchlist(mode):
 
     try:
         user_raw, fallback, size = _watchlist_refresh_seed(mode, prefs)
+        request_payload = request.get_json(silent=True) or {}
+        visible_raw = request_payload.get("visible_tickers") if isinstance(request_payload, dict) else ""
+        visible_tickers = _normalize_watchlist(visible_raw or "")[:size]
         cache_key, cache, _, stale = _ai_watchlist_cache_state(mode, user_raw, fallback)
-        if cache and not stale and cache.get("tickers"):
+        if visible_tickers:
+            tickers = visible_tickers
+            raw_text = None
+            timestamp = _format_et_timestamp()
+            rationale = []
+            error = None
+            if cache and not stale and cache.get("tickers"):
+                cached_tickers = list(cache.get("tickers") or [])[:size]
+                if cached_tickers == tickers:
+                    error = mask_provider_names_for_ui(cache.get("error"))
+                    if tickers and error and _pal_is_processing_error(error):
+                        error = None
+                    raw_text = cache.get("raw")
+                    timestamp = cache.get("time") or timestamp
+                    rationale = cache.get("rationale") or []
+        elif cache and not stale and cache.get("tickers"):
             tickers = list(cache.get("tickers") or [])[:size]
             error = mask_provider_names_for_ui(cache.get("error"))
             if tickers and error and _pal_is_processing_error(error):
@@ -623,7 +651,11 @@ def _options_section_context(tickers, swing_list, long_list, capital_value, risk
         )
         is_extended_hours = pre_market or after_market
 
-    snapshot = options_desk_snapshot(force=False, cache_only=not is_market_open)
+    snapshot = options_desk_snapshot(
+        force=manual_refresh and is_market_open,
+        cache_only=not is_market_open,
+        preserve_cached_on_failure=manual_refresh and is_market_open,
+    )
     candidates = snapshot.get("candidates") or []
     levels = snapshot.get("levels") or []
     plans = snapshot.get("plans") or []

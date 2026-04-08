@@ -1,5 +1,6 @@
 """Settings routes for profile updates."""
 
+import logging
 import os
 import json
 import time
@@ -33,6 +34,8 @@ from app.blueprints.health.services import (
     normalize_weight_unit,
 )
 from . import settings_bp
+
+logger = logging.getLogger("upliftpal.settings")
 
 
 @settings_bp.route("/settings", methods=["GET"])
@@ -355,6 +358,7 @@ def admin_preload_market_pulse_cache():
         return redirect(url_for("settings.settings_home"))
     prefs = current_user.preferences
     warmed_keys = 0
+    logger.info("admin preload start kind=market_pulse_full user_id=%s", current_user.id)
     for tickers in _market_pulse_targets(prefs):
         daily_wealth_brief(
             "foundation",
@@ -373,6 +377,7 @@ def admin_preload_market_pulse_cache():
         f"Full Market Pulse refresh attempted ({warmed_keys} key{'s' if warmed_keys != 1 else ''}); prior cache is preserved if fresh content fails checks.",
         "success",
     )
+    logger.info("admin preload done kind=market_pulse_full user_id=%s warmed_keys=%s", current_user.id, warmed_keys)
     return redirect(url_for("settings.settings_home") + "#admin")
 
 
@@ -384,6 +389,7 @@ def admin_preload_market_pulse_headlines():
         return redirect(url_for("settings.settings_home"))
     prefs = current_user.preferences
     warmed_keys = 0
+    logger.info("admin preload start kind=market_pulse_headlines user_id=%s", current_user.id)
     for tickers in _market_pulse_targets(prefs):
         preload_market_pulse_headlines("foundation", tickers, "admin_preload_pulse_headlines")
         warmed_keys += 1
@@ -396,6 +402,7 @@ def admin_preload_market_pulse_headlines():
         f"Market Pulse headlines refresh attempted ({warmed_keys} key{'s' if warmed_keys != 1 else ''}); watchlists were preserved.",
         "success",
     )
+    logger.info("admin preload done kind=market_pulse_headlines user_id=%s warmed_keys=%s", current_user.id, warmed_keys)
     return redirect(url_for("settings.settings_home") + "#admin")
 
 
@@ -405,10 +412,17 @@ def admin_preload_dashboard_cache():
     if not _is_admin():
         flash("Admin access required.", "warning")
         return redirect(url_for("settings.settings_home"))
+    logger.info("admin preload start kind=dashboard user_id=%s", current_user.id)
     results = _preload_dashboard_cache()
     flash(
         f"Dashboard AI refresh attempted (wealth {results['dashboard_wealth']}, health {results['dashboard_health']}); prior cache is preserved if fresh content fails checks.",
         "success",
+    )
+    logger.info(
+        "admin preload done kind=dashboard user_id=%s dashboard_wealth=%s dashboard_health=%s",
+        current_user.id,
+        results["dashboard_wealth"],
+        results["dashboard_health"],
     )
     return redirect(url_for("settings.settings_home") + "#admin")
 
@@ -419,10 +433,19 @@ def admin_preload_wealth_cache():
     if not _is_admin():
         flash("Admin access required.", "warning")
         return redirect(url_for("settings.settings_home"))
+    logger.info("admin preload start kind=wealth_common user_id=%s", current_user.id)
     results = _preload_wealth_cache()
     flash(
         "Common Wealth page AI refresh attempted (options {options}, swings {swings}, investments {investments}, watchlists {watchlist}); prior cache is preserved if fresh content is weak.".format(**results),
         "success",
+    )
+    logger.info(
+        "admin preload done kind=wealth_common user_id=%s options=%s swings=%s investments=%s watchlist=%s",
+        current_user.id,
+        results["options"],
+        results["swings"],
+        results["investments"],
+        results["watchlist"],
     )
     return redirect(url_for("settings.settings_home") + "#admin")
 
@@ -433,6 +456,7 @@ def admin_preload_all_cache():
     if not _is_admin():
         flash("Admin access required.", "warning")
         return redirect(url_for("settings.settings_home"))
+    logger.info("admin preload start kind=all user_id=%s", current_user.id)
     dash = _preload_dashboard_cache()
     wealth = _preload_wealth_cache()
     flash(
@@ -445,6 +469,16 @@ def admin_preload_all_cache():
             wl=wealth["watchlist"],
         ),
         "success",
+    )
+    logger.info(
+        "admin preload done kind=all user_id=%s dashboard_wealth=%s dashboard_health=%s options=%s swings=%s investments=%s watchlist=%s",
+        current_user.id,
+        dash["dashboard_wealth"],
+        dash["dashboard_health"],
+        wealth["options"],
+        wealth["swings"],
+        wealth["investments"],
+        wealth["watchlist"],
     )
     return redirect(url_for("settings.settings_home") + "#admin")
 

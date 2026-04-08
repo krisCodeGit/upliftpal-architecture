@@ -362,24 +362,25 @@
           <div class="mt-3">
             <p class="microcopy text-muted mb-2">Force the latest AI content for the respective sections.</p>
             <div class="d-flex gap-2 flex-wrap">
-              <form method="post" action="{{ url_for('settings.admin_preload_market_pulse_headlines') }}">
-                <button class="btn btn-outline-secondary btn-glass text-white btn-sm" type="submit">Pre-load Market Pulse headlines</button>
+              <form method="post" action="{{ url_for('settings.admin_preload_market_pulse_headlines') }}" data-admin-async-preload>
+                <button class="btn btn-outline-secondary btn-glass text-white btn-sm" type="submit" data-loading-label="Refreshing...">Pre-load Market Pulse headlines</button>
               </form>
-              <form method="post" action="{{ url_for('settings.admin_preload_market_pulse_cache') }}">
-                <button class="btn btn-outline-secondary btn-glass text-white btn-sm" type="submit">Pre-load full Market Pulse</button>
+              <form method="post" action="{{ url_for('settings.admin_preload_market_pulse_cache') }}" data-admin-async-preload>
+                <button class="btn btn-outline-secondary btn-glass text-white btn-sm" type="submit" data-loading-label="Refreshing...">Pre-load full Market Pulse</button>
               </form>
-              <form method="post" action="{{ url_for('settings.admin_preload_dashboard_cache') }}">
-                <button class="btn btn-outline-secondary btn-glass text-white btn-sm" type="submit">Pre-load Dashboard AI caches</button>
+              <form method="post" action="{{ url_for('settings.admin_preload_dashboard_cache') }}" data-admin-async-preload>
+                <button class="btn btn-outline-secondary btn-glass text-white btn-sm" type="submit" data-loading-label="Refreshing...">Pre-load Dashboard AI caches</button>
               </form>
-              <form method="post" action="{{ url_for('settings.admin_preload_wealth_cache') }}">
-                <button class="btn btn-outline-secondary btn-glass text-white btn-sm" type="submit">Pre-load common Wealth page AI caches</button>
+              <form method="post" action="{{ url_for('settings.admin_preload_wealth_cache') }}" data-admin-async-preload>
+                <button class="btn btn-outline-secondary btn-glass text-white btn-sm" type="submit" data-loading-label="Refreshing...">Pre-load common Wealth page AI caches</button>
               </form>
-              <form method="post" action="{{ url_for('settings.admin_preload_all_cache') }}">
-                <button class="btn btn-outline-secondary btn-glass text-white btn-sm" type="submit">Pre-load Dashboard + common Wealth AI caches</button>
+              <form method="post" action="{{ url_for('settings.admin_preload_all_cache') }}" data-admin-async-preload>
+                <button class="btn btn-outline-secondary btn-glass text-white btn-sm" type="submit" data-loading-label="Refreshing...">Pre-load Dashboard + common Wealth AI caches</button>
               </form>
             </div>
             <p class="microcopy text-muted mt-2 mb-0">Start with headlines first. Use full Market Pulse only when the broader section looks wrong.</p>
             <p class="microcopy text-muted mt-2 mb-0">Dashboard AI includes Market Pulse and Health. Wealth-page preload warms common empty-state views and broad Pal-suggests discovery, not every custom user state.</p>
+            <p class="microcopy text-muted mt-2 mb-0 d-none" data-role="admin-preload-status"></p>
             <p class="microcopy text-muted mt-3 mb-3">Use these tools to flush or warm caches if a provider returns bad output.</p>
             <div class="d-flex gap-2 flex-wrap mb-2">
               <form method="post" action="{{ url_for('settings.admin_clear_market_pulse_headlines') }}">
@@ -555,4 +556,46 @@
     </div>
   </div>
 </div>
+{% endblock %}
+{% block page_js %}
+<script>
+  (function () {
+    const forms = document.querySelectorAll("form[data-admin-async-preload]");
+    if (!forms.length) return;
+    const statusLine = document.querySelector("[data-role='admin-preload-status']");
+    forms.forEach((form) => {
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const button = form.querySelector("button[type='submit']");
+        if (!button || button.disabled) return;
+        const originalLabel = button.textContent;
+        const loadingLabel = button.dataset.loadingLabel || "Refreshing...";
+        button.disabled = true;
+        button.textContent = loadingLabel;
+        if (statusLine) {
+          statusLine.textContent = "Admin refresh in progress...";
+          statusLine.classList.remove("d-none");
+        }
+        try {
+          const response = await fetch(form.action, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "X-Requested-With": "XMLHttpRequest" },
+          });
+          if (!response.ok) {
+            throw new Error("Admin refresh failed.");
+          }
+          window.location.href = "{{ url_for('settings.settings_home') }}#admin";
+        } catch (error) {
+          if (statusLine) {
+            statusLine.textContent = "Admin refresh failed. Please try again.";
+            statusLine.classList.remove("d-none");
+          }
+          button.disabled = false;
+          button.textContent = originalLabel;
+        }
+      });
+    });
+  })();
+</script>
 {% endblock %}

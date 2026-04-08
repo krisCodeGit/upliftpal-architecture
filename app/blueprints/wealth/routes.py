@@ -35,6 +35,7 @@ AI_WATCHLIST_TTL_SECONDS = 1800  # fallback TTL when env is unset/invalid
 _AI_WATCHLIST_CACHE: dict[str, dict] = {}
 _AI_WATCHLIST_REFRESHING: set[str] = set()
 ET_ZONE = ZoneInfo("America/New_York")
+PAL_FETCHING_IDEAS_MESSAGE = "Pal is fetching fresh ideas..."
 
 def _env_int(name: str, default: int) -> int:
     raw = os.getenv(name, "").strip()
@@ -72,6 +73,39 @@ def _normalize_watchlist(raw: str) -> list[str]:
 
 def _discovery_watchlist_csv(mode: str) -> str:
     return ",".join(watchlist_discovery_seed(mode))
+
+
+def _pal_is_processing_error(error: Optional[str]) -> bool:
+    return isinstance(error, str) and error.startswith(PAL_FETCHING_IDEAS_MESSAGE)
+
+
+def _pal_refresh_error(has_user_list: bool) -> str:
+    if has_user_list:
+        return "Pal could not refresh ideas right now. Keeping your current list."
+    return "Pal could not refresh ideas right now. Try Refresh again in a moment."
+
+
+def _pal_verify_error(has_user_list: bool) -> str:
+    if has_user_list:
+        return "Pal could not verify stronger ideas right now. Keeping your current list."
+    return "Pal could not verify fresh ideas right now. Try Refresh again in a moment."
+
+
+def _ai_watchlist_cache_key(mode: str, user_list: str, fallback: str) -> str:
+    base = _normalize_watchlist(user_list) or _normalize_watchlist(fallback)
+    base_key = ",".join(base[:12]) or "none"
+    user_key = str(getattr(current_user, "id", "anon") or "anon")
+    return f"{user_key}:{mode}:{base_key}"
+
+
+def _ai_watchlist_cache_state(mode: str, user_list: str, fallback: str) -> tuple[str, dict | None, int, bool]:
+    cache_key = _ai_watchlist_cache_key(mode, user_list, fallback)
+    cache = _AI_WATCHLIST_CACHE.get(cache_key)
+    from app.ai import watchlist_cache_ttl
+    cache_ttl = watchlist_cache_ttl(mode) or AI_WATCHLIST_TTL_SECONDS
+    now = time.time()
+    stale = cache_ttl == 0 or cache is None or (now - cache.get("timestamp", 0)) > cache_ttl
+    return cache_key, cache, cache_ttl, stale
 
 _TICKER_STOPWORDS = {
     # pronouns / contractions
@@ -189,6 +223,7 @@ def _ai_suggestion_list(base_list: str, fallback: str, size: int = 6) -> list[st
 def _ai_watchlist_suggestion(mode: str, user_list: str, fallback: str, size: int, force: bool = False):
     """Pull live AI watchlist ideas; fallback to current list if down."""
     base = _normalize_watchlist(user_list) or _normalize_watchlist(fallback)
+    has_user_list = bool(_normalize_watchlist(user_list))
     timestamp = _format_et_timestamp()
     rationale = []
     try:
@@ -201,23 +236,24 @@ def _ai_watchlist_suggestion(mode: str, user_list: str, fallback: str, size: int
             ai_raw = ai_payload
             parsed = _parse_ticker_list(ai_raw, size)
         if isinstance(ai_raw, str) and ai_raw.strip().startswith("[AI error"):
-            return base[:size], "Pal is unable to reach an external service at this time.", ai_raw.strip(), timestamp, rationale
+            return base[:size], _pal_refresh_error(has_user_list), ai_raw.strip(), timestamp, rationale
         if parsed:
             return parsed[:size], None, ai_raw, timestamp, rationale
-        return base[:size], "Pal returned no tickers", ai_raw, timestamp, rationale
+        return base[:size], _pal_verify_error(has_user_list), ai_raw, timestamp, rationale
     except Exception as exc:
         print(f"[Wealth] AI watchlist suggestion failed mode={mode}: {exc}")
-        return base[:size], "Pal is unable to reach an external service at this time.", None, timestamp, rationale
+        return base[:size], _pal_refresh_error(has_user_list), None, timestamp, rationale
     return base[:size], None, None, timestamp, rationale
 
 
 def _schedule_ai_watchlist_refresh(mode: str, user_list: str, fallback: str, size: int) -> None:
     """Run the expensive AI watchlist call off-thread so page load stays fast."""
+    cache_key = _ai_watchlist_cache_key(mode, user_list, fallback)
 
     def _task():
         try:
             tickers, error, raw, timestamp, rationale = _ai_watchlist_suggestion(mode, user_list, fallback, size)
-            _AI_WATCHLIST_CACHE[mode] = {
+            _AI_WATCHLIST_CACHE[cache_key] = {
                 "tickers": tickers,
                 "error": error,
                 "raw": raw,
@@ -226,29 +262,24 @@ def _schedule_ai_watchlist_refresh(mode: str, user_list: str, fallback: str, siz
                 "timestamp": time.time(),
             }
         finally:
-            _AI_WATCHLIST_REFRESHING.discard(mode)
+            _AI_WATCHLIST_REFRESHING.discard(cache_key)
 
     threading.Thread(target=_task, daemon=True).start()
 
 
 def _cached_ai_watchlist(mode: str, user_list: str, fallback: str, size: int, allow_default: bool = True):
     """Return cached AI watchlist data, triggering a refresh if stale."""
-    cache = _AI_WATCHLIST_CACHE.get(mode)
-    now = time.time()
-
-    from app.ai import watchlist_cache_ttl
-    cache_ttl = watchlist_cache_ttl(mode) or AI_WATCHLIST_TTL_SECONDS
+    cache_key, cache, cache_ttl, stale = _ai_watchlist_cache_state(mode, user_list, fallback)
 
     if cache_ttl == 0:
         return _ai_watchlist_suggestion(mode, user_list, fallback, size, force=True)
 
-    stale = cache_ttl == 0 or cache is None or (now - cache.get("timestamp", 0)) > cache_ttl
-    if stale and mode not in _AI_WATCHLIST_REFRESHING:
-        _AI_WATCHLIST_REFRESHING.add(mode)
+    if stale and cache_key not in _AI_WATCHLIST_REFRESHING:
+        _AI_WATCHLIST_REFRESHING.add(cache_key)
         _schedule_ai_watchlist_refresh(mode, user_list, fallback, size)
     if cache:
         error = mask_provider_names_for_ui(cache.get("error"))
-        if error and cache.get("tickers") and error.startswith("Pal's processing"):
+        if error and cache.get("tickers") and _pal_is_processing_error(error):
             error = None
         return (
             cache["tickers"],
@@ -260,7 +291,7 @@ def _cached_ai_watchlist(mode: str, user_list: str, fallback: str, size: int, al
     fallback_list = _normalize_watchlist(user_list) or (_normalize_watchlist(fallback) if allow_default else [])
     return (
         fallback_list[:size],
-        "Pal's processing...",
+        PAL_FETCHING_IDEAS_MESSAGE,
         None,
         _format_et_timestamp(),
         [],
@@ -300,8 +331,10 @@ def _watchlists_from_preferences(prefs) -> dict:
         allow_default=has_long_pref,
     )
 
-    cached_swing = _AI_WATCHLIST_CACHE.get("swing", {}) or {}
-    cached_long = _AI_WATCHLIST_CACHE.get("long", {}) or {}
+    swing_cache_key = _ai_watchlist_cache_key("swing", swing_raw, _discovery_watchlist_csv("swing"))
+    long_cache_key = _ai_watchlist_cache_key("long", long_raw, _discovery_watchlist_csv("long"))
+    cached_swing = _AI_WATCHLIST_CACHE.get(swing_cache_key, {}) or {}
+    cached_long = _AI_WATCHLIST_CACHE.get(long_cache_key, {}) or {}
     swing_input = swing_list if has_swing_pref else (cached_swing.get("tickers") or [])
     long_input = long_list if has_long_pref else (cached_long.get("tickers") or [])
     swing_display = swing_list if has_swing_pref else (cached_swing.get("tickers") or [])
@@ -441,9 +474,10 @@ def refresh_watchlist(mode):
     user_raw, fallback, size = _watchlist_refresh_seed(mode, prefs)
     tickers, error, raw_text, timestamp, rationale = _ai_watchlist_suggestion(mode, user_raw, fallback, size=size, force=True)
     error = mask_provider_names_for_ui(error)
-    if tickers and error and error.startswith("Pal is processing"):
+    if tickers and error and _pal_is_processing_error(error):
         error = None
-    _AI_WATCHLIST_CACHE[mode] = {
+    cache_key = _ai_watchlist_cache_key(mode, user_raw, fallback)
+    _AI_WATCHLIST_CACHE[cache_key] = {
         "tickers": tickers,
         "error": error,
         "raw": raw_text,
@@ -475,24 +509,34 @@ def apply_watchlist(mode):
 
     try:
         user_raw, fallback, size = _watchlist_refresh_seed(mode, prefs)
-        tickers, error, raw_text, timestamp, rationale = _ai_watchlist_suggestion(
-            mode,
-            user_raw,
-            fallback,
-            size=size,
-            force=True,
-        )
-        error = mask_provider_names_for_ui(error)
-        if tickers and error and error.startswith("Pal is processing"):
-            error = None
-        _AI_WATCHLIST_CACHE[mode] = {
-            "tickers": tickers,
-            "error": error,
-            "raw": raw_text,
-            "time": timestamp,
-            "rationale": rationale,
-            "timestamp": time.time(),
-        }
+        cache_key, cache, _, stale = _ai_watchlist_cache_state(mode, user_raw, fallback)
+        if cache and not stale and cache.get("tickers"):
+            tickers = list(cache.get("tickers") or [])[:size]
+            error = mask_provider_names_for_ui(cache.get("error"))
+            if tickers and error and _pal_is_processing_error(error):
+                error = None
+            raw_text = cache.get("raw")
+            timestamp = cache.get("time")
+            rationale = cache.get("rationale") or []
+        else:
+            tickers, error, raw_text, timestamp, rationale = _ai_watchlist_suggestion(
+                mode,
+                user_raw,
+                fallback,
+                size=size,
+                force=True,
+            )
+            error = mask_provider_names_for_ui(error)
+            if tickers and error and _pal_is_processing_error(error):
+                error = None
+            _AI_WATCHLIST_CACHE[cache_key] = {
+                "tickers": tickers,
+                "error": error,
+                "raw": raw_text,
+                "time": timestamp,
+                "rationale": rationale,
+                "timestamp": time.time(),
+            }
 
         prefs, saved_watchlist = _persist_watchlist(prefs, mode, tickers)
         capital_value, _, risk_fraction = _capital_and_risk_from_request()
@@ -590,10 +634,7 @@ def _options_section_context(tickers, swing_list, long_list, capital_value, risk
     plans_notice = None
 
     if not candidates:
-        options_notice = (
-            "No A+ 0DTE setups right now. Also, there are no other strong setups available. "
-            "Please try again in a few minutes."
-        )
+        options_notice = "Pal could not verify strong same-day option setups right now. Try Refresh again in a few minutes."
     has_options_data = bool(snapshot.get("_cache_hit")) or bool(candidates) or bool(levels) or bool(plans)
     strict_closed_notice, strict_empty_notice = _options_section_notice(now, has_options_data)
     if strict_closed_notice:
@@ -603,7 +644,7 @@ def _options_section_context(tickers, swing_list, long_list, capital_value, risk
         options_notice = strict_empty_notice
     if snapshot.get("used_fallback") and not options_notice:
         options_notice = "No A+ 0DTE setups right now."
-        options_subtext = "Here are the next-best liquid opportunities. Confirm on chart before entry."
+        options_subtext = "Showing the next-best liquid opportunities. Confirm on chart before entry."
     if candidates and not levels:
         levels_notice = "Could not verify live levels for selected tickers. Try refresh."
     if levels and not plans:
@@ -647,15 +688,15 @@ def _options_section_notice(now: datetime, has_data: bool) -> tuple[Optional[str
     is_holiday = _is_market_holiday(now.date())
     if has_data:
         closed_notice = (
-            "0DTE options trades are paused for the holiday. Any data shown reflects the most recent regular session and may not be live."
+            "Markets are closed for the holiday. Showing the last reliable options view; prices and levels may not be live."
             if is_holiday
-            else "0DTE options trades are available only during regular market hours (9:30am-4:00pm ET). Any data shown reflects the most recent regular session and may not be live."
+            else "Markets are closed. Showing the last reliable options view; prices and levels may not be live."
         )
         return closed_notice, None
     empty_notice = (
-        "0DTE options trades are paused for the holiday. Content will update when the market reopens."
+        "Markets are closed for the holiday. Options content will update when the market reopens."
         if is_holiday
-        else "0DTE options trades are available only during regular market hours (9:30am-4:00pm ET). Content will update when the market opens."
+        else "Markets are closed. Options content will update at the next market open."
     )
     return None, empty_notice
 

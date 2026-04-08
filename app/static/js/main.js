@@ -1479,7 +1479,7 @@ const refreshPalSuggestions = async (root, mode, options = {}) => {
     });
     const data = await res.json();
     if (!res.ok) {
-      throw new Error(data.error || "Pal is unable to reach an external service at this time.");
+      throw new Error(data.error || "Pal could not refresh ideas right now. Try Refresh again in a moment.");
     }
     await waitForMinimumDelay(startedAt, minVisibleMs);
     if (span) {
@@ -1488,8 +1488,8 @@ const refreshPalSuggestions = async (root, mode, options = {}) => {
     }
     if (errorLine) {
       if (data.error) {
-        if (data.error.startsWith("Pal's processing")) {
-          errorLine.innerHTML = `See latest Pal suggests <span class="ai-refresh-logo" aria-hidden="true"></span> <button class="btn btn-link btn-sm p-0 section-refresh-link" type="button" data-role="processing-refresh" data-mode="${mode}">Refresh</button>`;
+        if (data.error.startsWith("Pal is fetching fresh ideas")) {
+          errorLine.innerHTML = `Pal is fetching fresh ideas. <span class="ai-refresh-logo" aria-hidden="true"></span> <button class="btn btn-link btn-sm p-0 section-refresh-link" type="button" data-role="processing-refresh" data-mode="${mode}">Refresh</button>`;
           wireProcessingRefresh(root, mode);
         } else {
           errorLine.textContent = data.error;
@@ -1529,15 +1529,19 @@ const refreshPalSuggestions = async (root, mode, options = {}) => {
     return { ok: true, data, form, span, rationale, updated, errorLine, hiddenInput };
   } catch (error) {
     await waitForMinimumDelay(startedAt, minVisibleMs);
+    const message =
+      error && error.message && error.message !== "Failed to fetch"
+        ? error.message
+        : "Pal could not refresh ideas right now. Try Refresh again in a moment.";
     if (span) {
-      span.textContent = `[Refresh error] ${error.message}`;
+      span.textContent = message;
     }
     if (rationale) {
       const errTbody = rationale.querySelector("tbody");
-      if (errTbody) errTbody.innerHTML = `<tr><td colspan="2" class="text-warning">[Refresh error] ${error.message}</td></tr>`;
+      if (errTbody) errTbody.innerHTML = `<tr><td colspan="2" class="text-warning">${message}</td></tr>`;
     }
     if (errorLine) {
-      errorLine.textContent = `[Refresh error] ${error.message}`;
+      errorLine.textContent = message;
       errorLine.classList.remove("d-none");
     }
     return { ok: false, error, form, span, rationale, updated, errorLine, hiddenInput };

@@ -199,15 +199,15 @@
             </div>
             {% endif %}
             {% if long_ai_error %}
-              {% if long_ai_error.startswith("Pal's processing") %}
+              {% if long_ai_error.startswith("Pal is fetching fresh ideas") %}
               <p class="microcopy text-muted mt-1 mb-0" data-role="ai-error" data-mode="long">
-                See latest Pal suggests <span class="ai-refresh-logo" aria-hidden="true"></span>
+                Pal is fetching fresh ideas. <span class="ai-refresh-logo" aria-hidden="true"></span>
                 <button class="btn btn-link btn-sm p-0 section-refresh-link" type="button" data-role="processing-refresh" data-mode="long">Refresh</button>
               </p>
               {% else %}
               <div class="error-recovery mt-1" data-role="ai-error" data-mode="long">
                 <p class="microcopy mb-1">{{ long_ai_error }}</p>
-                <p class="microcopy mb-0">Pal is warming up — <span class="error-recovery__action" onclick="location.reload()">try refreshing</span> in a few seconds.</p>
+                <p class="microcopy mb-0">If you want a newer take, <span class="error-recovery__action" onclick="location.reload()">refresh again</span> in a few seconds.</p>
               </div>
               {% endif %}
             {% endif %}
@@ -394,15 +394,15 @@
             </div>
             {% endif %}
             {% if swing_ai_error %}
-              {% if swing_ai_error.startswith("Pal's processing") %}
+              {% if swing_ai_error.startswith("Pal is fetching fresh ideas") %}
               <p class="microcopy text-muted mt-1 mb-0" data-role="ai-error" data-mode="swing">
-                See latest Pal suggests <span class="ai-refresh-logo" aria-hidden="true"></span>
+                Pal is fetching fresh ideas. <span class="ai-refresh-logo" aria-hidden="true"></span>
                 <button class="btn btn-link btn-sm p-0 section-refresh-link" type="button" data-role="processing-refresh" data-mode="swing">Refresh</button>
               </p>
               {% else %}
               <div class="error-recovery mt-1" data-role="ai-error" data-mode="swing">
                 <p class="microcopy mb-1">{{ swing_ai_error }}</p>
-                <p class="microcopy mb-0">Pal is warming up — <span class="error-recovery__action" onclick="location.reload()">try refreshing</span> in a few seconds.</p>
+                <p class="microcopy mb-0">If you want a newer take, <span class="error-recovery__action" onclick="location.reload()">refresh again</span> in a few seconds.</p>
               </div>
               {% endif %}
             {% endif %}

@@ -334,6 +334,9 @@ def admin_clear_ai_cache():
     total = sum(
         value for key, value in counts.items() if key.endswith("_cache") and isinstance(value, int)
     )
+    response_cache = current_app.extensions.get("dashboard_response_cache")
+    if isinstance(response_cache, dict):
+        response_cache.clear()
     flash(f"AI cache cleared ({total} entries).", "success")
     return redirect(url_for("settings.settings_home") + "#admin")
 

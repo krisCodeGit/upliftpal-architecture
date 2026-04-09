@@ -1346,12 +1346,8 @@ const initSectionLoaders = () => {
     const loadSection = async () => {
       if (loading || container.dataset.loading === "true") return;
       loading = true;
-      if (container.dataset.hasWarmCache === "true") {
-        // Warm cache — silent background refresh, no visual change yet
-      } else {
-        const loadingText = container.dataset.loadingText || "Get recommendations, Actions &amp; Allocations for your Holdings";
-        renderSectionLoaderMessage(container, loadingText, true);
-      }
+      const loadingText = container.dataset.loadingText || "Get recommendations, Actions &amp; Allocations for your Holdings";
+      renderSectionLoaderMessage(container, loadingText, true);
       try {
         await refreshSectionLoader(container, {
           force: container.dataset.forceRefresh === "true",
@@ -1374,42 +1370,6 @@ const initSectionLoaders = () => {
       });
     };
     wireStaticLink();
-
-    const sectionBody = container.closest(".section-body");
-    const hookToggle = () => {
-      if (!sectionBody) return;
-      const sectionId = sectionBody.id ? `#${sectionBody.id}` : null;
-      if (!sectionId) return;
-      const toggle = document.querySelector(`[data-role='section-toggle'][data-target='${sectionId}']`);
-      if (!toggle) return;
-      toggle.addEventListener("click", () => {
-        if (!sectionBody.classList.contains("collapsed")) {
-          // Only auto-load if we have a warm cache (silent background refresh).
-          // Otherwise show the static link and let the user click to load.
-          if (container.dataset.hasWarmCache === "true") {
-            loadSection();
-          }
-        }
-      });
-    };
-
-    if (sectionBody) {
-      hookToggle();
-      if (!sectionBody.classList.contains("collapsed")) {
-        // Section already open on page load — auto-load if cached, otherwise
-        // let the user click the link.
-        if (container.dataset.hasWarmCache === "true") {
-          loadSection();
-        }
-      }
-    } else {
-      loadSection();
-    }
-
-    if (container.dataset.preload === "true") {
-      const delay = parseInt(container.dataset.preloadDelay || "400", 10);
-      setTimeout(loadSection, delay);
-    }
   });
 };
 
@@ -1638,18 +1598,12 @@ const initOptionsDeskRefresh = (root = document) => {
     if (refreshWrap) refreshWrap.classList.add("is-loading");
     button.textContent = "Refreshing...";
     try {
-      const res = await fetch("/wealth/watchlist/refresh/options", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Pal is unable to reach an external service at this time.");
-      }
       const optionsSection = document.querySelector("#optionsSection [data-role='section-loader']");
       if (optionsSection) {
-        await refreshSectionLoader(optionsSection, { force: true, manualRefresh: true });
+        const refreshed = await refreshSectionLoader(optionsSection, { force: true, manualRefresh: true });
+        if (!refreshed) {
+          throw new Error("Pal is unable to reach an external service at this time.");
+        }
       }
     } catch (error) {
       button.textContent = originalLabel;

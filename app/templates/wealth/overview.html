@@ -169,7 +169,7 @@
       {% endif %}
       <div class="card mb-3">
         <div class="card-body">
-          <form method="post" action="{{ url_for('wealth.overview') }}" data-role="watchlist-form" data-watchlist-mode="long" data-max-tickers="{{ 12 if is_premium else 6 }}" data-ai-cache-ts="{{ long_ai_cache_ts or '' }}" data-ai-cache-ttl-ms="{{ long_ai_cache_ttl_ms }}">
+          <form method="post" action="{{ url_for('wealth.overview') }}" data-role="watchlist-form" data-watchlist-mode="long" data-max-tickers="{{ 12 if is_premium else 6 }}" data-ai-cache-ts="{{ long_ai_cache_ts or '' }}" data-ai-cache-ttl-ms="{{ long_ai_cache_ttl_ms }}" data-ai-cache-stale="{{ 'true' if long_ai_cache_stale else 'false' }}">
             <input type="hidden" name="form_id" value="long">
             <input type="hidden" name="ai_value" value="{{ long_ai_value }}">
             <div class="d-flex justify-content-between align-items-center mb-2">
@@ -193,16 +193,16 @@
               <strong class="text-amber">Pal suggests:</strong>
               <span data-role="ai-suggested" data-mode="long">{{ long_ai_value }}</span>
             </span>
-            {% if long_ai_time %}
-            <div class="d-flex justify-content-end">
-              <p class="microcopy text-muted tiny-note mt-1 mb-0">Updated <span data-role="ai-updated" data-mode="long">{{ long_ai_time }}</span></p>
+            <div class="d-flex justify-content-end{% if not long_ai_time %} d-none{% endif %}" data-role="ai-updated-wrap" data-mode="long">
+              <p class="microcopy text-muted tiny-note mt-1 mb-0">
+                <span data-role="ai-updated-label">Updated</span>
+                <span data-role="ai-updated" data-mode="long">{{ long_ai_time or "" }}</span>
+              </p>
             </div>
-            {% endif %}
             {% if long_ai_error %}
-              {% if long_ai_error.startswith("Pal is fetching fresh ideas") %}
+              {% if long_ai_error.startswith("Pal can fetch a fresh strategy") %}
               <p class="microcopy text-muted mt-1 mb-0" data-role="ai-error" data-mode="long">
-                Pal is fetching fresh ideas. <span class="ai-refresh-logo" aria-hidden="true"></span>
-                <button class="btn btn-link btn-sm p-0 section-refresh-link" type="button" data-role="processing-refresh" data-mode="long">Refresh</button>
+                Pal can fetch a fresh strategy.
               </p>
               {% else %}
               <div class="error-recovery mt-1" data-role="ai-error" data-mode="long">
@@ -364,7 +364,7 @@
       {% endif %}
       <div class="card mb-3">
         <div class="card-body">
-          <form method="post" action="{{ url_for('wealth.overview') }}" data-role="watchlist-form" data-watchlist-mode="swing" data-max-tickers="{{ 10 if is_premium else 5 }}" data-ai-cache-ts="{{ swing_ai_cache_ts or '' }}" data-ai-cache-ttl-ms="{{ swing_ai_cache_ttl_ms }}">
+          <form method="post" action="{{ url_for('wealth.overview') }}" data-role="watchlist-form" data-watchlist-mode="swing" data-max-tickers="{{ 10 if is_premium else 5 }}" data-ai-cache-ts="{{ swing_ai_cache_ts or '' }}" data-ai-cache-ttl-ms="{{ swing_ai_cache_ttl_ms }}" data-ai-cache-stale="{{ 'true' if swing_ai_cache_stale else 'false' }}">
             <input type="hidden" name="form_id" value="swing">
             <input type="hidden" name="ai_value" value="{{ swing_ai_value }}">
             <div class="d-flex justify-content-between align-items-center mb-2">
@@ -388,16 +388,16 @@
               <strong class="text-amber">Pal suggests:</strong>
               <span data-role="ai-suggested" data-mode="swing">{{ swing_ai_value }}</span>
             </span>
-            {% if swing_ai_time %}
-            <div class="d-flex justify-content-end">
-              <p class="microcopy text-muted tiny-note mt-1 mb-0">Updated <span data-role="ai-updated" data-mode="swing">{{ swing_ai_time }}</span></p>
+            <div class="d-flex justify-content-end{% if not swing_ai_time %} d-none{% endif %}" data-role="ai-updated-wrap" data-mode="swing">
+              <p class="microcopy text-muted tiny-note mt-1 mb-0">
+                <span data-role="ai-updated-label">Updated</span>
+                <span data-role="ai-updated" data-mode="swing">{{ swing_ai_time or "" }}</span>
+              </p>
             </div>
-            {% endif %}
             {% if swing_ai_error %}
-              {% if swing_ai_error.startswith("Pal is fetching fresh ideas") %}
+              {% if swing_ai_error.startswith("Pal can fetch a fresh strategy") %}
               <p class="microcopy text-muted mt-1 mb-0" data-role="ai-error" data-mode="swing">
-                Pal is fetching fresh ideas. <span class="ai-refresh-logo" aria-hidden="true"></span>
-                <button class="btn btn-link btn-sm p-0 section-refresh-link" type="button" data-role="processing-refresh" data-mode="swing">Refresh</button>
+                Pal can fetch a fresh strategy.
               </p>
               {% else %}
               <div class="error-recovery mt-1" data-role="ai-error" data-mode="swing">

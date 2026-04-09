@@ -1390,12 +1390,14 @@ const getWatchlistRefreshContext = (root, mode, form = null) => {
 
 const isPalSuggestionStale = (form) => {
   if (!form) return false;
+  if (form.dataset.aiCacheStale === "true") return true;
   const mode = form.dataset.watchlistMode || "";
   const uiRefreshTtlMs = mode === "swing" ? 15 * 60 * 1000 : mode === "long" ? 60 * 60 * 1000 : 0;
   const cacheTtlMs = parseInt(form.dataset.aiCacheTtlMs || "0", 10) || 0;
   const ttlMs = uiRefreshTtlMs || cacheTtlMs;
   const cacheTs = parseFloat(form.dataset.aiCacheTs || "0");
-  if (!ttlMs || !Number.isFinite(cacheTs) || cacheTs <= 0) return false;
+  if (!ttlMs) return false;
+  if (!Number.isFinite(cacheTs) || cacheTs <= 0) return true;
   return Date.now() - cacheTs * 1000 > ttlMs;
 };
 
@@ -1407,18 +1409,6 @@ const updatePalRefreshVisibility = (form, mode) => {
   if (!refreshBtn || !suggested) return;
   const hasSuggestion = Boolean((suggested.textContent || "").trim());
   refreshBtn.classList.toggle("d-none", !(hasSuggestion && isPalSuggestionStale(form)));
-};
-
-const wireProcessingRefresh = (root, mode) => {
-  const errorLine = root.querySelector(`[data-role='ai-error'][data-mode='${mode}']`);
-  const aiRefreshBtn = root.querySelector(`[data-role='ai-refresh'][data-mode='${mode}']`);
-  if (!errorLine || !aiRefreshBtn) return;
-  const refreshBtn = errorLine.querySelector("[data-role='processing-refresh']");
-  if (!refreshBtn || refreshBtn.dataset.processingInit === "true") return;
-  refreshBtn.dataset.processingInit = "true";
-  refreshBtn.addEventListener("click", () => {
-    aiRefreshBtn.click();
-  });
 };
 
 const refreshDeskForMode = async (mode, options = {}) => {
@@ -1461,32 +1451,37 @@ const refreshPalSuggestions = async (root, mode, options = {}) => {
     });
     const data = await res.json();
     if (!res.ok) {
-      throw new Error(data.error || "Pal could not refresh ideas right now. Try Refresh again in a moment.");
+      throw new Error(data.error || "Pal could not refresh strategy right now. Try Refresh again in a moment.");
     }
     await waitForMinimumDelay(startedAt, minVisibleMs);
+    if (data.error) {
+      if (errorLine) {
+        errorLine.textContent = data.error;
+        errorLine.classList.remove("d-none");
+      }
+      if (form) form.dataset.aiCacheStale = "true";
+      if (form) updatePalRefreshVisibility(form, mode);
+      return { ok: false, data, form, span, rationale, updated, errorLine, hiddenInput };
+    }
     if (span) {
-      const suffix = data.error ? ` (${data.error})` : "";
-      span.textContent = `${data.tickers}${suffix}`;
+      span.textContent = `${data.tickers}`;
     }
     if (errorLine) {
-      if (data.error) {
-        if (data.error.startsWith("Pal is fetching fresh ideas")) {
-          errorLine.innerHTML = `Pal is fetching fresh ideas. <span class="ai-refresh-logo" aria-hidden="true"></span> <button class="btn btn-link btn-sm p-0 section-refresh-link" type="button" data-role="processing-refresh" data-mode="${mode}">Refresh</button>`;
-          wireProcessingRefresh(root, mode);
-        } else {
-          errorLine.textContent = data.error;
-        }
-        errorLine.classList.remove("d-none");
-      } else {
-        errorLine.textContent = "";
-        errorLine.classList.add("d-none");
-      }
+      errorLine.textContent = "";
+      errorLine.classList.add("d-none");
     }
     if (updated && data.time) {
       updated.textContent = data.time;
+      const updatedWrap = updated.closest("[data-role='ai-updated-wrap']");
+      if (updatedWrap) {
+        updatedWrap.classList.remove("d-none");
+        const updatedLabel = updatedWrap.querySelector("[data-role='ai-updated-label']");
+        if (updatedLabel) updatedLabel.textContent = "Updated";
+      }
     }
     if (form && Number.isFinite(Number(data.cache_timestamp))) {
       form.dataset.aiCacheTs = String(data.cache_timestamp);
+      form.dataset.aiCacheStale = "false";
       updatePalRefreshVisibility(form, mode);
     }
     if (hiddenInput) {
@@ -1518,17 +1513,14 @@ const refreshPalSuggestions = async (root, mode, options = {}) => {
     const message =
       error && error.message && error.message !== "Failed to fetch"
         ? error.message
-        : "Pal could not refresh ideas right now. Try Refresh again in a moment.";
-    if (span) {
-      span.textContent = message;
-    }
-    if (rationale) {
-      const errTbody = rationale.querySelector("tbody");
-      if (errTbody) errTbody.innerHTML = `<tr><td colspan="2" class="text-warning">${message}</td></tr>`;
-    }
+        : "Pal could not refresh strategy right now. Try Refresh again in a moment.";
     if (errorLine) {
       errorLine.textContent = message;
       errorLine.classList.remove("d-none");
+    }
+    if (form) {
+      form.dataset.aiCacheStale = "true";
+      updatePalRefreshVisibility(form, mode);
     }
     return { ok: false, error, form, span, rationale, updated, errorLine, hiddenInput };
   }
@@ -1540,19 +1532,16 @@ const initWatchlistRefresh = (root = document) => {
   buttons.forEach((btn) => {
     if (btn.dataset.refreshInit === "true") return;
     btn.dataset.refreshInit = "true";
-    wireProcessingRefresh(root, btn.dataset.mode);
     btn.addEventListener("click", async () => {
       const mode = btn.dataset.mode;
       const { span, rationaleWrap, rationale, errorLine } = getWatchlistRefreshContext(root, mode, btn.closest("form"));
-      const processingBtn = errorLine ? errorLine.querySelector("[data-role='processing-refresh']") : null;
       const refreshWrap = btn.closest(".ai-refresh-wrap");
       const originalLabel = btn.textContent;
-      const processingLabel = processingBtn ? processingBtn.textContent : "";
+      const originalSuggestion = span ? span.textContent : "";
+      const originalRationaleHtml = rationale ? rationale.innerHTML : "";
+      const originalRationaleHidden = rationaleWrap ? rationaleWrap.classList.contains("d-none") : false;
       btn.disabled = true;
       btn.textContent = "Refreshing...";
-      if (processingBtn) {
-        processingBtn.textContent = "Refreshing...";
-      }
       if (span) span.textContent = "Refreshing Pal suggestion";
       if (rationale) {
         if (rationaleWrap) rationaleWrap.classList.remove("d-none");
@@ -1562,13 +1551,17 @@ const initWatchlistRefresh = (root = document) => {
       if (refreshWrap) refreshWrap.classList.add("is-loading");
       if (errorLine) errorLine.classList.add("is-loading");
       try {
-        await refreshPalSuggestions(root, mode, { form: btn.closest("form"), minVisibleMs: 500 });
+        const result = await refreshPalSuggestions(root, mode, { form: btn.closest("form"), minVisibleMs: 500 });
+        if (!result.ok && span) {
+          span.textContent = originalSuggestion;
+        }
+        if (!result.ok && rationale) {
+          rationale.innerHTML = originalRationaleHtml;
+          if (rationaleWrap) rationaleWrap.classList.toggle("d-none", originalRationaleHidden);
+        }
       } finally {
         btn.disabled = false;
         btn.textContent = originalLabel;
-        if (processingBtn) {
-          processingBtn.textContent = processingLabel;
-        }
         if (refreshWrap) refreshWrap.classList.remove("is-loading");
         if (errorLine) errorLine.classList.remove("is-loading");
       }
@@ -1807,7 +1800,7 @@ const initWatchlistForms = (root = document) => {
           if (isPalSuggestionStale(form)) {
             const refreshResult = await refreshPalSuggestions(root, mode, { form, minVisibleMs: 500 });
             if (!refreshResult.ok) {
-              showStatus("Pal could not refresh ideas right now. Try again in a moment.", true);
+              showStatus("Pal could not refresh strategy right now. Try again in a moment.", true);
               keepProgressLine = true;
               return;
             }
@@ -1843,9 +1836,17 @@ const initWatchlistForms = (root = document) => {
           }
           if (updated && data.time) {
             updated.textContent = data.time;
+            const updatedWrap = updated.closest("[data-role='ai-updated-wrap']");
+            if (updatedWrap) {
+              updatedWrap.classList.remove("d-none");
+              const updatedLabel = updatedWrap.querySelector("[data-role='ai-updated-label']");
+              if (updatedLabel) updatedLabel.textContent = "Updated";
+            }
           }
           if (Number.isFinite(Number(data.cache_timestamp))) {
             form.dataset.aiCacheTs = String(data.cache_timestamp);
+            form.dataset.aiCacheStale = data.error ? "true" : "false";
+            updatePalRefreshVisibility(form, mode);
           }
           if (hiddenInput) {
             hiddenInput.value = (data.tickers || "").replace(/\s+/g, "");
@@ -1864,10 +1865,6 @@ const initWatchlistForms = (root = document) => {
                     `<tr><td class="rationale-ticker"><strong>${item.ticker}</strong></td><td class="rationale-reason">${item.reason}</td></tr>`
                 )
                 .join("");
-            } else {
-              const applyTbody = rationale.querySelector("tbody");
-              if (applyTbody) applyTbody.innerHTML = "";
-              if (rationaleWrap) rationaleWrap.classList.add("d-none");
             }
           }
           if (progressLine) {

@@ -4,7 +4,6 @@ import os
 import json
 import random
 import re
-import threading
 import time
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
@@ -34,9 +33,8 @@ from app.models import Preference
 ALT_POOL = ["SMH", "XBI", "IWM", "TLT", "GLD", "USO", "XLK", "XLC", "XLP", "XLI", "ARKK"]
 AI_WATCHLIST_TTL_SECONDS = 1800  # fallback TTL when env is unset/invalid
 _AI_WATCHLIST_CACHE: dict[str, dict] = {}
-_AI_WATCHLIST_REFRESHING: set[str] = set()
 ET_ZONE = ZoneInfo("America/New_York")
-PAL_FETCHING_IDEAS_MESSAGE = "Pal is fetching fresh ideas..."
+PAL_FETCHING_STRATEGY_MESSAGE = "Pal can fetch a fresh strategy."
 
 def _env_int(name: str, default: int) -> int:
     raw = os.getenv(name, "").strip()
@@ -88,19 +86,19 @@ def _discovery_watchlist_csv(mode: str) -> str:
 
 
 def _pal_is_processing_error(error: Optional[str]) -> bool:
-    return isinstance(error, str) and error.startswith(PAL_FETCHING_IDEAS_MESSAGE)
+    return isinstance(error, str) and error.startswith(PAL_FETCHING_STRATEGY_MESSAGE)
 
 
 def _pal_refresh_error(has_user_list: bool) -> str:
     if has_user_list:
-        return "Pal could not refresh ideas right now. Keeping your current list."
-    return "Pal could not refresh ideas right now. Try Refresh again in a moment."
+        return "Pal could not refresh strategy right now. Keeping your current list."
+    return "Pal could not refresh strategy right now. Try Refresh again in a moment."
 
 
 def _pal_verify_error(has_user_list: bool) -> str:
     if has_user_list:
         return "Pal could not verify stronger ideas right now. Keeping your current list."
-    return "Pal could not verify fresh ideas right now. Try Refresh again in a moment."
+    return "Pal could not verify a fresh strategy right now. Try Refresh again in a moment."
 
 
 def _ai_watchlist_cache_key(mode: str, user_list: str, fallback: str) -> str:
@@ -116,13 +114,16 @@ def _ai_watchlist_cache_state(mode: str, user_list: str, fallback: str) -> tuple
     from app.ai import watchlist_cache_ttl
     cache_ttl = watchlist_cache_ttl(mode) or AI_WATCHLIST_TTL_SECONDS
     now = time.time()
-    stale = cache_ttl == 0 or cache is None or (now - cache.get("timestamp", 0)) > cache_ttl
+    has_error = bool(cache and cache.get("error") and not _pal_is_processing_error(cache.get("error")))
+    stale = cache_ttl == 0 or cache is None or has_error or (now - cache.get("timestamp", 0)) > cache_ttl
     return cache_key, cache, cache_ttl, stale
 
 
 def _ai_watchlist_cache_is_stale(mode: str, cache: dict | None) -> bool:
     if not cache:
         return False
+    if cache.get("error") and not _pal_is_processing_error(cache.get("error")):
+        return True
     cache_ttl = watchlist_cache_ttl(mode) or AI_WATCHLIST_TTL_SECONDS
     if cache_ttl <= 0:
         return True
@@ -268,37 +269,13 @@ def _ai_watchlist_suggestion(mode: str, user_list: str, fallback: str, size: int
     return base[:size], None, None, timestamp, rationale
 
 
-def _schedule_ai_watchlist_refresh(mode: str, user_list: str, fallback: str, size: int) -> None:
-    """Run the expensive AI watchlist call off-thread so page load stays fast."""
-    cache_key = _ai_watchlist_cache_key(mode, user_list, fallback)
-
-    def _task():
-        try:
-            tickers, error, raw, timestamp, rationale = _ai_watchlist_suggestion(mode, user_list, fallback, size)
-            _AI_WATCHLIST_CACHE[cache_key] = {
-                "tickers": tickers,
-                "error": error,
-                "raw": raw,
-                "time": timestamp,
-                "rationale": rationale,
-                "timestamp": time.time(),
-            }
-        finally:
-            _AI_WATCHLIST_REFRESHING.discard(cache_key)
-
-    threading.Thread(target=_task, daemon=True).start()
-
-
 def _cached_ai_watchlist(mode: str, user_list: str, fallback: str, size: int, allow_default: bool = True):
-    """Return cached AI watchlist data, triggering a refresh if stale."""
-    cache_key, cache, cache_ttl, stale = _ai_watchlist_cache_state(mode, user_list, fallback)
+    """Return cached AI watchlist data; user actions trigger refreshes."""
+    _, cache, cache_ttl, _ = _ai_watchlist_cache_state(mode, user_list, fallback)
 
     if cache_ttl == 0:
         return _ai_watchlist_suggestion(mode, user_list, fallback, size, force=True)
 
-    if stale and not cache and cache_key not in _AI_WATCHLIST_REFRESHING:
-        _AI_WATCHLIST_REFRESHING.add(cache_key)
-        _schedule_ai_watchlist_refresh(mode, user_list, fallback, size)
     if cache:
         error = mask_provider_names_for_ui(cache.get("error"))
         if error and cache.get("tickers") and _pal_is_processing_error(error):
@@ -313,9 +290,9 @@ def _cached_ai_watchlist(mode: str, user_list: str, fallback: str, size: int, al
     fallback_list = _normalize_watchlist(user_list) or (_normalize_watchlist(fallback) if allow_default else [])
     return (
         fallback_list[:size],
-        PAL_FETCHING_IDEAS_MESSAGE,
+        PAL_FETCHING_STRATEGY_MESSAGE,
         None,
-        _format_et_timestamp(),
+        None,
         [],
     )
 
@@ -550,6 +527,7 @@ def apply_watchlist(mode):
         visible_raw = request_payload.get("visible_tickers") if isinstance(request_payload, dict) else ""
         visible_tickers = _normalize_watchlist(visible_raw or "")[:size]
         cache_key, cache, _, stale = _ai_watchlist_cache_state(mode, user_raw, fallback)
+        cache_timestamp = cache.get("timestamp") if cache else None
         if visible_tickers:
             tickers = visible_tickers
             raw_text = None
@@ -574,6 +552,7 @@ def apply_watchlist(mode):
             timestamp = cache.get("time")
             rationale = cache.get("rationale") or []
         else:
+            cache_timestamp = time.time()
             tickers, error, raw_text, timestamp, rationale = _ai_watchlist_suggestion(
                 mode,
                 user_raw,
@@ -590,7 +569,7 @@ def apply_watchlist(mode):
                 "raw": raw_text,
                 "time": timestamp,
                 "rationale": rationale,
-                "timestamp": time.time(),
+                "timestamp": cache_timestamp,
             }
 
         prefs, saved_watchlist = _persist_watchlist(prefs, mode, tickers)
@@ -615,6 +594,7 @@ def apply_watchlist(mode):
                 "time": timestamp,
                 "error": error,
                 "rationale": rationale,
+                "cache_timestamp": cache_timestamp or time.time(),
                 "section_html": section_html,
             }
         )

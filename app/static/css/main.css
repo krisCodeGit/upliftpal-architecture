@@ -752,15 +752,30 @@ textarea.form-control{ min-height:90px; }
   width:100%;
 }
 .wealth-shell .pal-suggest-actions__btn{
+  flex-direction:column;
   flex:1 1 0;
   min-width:0;
-  min-height:2.55rem;
-  padding:.55rem .65rem;
-  border-radius:16px;
+  min-height:4.1rem;
+  padding:.78rem .5rem .7rem;
+  border-radius:20px;
   font-size:.92rem;
   line-height:1.1;
   text-decoration:none;
   white-space:nowrap;
+}
+.wealth-shell .pal-suggest-actions__verb{
+  display:block;
+  font-size:1rem;
+  font-weight:700;
+  letter-spacing:.03em;
+}
+.wealth-shell .pal-suggest-actions__sub{
+  display:block;
+  margin-top:.18rem;
+  font-size:.7rem;
+  font-weight:600;
+  letter-spacing:.02em;
+  color:rgba(255,255,255,.72);
 }
 .wealth-shell .pal-suggest-actions .section-refresh-link{
   justify-content:center;
@@ -776,8 +791,14 @@ textarea.form-control{ min-height:90px; }
     gap:.45rem;
   }
   .wealth-shell .pal-suggest-actions__btn{
-    padding:.5rem .45rem;
-    font-size:.86rem;
+    min-height:3.8rem;
+    padding:.68rem .35rem .62rem;
+  }
+  .wealth-shell .pal-suggest-actions__verb{
+    font-size:.92rem;
+  }
+  .wealth-shell .pal-suggest-actions__sub{
+    font-size:.62rem;
   }
 }
 @keyframes sectionRefreshSpin{

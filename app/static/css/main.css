@@ -844,6 +844,18 @@ textarea.form-control{ min-height:90px; }
   display:inline-block;
   padding:.15rem 0 .25rem;
 }
+.wealth-shell .pal-rationale-summary{
+  text-decoration:none;
+}
+.wealth-shell .pal-rationale-summary__marker{
+  display:inline-block;
+  margin-right:.28rem;
+  text-decoration:none;
+}
+.wealth-shell .pal-rationale-summary__text{
+  text-decoration:underline;
+  text-underline-offset:.22em;
+}
 .wealth-shell .pal-suggest-actions__btn--replace,
 .wealth-shell .pal-suggest-actions__btn--replace .pal-suggest-actions__sub{
   color:#17c1bd;

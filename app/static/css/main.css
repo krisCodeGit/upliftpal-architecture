@@ -432,6 +432,25 @@ a:hover{
   border:1px solid rgba(255,255,255,.08);
   pointer-events:none;
 }
+.btn-liquid[aria-label^="Hide"],
+.section-block:not(.collapsed) [data-role="section-toggle"]{
+  color:#34f5e4;
+  border-color:rgba(52,245,228,.55);
+  background:
+    radial-gradient(circle at 30% 72%, rgba(52,245,228,.24), rgba(52,245,228,.06) 42%, transparent 68%),
+    radial-gradient(circle at 68% 76%, rgba(255,255,255,.12), rgba(0,0,0,.82) 62%),
+    rgba(7,16,16,.9);
+  box-shadow:
+    inset 0 3px 10px rgba(0,0,0,.62),
+    inset 0 1px 0 rgba(52,245,228,.22),
+    0 0 0 1px rgba(52,245,228,.12),
+    0 8px 20px -14px rgba(0,0,0,.85);
+  transform:translateY(1px);
+}
+.btn-liquid[aria-label^="Hide"]::after,
+.section-block:not(.collapsed) [data-role="section-toggle"]::after{
+  border-color:rgba(52,245,228,.22);
+}
 .btn-primary:focus,
 .btn-primary:active,
 .btn-primary:focus-visible{

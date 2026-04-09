@@ -111,7 +111,7 @@
                 data-collapsed-label="Show desk"
                 data-expanded-label="Hide desk"
                 data-collapsed-icon="&#x21B5;"
-                data-expanded-icon="&#x21B5;">
+                data-expanded-icon="&#x2193;">
           <span class="visually-hidden">Show desk</span>
           <span aria-hidden="true">&#x21B5;</span>
         </button>
@@ -206,7 +206,7 @@
               <p class="microcopy text-muted mt-1 mb-0 d-none" data-role="ai-error" data-mode="long"></p>
             {% endif %}
             <details class="mt-2 {% if not long_ai_rationale %}d-none{% endif %}" data-role="ai-rationale-wrap" data-mode="long">
-              <summary class="microcopy link-accent" style="cursor: pointer;">Why Pal suggests these — tap to read</summary>
+              <summary class="microcopy link-accent" style="cursor: pointer;">&gt; Why Pal suggests these — tap to read</summary>
               <div class="table-responsive rationale-scroll mt-2" data-role="ai-rationale" data-mode="long">
                 <table class="table table-sm table-striped align-middle mb-0 rationale-table">
                   <thead class="table-light">
@@ -308,7 +308,7 @@
                 data-collapsed-label="Show desk"
                 data-expanded-label="Hide desk"
                 data-collapsed-icon="&#x21B5;"
-                data-expanded-icon="&#x21B5;">
+                data-expanded-icon="&#x2193;">
           <span class="visually-hidden">Show desk</span>
           <span aria-hidden="true">&#x21B5;</span>
         </button>
@@ -399,7 +399,7 @@
               <p class="microcopy text-muted mt-1 mb-0 d-none" data-role="ai-error" data-mode="swing"></p>
             {% endif %}
             <details class="mt-2 {% if not swing_ai_rationale %}d-none{% endif %}" data-role="ai-rationale-wrap" data-mode="swing">
-              <summary class="microcopy link-accent" style="cursor: pointer;">Why Pal suggests these — tap to read</summary>
+              <summary class="microcopy link-accent" style="cursor: pointer;">&gt; Why Pal suggests these — tap to read</summary>
               <div class="table-responsive rationale-scroll mt-2" data-role="ai-rationale" data-mode="swing">
                 <table class="table table-sm table-striped align-middle mb-0 rationale-table">
                   <thead class="table-light">
@@ -460,7 +460,7 @@
                 data-collapsed-label="Show desk"
                 data-expanded-label="Hide desk"
                 data-collapsed-icon="&#x21B5;"
-                data-expanded-icon="&#x21B5;">
+                data-expanded-icon="&#x2193;">
           <span class="visually-hidden">Show desk</span>
           <span aria-hidden="true">&#x21B5;</span>
         </button>
@@ -468,7 +468,7 @@
     </div>
     <div class="section-body collapsed" id="optionsBody">
       <div class="lazy-fragment" data-role="section-loader" data-cache-ttl-ms="{{ options_cache_ttl_ms }}" data-loading-text="See latest live setups &amp; trade plans" data-endpoint="{{ url_for('wealth.section_fragment', section_id='options', capital=capital_value, risk_pct=risk_pct_value) }}">
-        <p class="microcopy mb-0 link-accent">See latest live setups &amp; trade plans</p>
+        <p class="microcopy mb-0"><a href="#" class="link-accent" data-role="section-load-link">&#9654; See latest live setups &amp; trade plans</a></p>
       </div>
     </div>
   </section>

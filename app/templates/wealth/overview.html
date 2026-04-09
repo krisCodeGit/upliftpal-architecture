@@ -185,15 +185,17 @@
             <p class="microcopy text-muted mt-1 mb-0 d-none" data-role="autosave-status"></p>
             <p class="microcopy text-muted tiny-note mt-1 mb-2">Edit your holdings if needed, &amp; push <span class="save-checkmark">&#x2714;</span> to save.</p>
             <input type="hidden" name="update_mode" value="custom">
-            <span class="microcopy text-muted">
-              <strong class="text-amber">Pal suggests:</strong>
-              <span data-role="ai-suggested" data-mode="long">{{ long_ai_value }}</span>
-            </span>
-            <div class="d-flex justify-content-end{% if not long_ai_time %} d-none{% endif %}" data-role="ai-updated-wrap" data-mode="long">
-              <p class="microcopy text-muted tiny-note mt-1 mb-0">
-                <span data-role="ai-updated-label">Updated</span>
-                <span data-role="ai-updated" data-mode="long">{{ long_ai_time or "" }}</span>
-              </p>
+            <div class="pal-suggest-summary">
+              <span class="microcopy text-muted">
+                <strong class="text-amber">Pal suggests:</strong>
+                <span data-role="ai-suggested" data-mode="long">{{ long_ai_value }}</span>
+              </span>
+              <div class="pal-suggest-updated{% if not long_ai_time %} d-none{% endif %}" data-role="ai-updated-wrap" data-mode="long">
+                <p class="microcopy text-muted tiny-note mt-0 mb-0">
+                  <span data-role="ai-updated-label">Updated</span>
+                  <span data-role="ai-updated" data-mode="long">{{ long_ai_time or "" }}</span>
+                </p>
+              </div>
             </div>
             {% if long_ai_error and not long_ai_error.startswith("Pal can fetch a fresh strategy") %}
               <div class="error-recovery mt-1" data-role="ai-error" data-mode="long">
@@ -376,15 +378,17 @@
             <p class="microcopy text-muted mt-1 mb-0 d-none" data-role="autosave-status"></p>
             <p class="microcopy text-muted tiny-note mt-1 mb-2">Edit your watchlist if needed, &amp; push <span class="save-checkmark">&#x2714;</span> to save.</p>
             <input type="hidden" name="update_mode" value="custom">
-            <span class="microcopy text-muted">
-              <strong class="text-amber">Pal suggests:</strong>
-              <span data-role="ai-suggested" data-mode="swing">{{ swing_ai_value }}</span>
-            </span>
-            <div class="d-flex justify-content-end{% if not swing_ai_time %} d-none{% endif %}" data-role="ai-updated-wrap" data-mode="swing">
-              <p class="microcopy text-muted tiny-note mt-1 mb-0">
-                <span data-role="ai-updated-label">Updated</span>
-                <span data-role="ai-updated" data-mode="swing">{{ swing_ai_time or "" }}</span>
-              </p>
+            <div class="pal-suggest-summary">
+              <span class="microcopy text-muted">
+                <strong class="text-amber">Pal suggests:</strong>
+                <span data-role="ai-suggested" data-mode="swing">{{ swing_ai_value }}</span>
+              </span>
+              <div class="pal-suggest-updated{% if not swing_ai_time %} d-none{% endif %}" data-role="ai-updated-wrap" data-mode="swing">
+                <p class="microcopy text-muted tiny-note mt-0 mb-0">
+                  <span data-role="ai-updated-label">Updated</span>
+                  <span data-role="ai-updated" data-mode="swing">{{ swing_ai_time or "" }}</span>
+                </p>
+              </div>
             </div>
             {% if swing_ai_error and not swing_ai_error.startswith("Pal can fetch a fresh strategy") %}
               <div class="error-recovery mt-1" data-role="ai-error" data-mode="swing">

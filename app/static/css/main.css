@@ -800,13 +800,30 @@ textarea.form-control{ min-height:90px; }
   margin-right:.24rem;
   vertical-align:-.18rem;
 }
+.wealth-shell .pal-suggest-summary{
+  display:block;
+}
+.wealth-shell .pal-suggest-summary > .microcopy{
+  display:block;
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+.wealth-shell .pal-suggest-updated{
+  display:block;
+  margin-top:.05rem;
+  line-height:1;
+  text-align:right;
+}
+.wealth-shell .pal-suggest-updated .microcopy{
+  line-height:1.05;
+}
 .wealth-shell [data-role='ai-rationale-wrap']{
-  margin-top:.35rem !important;
-  margin-bottom:.95rem;
+  margin-top:0 !important;
+  margin-bottom:.85rem;
 }
 .wealth-shell [data-role='ai-rationale-wrap'] summary{
   display:inline-block;
-  padding:.25rem 0;
+  padding:.15rem 0 .25rem;
 }
 .wealth-shell .pal-suggest-actions__btn--replace,
 .wealth-shell .pal-suggest-actions__btn--replace .pal-suggest-actions__sub{

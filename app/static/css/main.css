@@ -801,8 +801,8 @@ textarea.form-control{ min-height:90px; }
   vertical-align:-.18rem;
 }
 .wealth-shell [data-role='ai-rationale-wrap']{
-  margin-top:.85rem !important;
-  margin-bottom:.9rem;
+  margin-top:.35rem !important;
+  margin-bottom:.95rem;
 }
 .wealth-shell [data-role='ai-rationale-wrap'] summary{
   display:inline-block;

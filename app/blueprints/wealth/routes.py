@@ -296,7 +296,7 @@ def _cached_ai_watchlist(mode: str, user_list: str, fallback: str, size: int, al
     if cache_ttl == 0:
         return _ai_watchlist_suggestion(mode, user_list, fallback, size, force=True)
 
-    if stale and cache_key not in _AI_WATCHLIST_REFRESHING:
+    if stale and not cache and cache_key not in _AI_WATCHLIST_REFRESHING:
         _AI_WATCHLIST_REFRESHING.add(cache_key)
         _schedule_ai_watchlist_refresh(mode, user_list, fallback, size)
     if cache:

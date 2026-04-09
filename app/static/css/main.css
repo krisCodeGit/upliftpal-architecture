@@ -844,17 +844,18 @@ textarea.form-control{ min-height:90px; }
   display:inline-block;
   padding:.15rem 0 .25rem;
 }
-.wealth-shell .pal-rationale-summary{
+.wealth-shell .inline-link-affordance,
+.wealth-shell .inline-link-affordance:hover,
+.wealth-shell .inline-link-affordance:focus{
   text-decoration:none;
 }
-.wealth-shell .pal-rationale-summary__marker{
+.wealth-shell .inline-link-affordance__marker{
   display:inline-block;
   margin-right:.28rem;
   text-decoration:none;
 }
-.wealth-shell .pal-rationale-summary__text{
-  text-decoration:underline;
-  text-underline-offset:.22em;
+.wealth-shell .inline-link-affordance__text{
+  text-decoration:none;
 }
 .wealth-shell .pal-suggest-actions__btn--replace,
 .wealth-shell .pal-suggest-actions__btn--replace .pal-suggest-actions__sub{

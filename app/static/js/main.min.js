@@ -1207,7 +1207,7 @@ const showSeeLatestLink = (mode) => {
   const msg = mode === "long"
     ? "Your holdings changed &mdash; Get recommendations, Actions &amp; Allocations"
     : "Your watchlist changed &mdash; Get recommendations, Levels &amp; Positions";
-  container.innerHTML = `<p class="microcopy mb-0"><a href="#" class="link-accent" data-role="section-load-link">${msg}</a></p>`;
+  container.innerHTML = `<p class="microcopy mb-0"><a href="#" class="link-accent inline-link-affordance" data-role="section-load-link"><span aria-hidden="true" class="inline-link-affordance__marker">&#9654;</span><span class="inline-link-affordance__text">${msg}</span></a></p>`;
   const link = container.querySelector("[data-role='section-load-link']");
   if (link) {
     link.addEventListener("click", (e) => {

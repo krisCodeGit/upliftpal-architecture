@@ -206,7 +206,7 @@
               <p class="microcopy text-muted mt-1 mb-0 d-none" data-role="ai-error" data-mode="long"></p>
             {% endif %}
             <details class="mt-2 {% if not long_ai_rationale %}d-none{% endif %}" data-role="ai-rationale-wrap" data-mode="long">
-              <summary class="microcopy link-accent pal-rationale-summary" style="cursor: pointer;"><span aria-hidden="true" class="pal-rationale-summary__marker">&gt;</span><span class="pal-rationale-summary__text">Why Pal suggests these — tap to read</span></summary>
+              <summary class="microcopy link-accent inline-link-affordance" style="cursor: pointer;"><span aria-hidden="true" class="inline-link-affordance__marker">&#9654;</span><span class="inline-link-affordance__text">Why Pal suggests these — tap to read</span></summary>
               <div class="table-responsive rationale-scroll mt-2" data-role="ai-rationale" data-mode="long">
                 <table class="table table-sm table-striped align-middle mb-0 rationale-table">
                   <thead class="table-light">
@@ -231,7 +231,7 @@
         </div>
       </div>
       <div class="lazy-fragment" data-role="section-loader" data-force-refresh="true" data-cache-ttl-ms="{{ long_cache_ttl_ms }}" data-loading-text="Get recommendations, Actions &amp; Allocations for Your holdings" data-endpoint="{{ url_for('wealth.section_fragment', section_id='long', capital=capital_value, risk_pct=risk_pct_value, ui='disclosures_v2') }}">
-        <p class="microcopy mb-0"><a href="#" class="link-accent" data-role="section-load-link">&#9654; Get recommendations, Actions &amp; Allocations for Your holdings</a></p>
+        <p class="microcopy mb-0"><a href="#" class="link-accent inline-link-affordance" data-role="section-load-link"><span aria-hidden="true" class="inline-link-affordance__marker">&#9654;</span><span class="inline-link-affordance__text">Get recommendations, Actions &amp; Allocations for Your holdings</span></a></p>
       </div>
 
     </div>
@@ -399,7 +399,7 @@
               <p class="microcopy text-muted mt-1 mb-0 d-none" data-role="ai-error" data-mode="swing"></p>
             {% endif %}
             <details class="mt-2 {% if not swing_ai_rationale %}d-none{% endif %}" data-role="ai-rationale-wrap" data-mode="swing">
-              <summary class="microcopy link-accent pal-rationale-summary" style="cursor: pointer;"><span aria-hidden="true" class="pal-rationale-summary__marker">&gt;</span><span class="pal-rationale-summary__text">Why Pal suggests these — tap to read</span></summary>
+              <summary class="microcopy link-accent inline-link-affordance" style="cursor: pointer;"><span aria-hidden="true" class="inline-link-affordance__marker">&#9654;</span><span class="inline-link-affordance__text">Why Pal suggests these — tap to read</span></summary>
               <div class="table-responsive rationale-scroll mt-2" data-role="ai-rationale" data-mode="swing">
                 <table class="table table-sm table-striped align-middle mb-0 rationale-table">
                   <thead class="table-light">
@@ -424,7 +424,7 @@
         </div>
       </div>
       <div class="lazy-fragment" data-role="section-loader" data-force-refresh="true" data-cache-ttl-ms="{{ swing_cache_ttl_ms }}" data-loading-text="Get recommendations, Levels &amp; Positions for Your watchlist" data-endpoint="{{ url_for('wealth.section_fragment', section_id='swing', capital=capital_value, risk_pct=risk_pct_value) }}">
-        <p class="microcopy mb-0"><a href="#" class="link-accent" data-role="section-load-link">&#9654; Get recommendations, Levels &amp; Positions for Your watchlist</a></p>
+        <p class="microcopy mb-0"><a href="#" class="link-accent inline-link-affordance" data-role="section-load-link"><span aria-hidden="true" class="inline-link-affordance__marker">&#9654;</span><span class="inline-link-affordance__text">Get recommendations, Levels &amp; Positions for Your watchlist</span></a></p>
       </div>
 
     </div>
@@ -468,7 +468,7 @@
     </div>
     <div class="section-body collapsed" id="optionsBody">
       <div class="lazy-fragment" data-role="section-loader" data-cache-ttl-ms="{{ options_cache_ttl_ms }}" data-loading-text="See latest live setups &amp; trade plans" data-endpoint="{{ url_for('wealth.section_fragment', section_id='options', capital=capital_value, risk_pct=risk_pct_value) }}">
-        <p class="microcopy mb-0"><a href="#" class="link-accent" data-role="section-load-link">&#9654; See latest live setups &amp; trade plans</a></p>
+        <p class="microcopy mb-0"><a href="#" class="link-accent inline-link-affordance" data-role="section-load-link"><span aria-hidden="true" class="inline-link-affordance__marker">&#9654;</span><span class="inline-link-affordance__text">See latest live setups &amp; trade plans</span></a></p>
       </div>
     </div>
   </section>

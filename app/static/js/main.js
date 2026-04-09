@@ -1205,8 +1205,8 @@ const showSeeLatestLink = (mode) => {
   const container = getSectionLoaderForMode(mode);
   if (!container) return;
   const msg = mode === "long"
-    ? "Your Holdings changed &mdash; Get recommendations, Actions &amp; Allocations"
-    : "Your Watchlist changed &mdash; Get recommendations, Levels &amp; Positions";
+    ? "Your holdings changed &mdash; Get recommendations, Actions &amp; Allocations"
+    : "Your watchlist changed &mdash; Get recommendations, Levels &amp; Positions";
   container.innerHTML = `<p class="microcopy mb-0"><a href="#" class="link-accent" data-role="section-load-link">${msg}</a></p>`;
   const link = container.querySelector("[data-role='section-load-link']");
   if (link) {
@@ -1234,10 +1234,12 @@ const refreshSectionLoader = async (container, options = {}) => {
   const minVisibleMs = Number.isFinite(options.minVisibleMs) ? options.minVisibleMs : options.showLoadingLine === true ? 450 : 0;
   const responseHtml = typeof options.responseHtml === "string" ? options.responseHtml : null;
   const focusTarget =
-    container.closest(".section-block") ||
-    container.closest(".card") ||
-    container.closest(".section-body") ||
-    container;
+    options.scrollTarget === "container"
+      ? container
+      : container.closest(".section-block") ||
+        container.closest(".card") ||
+        container.closest(".section-body") ||
+        container;
   const requestEndpoint = forceRefresh
     ? (() => {
         const url = new URL(endpoint, window.location.origin);
@@ -1249,7 +1251,7 @@ const refreshSectionLoader = async (container, options = {}) => {
       })()
     : endpoint;
   if (options.showLoadingLine === true) {
-    const loadingText = options.loadingText || container.dataset.loadingText || "Get recommendations, Actions &amp; Allocations for your Holdings";
+    const loadingText = options.loadingText || container.dataset.loadingText || "Get recommendations, Actions &amp; Allocations for Your holdings";
     renderSectionLoaderMessage(container, loadingText, true);
   }
   const startedAt = Date.now();
@@ -1346,7 +1348,7 @@ const initSectionLoaders = () => {
     const loadSection = async () => {
       if (loading || container.dataset.loading === "true") return;
       loading = true;
-      const loadingText = container.dataset.loadingText || "Get recommendations, Actions &amp; Allocations for your Holdings";
+      const loadingText = container.dataset.loadingText || "Get recommendations, Actions &amp; Allocations for Your holdings";
       renderSectionLoaderMessage(container, loadingText, true);
       try {
         await refreshSectionLoader(container, {
@@ -1418,6 +1420,7 @@ const refreshDeskForMode = async (mode, options = {}) => {
     showLoadingLine: options.showLoadingLine === true,
     minVisibleMs: options.minVisibleMs,
     responseHtml: options.responseHtml,
+    scrollTarget: options.scrollTarget,
   });
 };
 
@@ -1534,12 +1537,12 @@ const initWatchlistRefresh = (root = document) => {
       const mode = btn.dataset.mode;
       const { span, rationaleWrap, rationale, errorLine } = getWatchlistRefreshContext(root, mode, btn.closest("form"));
       const refreshWrap = btn.closest(".ai-refresh-wrap");
-      const originalLabel = btn.textContent;
+      const originalLabel = btn.innerHTML;
       const originalSuggestion = span ? span.textContent : "";
       const originalRationaleHtml = rationale ? rationale.innerHTML : "";
       const originalRationaleHidden = rationaleWrap ? rationaleWrap.classList.contains("d-none") : false;
       btn.disabled = true;
-      btn.innerHTML = `Refreshing <span class="ai-refresh-logo" aria-hidden="true"></span>`;
+      btn.innerHTML = `<span class="pal-suggest-actions__verb">Refreshing</span><span class="pal-suggest-actions__sub"><span class="ai-refresh-logo" aria-hidden="true"></span>Pal suggests</span>`;
       if (span) span.textContent = "Refreshing Pal suggestion";
       if (rationale) {
         if (rationaleWrap) rationaleWrap.classList.remove("d-none");
@@ -1559,7 +1562,7 @@ const initWatchlistRefresh = (root = document) => {
         }
       } finally {
         btn.disabled = false;
-        btn.textContent = originalLabel;
+        btn.innerHTML = originalLabel;
         if (refreshWrap) refreshWrap.classList.remove("is-loading");
         if (errorLine) errorLine.classList.remove("is-loading");
       }
@@ -1788,9 +1791,9 @@ const initWatchlistForms = (root = document) => {
           }
           createdProgressLine = true;
         }
-        const originalLabel = applyBtn.textContent;
+        const originalLabel = applyBtn.innerHTML;
         applyBtn.disabled = true;
-        applyBtn.textContent = "Refreshing...";
+        applyBtn.innerHTML = `<span class="pal-suggest-actions__verb">Refreshing</span><span class="pal-suggest-actions__sub">Pal suggests</span>`;
         progressLine.classList.remove("d-none");
         progressLine.classList.add("ai-processing", "is-loading");
         progressLine.innerHTML = `See latest Pal suggests <span class="ai-refresh-logo" aria-hidden="true"></span> <span class="section-refresh-link">Refreshing...</span>`;
@@ -1803,7 +1806,7 @@ const initWatchlistForms = (root = document) => {
               return;
             }
           }
-          applyBtn.textContent = "Applying...";
+          applyBtn.innerHTML = `<span class="pal-suggest-actions__verb">Applying</span><span class="pal-suggest-actions__sub">Pal suggests</span>`;
           progressLine.classList.remove("d-none");
           progressLine.classList.add("ai-processing", "is-loading");
           progressLine.innerHTML = `Applying Pal suggests <span class="ai-refresh-logo" aria-hidden="true"></span>`;
@@ -1880,11 +1883,12 @@ const initWatchlistForms = (root = document) => {
             showLoadingLine: true,
             minVisibleMs: 500,
             responseHtml: data.section_html || "",
+            scrollTarget: "container",
           });
           refreshSucceeded = true;
         } finally {
           applyBtn.disabled = false;
-          applyBtn.textContent = originalLabel;
+          applyBtn.innerHTML = originalLabel;
           progressLine.classList.remove("is-loading");
           progressLine.classList.remove("ai-processing");
           if (createdProgressLine && refreshSucceeded && !keepProgressLine) {

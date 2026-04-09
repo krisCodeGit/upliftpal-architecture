@@ -98,7 +98,7 @@
             <p class="microcopy mb-2"><strong>1.</strong> Set your <strong>Capital</strong> and <strong>Goal</strong> to personalize guidance. Pal does not move money.</p>
             <p class="microcopy mb-2"><strong>2.</strong> Use <strong>Refresh Pal suggests</strong> anytime you want Pal to pull a newer take.</p>
             <p class="microcopy mb-2"><strong>3a.</strong> Want it all in one step? Tap <strong>Replace holdings with Pal suggests</strong>.</p>
-            <p class="microcopy mb-2"><strong>3b.</strong> Prefer your own picks? Update <strong>Your holdings</strong>, push <strong class="save-checkmark">&#x2714;</strong> to save, then tap <strong>"Your Holdings changed &mdash; Get recommendations, Actions &amp; Allocations"</strong>.</p>
+            <p class="microcopy mb-2"><strong>3b.</strong> Prefer your own picks? Update <strong>Your holdings</strong>, push <strong class="save-checkmark">&#x2714;</strong> to save, then tap <strong>"Your holdings changed &mdash; Get recommendations, Actions &amp; Allocations"</strong>.</p>
             <p class="microcopy mb-0"><strong>4.</strong> When you're ready, buy or sell using a free app like <a href="https://robinhood.com" target="_blank" rel="noopener" class="link-accent">Robinhood</a> or <a href="https://www.fidelity.com" target="_blank" rel="noopener" class="link-accent">Fidelity</a>. Broker or app integrations may be added in a future release.</p>
           </div>
         </details>
@@ -228,8 +228,8 @@
           </form>
         </div>
       </div>
-      <div class="lazy-fragment" data-role="section-loader" data-force-refresh="true" data-cache-ttl-ms="{{ long_cache_ttl_ms }}" data-loading-text="Get recommendations, Actions &amp; Allocations for your Holdings" data-endpoint="{{ url_for('wealth.section_fragment', section_id='long', capital=capital_value, risk_pct=risk_pct_value, ui='disclosures_v2') }}">
-        <p class="microcopy mb-0"><a href="#" class="link-accent" data-role="section-load-link">&#9654; Get recommendations, Actions &amp; Allocations for your Holdings</a></p>
+      <div class="lazy-fragment" data-role="section-loader" data-force-refresh="true" data-cache-ttl-ms="{{ long_cache_ttl_ms }}" data-loading-text="Get recommendations, Actions &amp; Allocations for Your holdings" data-endpoint="{{ url_for('wealth.section_fragment', section_id='long', capital=capital_value, risk_pct=risk_pct_value, ui='disclosures_v2') }}">
+        <p class="microcopy mb-0"><a href="#" class="link-accent" data-role="section-load-link">&#9654; Get recommendations, Actions &amp; Allocations for Your holdings</a></p>
       </div>
 
     </div>
@@ -294,7 +294,7 @@
             <p class="microcopy mb-2"><strong>1.</strong> Set your <strong>Capital</strong> and <strong>Risk/Trade</strong> to personalize sizing.</p>
             <p class="microcopy mb-2"><strong>2.</strong> Use <strong>Refresh Pal suggests</strong> anytime you want Pal to pull a newer take.</p>
             <p class="microcopy mb-2"><strong>3a.</strong> Want it all in one step? Tap <strong>Replace watchlist with Pal suggests</strong>.</p>
-            <p class="microcopy mb-2"><strong>3b.</strong> Prefer your own picks? Update <strong>Your watchlist</strong>, push <strong class="save-checkmark">&#x2714;</strong> to save, then tap <strong>"Your Watchlist changed &mdash; Get recommendations, Levels &amp; Positions"</strong>.</p>
+            <p class="microcopy mb-2"><strong>3b.</strong> Prefer your own picks? Update <strong>Your watchlist</strong>, push <strong class="save-checkmark">&#x2714;</strong> to save, then tap <strong>"Your watchlist changed &mdash; Get recommendations, Levels &amp; Positions"</strong>.</p>
             <p class="microcopy mb-0"><strong>4.</strong> When you're ready, buy or sell using a free app like <a href="https://robinhood.com" target="_blank" rel="noopener" class="link-accent">Robinhood</a> or <a href="https://www.fidelity.com" target="_blank" rel="noopener" class="link-accent">Fidelity</a>. Broker or app integrations may be added in a future release.</p>
           </div>
         </details>
@@ -419,8 +419,8 @@
           </form>
         </div>
       </div>
-      <div class="lazy-fragment" data-role="section-loader" data-force-refresh="true" data-cache-ttl-ms="{{ swing_cache_ttl_ms }}" data-loading-text="Get recommendations, Levels &amp; Positions for your Watchlist" data-endpoint="{{ url_for('wealth.section_fragment', section_id='swing', capital=capital_value, risk_pct=risk_pct_value) }}">
-        <p class="microcopy mb-0"><a href="#" class="link-accent" data-role="section-load-link">&#9654; Get recommendations, Levels &amp; Positions for your Watchlist</a></p>
+      <div class="lazy-fragment" data-role="section-loader" data-force-refresh="true" data-cache-ttl-ms="{{ swing_cache_ttl_ms }}" data-loading-text="Get recommendations, Levels &amp; Positions for Your watchlist" data-endpoint="{{ url_for('wealth.section_fragment', section_id='swing', capital=capital_value, risk_pct=risk_pct_value) }}">
+        <p class="microcopy mb-0"><a href="#" class="link-accent" data-role="section-load-link">&#9654; Get recommendations, Levels &amp; Positions for Your watchlist</a></p>
       </div>
 
     </div>

@@ -96,7 +96,7 @@
           <summary class="microcopy text-muted" style="cursor: pointer;">How to use this desk</summary>
           <div class="text-muted mt-2">
             <p class="microcopy mb-2"><strong>1.</strong> Set your <strong>Capital</strong> and <strong>Goal</strong> to personalize guidance. Pal does not move money.</p>
-            <p class="microcopy mb-2"><strong>2.</strong> Use <strong>Refresh Pal suggests</strong> to see what Pal recommends. You will not see it if it was just refreshed.</p>
+            <p class="microcopy mb-2"><strong>2.</strong> Use <strong>Refresh Pal suggests</strong> anytime you want Pal to pull a newer take.</p>
             <p class="microcopy mb-2"><strong>3a.</strong> Want it all in one step? Tap <strong>Replace holdings with Pal suggests</strong>.</p>
             <p class="microcopy mb-2"><strong>3b.</strong> Prefer your own picks? Update <strong>Your holdings</strong>, push <strong>&#x2714;</strong> to save, then tap <strong>"Your Holdings changed &mdash; Get recommendations, Actions &amp; Allocations"</strong>.</p>
             <p class="microcopy mb-0"><strong>4.</strong> When you're ready, buy or sell using a free app like <a href="https://robinhood.com" target="_blank" rel="noopener" class="link-accent">Robinhood</a> or <a href="https://www.fidelity.com" target="_blank" rel="noopener" class="link-accent">Fidelity</a>. Broker or app integrations may be added in a future release.</p>
@@ -185,10 +185,6 @@
             <p class="microcopy text-muted mt-1 mb-0 d-none" data-role="autosave-status"></p>
             <p class="microcopy text-muted tiny-note mt-1 mb-2">Edit your holdings if needed, &amp; push &#x2714; to save.</p>
             <input type="hidden" name="update_mode" value="custom">
-            <div class="d-flex align-items-center justify-content-between mb-2">
-              <button class="btn btn-link btn-sm p-0 section-refresh-link{% if not long_ai_cache_stale %} d-none{% endif %}" type="button" data-role="ai-refresh" data-mode="long">Refresh Pal suggests</button>
-              <button class="btn btn-outline-primary btn-glass text-amber btn-sm flex-shrink-0 ms-auto" type="button" data-role="apply-pal-suggests" data-mode="long">Replace holdings with Pal suggests</button>
-            </div>
             <span class="microcopy text-muted">
               <strong class="text-amber">Pal suggests:</strong>
               <span data-role="ai-suggested" data-mode="long">{{ long_ai_value }}</span>
@@ -229,6 +225,10 @@
                 </table>
               </div>
             </details>
+            <div class="pal-suggest-actions ai-refresh-wrap mt-3" data-role="pal-suggest-actions" data-mode="long">
+              <button class="btn btn-outline-primary btn-glass text-amber btn-sm pal-suggest-actions__btn" type="button" data-role="apply-pal-suggests" data-mode="long" aria-label="Replace holdings with Pal suggests" title="Replace holdings with Pal suggests">Replace</button>
+              <button class="btn btn-outline-success btn-glass btn-sm section-refresh-link pal-suggest-actions__btn" type="button" data-role="ai-refresh" data-mode="long" aria-label="Refresh Pal suggests" title="Refresh Pal suggests">Refresh</button>
+            </div>
           </form>
         </div>
       </div>
@@ -296,7 +296,7 @@
           <div class="text-muted mt-2">
             <p class="microcopy mb-2">Use Swings for short-term trade ideas that may last a few days to a few weeks.</p>
             <p class="microcopy mb-2"><strong>1.</strong> Set your <strong>Capital</strong> and <strong>Risk/Trade</strong> to personalize sizing.</p>
-            <p class="microcopy mb-2"><strong>2.</strong> Use <strong>Refresh Pal suggests</strong> to see what Pal recommends. You will not see it if it was just refreshed.</p>
+            <p class="microcopy mb-2"><strong>2.</strong> Use <strong>Refresh Pal suggests</strong> anytime you want Pal to pull a newer take.</p>
             <p class="microcopy mb-2"><strong>3a.</strong> Want it all in one step? Tap <strong>Replace watchlist with Pal suggests</strong>.</p>
             <p class="microcopy mb-2"><strong>3b.</strong> Prefer your own picks? Update <strong>Your watchlist</strong>, push <strong>&#x2714;</strong> to save, then tap <strong>"Your Watchlist changed &mdash; Get recommendations, Levels &amp; Positions"</strong>.</p>
             <p class="microcopy mb-0"><strong>4.</strong> When you're ready, buy or sell using a free app like <a href="https://robinhood.com" target="_blank" rel="noopener" class="link-accent">Robinhood</a> or <a href="https://www.fidelity.com" target="_blank" rel="noopener" class="link-accent">Fidelity</a>. Broker or app integrations may be added in a future release.</p>
@@ -380,10 +380,6 @@
             <p class="microcopy text-muted mt-1 mb-0 d-none" data-role="autosave-status"></p>
             <p class="microcopy text-muted tiny-note mt-1 mb-2">Edit your watchlist if needed, &amp; push &#x2714; to save.</p>
             <input type="hidden" name="update_mode" value="custom">
-            <div class="d-flex align-items-center justify-content-between mb-2">
-              <button class="btn btn-link btn-sm p-0 section-refresh-link{% if not swing_ai_cache_stale %} d-none{% endif %}" type="button" data-role="ai-refresh" data-mode="swing">Refresh Pal suggests</button>
-              <button class="btn btn-outline-primary btn-glass text-amber btn-sm flex-shrink-0 ms-auto" type="button" data-role="apply-pal-suggests" data-mode="swing">Replace watchlist with Pal suggests</button>
-            </div>
             <span class="microcopy text-muted">
               <strong class="text-amber">Pal suggests:</strong>
               <span data-role="ai-suggested" data-mode="swing">{{ swing_ai_value }}</span>
@@ -424,6 +420,10 @@
                 </table>
               </div>
             </details>
+            <div class="pal-suggest-actions ai-refresh-wrap mt-3" data-role="pal-suggest-actions" data-mode="swing">
+              <button class="btn btn-outline-primary btn-glass text-amber btn-sm pal-suggest-actions__btn" type="button" data-role="apply-pal-suggests" data-mode="swing" aria-label="Replace watchlist with Pal suggests" title="Replace watchlist with Pal suggests">Replace</button>
+              <button class="btn btn-outline-success btn-glass btn-sm section-refresh-link pal-suggest-actions__btn" type="button" data-role="ai-refresh" data-mode="swing" aria-label="Refresh Pal suggests" title="Refresh Pal suggests">Refresh</button>
+            </div>
           </form>
         </div>
       </div>

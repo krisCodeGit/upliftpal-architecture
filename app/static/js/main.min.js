@@ -1405,10 +1405,8 @@ const updatePalRefreshVisibility = (form, mode) => {
   if (!form) return;
   const activeMode = mode || form.dataset.watchlistMode || "";
   const refreshBtn = form.querySelector(`[data-role='ai-refresh'][data-mode='${activeMode}']`);
-  const suggested = form.querySelector(`[data-role='ai-suggested'][data-mode='${activeMode}']`);
-  if (!refreshBtn || !suggested) return;
-  const hasSuggestion = Boolean((suggested.textContent || "").trim());
-  refreshBtn.classList.toggle("d-none", !(hasSuggestion && isPalSuggestionStale(form)));
+  if (!refreshBtn) return;
+  refreshBtn.classList.remove("d-none");
 };
 
 const refreshDeskForMode = async (mode, options = {}) => {
@@ -1541,7 +1539,7 @@ const initWatchlistRefresh = (root = document) => {
       const originalRationaleHtml = rationale ? rationale.innerHTML : "";
       const originalRationaleHidden = rationaleWrap ? rationaleWrap.classList.contains("d-none") : false;
       btn.disabled = true;
-      btn.textContent = "Refreshing...";
+      btn.innerHTML = `Refreshing <span class="ai-refresh-logo" aria-hidden="true"></span>`;
       if (span) span.textContent = "Refreshing Pal suggestion";
       if (rationale) {
         if (rationaleWrap) rationaleWrap.classList.remove("d-none");

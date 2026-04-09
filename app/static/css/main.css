@@ -745,6 +745,41 @@ textarea.form-control{ min-height:90px; }
   align-items:center;
   gap:.35rem;
 }
+.wealth-shell .pal-suggest-actions{
+  display:flex;
+  align-items:stretch;
+  gap:.6rem;
+  width:100%;
+}
+.wealth-shell .pal-suggest-actions__btn{
+  flex:1 1 0;
+  min-width:0;
+  min-height:2.55rem;
+  padding:.55rem .65rem;
+  border-radius:16px;
+  font-size:.92rem;
+  line-height:1.1;
+  text-decoration:none;
+  white-space:nowrap;
+}
+.wealth-shell .pal-suggest-actions .section-refresh-link{
+  justify-content:center;
+  color:#17c1bd;
+  text-decoration:none;
+}
+.wealth-shell .pal-suggest-actions .section-refresh-link:hover,
+.wealth-shell .pal-suggest-actions .section-refresh-link:focus{
+  color:#17c1bd;
+}
+@media (max-width:380px){
+  .wealth-shell .pal-suggest-actions{
+    gap:.45rem;
+  }
+  .wealth-shell .pal-suggest-actions__btn{
+    padding:.5rem .45rem;
+    font-size:.86rem;
+  }
+}
 @keyframes sectionRefreshSpin{
   to{ transform:rotate(360deg); }
 }

@@ -1333,7 +1333,8 @@ const initSectionLoaders = () => {
     }
     const endpoint = container.dataset.endpoint;
     if (!endpoint) return;
-    const cacheKey = `section:${endpoint}`;
+    const userKey = document?.body?.dataset?.userKey || "anon";
+    const cacheKey = `section:${userKey}:${endpoint}`;
     const cachedHtml = readSectionCache(cacheKey, getSectionCacheTtlMs(container));
     if (cachedHtml) {
       container.innerHTML = cachedHtml;
@@ -1429,10 +1430,23 @@ const getWatchlistRefreshContext = (root, mode, form = null) => {
 
 const isPalSuggestionStale = (form) => {
   if (!form) return false;
-  const ttlMs = parseInt(form.dataset.aiCacheTtlMs || "0", 10) || 0;
+  const mode = form.dataset.watchlistMode || "";
+  const uiRefreshTtlMs = mode === "swing" ? 15 * 60 * 1000 : mode === "long" ? 60 * 60 * 1000 : 0;
+  const cacheTtlMs = parseInt(form.dataset.aiCacheTtlMs || "0", 10) || 0;
+  const ttlMs = uiRefreshTtlMs || cacheTtlMs;
   const cacheTs = parseFloat(form.dataset.aiCacheTs || "0");
   if (!ttlMs || !Number.isFinite(cacheTs) || cacheTs <= 0) return false;
   return Date.now() - cacheTs * 1000 > ttlMs;
+};
+
+const updatePalRefreshVisibility = (form, mode) => {
+  if (!form) return;
+  const activeMode = mode || form.dataset.watchlistMode || "";
+  const refreshBtn = form.querySelector(`[data-role='ai-refresh'][data-mode='${activeMode}']`);
+  const suggested = form.querySelector(`[data-role='ai-suggested'][data-mode='${activeMode}']`);
+  if (!refreshBtn || !suggested) return;
+  const hasSuggestion = Boolean((suggested.textContent || "").trim());
+  refreshBtn.classList.toggle("d-none", !(hasSuggestion && isPalSuggestionStale(form)));
 };
 
 const wireProcessingRefresh = (root, mode) => {
@@ -1513,6 +1527,7 @@ const refreshPalSuggestions = async (root, mode, options = {}) => {
     }
     if (form && Number.isFinite(Number(data.cache_timestamp))) {
       form.dataset.aiCacheTs = String(data.cache_timestamp);
+      updatePalRefreshVisibility(form, mode);
     }
     if (hiddenInput) {
       hiddenInput.value = (data.tickers || "").replace(/\s+/g, "");
@@ -1702,6 +1717,7 @@ const initWatchlistForms = (root = document) => {
     const manualInput = form.querySelector("textarea[name$='watchlist']") || form.querySelector("input[name$='watchlist']");
     const warning = form.querySelector("[data-role='watchlist-warning']");
     const applyBtn = form.querySelector("[data-role='apply-pal-suggests']");
+    updatePalRefreshVisibility(form);
     const showStatus = (message, isError = false) => {
       const status = form.querySelector("[data-role='autosave-status']");
       if (!status) return;

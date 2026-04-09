@@ -87,6 +87,14 @@ High-level production request path:
 Cloudflare -> AWS EC2 -> Nginx -> Gunicorn -> Flask
 ```
 
+Important engineering assumption: production is not a single-threaded Flask dev server. Code changes should assume Gunicorn can run multiple workers/threads, so process-local memory is not shared across requests handled by different workers.
+
+Practical rules:
+- Use SQLite/SQLAlchemy or the shared file-backed cache under `logs/` for state that must be visible across workers.
+- Treat in-memory dictionaries as per-worker speed caches only. They are acceptable for short-lived acceleration, but not as the source of truth for Admin refresh, user-visible freshness, or cross-user state.
+- Admin preload/clear flows must update shared cache/state, not only a local process cache.
+- When adding a response cache in Flask, key or invalidate it from shared state timestamps so another worker does not hide fresher shared content.
+
 Typical production Gunicorn command:
 
 ```bash

@@ -68,6 +68,17 @@ def _format_et_timestamp(dt: Optional[datetime] = None) -> str:
     value = when.strftime("%I:%M %p ET")
     return value.lstrip("0")
 
+
+def _format_ai_cache_display_time(label: Optional[str], cache: dict | None) -> Optional[str]:
+    timestamp = (cache or {}).get("timestamp")
+    if not timestamp:
+        return label
+    try:
+        when = datetime.fromtimestamp(float(timestamp), ET_ZONE)
+    except Exception:
+        return label
+    return when.strftime("%I:%M %p ET").lstrip("0")
+
 def _normalize_watchlist(raw: str) -> list[str]:
     return [t.strip().upper() for t in raw.split(",") if t.strip()]
 
@@ -107,6 +118,16 @@ def _ai_watchlist_cache_state(mode: str, user_list: str, fallback: str) -> tuple
     now = time.time()
     stale = cache_ttl == 0 or cache is None or (now - cache.get("timestamp", 0)) > cache_ttl
     return cache_key, cache, cache_ttl, stale
+
+
+def _ai_watchlist_cache_is_stale(mode: str, cache: dict | None) -> bool:
+    if not cache:
+        return False
+    cache_ttl = watchlist_cache_ttl(mode) or AI_WATCHLIST_TTL_SECONDS
+    if cache_ttl <= 0:
+        return True
+    timestamp = cache.get("timestamp", 0)
+    return not timestamp or (time.time() - timestamp) > cache_ttl
 
 _TICKER_STOPWORDS = {
     # pronouns / contractions
@@ -336,6 +357,10 @@ def _watchlists_from_preferences(prefs) -> dict:
     long_cache_key = _ai_watchlist_cache_key("long", long_raw, _discovery_watchlist_csv("long"))
     cached_swing = _AI_WATCHLIST_CACHE.get(swing_cache_key, {}) or {}
     cached_long = _AI_WATCHLIST_CACHE.get(long_cache_key, {}) or {}
+    swing_ai_cache_stale = _ai_watchlist_cache_is_stale("swing", cached_swing)
+    long_ai_cache_stale = _ai_watchlist_cache_is_stale("long", cached_long)
+    swing_ai_time = _format_ai_cache_display_time(swing_ai_time, cached_swing)
+    long_ai_time = _format_ai_cache_display_time(long_ai_time, cached_long)
     swing_input = swing_list if has_swing_pref else (cached_swing.get("tickers") or [])
     long_input = long_list if has_long_pref else (cached_long.get("tickers") or [])
     swing_display = swing_list if has_swing_pref else (cached_swing.get("tickers") or [])
@@ -359,6 +384,8 @@ def _watchlists_from_preferences(prefs) -> dict:
         "long_ai_time": long_ai_time,
         "swing_ai_cache_ts": cached_swing.get("timestamp"),
         "long_ai_cache_ts": cached_long.get("timestamp"),
+        "swing_ai_cache_stale": swing_ai_cache_stale,
+        "long_ai_cache_stale": long_ai_cache_stale,
         "swing_ai_cache_ttl_ms": max(0, int((watchlist_cache_ttl("swing") or AI_WATCHLIST_TTL_SECONDS) * 1000)),
         "long_ai_cache_ttl_ms": max(0, int((watchlist_cache_ttl("long") or AI_WATCHLIST_TTL_SECONDS) * 1000)),
         "long_ai_rationale": long_ai_rationale,
@@ -1099,6 +1126,8 @@ def overview():
         long_ai_raw=long_ai_raw,
         swing_ai_time=swing_ai_time,
         long_ai_time=long_ai_time,
+        swing_ai_cache_stale=lists.get("swing_ai_cache_stale", False),
+        long_ai_cache_stale=lists.get("long_ai_cache_stale", False),
         swing_ai_rationale=swing_ai_rationale,
         long_ai_rationale=long_ai_rationale,
         portfolio_capital=portfolio_capital,

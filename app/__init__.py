@@ -224,6 +224,7 @@ def _configure_sqlite_performance(app: Flask):
         try:
             cursor.execute("PRAGMA journal_mode=WAL;")
             cursor.execute("PRAGMA synchronous=NORMAL;")
+            cursor.execute("PRAGMA busy_timeout=5000;")
         finally:
             cursor.close()
 
@@ -941,6 +942,7 @@ def create_app(test_config=None):
         return _format_dashboard_timestamp(datetime.fromtimestamp(epoch_seconds, ET_ZONE))
 
     _DASHBOARD_RESPONSE_TTL = 60
+    # Per Gunicorn worker only. Keys must include shared cache version data when freshness matters.
     _DASHBOARD_RESPONSE_CACHE: dict[str, tuple[float, dict]] = {}
     app.extensions["dashboard_response_cache"] = _DASHBOARD_RESPONSE_CACHE
 
@@ -1639,16 +1641,26 @@ def create_app(test_config=None):
         wealth_tickers = _wealth_brief_tickers(prefs)
         health_goal = (prefs.health_goal if prefs else "recomp") or "recomp"
         fitness_level = (prefs.fitness_level if prefs else "intermediate") or "intermediate"
-        cache_key = f"cards:{wealth_profile}:{wealth_tickers}:{health_goal}:{fitness_level}"
-        cached_payload = _get_dashboard_response_cache(cache_key)
-        if cached_payload:
-            return jsonify(cached_payload)
-        started = time.monotonic()
         now = datetime.now(ET_ZONE)
         cache_only = _dashboard_market_cache_only(now)
         off_hours_mode = wealth_off_hours_mode(now)
         use_stale_wealth = cache_only or off_hours_mode in {"full_closed", "weekend", "holiday"}
         wealth_cache_key = wealth_brief_cache_key(wealth_profile, wealth_tickers)
+        health_cache_key = health_brief_cache_key(health_goal, fitness_level)
+        wealth_cache_version = (
+            cached_brief_timestamp_allow_stale(wealth_cache_key)
+            if use_stale_wealth
+            else cached_brief_timestamp(wealth_cache_key)
+        ) or 0
+        health_cache_version = cached_brief_timestamp(health_cache_key) or 0
+        cache_key = (
+            f"cards:{wealth_profile}:{wealth_tickers}:{health_goal}:{fitness_level}:"
+            f"{wealth_cache_version}:{health_cache_version}"
+        )
+        cached_payload = _get_dashboard_response_cache(cache_key)
+        if cached_payload:
+            return jsonify(cached_payload)
+        started = time.monotonic()
         wealth_source = "cache"
         if use_stale_wealth:
             wealth_brief = cached_brief_snapshot_allow_stale(wealth_cache_key)
@@ -1774,16 +1786,21 @@ def create_app(test_config=None):
         if wealth_profile not in {"foundation", "operator"}:
             wealth_profile = "foundation"
         wealth_tickers = _wealth_brief_tickers(prefs)
-        cache_key = f"cards:wealth:{wealth_profile}:{wealth_tickers}"
-        cached_payload = _get_dashboard_response_cache(cache_key)
-        if cached_payload:
-            return jsonify(cached_payload)
-        started = time.monotonic()
         now = datetime.now(ET_ZONE)
         cache_only = _dashboard_market_cache_only(now)
         off_hours_mode = wealth_off_hours_mode(now)
         use_stale_wealth = cache_only or off_hours_mode in {"full_closed", "weekend", "holiday"}
         wealth_cache_key = wealth_brief_cache_key(wealth_profile, wealth_tickers)
+        wealth_cache_version = (
+            cached_brief_timestamp_allow_stale(wealth_cache_key)
+            if use_stale_wealth
+            else cached_brief_timestamp(wealth_cache_key)
+        ) or 0
+        cache_key = f"cards:wealth:{wealth_profile}:{wealth_tickers}:{wealth_cache_version}"
+        cached_payload = _get_dashboard_response_cache(cache_key)
+        if cached_payload:
+            return jsonify(cached_payload)
+        started = time.monotonic()
         wealth_source = "cache"
         if use_stale_wealth:
             wealth_brief = cached_brief_snapshot_allow_stale(wealth_cache_key)
@@ -1859,13 +1876,14 @@ def create_app(test_config=None):
         prefs = current_user.preferences
         health_goal = (prefs.health_goal if prefs else "recomp") or "recomp"
         fitness_level = (prefs.fitness_level if prefs else "intermediate") or "intermediate"
-        cache_key = f"cards:health:{health_goal}:{fitness_level}"
+        health_cache_key = health_brief_cache_key(health_goal, fitness_level)
+        health_cache_version = cached_brief_timestamp(health_cache_key) or 0
+        cache_key = f"cards:health:{health_goal}:{fitness_level}:{health_cache_version}"
         cached_payload = _get_dashboard_response_cache(cache_key)
         if cached_payload:
             return jsonify(cached_payload)
-        before = cached_brief_timestamp(health_brief_cache_key(health_goal, fitness_level))
+        before = cached_brief_timestamp(health_cache_key)
         updated_at = _format_dashboard_timestamp(datetime.now(ET_ZONE))
-        health_cache_key = health_brief_cache_key(health_goal, fitness_level)
         health_brief = cached_daily_health_brief(health_goal, fitness_level)
         health_before = cached_brief_timestamp(health_cache_key)
         if health_brief is None:

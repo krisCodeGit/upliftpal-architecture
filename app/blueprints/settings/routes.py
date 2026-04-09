@@ -303,6 +303,9 @@ def admin_clear_market_pulse_headlines():
         flash("Admin access required.", "warning")
         return redirect(url_for("settings.settings_home"))
     result = clear_market_pulse_headlines()
+    response_cache = current_app.extensions.get("dashboard_response_cache")
+    if isinstance(response_cache, dict):
+        response_cache.clear()
     flash(f"Market Pulse headlines cleared ({result['cleared']} entries). Watchlists preserved.", "success")
     return redirect(url_for("settings.settings_home") + "#admin")
 
@@ -314,6 +317,9 @@ def admin_clear_market_pulse_cache():
         flash("Admin access required.", "warning")
         return redirect(url_for("settings.settings_home"))
     result = clear_market_pulse_cache()
+    response_cache = current_app.extensions.get("dashboard_response_cache")
+    if isinstance(response_cache, dict):
+        response_cache.clear()
     flash(f"Full Market Pulse cache cleared ({result['cleared']} entries).", "success")
     return redirect(url_for("settings.settings_home") + "#admin")
 

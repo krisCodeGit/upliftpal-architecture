@@ -1,4 +1,4 @@
-"""Lightweight audit logging helpers for the sanitized reference app."""
+"""Lightweight audit logging helpers for the public architecture app."""
 
 from __future__ import annotations
 

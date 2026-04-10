@@ -1,4 +1,4 @@
-"""Sanitized Flask application factory used for public architecture examples."""
+"""Flask application factory used for the public architecture example."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ def _env_bool(name: str, default: bool) -> bool:
 
 
 def create_app(test_config: dict | None = None) -> Flask:
-    """Create a minimal public-safe reference service."""
+    """Create the public architecture example app."""
     app = Flask(__name__)
     app.config.from_mapping(
         SECRET_KEY=os.getenv("SECRET_KEY", "development-only-secret"),

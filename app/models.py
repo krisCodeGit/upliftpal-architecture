@@ -1,4 +1,4 @@
-"""Sanitized database models for the public reference service."""
+"""Database models for the public architecture example."""
 
 from __future__ import annotations
 

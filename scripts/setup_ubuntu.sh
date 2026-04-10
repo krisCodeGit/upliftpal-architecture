@@ -26,7 +26,7 @@ usage() {
   cat <<EOF
 Usage: $(basename "$0") [--packages-only] [--skip-db-init]
 
-Bootstrap an Ubuntu host for the sanitized UpliftPal architecture reference.
+Bootstrap an Ubuntu host for the public UpliftPal architecture example.
 
 Options:
   --packages-only   Install apt packages only, then exit
@@ -63,20 +63,8 @@ info "Using virtualenv: ${VENV_DIR}"
 info "Updating apt package index..."
 ${SUDO} apt-get update
 
-info "Installing Ubuntu packages needed for the reference service..."
-${SUDO} apt-get install -y \
-  ca-certificates \
-  curl \
-  git \
-  nginx \
-  sqlite3 \
-  python3 \
-  python3-pip \
-  python3-venv \
-  python3-dev \
-  build-essential \
-  libssl-dev \
-  libffi-dev
+info "Installing Ubuntu packages needed for the application environment..."
+${SUDO} apt-get install -y   ca-certificates   curl   git   nginx   python3   python3-pip   python3-venv   python3-dev   build-essential   libssl-dev   libffi-dev
 
 info "Ubuntu package setup complete."
 
@@ -114,7 +102,7 @@ else
 fi
 
 if [[ "${SKIP_DB_INIT}" -eq 0 ]]; then
-  info "Initializing SQLite database schema for local verification..."
+  info "Initializing database schema for local development..."
   (
     cd "${APP_ROOT}"
     "${VENV_DIR}/bin/python" manage.py init-db
@@ -128,13 +116,13 @@ cat <<EOF
 [upliftpal-architecture] Bootstrap complete.
 
 What this script set up:
-- Ubuntu packages for Python, Gunicorn/Nginx support, and SQLite
+- Ubuntu packages for Python, Gunicorn/Nginx support, and database tooling
 - Virtualenv at: ${VENV_DIR}
 - Python dependencies from requirements.txt
 - Runtime folders:
   - ${APP_ROOT}/instance
   - ${APP_ROOT}/logs
-- SQLite initialization via: python manage.py init-db
+- Database initialization via: python manage.py init-db
 
 Next steps:
 1. Review and fill in ${APP_ROOT}/.env
@@ -153,7 +141,7 @@ Next steps:
    - systemd service for Gunicorn
    - Nginx reverse proxy in front of Gunicorn
 
-Current reference persistence:
-- SQLite DB file: ${APP_ROOT}/instance/upliftpal_architecture.db
+Current local persistence:
+- Database file: ${APP_ROOT}/instance/upliftpal_architecture.db
 - Logs directory: ${APP_ROOT}/logs
 EOF

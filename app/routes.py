@@ -1,4 +1,4 @@
-"""Public routes for the sanitized architecture reference service."""
+"""Public routes for the architecture example app."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ def index():
         {
             "name": "upliftpal_architecture",
             "description": (
-                "Sanitized reference service that illustrates deployment, "
+                "Public architecture example that illustrates deployment, "
                 "health checks, and audit logging without exposing "
                 "proprietary product logic."
             ),
@@ -46,7 +46,7 @@ def architecture():
         {
             "edge": ["Cloudflare", "Nginx"],
             "application": ["Gunicorn", "Flask"],
-            "state": ["SQLite", "structured logs"],
+            "state": ["database", "structured logs"],
             "principles": [
                 "environment-driven configuration",
                 "multi-worker safety",

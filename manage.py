@@ -1,4 +1,4 @@
-"""CLI entrypoint for the sanitized public reference service."""
+"""CLI entrypoint for the public architecture example app."""
 
 from __future__ import annotations
 
@@ -13,9 +13,9 @@ app = create_app()
 @app.cli.command("init-db")
 @with_appcontext
 def init_db() -> None:
-    """Create database tables for local verification."""
+    """Create database tables for local development."""
     db.create_all()
-    click.echo("Initialized the sanitized reference database.")
+    click.echo("Initialized the local database.")
 
 
 @app.cli.command("describe-stack")
@@ -24,8 +24,8 @@ def describe_stack() -> None:
     """Print the high-level deployment shape documented in this repo."""
     lines = [
         "Cloudflare -> Nginx -> Gunicorn -> Flask",
-        "State: SQLite for local reference data, logs for traceability",
-        "Focus: deployment patterns, reliability, and public-safe examples",
+        "State: database-backed persistence and structured logs",
+        "Focus: deployment patterns, reliability, and architectural boundaries",
     ]
     for line in lines:
         click.echo(line)

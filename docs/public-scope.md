@@ -7,7 +7,7 @@ This repo exists to explain UpliftPal's architecture boundaries without giving a
 - Deployment topology, runtime boundaries, and infrastructure diagrams
 - Environment variable categories with placeholder values
 - Generic health, readiness, and audit logging examples
-- Sanitized setup scripts and local verification commands
+- Sanitized setup scripts and local development commands
 - Public-safe persistence patterns and migration plans
 
 ## Keep Private

@@ -17,6 +17,21 @@ The system is designed as a lightweight, production-oriented service stack:
 
 Future evolution includes externalized state, distributed caching, and containerized deployment.
 
+```mermaid
+flowchart LR
+    U["Browser / Mobile Web"] --> CF["Cloudflare"]
+    CF --> NG["Nginx"]
+    NG --> G["Gunicorn"]
+    G --> F["Flask App"]
+    F --> SQL["SQLite (MVP)"]
+    F --> FC["File Cache + Logs"]
+    F --> AI["AI Providers"]
+    F --> O["Oura API"]
+```
+
+Further reading:
+- [architecture.md](architecture.md)
+- [operability.md](operability.md)
 ## Reliability and Operability
 
 The platform is built with production reliability in mind:

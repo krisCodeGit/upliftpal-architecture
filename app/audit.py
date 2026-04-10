@@ -1,4 +1,4 @@
-"""Lightweight audit logging helpers."""
+"""Lightweight audit logging helpers for the sanitized reference app."""
 
 from __future__ import annotations
 
@@ -8,14 +8,18 @@ from app import db
 from app.models import AuditEvent
 
 
-def log_audit_event(action: str, *, user=None, metadata: dict | None = None) -> None:
-    """Persist an audit event in the database when AUDIT logging is enabled."""
+def log_audit_event(
+    action: str,
+    *,
+    actor: str | None = None,
+    metadata: dict | None = None,
+) -> None:
+    """Persist a generic audit event when audit logging is enabled."""
     app = current_app._get_current_object()
     if not app.config.get("AUDIT_LOGGING_ENABLED"):
         return
-    user_id = getattr(user, "id", None)
     event = AuditEvent(
-        user_id=user_id,
+        actor=actor,
         action=action,
         details=(metadata or {}),
     )
@@ -26,15 +30,15 @@ def log_audit_event(action: str, *, user=None, metadata: dict | None = None) -> 
         db.session.rollback()
         app.logger.warning("audit log failed action=%s error=%s", action, exc)
         return
-    _prune_events(app, user_id=user_id, action=action)
+    _prune_events(app, actor=actor, action=action)
 
 
-def _prune_events(app, *, user_id: int | None, action: str) -> None:
+def _prune_events(app, *, actor: str | None, action: str) -> None:
     max_events = int(app.config.get("AUDIT_MAX_EVENTS_PER_ACTION") or 0)
-    if max_events <= 0 or not user_id:
+    if max_events <= 0 or not actor:
         return
     keep_ids = (
-        AuditEvent.query.filter_by(user_id=user_id, action=action)
+        AuditEvent.query.filter_by(actor=actor, action=action)
         .order_by(AuditEvent.created_at.desc(), AuditEvent.id.desc())
         .with_entities(AuditEvent.id)
         .limit(max_events)
@@ -42,7 +46,7 @@ def _prune_events(app, *, user_id: int | None, action: str) -> None:
     )
     stale = (
         AuditEvent.query.filter(
-            AuditEvent.user_id == user_id,
+            AuditEvent.actor == actor,
             AuditEvent.action == action,
             AuditEvent.id.notin_(keep_ids),
         )

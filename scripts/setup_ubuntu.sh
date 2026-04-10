@@ -15,18 +15,18 @@ else
 fi
 
 info() {
-  echo "[upliftpal] $*"
+  echo "[upliftpal-architecture] $*"
 }
 
 warn() {
-  echo "[upliftpal][warn] $*" >&2
+  echo "[upliftpal-architecture][warn] $*" >&2
 }
 
 usage() {
   cat <<EOF
 Usage: $(basename "$0") [--packages-only] [--skip-db-init]
 
-Bootstrap the Ubuntu host for UpliftPal.
+Bootstrap an Ubuntu host for the sanitized UpliftPal architecture reference.
 
 Options:
   --packages-only   Install apt packages only, then exit
@@ -63,7 +63,7 @@ info "Using virtualenv: ${VENV_DIR}"
 info "Updating apt package index..."
 ${SUDO} apt-get update
 
-info "Installing Ubuntu packages needed for UpliftPal..."
+info "Installing Ubuntu packages needed for the reference service..."
 ${SUDO} apt-get install -y \
   ca-certificates \
   curl \
@@ -76,10 +76,7 @@ ${SUDO} apt-get install -y \
   python3-dev \
   build-essential \
   libssl-dev \
-  libffi-dev \
-  libjpeg-dev \
-  zlib1g-dev \
-  libpng-dev
+  libffi-dev
 
 info "Ubuntu package setup complete."
 
@@ -117,7 +114,7 @@ else
 fi
 
 if [[ "${SKIP_DB_INIT}" -eq 0 ]]; then
-  info "Initializing SQLite database schema..."
+  info "Initializing SQLite database schema for local verification..."
   (
     cd "${APP_ROOT}"
     "${VENV_DIR}/bin/python" manage.py init-db
@@ -128,10 +125,10 @@ fi
 
 cat <<EOF
 
-[upliftpal] Bootstrap complete.
+[upliftpal-architecture] Bootstrap complete.
 
 What this script set up:
-- Ubuntu packages for Python, Gunicorn/Nginx support, SQLite, and Pillow/image processing
+- Ubuntu packages for Python, Gunicorn/Nginx support, and SQLite
 - Virtualenv at: ${VENV_DIR}
 - Python dependencies from requirements.txt
 - Runtime folders:
@@ -145,6 +142,7 @@ Next steps:
    cd ${APP_ROOT}
    source ${VENV_DIR}/bin/activate
    flask --app manage:app run --host=0.0.0.0 --port=8000
+   python -m unittest
 
 3. Production app server command:
    cd ${APP_ROOT}
@@ -155,7 +153,7 @@ Next steps:
    - systemd service for Gunicorn
    - Nginx reverse proxy in front of Gunicorn
 
-Current MVP persistence/cache:
-- SQLite DB file: ${APP_ROOT}/instance/upliftpal.db
-- File-based logs/cache artifacts: ${APP_ROOT}/logs
+Current reference persistence:
+- SQLite DB file: ${APP_ROOT}/instance/upliftpal_architecture.db
+- Logs directory: ${APP_ROOT}/logs
 EOF

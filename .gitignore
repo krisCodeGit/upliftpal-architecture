@@ -1,34 +1,33 @@
-# Ignore Virtual environment for Dev from committing to Git for Production
+# Local environments
 venv/
 .venv/
-# Ignore env variables like API key for Dev from committing to Git for Production
 .env
 .env.*
+
+# Secrets and certificates
 *.pem
 *.key
 *.crt
 *.cer
 *.p12
 *.pfx
-# Ignore dev version of db from committing to Git for Production
-instance/upliftpal.db
-instance/upliftpal.db-shm
-instance/upliftpal.db-wal
+
+# Runtime state
 instance/
 logs/
-tests/
+
+# Temporary or private docs
 docs/internal/
 docs/temp/
 docs/*.pptx
 docs/*.ppt
 docs/*.key
 README_local.md
-#file based cache alternative to redis as app runs from just 1 server (we setup redis in production for cache, when load balanced across multiple servers)
-#session cache only makes repeat visits faster, file-based cache makes first visit faster and reduce duplicate AI calls
-#it only stores the dashboard brief AI outputs (wealth/health)
-logs/brief_cache.json
-# Ignore Python cache files (user sessions etc.)
+
+# Python artifacts
 __pycache__/
 *.pyc
+
+# OS/editor noise
 *.DS_Store
 ~$*

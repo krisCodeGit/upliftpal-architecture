@@ -11,6 +11,11 @@ flowchart TD
     NG --> G["Gunicorn multi-worker app server"]
     G --> F["Flask application layer"]
 
+    MD["Real-Time Market Data"] --> PG["Pal Guru / Intelligence Layer"]
+    TV["TradingView Pine Script Interoperability"] --> PG
+    WD["Wearable Data Streams"] --> PG
+    PG --> F
+
     F --> DB["Database"]
     F --> LOG["Structured logs"]
     F --> AUDIT["Audit events"]
@@ -23,6 +28,8 @@ flowchart TD
 - The public service exposes a root endpoint, `healthz`, `readyz`, and an architecture summary in [`app/routes.py`](../app/routes.py).
 - Persistence is represented through a database-backed example, with initialization exposed in [`manage.py`](../manage.py).
 - Audit logging is demonstrated through a generic helper in [`app/audit.py`](../app/audit.py).
+- AI-assisted coordination in the broader platform is supported by Pal Guru, UpliftPal's proprietary intelligence and orchestration layer; only the surrounding architecture is described here.
+- The platform is also designed to incorporate real-time market data inputs, TradingView Pine Script interoperability, and wearable data streams where they materially deepen decision intelligence and physiological context.
 
 This is not meant to model every internal component. It is a focused public slice that shows the deployment shape, service boundaries, and reliability patterns that matter most.
 

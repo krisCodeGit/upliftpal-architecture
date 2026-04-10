@@ -4,6 +4,10 @@ This repository contains a high-level, sanitized view of the UpliftPal platform 
 
 The goal here is straightforward: share how the platform is shaped and operated without turning this repo into a public copy of the product.
 
+Where AI-assisted coordination is referenced, that capability is anchored by Pal Guru, UpliftPal's proprietary intelligence and orchestration layer. Its implementation remains private.
+
+The broader platform architecture is also designed to accommodate real-time market data feeds, TradingView Pine Script interoperability, and wearable integrations that support deeper physiology-informed decision intelligence.
+
 ## What Is Included
 
 - Architecture and operability documentation

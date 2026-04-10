@@ -51,12 +51,12 @@
           <div class="d-flex flex-column gap-1 mb-3" style="padding-left: 0.6rem;">
             <p class="microcopy text-muted mb-0">a) Tap <strong>Start Investing</strong> below</p>
             <p class="microcopy text-muted mb-0">b) Choose your goal: <strong>Grow my wealth</strong>, <strong>Generate regular income</strong>, or <strong>Mix growth and stability</strong></p>
-            <p class="microcopy text-muted mb-0">c) Tap <strong>Replace Your holdings</strong> — your holdings box will fill with what Pal recommends you consider buying</p>
+            <p class="microcopy text-muted mb-0">c) Tap <strong>Replace Your holdings</strong> — your holdings box will fill with what Pal suggests</p>
           </div>
 
           <p class="microcopy text-muted mb-0" style="color: #ccc !important;">
             <strong style="color: #f5f5f5;">Step 2 — Buy your first investment</strong><br>
-            <span style="opacity: 0.75;">When you're ready, consider buying what Pal suggests — using a free app like <a href="https://robinhood.com" target="_blank" rel="noopener" class="link-accent">Robinhood</a> or <a href="https://www.fidelity.com" target="_blank" rel="noopener" class="link-accent">Fidelity</a>.</span>
+            <span style="opacity: 0.75;">When you're ready, buy using a free app like <a href="https://robinhood.com" target="_blank" rel="noopener" class="link-accent">Robinhood</a> or <a href="https://www.fidelity.com" target="_blank" rel="noopener" class="link-accent">Fidelity</a>.</span>
           </p>
         </div>
       </div>
@@ -96,7 +96,7 @@
           <summary class="microcopy text-muted" style="cursor: pointer;">How to use this desk</summary>
           <div class="text-muted mt-2">
             <p class="microcopy mb-2"><strong>1.</strong> Set your <strong>Capital</strong> and <strong>Goal</strong> to personalize guidance. Pal does not move money.</p>
-            <p class="microcopy mb-2"><strong>2.</strong> Use <strong>Refresh Pal suggests</strong> anytime you want Pal to pull a newer take.</p>
+            <p class="microcopy mb-2"><strong>2.</strong> Use <strong>Refresh Pal suggests</strong> anytime you want Pal to pull a newer strategy.</p>
             <p class="microcopy mb-2"><strong>3a.</strong> Want it all in one step? Tap <strong>Replace Your holdings</strong>.</p>
             <p class="microcopy mb-2"><strong>3b.</strong> Prefer your own picks? Update <strong>Your holdings</strong>, push <strong class="save-checkmark">&#x2714;</strong> to save, then tap <strong>"Your holdings changed &mdash; Get recommendations, Actions &amp; Allocations"</strong>.</p>
             <p class="microcopy mb-0"><strong>4.</strong> When you're ready, buy or sell using a free app like <a href="https://robinhood.com" target="_blank" rel="noopener" class="link-accent">Robinhood</a> or <a href="https://www.fidelity.com" target="_blank" rel="noopener" class="link-accent">Fidelity</a>. Broker or app integrations may be added in a future release.</p>
@@ -294,7 +294,7 @@
           <div class="text-muted mt-2">
             <p class="microcopy mb-2">Use Swings for short-term trade ideas that may last a few days to a few weeks.</p>
             <p class="microcopy mb-2"><strong>1.</strong> Set your <strong>Capital</strong> and <strong>Risk/Trade</strong> to personalize sizing.</p>
-            <p class="microcopy mb-2"><strong>2.</strong> Use <strong>Refresh Pal suggests</strong> anytime you want Pal to pull a newer take.</p>
+            <p class="microcopy mb-2"><strong>2.</strong> Use <strong>Refresh Pal suggests</strong> anytime you want Pal to pull a newer strategy.</p>
             <p class="microcopy mb-2"><strong>3a.</strong> Want it all in one step? Tap <strong>Replace Your watchlist</strong>.</p>
             <p class="microcopy mb-2"><strong>3b.</strong> Prefer your own picks? Update <strong>Your watchlist</strong>, push <strong class="save-checkmark">&#x2714;</strong> to save, then tap <strong>"Your watchlist changed &mdash; Get recommendations, Levels &amp; Positions"</strong>.</p>
             <p class="microcopy mb-0"><strong>4.</strong> When you're ready, buy or sell using a free app like <a href="https://robinhood.com" target="_blank" rel="noopener" class="link-accent">Robinhood</a> or <a href="https://www.fidelity.com" target="_blank" rel="noopener" class="link-accent">Fidelity</a>. Broker or app integrations may be added in a future release.</p>
@@ -467,8 +467,8 @@
       </div>
     </div>
     <div class="section-body collapsed" id="optionsBody">
-      <div class="lazy-fragment" data-role="section-loader" data-cache-ttl-ms="{{ options_cache_ttl_ms }}" data-loading-text="See latest live setups &amp; trade plans" data-endpoint="{{ url_for('wealth.section_fragment', section_id='options', capital=capital_value, risk_pct=risk_pct_value) }}">
-        <p class="microcopy mb-0"><a href="#" class="link-accent inline-link-affordance" data-role="section-load-link"><span aria-hidden="true" class="inline-link-affordance__marker">&#9654;</span><span class="inline-link-affordance__text">See latest live setups &amp; trade plans</span></a></p>
+      <div class="lazy-fragment" data-role="section-loader" data-cache-ttl-ms="{{ options_cache_ttl_ms }}" data-loading-text="Open live setups &amp; trade plans" data-endpoint="{{ url_for('wealth.section_fragment', section_id='options', capital=capital_value, risk_pct=risk_pct_value) }}">
+        <p class="microcopy text-muted mb-0">Tap <strong>Refresh</strong> to load current setups.</p>
       </div>
     </div>
   </section>

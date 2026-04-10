@@ -94,6 +94,7 @@
 </div>
 {% endif %}
 
+{% if options_plans %}
 <!-- 0DTE Plans -->
 <div class="card mt-3">
   <div class="card-body">
@@ -150,14 +151,12 @@
         </div>
       </div>
       {% endfor %}
-      {% if not options_plans %}
-      <div class="col-12">
-        <p class="text-muted text-center py-4 mb-0">No 0DTE plans available yet. Try Refresh.</p>
-      </div>
-      {% endif %}
     </div>
   </div>
 </div>
+{% elif plans_notice %}
+<p class="microcopy text-warning mt-3 mb-0">* {{ plans_notice }}</p>
+{% endif %}
 
 <!-- Risk Controls -->
 <div class="card mt-3">

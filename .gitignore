@@ -3,7 +3,13 @@ venv/
 .venv/
 # Ignore env variables like API key for Dev from committing to Git for Production
 .env
+.env.*
 *.pem
+*.key
+*.crt
+*.cer
+*.p12
+*.pfx
 # Ignore dev version of db from committing to Git for Production
 instance/upliftpal.db
 instance/upliftpal.db-shm
@@ -21,3 +27,4 @@ logs/brief_cache.json
 __pycache__/
 *.pyc
 *.DS_Store
+~$*

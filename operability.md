@@ -6,19 +6,19 @@ This document summarizes how the public MVP is intended to be operated and what 
 
 - Production shape is `Cloudflare -> Nginx -> Gunicorn -> Flask`.
 - Local development uses Flask directly for convenience, but production assumptions are multi-worker.
-- Host bootstrap is currently script-driven through [`scripts/setup_ubuntu.sh`](/Users/kris/Documents/Documents%20-%20Kris%E2%80%99s%20MacBook%20Pro/UpliftPal/upliftpal_mvp/scripts/setup_ubuntu.sh).
+- Host bootstrap is currently script-driven through [`scripts/setup_ubuntu.sh`](scripts/setup_ubuntu.sh).
 
 ## Configuration
 
 - Runtime configuration is environment-driven through `.env`.
-- The public repo includes a sanitized [`README.md`](/Users/kris/Documents/Documents%20-%20Kris%E2%80%99s%20MacBook%20Pro/UpliftPal/upliftpal_mvp/README.md); local-only setup notes remain in `README_local.md`.
+- The public repo includes a sanitized [README.md](README.md); local-only setup notes remain in `README_local.md`.
 - Secrets, provider keys, and private deployment details should remain out of source control.
 
 ## Persistence and State
 
 - Primary MVP persistence is SQLite.
-- SQLite is configured with WAL mode, `synchronous=NORMAL`, and a busy timeout in [`app/__init__.py`](/Users/kris/Documents/Documents%20-%20Kris%E2%80%99s%20MacBook%20Pro/UpliftPal/upliftpal_mvp/app/__init__.py).
-- Some AI and desk payloads are also persisted through file-backed cache artifacts under [`logs/`](/Users/kris/Documents/Documents%20-%20Kris%E2%80%99s%20MacBook%20Pro/UpliftPal/upliftpal_mvp/logs).
+- SQLite is configured with WAL mode, `synchronous=NORMAL`, and a busy timeout in [`app/__init__.py`](app/__init__.py).
+- Some AI and desk payloads are also persisted through file-backed cache artifacts under [`logs/`](logs/).
 
 Operational implication:
 - In-memory caches are process-local under multi-worker Gunicorn and should not be treated as the source of truth.
@@ -32,7 +32,7 @@ Operational implication:
 
 ## AI and External Dependencies
 
-- Wealth and health flows rely on external AI providers via [`app/ai.py`](/Users/kris/Documents/Documents%20-%20Kris%E2%80%99s%20MacBook%20Pro/UpliftPal/upliftpal_mvp/app/ai.py).
+- Wealth and health flows rely on external AI providers via [`app/ai.py`](app/ai.py).
 - Some health flows also depend on Oura data.
 - Operationally, external-provider failures should fall back to cached or reduced-output states where possible.
 

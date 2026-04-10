@@ -27,11 +27,11 @@ flowchart TD
 ## Current Shape
 
 - Edge and routing are expected to run through `Cloudflare -> Nginx -> Gunicorn -> Flask`.
-- The Python app is a Flask application factory with multiple blueprints under [`app/blueprints`](/Users/kris/Documents/Documents%20-%20Kris%E2%80%99s%20MacBook%20Pro/UpliftPal/upliftpal_mvp/app/blueprints).
-- Persistence is SQLite in MVP form, with WAL and busy-timeout pragmas configured in [`app/__init__.py`](/Users/kris/Documents/Documents%20-%20Kris%E2%80%99s%20MacBook%20Pro/UpliftPal/upliftpal_mvp/app/__init__.py).
-- Logs and several cache artifacts are persisted on disk under [`logs/`](/Users/kris/Documents/Documents%20-%20Kris%E2%80%99s%20MacBook%20Pro/UpliftPal/upliftpal_mvp/logs).
-- AI-backed desks and summaries call external providers through the app’s AI layer in [`app/ai.py`](/Users/kris/Documents/Documents%20-%20Kris%E2%80%99s%20MacBook%20Pro/UpliftPal/upliftpal_mvp/app/ai.py).
-- Wearable sync currently integrates with Oura and can be pre-warmed through the CLI in [`manage.py`](/Users/kris/Documents/Documents%20-%20Kris%E2%80%99s%20MacBook%20Pro/UpliftPal/upliftpal_mvp/manage.py).
+- The Python app is a Flask application factory with multiple blueprints under [`app/blueprints`](app/blueprints).
+- Persistence is SQLite in MVP form, with WAL and busy-timeout pragmas configured in [`app/__init__.py`](app/__init__.py).
+- Logs and several cache artifacts are persisted on disk under [`logs/`](logs/).
+- AI-backed desks and summaries call external providers through the app’s AI layer in [`app/ai.py`](app/ai.py).
+- Wearable sync currently integrates with Oura and can be pre-warmed through the CLI in [`manage.py`](manage.py).
 
 ## Runtime Boundaries
 

@@ -30,8 +30,8 @@ flowchart LR
 ```
 
 Further reading:
-- [architecture.md](architecture.md)
-- [operability.md](operability.md)
+- [architecture.md](docs/architecture.md)
+- [operability.md](docs/operability.md)
 ## Reliability and Operability
 
 The platform is built with production reliability in mind:

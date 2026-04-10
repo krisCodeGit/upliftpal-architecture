@@ -18,6 +18,10 @@ instance/
 logs/
 tests/
 docs/internal/
+docs/temp/
+docs/*.pptx
+docs/*.ppt
+docs/*.key
 README_local.md
 #file based cache alternative to redis as app runs from just 1 server (we setup redis in production for cache, when load balanced across multiple servers)
 #session cache only makes repeat visits faster, file-based cache makes first visit faster and reduce duplicate AI calls

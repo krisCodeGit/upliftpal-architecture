@@ -1171,13 +1171,14 @@ def indicators():
         {
             "name": "A+ Setup Live",
             "subtitle": "0DTE scalper companion",
-            "summary": "Mirrors the Options Desk AI bias with VWAP + EMA stack, momentum, and volume thrust filters for intraday precision.",
+            "summary": "Companion overlay for the Options Desk using VWAP + EMA stack, momentum, and volume thrust filters during the regular session.",
             "ideal_for": "Active day traders using TradingView while running UpliftPal’s command desk.",
             "signals": [
-                "Plots VWAP and 9/21/55 EMA stack to visualize control zones.",
+                "Plots session VWAP and the 9/21/55 EMA stack to visualize control zones.",
+                "Limits A+ signals to the regular session by default so the chart stays aligned with the live 0DTE desk.",
                 "Generates A+ Call labels when VWAP alignment, RSI/ROC/OBV momentum, volume thrust, and lower-band sweeps all agree.",
                 "Generates A+ Put labels for mirrored bearish conditions after upper-band rejection.",
-                "Calculates ATR-based entry, stop, and target plus ready-to-use alert conditions."
+                "Shows ATR-based entry, stop, and target in the on-chart HUD table, with alert conditions ready for TradingView routing."
             ],
             "download": lambda: url_for("static", filename="indicators/a_plus_setup_live.pine"),
             "alerts": ["A+ Call Setup", "A+ Put Setup"],

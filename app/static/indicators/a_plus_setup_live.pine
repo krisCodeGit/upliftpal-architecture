@@ -2,6 +2,8 @@
 indicator("A+ Setup Live (UpliftPal)", overlay=true, max_labels_count=500, max_lines_count=500)
 
 // === Inputs ===
+activeSession = input.session("0930-1600", "Active Session")
+limitToSession = input.bool(true, "Only signal during active session")
 emaFastLen = input.int(9, "Fast EMA", minval=1)
 emaMidLen = input.int(21, "Mid EMA", minval=1)
 emaSlowLen = input.int(55, "Slow EMA", minval=1)
@@ -20,13 +22,15 @@ putTargetMult = input.float(1.4, "Put Target ATR x", step=0.1, minval=0.5)
 emaFast = ta.ema(close, emaFastLen)
 emaMid = ta.ema(close, emaMidLen)
 emaSlow = ta.ema(close, emaSlowLen)
-sessionVwap = ta.vwap
+sessionVwap = ta.vwap(hlc3)
 rsi = ta.rsi(close, rsiLen)
 roc = ta.roc(close, rocLen)
 obv = ta.obv(close, volume)
 obvTrend = ta.linreg(obv, obvLookback, 0)
 volBase = ta.sma(volume, volumeLookback)
 atr = ta.atr(atrLen)
+inSession = not na(time(timeframe.period, activeSession))
+signalsAllowed = not limitToSession or inSession
 
 // === Regime & confirmation ===
 bullRegime = close > sessionVwap and emaFast > emaMid and emaMid > emaSlow
@@ -44,8 +48,8 @@ keltnerRange = atr * 1.5
 testedLowerBand = ta.lowest(low, 3) <= keltnerBasis - keltnerRange
 testedUpperBand = ta.highest(high, 3) >= keltnerBasis + keltnerRange
 
-callSignal = bullRegime and bullMomentum and bullVolume and testedLowerBand and ta.crossover(close, emaFast)
-putSignal = bearRegime and bearMomentum and bearVolume and testedUpperBand and ta.crossunder(close, emaFast)
+callSignal = signalsAllowed and bullRegime and bullMomentum and bullVolume and testedLowerBand and ta.crossover(close, emaFast)
+putSignal = signalsAllowed and bearRegime and bearMomentum and bearVolume and testedUpperBand and ta.crossunder(close, emaFast)
 
 // === Levels ===
 callEntry = close
@@ -64,22 +68,25 @@ plot(emaMid, title="EMA Mid", color=color.new(color.blue, 0))
 plot(emaSlow, title="EMA Slow", color=color.new(color.purple, 0))
 
 // === Table for latest signal context ===
-var table statusTable = table.new(position.top_right, 1, 4, bgcolor=color.new(color.black, 25))
+var table statusTable = table.new(position.top_right, 1, 6, bgcolor=color.new(color.black, 25))
 f_formatPrice(val) =>
     str.tostring(val, format.mintick)
 
 if barstate.islast
-    table.cell(statusTable, 0, 0, "Regime", text_color=bullRegime ? color.lime : bearRegime ? color.red : color.gray)
-    table.cell(statusTable, 0, 1, bullRegime ? "Bull control" : bearRegime ? "Bear control" : "Neutral")
-    lastNote = "Awaiting signal"
+    sessionColor = signalsAllowed ? color.new(color.aqua, 0) : color.new(color.gray, 0)
+    sessionText = signalsAllowed ? "RTH active" : "Outside active session"
+    table.cell(statusTable, 0, 0, "Session", text_color=sessionColor)
+    table.cell(statusTable, 0, 1, sessionText)
+    table.cell(statusTable, 0, 2, "Regime", text_color=bullRegime ? color.lime : bearRegime ? color.red : color.gray)
+    table.cell(statusTable, 0, 3, bullRegime ? "Bull control" : bearRegime ? "Bear control" : "Neutral")
+    lastNote = signalsAllowed ? "Awaiting signal" : "Signals paused"
     if callSignal
         lastNote := "Call @ " + f_formatPrice(callEntry) + " / stop " + f_formatPrice(callStop) + " / target " + f_formatPrice(callTarget)
     else if putSignal
         lastNote := "Put @ " + f_formatPrice(putEntry) + " / stop " + f_formatPrice(putStop) + " / target " + f_formatPrice(putTarget)
-    table.cell(statusTable, 0, 2, "Plan", text_color=color.new(color.white, 0))
-    table.cell(statusTable, 0, 3, lastNote, text_color=color.new(color.white, 0))
+    table.cell(statusTable, 0, 4, "Plan", text_color=color.new(color.white, 0))
+    table.cell(statusTable, 0, 5, lastNote, text_color=color.new(color.white, 0))
 
 // === Alerts ===
-alertcondition(callSignal, title="A+ Call Setup", message="UpliftPal A+ Call on {{ticker}} @ {{close}} | stop {{close}}-ATR*{{callStopMult}} | target {{close}}+ATR*{{callTargetMult}}")
-alertcondition(putSignal, title="A+ Put Setup", message="UpliftPal A+ Put on {{ticker}} @ {{close}} | stop {{close}}+ATR*{{putStopMult}} | target {{close}}-ATR*{{putTargetMult}}")
-
+alertcondition(callSignal, title="A+ Call Setup", message="UpliftPal A+ Call on {{ticker}} @ {{close}}. Check the HUD table for stop and target.")
+alertcondition(putSignal, title="A+ Put Setup", message="UpliftPal A+ Put on {{ticker}} @ {{close}}. Check the HUD table for stop and target.")
